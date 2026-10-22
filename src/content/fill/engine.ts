@@ -138,8 +138,10 @@ async function dispatchKind(h: FieldHandle, op: FillOp, deps: EngineDeps): Promi
         if (options) deps.harvested.set(h.id, options);
       }
       if (!options) {
+        // Search by the short query: Greenhouse's places search for the full "Nelson, British Columbia, Canada"
+        // lists only "Fort Nelson, …".
         if (h.searchInput)
-          return fillTypeahead(h, answerOf(op), answerOf(op), (o) =>
+          return fillTypeahead(h, (op.type === "intended" && op.query) || answerOf(op), answerOf(op), (o) =>
             deps.choose(h, answerOf(op), o).then((r) => r?.[0] ?? null),
           );
         // Too long to harvest (remote paging): choose among what its popup search finds instead.
