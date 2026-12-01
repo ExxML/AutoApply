@@ -775,6 +775,16 @@ describe("filters", () => {
     expect(applied([a("manual", "submitted")], "k", "", true)).toBe(false);
     expect(applied([a("added", "submitted")], "k", "", true)).toBe(true); // added by hand: never re-applied
     expect(applied([a("yolo", "submitted")], "other", "", false)).toBe(false);
+    // Same title for another term (BMO's Winter 4-month vs Summer 12-month co-op) isn't the job; a board's
+    // term-less title still is.
+    const winter = "Software Developer, Winter 2027 (Co-op/Internship) - 4 Months";
+    const summer = "Software Developer, Summer 2027 (Co-op/Internship) - 12 Months";
+    expect(altKey("BMO", winter)).toBe(altKey("BMO", summer));
+    const w = { ...a("yolo", "skipped"), key: "workday:bmo:r1", alt: altKey("BMO", winter), title: winter };
+    expect(applied([w], "workday:bmo:r2", w.alt, false, summer)).toBe(false);
+    expect(applied([w], "workday:bmo:r2", w.alt, false, "Software Developer Co-op")).toBe(true);
+    expect(applied([w], "workday:bmo:r2", w.alt, false, "Software Developer, Fall/Winter 2027 Co-op")).toBe(true);
+    expect(applied([w], "workday:bmo:r2", w.alt, false)).toBe(true);
   });
 });
 

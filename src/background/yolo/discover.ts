@@ -13,7 +13,7 @@ import {
 } from "../../shared/yolo";
 import { boardOf, careerSite, findOnEmployerBoard, type Fetcher } from "./careers";
 import { rejectReason } from "./filter";
-import { altKey, jobKey } from "./jobKey";
+import { altKey, jobKey, termsDiffer } from "./jobKey";
 import { loadPlaces } from "./places";
 import { updateQueue } from "./applicationStore";
 import { getRun } from "./runner";
@@ -86,12 +86,12 @@ export interface DiscoverDeps {
 
 /**
  * Already applied: always for YOLO's own attempts and jobs the user added by hand, and for the user's submissions
- * after a fill unless re-applying is allowed.
+ * after a fill unless re-applying is allowed. `title`: the job's, so a same-titled posting for another term is not it.
  */
-export function applied(apps: Application[], key: string, alt: string, reapplyManual: boolean): boolean {
+export function applied(apps: Application[], key: string, alt: string, reapplyManual: boolean, title = ""): boolean {
   return apps.some(
     (a) =>
-      (a.key === key || (!!alt && a.alt === alt)) &&
+      (a.key === key || (!!alt && a.alt === alt && !termsDiffer(a.title, title))) &&
       (a.mode === "yolo" || a.mode === "added" || (a.status === "submitted" && !reapplyManual)),
   );
 }
@@ -105,7 +105,7 @@ export const RETRY = Number.MAX_SAFE_INTEGER;
  * form hours after that run's resume had submitted it.
  */
 export function runnable(apps: Application[], i: QueueItem, reapplyManual: boolean): boolean {
-  if (i.postedAt !== RETRY) return !applied(apps, i.key, i.alt, reapplyManual);
+  if (i.postedAt !== RETRY) return !applied(apps, i.key, i.alt, reapplyManual, i.title);
   return !apps.some(
     (a) => a.status === "submitted" && a.at >= i.addedAt && (a.key === i.key || (!!i.alt && a.alt === i.alt)),
   );
@@ -281,7 +281,7 @@ export async function discover(d: DiscoverDeps): Promise<number> {
     !rejected[alt] &&
     !taken(key, alt) &&
     !rejectReason(l, y, now) &&
-    !applied(s.applications, key, alt, y.reapplyManual);
+    !applied(s.applications, key, alt, y.reapplyManual, l.title);
   const boards = new Map<string, Listing[] | null>();
   // LinkedIn shows logged-out visitors no way to the employer, so each fitting card is looked up on the employer's own
   // board while paging: about 3 in 4 have none (live, 2026-11-03).
@@ -507,7 +507,7 @@ export async function discover(d: DiscoverDeps): Promise<number> {
     keys.add(alt);
     t.count(l, "fresh");
     const why =
-      rejectReason(l, y, now) ?? (applied(s.applications, key, alt, y.reapplyManual) ? "Already applied" : "");
+      rejectReason(l, y, now) ?? (applied(s.applications, key, alt, y.reapplyManual, l.title) ? "Already applied" : "");
     if (why) {
       t.drop(l, why);
       continue;
@@ -551,7 +551,7 @@ export async function discover(d: DiscoverDeps): Promise<number> {
       }
     }
     const k = jobKey(url);
-    if (k !== key && (queued.has(k) || applied(s.applications, k, alt, y.reapplyManual))) {
+    if (k !== key && (queued.has(k) || applied(s.applications, k, alt, y.reapplyManual, l.title))) {
       t.drop(l, "Employer's posting already queued or applied to");
       continue;
     }

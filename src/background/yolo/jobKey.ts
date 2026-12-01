@@ -138,6 +138,22 @@ export function altKey(company: string, title: string): string {
   return `${c.replace(/\s+/g, " ").trim()}|${t.replace(/\s+/g, " ").trim()}`;
 }
 
+const TERMS = [/\b(summer|fall|autumn|winter|spring)\b/g, /\b(20\d\d)\b/g, /\b(\d+) ?months?\b/g];
+
+/**
+ * Whether two titles altKey makes one name different terms: BMO's "Software Developer, Summer 2027 (Co-op/Internship)
+ * - 12 Months" read as applied to through its "Winter 2027 … - 4 Months". Only when both name that part: a board's
+ * title often drops it.
+ */
+export function termsDiffer(a: string, b: string): boolean {
+  const parts = (t: string, re: RegExp) =>
+    new Set([...normalize(t).matchAll(re)].map((m) => m[1].replace("autumn", "fall")));
+  return TERMS.some((re) => {
+    const [x, y] = [parts(a, re), parts(b, re)];
+    return x.size > 0 && y.size > 0 && ![...x].some((p) => y.has(p));
+  });
+}
+
 /**
  * Where a resumed application starts over. A SuccessFactors run stopped mid sign-in keeps that page's session-bound
  * address (Teck's "login_ns=forgot_pwd&requestParams=…"): Resume reopened the password reset instead of the job.

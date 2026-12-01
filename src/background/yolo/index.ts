@@ -583,7 +583,7 @@ async function nextTabJob(apps: Application[]): Promise<QueueItem | undefined> {
   for (const job of await tabJobs()) {
     const tab = await chrome.tabs.get(job.tabId!).catch(() => null);
     const shown = job.postedAt === RETRY || jobKey(tab?.url ?? "") === job.listing;
-    if (tab && shown && !applied(apps, job.key, job.alt, yolo.reapplyManual)) return job;
+    if (tab && shown && !applied(apps, job.key, job.alt, yolo.reapplyManual, job.title)) return job;
     await updateTabJobs((jobs) => jobs.filter((j) => j.tabId !== job.tabId));
   }
 }
@@ -1106,7 +1106,7 @@ async function vetJobs<T extends NamedJob>(jobs: T[]) {
     }
     const key = jobKey(url);
     const alt = altKey(company, title);
-    if (applied(apps, key, alt, yolo.reapplyManual) || applied(apps, listing, "", yolo.reapplyManual))
+    if (applied(apps, key, alt, yolo.reapplyManual, title) || applied(apps, listing, "", yolo.reapplyManual))
       skip("Already in Applications");
     else if (
       run?.mode === "apply" &&
@@ -1679,6 +1679,7 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
           jobKey(url),
           run.item.alt,
           yolo.reapplyManual,
+          run.item.title,
         )
       )
         // Recorded under the queued listing's key: the posting's own record (submitted, say) stays as it was.
