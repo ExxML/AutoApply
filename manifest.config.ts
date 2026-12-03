@@ -13,7 +13,7 @@ const contentScript = {
 export default defineManifest({
   manifest_version: 3,
   name: "AutoApply",
-  version: "1.0.0",
+  version: "1.1.0",
   description: "Autofills job applications on any site using your profile.",
   minimum_chrome_version: "120",
   action: { default_popup: "src/popup/index.html", default_title: "AutoApply" },
