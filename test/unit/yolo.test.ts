@@ -160,10 +160,22 @@ describe("job keys", () => {
     expect(postingNumber("https://jobs.ea.com/en_US/careers", "216226")).toBeUndefined();
     expect(postingNumber("https://intel.wd1.myworkdayjobs.com/external/job/Toronto/Intern_JR0287933")).toBe("0287933");
     expect(postingNumber("https://jobs.lever.co/acme/backend-intern")).toBeUndefined();
+    expect(postingNumber("https://careers.example.com/jobs/%-requisition-1616")).toBe("1616");
     expect(namesPosting("https://dfid.dayforcehcm.com/globalidentity/account/login?returnUrl=x")).toBe(false);
     expect(namesPosting("https://careers.zimmerbiomet.com/us/en/job/13309/software-intern")).toBe(true);
     expect(namesPosting("https://jobs.bce.ca/bell/job/Montreal-Intern/1433151100")).toBe(true);
     expect(namesPosting("https://www.d2l.com/careers/jobs/?job_id=8289767")).toBe(true);
+  });
+
+  it("does not use job board listing IDs as employer requisition numbers", () => {
+    for (const url of [
+      "https://ca.indeed.com/viewjob?jk=4451d7e5ec9ecae3",
+      "https://www.linkedin.com/jobs/view/software-intern-4328910253",
+      "https://www.glassdoor.ca/job-listing/software-intern.htm?jl=1012345678",
+      "https://www.ziprecruiter.com/jobs/software-intern?jid=1234abcd",
+    ]) {
+      expect(postingNumber(url)).toBeUndefined();
+    }
   });
 
   it("resumes a SuccessFactors application from its posting, not the page it stopped on", () => {

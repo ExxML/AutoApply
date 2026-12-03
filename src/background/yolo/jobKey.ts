@@ -103,11 +103,15 @@ export function leftPosting(start: string, now: string): boolean {
   }
 }
 
+const JOB_BOARD_HOST = /(^|\.)(indeed\.com|linkedin\.com|glassdoor\.[a-z.]+|ziprecruiter\.com)$/i;
+
 /**
  * A posting's number in its address: the last run of 4+ digits ("…/JobDetail/…/216226", "…_JR0287933"). With `want`,
  * that number if the address holds it anywhere (EA's application pages carry "?jobId=216226").
  */
 export function postingNumber(raw: string, want?: string): string | undefined {
+  // A board's listing key cannot identify the employer's requisition after sign-in or account creation.
+  if (!want && JOB_BOARD_HOST.test(parse(raw)?.hostname ?? "")) return undefined;
   let u = raw;
   try {
     u = decodeURIComponent(raw);
