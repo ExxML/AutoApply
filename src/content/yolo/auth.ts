@@ -1,12 +1,13 @@
 // Accounts on the employer's site (Workday needs one per company): sign in with stored credentials, else create
 // them, then pass email verification with a link or code from the YOLO inbox.
+import { computeAccessibleName } from "dom-accessibility-api";
 import { RE_CONSENT, RE_OPTIONAL_CONSENT, RE_SF_HOST } from "../../shared/constants";
 import { isErr, send } from "../../shared/messages";
 import { setNativeValue, sleep, typeText, waitFor } from "../fill/events";
 import { deepQueryAll } from "../scan/traverse";
 import { isVisible } from "../scan/visibility";
 import { codeInput, visiblePasswords } from "./classify";
-import { findButton, press } from "./nav";
+import { findButton, labelOf, press, pressable } from "./nav";
 
 const RE_SIGNIN_BTN = /^(sign ?in|log ?in|continue|next|submit)$/i;
 const RE_SIGNUP_BTN = /^(create (an |a |my |your )?(new )?account|sign ?up|register|continue|next|submit)$/i;
@@ -78,30 +79,62 @@ function tickConsents() {
 }
 
 const RE_NOTICE = /\b(acknowledge|privacy (notice|policy|statement)|data privacy|terms (of use|and conditions))\b/i;
+const RE_NOTICE_TITLE = /\b(data privacy|privacy (notice|policy|statement)|terms (of use|and conditions))\b/i;
 // Westinghouse's SuccessFactors notice: "Acknowledge · Decline · Print".
 const RE_ACCEPT_BTN = /^(i )?(accept|agree|acknowledge)( (and|&) continue)?$/i;
 const accepted = new WeakSet<Element>();
+
+function openNotice() {
+  return deepQueryAll('dialog[open],[role="dialog"],[role="alertdialog"]').find((dialog) => {
+    if (!isVisible(dialog)) return false;
+    const heading = deepQueryAll('h1,h2,h3,h4,h5,h6,[role="heading"]', dialog).find(isVisible);
+    const title = computeAccessibleName(dialog) || (heading ? labelOf(heading) : "");
+    return RE_NOTICE_TITLE.test(title) && !RE_OPTIONAL_CONSENT.test(title) && !/\bcookies?\b/i.test(title);
+  });
+}
+
+async function confirmNotice(findAccept: () => HTMLElement | null) {
+  // A press while the dialog still opens can miss (Westinghouse's stayed open): again until it goes.
+  for (let k = 0; k < 3; k++) {
+    const accept = await waitFor(findAccept, 3000);
+    if (!accept) break;
+    await sleep(300);
+    press(accept);
+    if (await waitFor(() => !accept.isConnected || !isVisible(accept), 1500)) break;
+  }
+  await sleep(300);
+}
 
 /**
  * A required notice the page opens in a dialog to accept, with no box to tick: SuccessFactors' sign-up refused to go
  * on until "Acknowledge that you have read the Applicant Privacy Notice" was opened and accepted.
  */
 export async function acceptNotices() {
-  for (const opener of deepQueryAll('[aria-haspopup="dialog"]') as HTMLElement[]) {
+  const openers = deepQueryAll('[aria-haspopup="dialog"]').filter((opener) => {
     const label = `${opener.getAttribute("aria-label") ?? ""} ${opener.innerText}`;
-    if (accepted.has(opener) || !isVisible(opener) || !RE_NOTICE.test(label) || RE_OPTIONAL_CONSENT.test(label))
-      continue;
+    return RE_NOTICE.test(label) && !RE_OPTIONAL_CONSENT.test(label);
+  });
+  if (!openers.length) return;
+
+  // Filling can open the notice before navigation runs. The modal hides the opener and the form from the scanner.
+  const pending =
+    openNotice() ??
+    (openers.some((opener) => opener.getClientRects().length && opener.closest('[aria-hidden="true"]'))
+      ? await waitFor(openNotice, 3000)
+      : null);
+  if (pending) {
+    await confirmNotice(() => {
+      const accept = findButton(RE_ACCEPT_BTN, [], pending) ?? undefined;
+      return pressable(accept) ? accept : null;
+    });
+    return;
+  }
+
+  for (const opener of openers) {
+    if (accepted.has(opener) || !isVisible(opener)) continue;
     accepted.add(opener);
     press(opener);
-    // A press while the dialog still opens can miss (Westinghouse's stayed open): again until it goes.
-    for (let k = 0; k < 3; k++) {
-      const accept = await waitFor(() => findButton(RE_ACCEPT_BTN), 3000);
-      if (!accept) break;
-      await sleep(300);
-      press(accept);
-      if (await waitFor(() => !accept.isConnected || !isVisible(accept), 1500)) break;
-    }
-    await sleep(300);
+    await confirmNotice(() => findButton(RE_ACCEPT_BTN));
   }
 }
 

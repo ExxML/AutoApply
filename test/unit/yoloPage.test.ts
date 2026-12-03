@@ -9,7 +9,14 @@ import { confirmation, confirmFirst, kindOf, refused, verifyFailed } from "../..
 const classify = (fields: number, hidden = false, requiredFields = 0) =>
   kindOf(pageFacts({ fields, requiredFields }), hidden);
 import { findApply, findNext, findSubmit, validationErrors } from "../../src/content/yolo/nav";
-import { awaitReset, handleAuth, handleVerify, refusedAccount, siteKey } from "../../src/content/yolo/auth";
+import {
+  acceptNotices,
+  awaitReset,
+  handleAuth,
+  handleVerify,
+  refusedAccount,
+  siteKey,
+} from "../../src/content/yolo/auth";
 import { realFor, setGraded, setRealMode } from "../../src/content/yolo/real";
 
 beforeAll(stubLayout);
@@ -383,6 +390,32 @@ describe("YOLO page kinds", () => {
 });
 
 describe("YOLO buttons", () => {
+  it("finishes a required privacy notice already opened by filling", async () => {
+    setBody(`<form aria-hidden="true">
+      <button type="button" aria-haspopup="dialog">Read and accept the data privacy statement.</button>
+      <button type="submit">Create Account</button>
+    </form>
+    <div role="dialog" aria-labelledby="notice-title">
+      <h2 id="notice-title">Data Privacy Consent Statement</h2>
+      <button type="button" id="accept">Accept</button>
+      <button type="button">Decline</button>
+    </div>
+    <button type="button" id="unrelated">Accept</button>`);
+    const accept = vi.fn(() => {
+      document.querySelector('[role="dialog"]')!.remove();
+      document.querySelector("form")!.removeAttribute("aria-hidden");
+    });
+    const unrelated = vi.fn();
+    document.getElementById("accept")!.addEventListener("click", accept);
+    document.getElementById("unrelated")!.addEventListener("click", unrelated);
+
+    await acceptNotices();
+
+    expect(accept).toHaveBeenCalledOnce();
+    expect(unrelated).not.toHaveBeenCalled();
+    expect(isVisible(document.querySelector('button[type="submit"]')!)).toBe(true);
+  });
+
   it("prefers Workday's own controls, Apply Manually first", () => {
     setBody(`<button data-automation-id="adventureButton">Apply</button>
       <div role="dialog"><a data-automation-id="autofillWithResume" href="#">Autofill with Resume</a>
