@@ -179,6 +179,40 @@ test("dropzone: the résumé goes into the hidden input behind the dropzone", as
   );
 });
 
+test("attaches the résumé through a visible upload icon and its file-source dialog", async ({ page, sw }) => {
+  await seed(sw);
+  const url = BASE + "dropzone.html?dialog=1";
+  await page.route(url, (route) =>
+    route.fulfill({
+      contentType: "text/html; charset=utf-8",
+      body: `<h1>Job application</h1>
+        <div class="attachment" aria-required="true">
+          <span id="status">Résumé</span>
+          <div role="button" hidden onclick="document.body.dataset.clickedHidden = 'true'">Upload a résumé</div>
+          <span id="upload" role="button" tabindex="0" aria-labelledby="upload-name"
+            style="display:inline-block;width:24px;height:24px"></span>
+          <span id="upload-name" hidden>Upload a résumé. Opens a dialog.</span>
+        </div>
+        <div role="dialog" id="chooser" hidden>
+          <span id="local-label">My Computer</span>
+          <input type="file" id="local" aria-labelledby="local-label" style="opacity:0">
+        </div>
+        <script>
+          const chooser = document.getElementById('chooser');
+          document.getElementById('upload').onclick = () => { chooser.hidden = false; };
+          document.getElementById('local').onchange = (event) => {
+            document.getElementById('status').textContent = event.target.files[0].name + ' attached';
+            chooser.hidden = true;
+          };
+        </script>`,
+    }),
+  );
+  await page.goto(url);
+  await fillPage(page, sw);
+  await expect(page.locator("#status")).toHaveText("ada-resume.pdf attached");
+  await expect(page.locator("body")).not.toHaveAttribute("data-clicked-hidden", "true");
+});
+
 test("dropzone: a résumé variant labelled with the job title goes in instead of the primary one", async ({
   page,
   sw,

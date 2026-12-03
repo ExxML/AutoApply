@@ -1,17 +1,21 @@
 // §14.7 file upload: DataTransfer into <input type=file>, or drop onto a dropzone.
+import { computeAccessibleName } from "dom-accessibility-api";
 import {
   RE_ACTION_LABEL,
   RE_COVER_LETTER,
   RE_DROPZONE,
   RE_RESUME_FILE,
   RE_RESUME_ONLY,
+  RE_TRAP_NAME,
   RE_UPLOAD_BUTTON,
 } from "../../shared/constants";
+import { defang } from "../../shared/injection";
 import { collapse, normalize } from "../../shared/normalize";
 import type { DocumentMeta } from "../../shared/types";
 import type { FieldHandle, ScanState } from "../scan/fields";
 import { deepQueryAll, shadowOf } from "../scan/traverse";
-import { isVisible } from "../scan/visibility";
+import { isVisible, isVisibleAnyOpacity, outOfSight } from "../scan/visibility";
+import { pressable, RE_FOR_BOTS } from "../yolo/nav";
 import { clickForPicker, dispatching, isForbiddenClick, waitFor } from "./events";
 import type { FillResult } from "./native";
 
@@ -57,6 +61,26 @@ export function compatibleDoc(meta: DocumentMeta, docs: DocumentMeta[], accept?:
 
 const fileInputIn = (el: Element) =>
   el instanceof HTMLInputElement && el.type === "file" ? el : el.querySelector<HTMLInputElement>("input[type=file]");
+
+const uploadDialogs = () => deepQueryAll('dialog[open],[role="dialog"]').filter(isVisible);
+const RE_LOCAL_FILE = /^(?:(?:upload|choose|select)(?: a file)? from )?(?:(?:my|your|this) )?(?:computer|device)$/i;
+
+/** Some uploaders render a file-source chooser outside the field after its visible attachment button is pressed. */
+function localFileInNewDialog(before: Element[]): HTMLInputElement | null {
+  const dialogs = uploadDialogs().filter((dialog) => !before.includes(dialog));
+  if (dialogs.length !== 1) return null;
+  const files = deepQueryAll('input[type="file"]', dialogs[0]) as HTMLInputElement[];
+  if (files.length !== 1) return null;
+  const [input] = files;
+  // A native chooser can be transparent above its visible "My Computer" label.
+  return !input.disabled &&
+    isVisibleAnyOpacity(input) &&
+    !outOfSight(input) &&
+    !RE_TRAP_NAME.test(`${input.id} ${input.name}`) &&
+    RE_LOCAL_FILE.test(computeAccessibleName(input))
+    ? input
+    : null;
+}
 
 /** Text including shadow roots: SmartRecruiters lists the uploaded file inside its dropzone's shadow root. */
 function deepText(n: Node): string {
@@ -106,11 +130,20 @@ export async function fillFile(h: FieldHandle, meta: DocumentMeta, base64: strin
         h.el.dispatchEvent(new DragEvent(type, { bubbles: true, composed: true, cancelable: true, dataTransfer: dt }));
     });
     // An "Upload"/"Attach" button reveals the real input, or clicks one kept elsewhere to open its picker.
-    const btn = [...h.container.querySelectorAll<HTMLElement>("button,[role=button]")].find(
-      (b) => RE_UPLOAD_BUTTON.test(b.textContent ?? "") && !isForbiddenClick(b),
-    );
+    const btn = deepQueryAll("button,[role=button]", h.container).find((b) => {
+      if (!pressable(b) || isForbiddenClick(b) || b.matches(':disabled,[aria-disabled="true"]')) return false;
+      const label = computeAccessibleName(b) || collapse(b.textContent ?? "");
+      return (
+        RE_UPLOAD_BUTTON.test(label) &&
+        !/\b(download|delete|remove)\b/i.test(label) &&
+        !RE_FOR_BOTS.test(label) &&
+        defang(label) === label
+      );
+    });
     if (btn && !uploadedIn(h, meta.fileName, before)) {
-      input = clickForPicker(btn) ?? (await waitFor(() => fileInputIn(h.container), 500));
+      const dialogs = uploadDialogs();
+      input =
+        clickForPicker(btn) ?? (await waitFor(() => fileInputIn(h.container) ?? localFileInNewDialog(dialogs), 1000));
       if (input) setInput(input);
     }
   }
