@@ -70,19 +70,19 @@ const usable = (el: HTMLElement) =>
   el.getAttribute("aria-disabled") !== "true";
 
 /** The visible, enabled controls matching `re`. */
-const controls = (re: RegExp) =>
-  deepQueryAll(CLICKABLE).filter((el) => {
+const controls = (re: RegExp, root?: Element) =>
+  deepQueryAll(CLICKABLE, root).filter((el) => {
     const t = labelOf(el);
     return t.length < 60 && re.test(t) && !RE_AVOID.test(t) && usable(el);
   });
 
 /** The visible, enabled control matching `re` that sits lowest on the page (a form's own buttons come last). */
-export function findButton(re: RegExp, workday: string[] = []): HTMLElement | null {
-  for (const sel of workday) {
-    const w = deepQueryAll(sel).find(usable);
+export function findButton(re: RegExp, selectors: string[] = [], root?: Element): HTMLElement | null {
+  for (const sel of selectors) {
+    const w = deepQueryAll(sel, root).find(usable);
     if (w) return w;
   }
-  const matches = controls(re);
+  const matches = controls(re, root);
   return matches.sort((a, b) => a.getBoundingClientRect().bottom - b.getBoundingClientRect().bottom).pop() ?? null;
 }
 
