@@ -1,5 +1,6 @@
 // YOLO mode end to end in the built extension: a queued job applied to in the hidden host, with the Gemini mock.
 import type { Worker } from "@playwright/test";
+import type { PageFacts } from "../../src/shared/messages";
 import type { Application } from "../../src/shared/yolo";
 import { EXPERIENCE } from "../mockGemini";
 import type { SavedApplication } from "../../src/shared/storage";
@@ -99,6 +100,73 @@ for (const reviewFills of [false, true]) {
     await expect.poll(() => sw.evaluate(() => chrome.offscreen.hasDocument())).toBe(false);
   });
 }
+
+test("keeps a board-sourced application on the employer's form after signup", async ({ sw, page }) => {
+  const listing = "https://ca.indeed.com/viewjob?jk=4451d7e5ec9ecae3";
+  const posting = `${BASE}1616`;
+  const application = `${BASE}plain.html`;
+  await seed(sw);
+  await page.goto(application);
+  const facts: PageFacts = {
+    text: "Application form",
+    title: "Application form",
+    path: new URL(application).pathname,
+    headings: "Application form",
+    alerts: "",
+    fields: 4,
+    requiredFields: 4,
+    passwords: 0,
+    codeInput: false,
+    captcha: false,
+    scored: false,
+    embedded: false,
+    apply: false,
+    applyKind: "none",
+    applyInForm: false,
+    onward: true,
+  };
+  const replies = await sw.evaluate(
+    async ({ application, urls, facts }) => {
+      const tabId = (await chrome.tabs.query({})).find((tab) => tab.url === application)?.id;
+      if (tabId === undefined) throw new Error("The application tab is missing");
+      const replies = [];
+      try {
+        for (const url of urls) {
+          const now = Date.now();
+          await chrome.storage.session.set({
+            yoloRun: {
+              id: crypto.randomUUID(),
+              item: { key: url, alt: "", url, title: "Software Engineer Intern" },
+              mode: "apply",
+              host: "tab",
+              tabId,
+              startedAt: now,
+              stepAt: now,
+              helloAt: now,
+              steps: ["signup|/account|Create Account|2"],
+              guesses: [],
+            },
+          });
+          const [{ result }] = await chrome.scripting.executeScript({
+            target: { tabId },
+            args: [facts],
+            func: (facts) => chrome.runtime.sendMessage({ type: "YOLO_STEP", url: location.href, facts, guesses: [] }),
+          });
+          replies.push(result);
+        }
+      } finally {
+        await chrome.storage.session.remove("yoloRun");
+      }
+      return replies;
+    },
+    { application, urls: [listing, posting], facts },
+  );
+
+  expect(replies).toEqual([
+    { kind: "form", refused: false },
+    { kind: "form", refused: false, goto: posting },
+  ]);
+});
 
 test("opens a job-detail Apply CTA even when page chrome has several fields", async ({ sw, page }) => {
   test.setTimeout(120_000);
