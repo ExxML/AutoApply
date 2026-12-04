@@ -75,12 +75,50 @@ patch("setTimeout", function (handler: TimerHandler, ms = 0, ...args: unknown[])
   return id;
 });
 
-patch("clearTimeout", (id?: number) => {
+function clearTimer(id?: number) {
   pending.delete(String(id));
   clear(id);
-});
+}
+patch("clearTimeout", clearTimer);
 
 document.addEventListener("autoapply-timer-fire", (e) => pending.get((e as CustomEvent<string>).detail)?.());
+
+// Some ordinary form widgets reveal their popup in an animation frame (BambooHR's country menu).
+// Chrome doesn't deliver frames in an inactive tab. Only back them up during a fill in that tab.
+if (!inHost) {
+  const requestFrame = window.requestAnimationFrame.bind(window);
+  const cancelFrame = window.cancelAnimationFrame.bind(window);
+  const backups = new Map<number, number>();
+  const clearBackup = (id: number) => {
+    const timer = backups.get(id);
+    if (timer !== undefined) clearTimer(timer);
+    backups.delete(id);
+  };
+  patch("requestAnimationFrame", function (callback: FrameRequestCallback) {
+    if (!filling || !document.hidden) return requestFrame(callback);
+    const id = requestFrame((time) => {
+      clearBackup(id);
+      callback(time);
+    });
+    backups.set(
+      id,
+      window.setTimeout(() => {
+        backups.delete(id);
+        if (!filling || !document.hidden) return;
+        cancelFrame(id);
+        callback(performance.now());
+      }, 16),
+    );
+    return id;
+  });
+  patch("cancelAnimationFrame", function (id: number) {
+    clearBackup(id);
+    cancelFrame(id);
+  });
+  document.addEventListener("autoapply-fill-end", () => {
+    for (const id of backups.keys()) clearBackup(id);
+  });
+}
 
 // Ashby saves each answer as its own request and keeps only the last of overlapping ones: a fill waits for the ones
 // in flight (fill/engine.ts), counted here where the page's own fetch runs.

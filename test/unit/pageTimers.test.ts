@@ -3,6 +3,20 @@ import { expect, test, vi } from "vitest";
 test("page timers are fired early only during a fill in a hidden tab", async () => {
   const native = window.setTimeout;
   const alert = (window.alert = vi.fn());
+  const frames = new Map<number, FrameRequestCallback>();
+  let nextFrame = 0;
+  const requestFrame = vi.fn((callback: FrameRequestCallback) => {
+    const id = ++nextFrame;
+    frames.set(id, callback);
+    return id;
+  });
+  const cancelFrame = vi.fn((id: number) => {
+    frames.delete(id);
+  });
+  Object.defineProperties(window, {
+    requestAnimationFrame: { value: requestFrame, writable: true, configurable: true },
+    cancelAnimationFrame: { value: cancelFrame, writable: true, configurable: true },
+  });
   await import("../../src/content/pageTimers");
   expect(window.setTimeout).toBe(native); // patched only during a fill: bot checks look for patched built-ins
   const asked: string[] = [];
@@ -38,4 +52,38 @@ test("page timers are fired early only during a fill in a hidden tab", async () 
   expect(ran).toHaveBeenCalledOnce(); // the page's own fallback timer was cancelled
   expect(cleared).not.toHaveBeenCalled();
   expect(idle).toHaveBeenCalledOnce();
+
+  document.dispatchEvent(new Event("autoapply-fill-start"));
+  expect(window.requestAnimationFrame).not.toBe(requestFrame);
+  const revealed = vi.fn();
+  const frame = window.requestAnimationFrame(revealed);
+  expect(asked.at(-1)).toMatch(/:16$/);
+  const backupId = () => asked.at(-1)!.split(":")[0];
+  fire(backupId());
+  fire(backupId());
+  expect(revealed).toHaveBeenCalledExactlyOnceWith(expect.any(Number));
+  expect(frames.has(frame)).toBe(false);
+
+  const cancelled = vi.fn();
+  window.cancelAnimationFrame(window.requestAnimationFrame(cancelled));
+  fire(backupId());
+  expect(cancelled).not.toHaveBeenCalled();
+
+  const foreground = vi.fn();
+  const foregroundId = window.requestAnimationFrame(foreground);
+  Object.defineProperty(document, "hidden", { value: false, configurable: true });
+  fire(backupId());
+  expect(foreground).not.toHaveBeenCalled();
+  frames.get(foregroundId)!(12);
+  expect(foreground).toHaveBeenCalledExactlyOnceWith(12);
+
+  Object.defineProperty(document, "hidden", { value: true, configurable: true });
+  const afterFill = vi.fn();
+  const afterFillId = window.requestAnimationFrame(afterFill);
+  document.dispatchEvent(new Event("autoapply-fill-end"));
+  fire(backupId());
+  expect(afterFill).not.toHaveBeenCalled();
+  expect(frames.has(afterFillId)).toBe(true);
+  expect(window.requestAnimationFrame).toBe(requestFrame);
+  expect(window.cancelAnimationFrame).toBe(cancelFrame);
 });
