@@ -262,6 +262,9 @@ describe("fill formatting (§14.2, §14.3)", () => {
     expect(formatDateFor(input("date"), "2027-05")).toBe("2027-05-01");
     expect(formatDateFor(input("month"), "05/2027")).toBe("2027-05");
     expect(formatDateFor(input("text", "MM/DD/YYYY"), "2027-05-03")).toBe("05/03/2027");
+    expect(formatDateFor(input("text", "dd/mm/yyyy"), "03/05/2027")).toBe("03/05/2027");
+    expect(formatDateFor(input("text", "dd/mm/yyyy"), "05/23/2027")).toBe("23/05/2027");
+    expect(formatDateFor(input("text", "dd/mm/yyyy"), "2027-05-03")).toBe("03/05/2027");
     expect(formatDateFor(input("text", "DD-MM-YYYY"), "2027-05-03")).toBe("03-05-2027");
     expect(formatDateFor(input("text", "MM/YYYY"), "2027-05")).toBe("05/2027");
     expect(formatDateFor(input("text"), "2027-05-03")).toBe("2027-05-03");

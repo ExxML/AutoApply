@@ -1,6 +1,7 @@
 // YOLO mode end to end in the built extension: a queued job applied to in the hidden host, with the Gemini mock.
 import type { Worker } from "@playwright/test";
 import type { PageFacts } from "../../src/shared/messages";
+import type { ReviewField } from "../../src/shared/review";
 import type { Application } from "../../src/shared/yolo";
 import { EXPERIENCE } from "../mockGemini";
 import type { SavedApplication } from "../../src/shared/storage";
@@ -255,6 +256,28 @@ test("sets the country before reading a region dropdown above it", async ({ sw, 
   await queue(sw, `${BASE}yolo-dependent-region.html`, { reviewFills: false });
   await outcome(sw).toBe("submitted");
   expect((await saved(sw)).text).toContain("Province = British Columbia");
+});
+
+test("submits the date supplied by review in the field's day-first format", async ({ sw, page, mock }) => {
+  mock.review = (payload) => ({
+    fields: (payload.fields as ReviewField[]).map((f) =>
+      f.question === "Date Available" && f.shown !== "03/05/2027"
+        ? {
+            fieldId: f.id,
+            verdict: "fill",
+            answer: "03/05/2027",
+            sources: ["preferences.earliestStartDate"],
+          }
+        : { fieldId: f.id, verdict: "ok" },
+    ),
+    missed: [],
+    reveal: [],
+  });
+  await seed(sw, { caps: true });
+  void page;
+  await queue(sw, `${BASE}yolo-day-first-date.html`);
+  await outcome(sw).toBe("submitted");
+  expect((await saved(sw)).text).toContain("Date Available = 03/05/2027");
 });
 
 test("queues a job again when short rate limits keep coming", async ({ sw, page, mock }) => {

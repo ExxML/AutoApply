@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Apply – Software Engineer Intern</title>
+  </head>
+  <body>
+    <h1>Software Engineer Intern</h1>
+    <form id="application">
+      <label>First name <input required /></label>
+      <label>Date Available <input id="available" placeholder="dd/mm/yyyy" /></label>
+      <button type="submit">Submit application</button>
+    </form>
+    <script>
+      document.getElementById("application").addEventListener("submit", (event) => {
+        event.preventDefault();
+        if (document.getElementById("available").value === "03/05/2027") location.href = "yolo-thanks.html";
+      });
+    </script>
+  </body>
+</html>
