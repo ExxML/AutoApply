@@ -89,18 +89,35 @@ export const snapshot = (): Snapshot => ({
   options: new Set(deepQueryAll(OPTION_SELECTORS).filter(isVisible)),
 });
 
+function linkedElement(el: Element, id: string): HTMLElement | null {
+  let root = el.getRootNode();
+  while (root instanceof ShadowRoot) {
+    const target = root.getElementById?.(id);
+    if (target) return target;
+    root = root.host.getRootNode();
+  }
+  return document.getElementById(id);
+}
+
 function controlledBy(els: (Element | undefined)[]): HTMLElement[] {
   const out: HTMLElement[] = [];
   for (const el of els) {
+    if (!el) continue;
     for (const attr of ["aria-controls", "aria-owns"]) {
-      for (const id of el?.getAttribute(attr)?.split(/\s+/) ?? []) {
-        const t = id && ((el!.getRootNode() as Document).getElementById?.(id) ?? document.getElementById(id));
+      for (const id of el.getAttribute(attr)?.split(/\s+/) ?? []) {
+        const t = id && linkedElement(el, id);
         if (t) out.push(t);
       }
     }
   }
   return out;
 }
+
+/** A combobox rendered inside a nested input component can control a list in its enclosing widget's shadow root. */
+export const controlsAncestorList = (input: HTMLElement, list: HTMLElement) =>
+  list.getRootNode() instanceof ShadowRoot &&
+  input.getRootNode() !== list.getRootNode() &&
+  controlledBy([input]).includes(list);
 
 /** The options container that appeared for this widget (§14.5.1 step 2). */
 export function findOptionsContainer(h: FieldHandle, before: Snapshot): HTMLElement | null {

@@ -176,6 +176,49 @@ describe("remote dropdowns (Select2 AJAX)", () => {
     expect(input.value).toBe("Bachelor of Science");
   });
 
+  it("offers the full list of a nested combobox when its exact-date search finds no options", async () => {
+    setBody(`<div id="widget"></div><ul role="listbox"><li role="option">Unrelated</li></ul>`);
+    const widget = document.getElementById("widget")!;
+    const root = widget.attachShadow({ mode: "open" });
+    root.innerHTML = `<div id="host"></div><ul id="choices" role="listbox" hidden></ul>`;
+    const inner = root.getElementById("host")!.attachShadow({ mode: "open" });
+    inner.innerHTML = `<input role="combobox" aria-label="Expected graduation" aria-autocomplete="list"
+      aria-controls="choices" aria-expanded="false">`;
+    const input = inner.querySelector("input")!;
+    const choices = root.getElementById("choices")!;
+    const options = ["May–August 2027", "2028 or later"];
+    let selected = "";
+    input.addEventListener("input", () => {
+      choices.hidden = true;
+      input.setAttribute("aria-expanded", "false");
+    });
+    input.addEventListener("blur", () => (input.value = selected));
+    input.addEventListener("click", () => {
+      choices.hidden = false;
+      input.setAttribute("aria-expanded", "true");
+      choices.replaceChildren(
+        ...options.map((text) => {
+          const option = document.createElement("li");
+          option.setAttribute("role", "option");
+          option.textContent = text;
+          option.addEventListener("click", () => {
+            input.value = selected = text;
+            input.setAttribute("aria-expanded", "false");
+            choices.hidden = true;
+          });
+          return option;
+        }),
+      );
+    });
+    const field = scan(newScanState()).handles.find((h) => h.el === input)!;
+    const choose = vi.fn(async (labels: string[]) => labels.indexOf("2028 or later"));
+    expect(await fillTypeahead(field, "May 2028", "May 2028", choose)).toMatchObject({
+      outcome: "ok",
+      shown: "2028 or later",
+    });
+    expect(choose).toHaveBeenCalledExactlyOnceWith(options);
+  });
+
   it("a remote search dropdown picks the AI's choice even if the list closed while it chose, and verifies the pick", async () => {
     // react-select (Greenhouse location): typing lists suggestions; a pick shows in the control and empties the input.
     setBody(`<div><label>Location (City)</label><div class="select__control"><div class="select__value"></div>
