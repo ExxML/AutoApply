@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Apply – Software Engineer Intern</title>
+  </head>
+  <body>
+    <h1>Software Engineer Intern</h1>
+    <form id="application">
+      <p>
+        <label>First name <input required /></label>
+      </p>
+      <p>
+        <label for="region">County</label>
+        <button id="region" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="regions">
+          –Select–
+        </button>
+      </p>
+      <div id="regions" role="listbox" hidden></div>
+      <p>
+        <label for="country">Country</label>
+        <select id="country" required>
+          <option>United States</option>
+          <option>Canada</option>
+        </select>
+      </p>
+      <button type="submit">Submit application</button>
+    </form>
+    <script>
+      const country = document.getElementById("country");
+      const region = document.getElementById("region");
+      const menu = document.getElementById("regions");
+      const close = () => {
+        menu.hidden = true;
+        region.setAttribute("aria-expanded", "false");
+      };
+      country.addEventListener("change", () => {
+        region.labels[0].textContent = "Province";
+        region.textContent = "–Select–";
+        close();
+      });
+      region.addEventListener("click", () => {
+        const options = country.value === "Canada" ? ["Alberta", "British Columbia"] : ["California", "Washington"];
+        menu.replaceChildren(
+          ...options.map((text) => {
+            const option = document.createElement("div");
+            option.setAttribute("role", "option");
+            option.textContent = text;
+            option.onclick = () => {
+              region.textContent = text;
+              close();
+            };
+            return option;
+          }),
+        );
+        menu.hidden = false;
+        region.setAttribute("aria-expanded", "true");
+      });
+      region.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") close();
+      });
+      document.getElementById("application").addEventListener("submit", (event) => {
+        event.preventDefault();
+        if (country.value === "Canada" && region.textContent === "British Columbia") location.href = "yolo-thanks.html";
+      });
+    </script>
+  </body>
+</html>
