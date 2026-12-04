@@ -15,6 +15,8 @@ export const isOn = (el: Element): boolean =>
   // Workable leaves its hidden radio unchecked and marks the role=radio wrapper around it.
   (el instanceof HTMLInputElement && ariaOn(el.parentElement?.closest("[role=radio],[role=checkbox]") ?? el));
 
+const RE_DASHED_PROMPT = /^[-–—]+\s*(?:(?:please )?(?:select|choose)(?: (?:one|an option))?|no selection)\s*[-–—]+$/i;
+
 /** Visible text of a custom dropdown, ignoring placeholder elements and the search box. */
 export function dropdownText(h: FieldHandle): string {
   if (h.listbox)
@@ -31,14 +33,15 @@ export function dropdownText(h: FieldHandle): string {
     if (id) clone.querySelector(`#${CSS.escape(id)}`)?.remove();
   // A trigger inside a shadow root shows its value through a <slot> (SmartRecruiters' phone country: "+1").
   const text = collapse(clone.textContent ?? "") || (h.el.querySelector("slot") ? collapse(shownText(h.el)) : "");
-  if (text) return text;
+  // A prompt such as "–Select–" is still blank, even when the trigger renders it as ordinary text.
+  if (text) return RE_DASHED_PROMPT.test(text) ? "" : text;
   // A transparent trigger laid over the box showing the pick (Greenhouse's web-ui selects): the box's own text.
   const box = h.el.parentElement;
   if (box && Number(getComputedStyle(h.el).opacity || 1) <= 0.05) {
     const shown = box.cloneNode(true) as HTMLElement;
     shown.querySelectorAll('button,input,select,[role=listbox],[class*="placeholder" i]').forEach((n) => n.remove());
     const t = collapse(shown.textContent ?? "");
-    if (t) return t;
+    if (t) return RE_DASHED_PROMPT.test(t) ? "" : t;
   }
   if (h.hiddenSelect && h.hiddenSelect.selectedIndex >= 0) {
     const o = h.hiddenSelect.options[h.hiddenSelect.selectedIndex];

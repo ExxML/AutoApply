@@ -734,6 +734,11 @@ describe("skipping and visibility (§11.3, §11.6)", () => {
       <div><span>Text style</span><button type="button" aria-haspopup="true" aria-expanded="false">Bold</button></div></form>`);
     const hs = fields();
     expect(hs.map((h) => [h.desc.kind, h.desc.label])).toEqual([["dropdown", "Country"]]);
+    const [country] = hs;
+    expect(country.prefilled).toBe(false);
+    expect(readValue(country)).toBe("");
+    country.el.querySelector("span")!.textContent = "Canada";
+    expect(readValue(country)).toBe("Canada");
   });
 
   it("reads a popup button standing in for a hidden select its label names as a dropdown (GeoSpectrum's BambooHR)", () => {
