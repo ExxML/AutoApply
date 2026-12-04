@@ -339,8 +339,18 @@ export const PROFILE_GROUPS: GroupSpec[] = [
           ["remote", "Remote"],
         ],
       },
-      t("preferences.earliestStartDate", "Earliest start date", "Answers availability / start-date questions.", "date"),
-      t("preferences.availableUntil", "Available until", "End of your availability (e.g. end of term).", "date"),
+      t(
+        "preferences.earliestStartDate",
+        "Earliest start date",
+        "Answers start-date and availability questions, e.g. whether you can work the whole internship from May 4 to Aug 31.",
+        "date",
+      ),
+      t(
+        "preferences.availableUntil",
+        "Available until",
+        'Last day you can work (e.g. end of term). "Can you work the whole internship / these dates?" is answered Yes only when they fit between your earliest start date and this date.',
+        "date",
+      ),
       t(
         "preferences.desiredCompensation.amount",
         "Lowest pay",
@@ -376,7 +386,11 @@ export const PROFILE_GROUPS: GroupSpec[] = [
       t("preferences.willingToTravelPercent", "Willing to travel (%)", "e.g. 25."),
       t("preferences.noticePeriod", "Notice period", "e.g. Immediately, 2 weeks."),
       t("preferences.employmentTypes", "Employment types", "e.g. Co-op, Internship, Full-time.", "tags"),
-      t("preferences.hoursPerWeek", "Hours per week", "e.g. 40."),
+      t(
+        "preferences.hoursPerWeek",
+        "Hours per week",
+        'e.g. 40. Below 35 answers No to "Can you work full-time for the whole internship?"',
+      ),
       t("preferences.canWorkWeekends", "Can work weekends", "Answers weekend availability questions.", "yn"),
       t("preferences.canWorkShifts", "Can work shifts", "Answers shift-work questions.", "yn"),
     ],
