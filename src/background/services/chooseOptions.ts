@@ -1,5 +1,5 @@
 // §10.8.2 follow-up option choice for options discovered late.
-import type { Choice, ChooseItem, Profile } from "../../shared/types";
+import type { Choice, ChooseItem, JobContext, Profile } from "../../shared/types";
 import { screeningDecision } from "../../shared/screening";
 import { BadOutputError, BlockedError } from "../gemini/errors";
 import { CHOOSE_OPTIONS_PROMPT } from "../gemini/prompts";
@@ -33,7 +33,12 @@ export function validateChoices(items: ChooseItem[], raw: Choice[]): Choice[] {
 }
 
 /** The profile resolves vague answers: "Asian" among East/South/Southeast Asian, "Citizen" (SpaceX: "U.S. citizen"). */
-export async function chooseOptions(ctx: ServiceCtx, items: ChooseItem[], profile: Profile): Promise<Choice[]> {
+export async function chooseOptions(
+  ctx: ServiceCtx,
+  items: ChooseItem[],
+  profile: Profile,
+  job?: JobContext | null,
+): Promise<Choice[]> {
   const local = new Map<string, Choice>();
   for (const i of items) {
     const f = {
@@ -45,7 +50,9 @@ export async function chooseOptions(ctx: ServiceCtx, items: ChooseItem[], profil
       required: true,
     };
     const d =
-      windowDecision(f, profile.preferences) ?? screeningDecision(f, profile) ?? fullTimeAfterDecision(f, profile);
+      windowDecision(f, profile.preferences, job) ??
+      screeningDecision(f, profile) ??
+      fullTimeAfterDecision(f, profile, job);
     if (d)
       local.set(i.fieldId, { fieldId: i.fieldId, optionIndexes: d.optionIndexes ?? null, confidence: d.confidence });
   }

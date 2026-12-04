@@ -3085,6 +3085,113 @@ describe("mapFields chunking and splitting (§10.7)", () => {
     expect(c.optionIndexes).toEqual([0]);
   });
 
+  it("answers whether the candidate can work full-time for the whole internship from the profile, not the model", async () => {
+    // The model says No to everything: every Yes below, and every No citing the profile, is the local rule's.
+    const gemini = {
+      call: async (s: { payload: { fields?: FieldDescriptor[]; items?: { fieldId: string }[] } }) => ({
+        data: {
+          decisions: (s.payload.fields ?? []).map((f) => ({
+            fieldId: f.id,
+            action: "fill",
+            intendedAnswer: "No",
+            optionIndexes: [1],
+            confidence: "high",
+            sources: ["model"],
+          })),
+          choices: (s.payload.items ?? []).map((i) => ({ fieldId: i.fieldId, optionIndexes: [1], confidence: "high" })),
+        },
+        usedModel: "m",
+        keyLabel: "k",
+      }),
+    } as unknown as Gemini;
+    const ctx = { ai: gemini, settings: defaultSettings(), model: "m", fallback: null };
+    const profile = emptyProfile();
+    profile.preferences.earliestStartDate = "2027-01-01";
+    profile.preferences.availableUntil = "2028-05-01";
+    profile.education = [{ ...emptyProfile().education[0], currentlyEnrolled: "yes", expectedGraduation: "2028-05" }];
+    const intern = { title: "Software Engineering Intern - Summer 2027", jobTitle: "", text: "" } as JobContext;
+    const fullTimeJob = { title: "Software Engineer", jobTitle: "", text: "" } as JobContext;
+    const ask = async (label: string, kind: FieldKind = "select", options?: string[], job = intern) => {
+      const opts = options ?? (kind === "select" || kind === "radio_group" ? ["Yes", "No"] : undefined);
+      const r = await mapFields(ctx, {
+        fields: [field("w", { label, kind, options: opts })],
+        profile,
+        documents: [],
+        job,
+      });
+      const d = r.decisions[0];
+      const answer = d.checked ?? d.intendedAnswer ?? d.text ?? d.action;
+      return d.sources?.includes("model") ? `model:${answer}` : (answer ?? JSON.stringify(d));
+    };
+    const yes = [
+      "Can you work full-time for the whole internship, May 4 to August 31, 2027?",
+      "Are you able to work full-time for the whole internship, May 4, 2027 – August 31, 2027?",
+      "Can you work full-time for the entire internship starting May 2027?",
+      "Can you commit to working full-time for the duration of the internship?",
+      "Can you commit to working full-time (40 hrs/week) for the duration of the 12-week internship?",
+      "Are you available full-time for the entire duration of the internship (May–August 2027)?",
+      "Will you be available to work full time from May 2027 through August 2027?",
+      "Are you able to work full-time for the whole Summer 2027 co-op term?",
+      "Can you work full-time May 4 to Aug 31, 2027?",
+      "Do you have availability to work full-time for the entire internship?",
+      "The internship runs May 4 – August 31, 2027. Can you work full-time for the whole internship?",
+      "Are you available to work full-time starting May 2027?",
+    ];
+    for (const q of yes) {
+      expect(await ask(q), q).toBe("Yes");
+      expect(await ask(q, "radio_group", ["Yes, I can", "No, I cannot"]), q).toBe("Yes, I can");
+      expect(await ask(q, "text"), q).toBe("Yes");
+    }
+    expect(await ask("I am able to work full-time for the entire internship", "checkbox")).toBe(true);
+    const statements = ["I can commit to the whole internship", "I cannot commit to the whole internship"];
+    expect(await ask("Can you commit to the whole internship?", "radio_group", statements)).toBe(statements[0]);
+    // Outside the profile's dates: an honest No, from the profile.
+    for (const q of [
+      "Can you work full-time for the whole internship, May 1 to May 2, 2028?",
+      "Can you work full-time for the whole internship, December 1, 2026 to April 30, 2027?",
+      "Are you available full-time for the entire internship (March–June 2028)?",
+      "Can you work full-time for the entire internship starting December 2026?",
+    ])
+      expect(await ask(q), q).toBe("No");
+    profile.preferences.availableUntil = "2027-04-30";
+    expect(await ask("Can you work full-time for the whole 8-month co-op?")).toBe("No");
+    expect(await ask("Can you work full-time for the whole 12-week internship?")).toBe("Yes");
+    profile.preferences.availableUntil = "2028-05-01";
+    profile.preferences.hoursPerWeek = "20";
+    expect(await ask("Can you commit to working full-time for the duration of the internship?")).toBe("No");
+    profile.preferences.hoursPerWeek = "";
+    // A job after the internship, or on a full-time job's form, stays with the full-time rule.
+    expect(await ask("Are you available to work full-time starting May 2027?", "select", undefined, fullTimeJob)).toBe(
+      "No",
+    );
+    expect(
+      await ask(
+        "Would you be able to begin working full-time immediately following your internship (August 2027) should an offer be available to you?",
+      ),
+    ).toBe("No");
+    expect(await ask("Are you available to start a full-time role in May 2027?")).toBe("No");
+    // Other commitments are not this rule's.
+    expect(await ask("Will you require visa sponsorship to work for the duration of the internship?")).not.toBe("Yes");
+    expect(await ask("Can you work onsite for the whole internship?")).not.toBe("Yes");
+    expect(await ask("Can you work part-time for the whole internship?")).not.toBe("Yes");
+    // Options read late carry the job too.
+    const [c] = await chooseOptions(
+      ctx,
+      [
+        {
+          fieldId: "w",
+          question: "Are you available to work full-time starting May 2027?",
+          intendedAnswer: "No",
+          options: ["Yes", "No"],
+          multiple: false,
+        },
+      ],
+      profile,
+      intern,
+    );
+    expect(c.optionIndexes).toEqual([0]);
+  });
+
   it("never says a student can start full-time before graduating, as a return to school is expected", async () => {
     // The model says Yes to everything: each answer below is the local rule's.
     const gemini = {

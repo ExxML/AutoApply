@@ -1749,7 +1749,22 @@ const RE_LASTING_STINT = new RegExp(
 /** A stint with an end: "from January to April 2027", "Jan–Apr 2027", "for 12 months", "a 4-month work term". */
 const RE_BOUNDED =
   /\b(\d+|one|two|three|four|five|six|eight|twelve|sixteen)[- ]?(months?|weeks?)\b|(?<!long[- ])\b(work )?terms?\b|\bsemesters?\b|\b(from|between)\b[^?.]{0,30}\b(to|through|until|till|and)\b|\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s*(-|–|—|to|through|until)\s*(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)/i;
-const RE_WHOLE_TERM = /\b(?:whole|entire|full) (?:internship|co-?op|placement|work[- ]term)\b/i;
+const STINT_NOUN = String.raw`(?:internship|co-?op|placement|work[- ]term)`;
+/** The internship's own span: "the whole internship", "the entire duration of the co-op", "for the 12-week internship". */
+const RE_STINT_PERIOD = new RegExp(
+  String.raw`\b(?:whole|entire|full|complete)\s+(?:(?:duration|length|period)\s+of\s+)?(?:(?:the|this|your)\s+)?(?:${STINT_NOUN}|(?:work\s+)?term)\b|\b(?:duration|length|entirety|course|period)\s+of\s+(?:the|this|your)\s+(?:[\w-]+\s+){0,3}?${STINT_NOUN}\b|\bfor\s+(?:the|this)\s+(?:[\w-]+\s+){0,3}?${STINT_NOUN}\b`,
+  "i",
+);
+/** Words that make "full-time" a job after the internship: "after your co-op", "a full-time role", "return to school". */
+const RE_JOB_AFTER = new RegExp(
+  String.raw`${RE_AFTER_INTERNSHIP.source}|${RE_BACK_TO_SCHOOL.source}|\b(?:roles?|positions?|employment|offers?|hire|conversion|graduat\w*|permanent|new[- ]grad)\b`,
+  "i",
+);
+/** "full-time for the internship position" names the internship, not a job. */
+const jobAfter = (text: string) =>
+  RE_JOB_AFTER.test(
+    text.replace(new RegExp(String.raw`\b(?:intern|${STINT_NOUN})\s+(?:roles?|positions?)\b`, "gi"), " "),
+  );
 const TERM_MONTH = String.raw`(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)`;
 const TERM_DAY = String.raw`\s+(\d{1,2})(?:st|nd|rd|th)?`;
 const RE_TERM_DATES = new RegExp(
@@ -1764,8 +1779,10 @@ const RE_TERM_DATES = new RegExp(
  * named start ("full-time in Summer 2028") holds from a month before graduating, a start they can negotiate.
  * "Return to school after your internship" holds. Null when it is another statement.
  */
-function fullTimeTruth(text: string, grad: string): boolean | null {
+function fullTimeTruth(text: string, grad: string, internship = false): boolean | null {
   if (/\bauthori[sz]|\bsponsor|\bvisa\b|\brelocat|\bpermanent residen/i.test(text)) return null;
+  // "Can you work full-time for the whole internship (starting May 2027)?" asks about the internship (windowDecision).
+  if (RE_STINT_PERIOD.test(text) && !jobAfter(text)) return null;
   // Convverge's "eligible for a full-time, 12-month co-op beginning January 2027?" got No: it asks about the co-op.
   text = text.replace(RE_LASTING_STINT, " ");
   // After the candidate's present internship, the next one may be the job applied for.
@@ -1792,9 +1809,11 @@ function fullTimeTruth(text: string, grad: string): boolean | null {
   // Interest in a future offer, or full-time hours during the internship, is another question.
   if (/\binterest|\bconsider|\bopen to\b|\bprefer|\bduring\b|\bhours?\b|\bper week\b|\bweekly\b/i.test(text))
     return null;
+  // On an internship's form, "available to work full-time starting May 2027?" is the internship itself.
+  if (internship && !jobAfter(text)) return null;
   if (at !== null) {
     // "Full-time from January to April 2027" is an internship's term; a job has no end.
-    if (!after && (RE_BOUNDED.test(text) || (RE_WHOLE_TERM.test(text) && RE_TERM_DATES.test(text)))) return null;
+    if (!after && (RE_BOUNDED.test(text) || RE_TERM_DATES.test(text))) return null;
     return RE_LASTING.test(text) ? at >= gy * 12 + gm - 1 : null;
   }
   // Undated, only right after the internship: "after your internship and graduation" stays with the model.
@@ -1809,7 +1828,12 @@ const RE_NEGATED = /\b(not|cannot|unable|never|no longer)\b|n't\b/i;
  * statements ("I cannot start working full-time immediately after the internship"), each read on its own, as a
  * single checkbox, and in a text box.
  */
-export function fullTimeAfterDecision(f: FieldDescriptor, profile: Profile): Decision | null {
+export function fullTimeAfterDecision(
+  f: FieldDescriptor,
+  profile: Profile,
+  job?: Pick<JobContext, "jobTitle" | "title"> | null,
+): Decision | null {
+  const internship = internshipJob(job);
   const today = todayIso().slice(0, 7);
   const grad = profile.education
     .filter((e) => e.currentlyEnrolled !== "no" && (e.expectedGraduation ?? "").slice(0, 7) > today)
@@ -1824,7 +1848,7 @@ export function fullTimeAfterDecision(f: FieldDescriptor, profile: Profile): Dec
       .filter((s) => s.includes("?"))
       .pop() ?? f.label;
   // A "when" or "which" question isn't answered Yes or No (returnOfferDecision has "when could you start?").
-  const yes = RE_NEGATED.test(q) || /\b(when|what|which|how)\b/i.test(q) ? null : fullTimeTruth(q, grad);
+  const yes = RE_NEGATED.test(q) || /\b(when|what|which|how)\b/i.test(q) ? null : fullTimeTruth(q, grad, internship);
   // A statement's own truth; else, on a question this answers, its polarity ("I can" / "I cannot").
   const truth = (o: string) => {
     const t = o.trim();
@@ -1833,7 +1857,7 @@ export function fullTimeAfterDecision(f: FieldDescriptor, profile: Profile): Dec
     const neg = RE_NEGATED.test(t);
     // "I cannot start full-time until I graduate": the negation doesn't flip the statement.
     if (neg && /\b(until|unless|before|only|except)\b/i.test(t)) return null;
-    const own = fullTimeTruth(t, grad);
+    const own = fullTimeTruth(t, grad, internship);
     if (own !== null) return own !== neg;
     return yes === null ? null : neg !== yes;
   };
@@ -1886,6 +1910,115 @@ function startOnDecision(f: FieldDescriptor, prefs: Profile["preferences"]): Dec
 const RE_MONTH_YEAR =
   /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?,?\s+(?:\d{1,2}(?:st|nd|rd|th)?,?\s+)?(20\d\d)\b/gi;
 
+const RE_INTERN_TITLE = /\b(?:intern(?:ship)?s?|co-?ops?|work terms?|placements?)\b/i;
+const internshipJob = (job?: Pick<JobContext, "jobTitle" | "title"> | null) =>
+  !!job && RE_INTERN_TITLE.test(job.jobTitle || job.title || "");
+/** Asks whether the candidate can work or is available: "Can you commit to…", "Are you able to work…", "I am available…". */
+const RE_CAN_WORK =
+  /\b(?:can|could|will|would)\s+(?:you|i)\s+(?:be\s+)?(?:(?:able|available|willing)\s+to\s+)?(?:work|commit)|\b(?:are\s+you|i\s+am|i'm|i\s+will\s+be|(?:do\s+you|i)\s+have(?:\s+the)?)\s+(?:(?:able|willing)\s+to\s+(?:work|commit)|availab)/i;
+/** Another commitment than the hours and dates: where, which hours, papers. */
+const RE_OTHER_TERMS =
+  /\bpart[- ]?time\b|\bsponsor|\bvisa\b|\bauthori[sz]|\bpermit\b|\brelocat|\bremote(ly)?\b|\bon-?site\b|\bin[- ]person\b|\bhybrid\b|\boffice\b|\bcommut|\bovertime\b|\bweekends?\b|\bnights?\b|\bevenings?\b|\bshifts?\b|\btravel/i;
+const RE_MONTH_SPAN =
+  /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s*(?:-|–|—|\bto\b|\bthrough\b|\buntil\b)\s*(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?,?\s+(20\d\d)\b/gi;
+const RE_SEASON_YEAR = /\b(winter|spring|summer|fall|autumn)\s+(?:of\s+)?(20\d\d)\b/gi;
+
+/**
+ * "Can you work full-time for the whole internship, May 4 to August 31, 2027?", "Are you able to commit to the entire
+ * duration of the co-op?", and on an internship's form "available to work full-time starting May 2027?": Yes when its
+ * dates fit the earliest start to available-until (by day, else by month), and with no dates at all; No when they
+ * don't, or the profile's hours per week fall short of full-time (35) or the hours named. Every year named must be
+ * read, else null.
+ */
+function stintDecision(
+  f: FieldDescriptor,
+  prefs: Profile["preferences"],
+  internship: boolean,
+  sources: string[],
+): Decision | null {
+  const q =
+    f.label
+      .split(/(?<=[.?!])\s+/)
+      .filter((s) => s.includes("?"))
+      .pop() ?? f.label;
+  const fullTime = /\bfull[- ]?time\b/i.test(q);
+  if (!RE_CAN_WORK.test(q) || RE_NEGATED.test(q) || RE_OTHER_TERMS.test(q) || jobAfter(q)) return null;
+  // A full-time stint with an end ("from May 2027 through August 2027", "a 4-month term") is an internship's.
+  const bounded = RE_BOUNDED.test(q) || RE_TERM_DATES.test(q);
+  if (!RE_STINT_PERIOD.test(q) && !(fullTime && (internship || bounded))) return null;
+  const { earliestStartDate: from, availableUntil: to } = prefs;
+  const today = todayIso();
+  const earliest = from && from > today ? from : today;
+  const month = (d: string) => Number(d.slice(0, 4)) * 12 + Number(d.slice(5, 7)) - 1;
+  // The question's own dates, else a lead-in's ("The internship runs May 4 – Aug 31, 2027.").
+  const text = [q, f.label].find((t) => /\b20\d\d\b/.test(t));
+  let fits = true;
+  const range = text && RE_TERM_DATES.exec(text);
+  if (range) {
+    // In "May 4 to August 31, 2027" the final year applies to both dates.
+    const [, firstMonth, firstDay, firstYear, lastMonth, lastDay, lastYear] = range;
+    const start = dayOfWindow(firstMonth, firstDay, firstYear || lastYear);
+    const end = dayOfWindow(lastMonth, lastDay, lastYear);
+    if (!start || !end || start > end) return null;
+    fits = start >= earliest && (!to || end <= to);
+  } else if (text) {
+    const at = (mon: string, year: string) => Number(year) * 12 + MONTHS.indexOf(mon.slice(0, 3).toLowerCase());
+    const points: number[] = [];
+    const rest = text
+      .replace(RE_MONTH_SPAN, (_, a: string, b: string, year: string) => {
+        points.push(at(a, year), at(b, year));
+        return " ";
+      })
+      .replace(RE_MONTH_YEAR, (_, mon: string, year: string) => {
+        points.push(at(mon, year));
+        return " ";
+      })
+      .replace(RE_SEASON_YEAR, (_, season: string, year: string) => {
+        points.push(Number(year) * 12 + TERM_MID.find(([re]) => re.test(season))![1] - 1);
+        return " ";
+      });
+    // shortcut: named months and seasons only; "05/2027" or a bare year stays with the model.
+    if (/\b20\d\d\b|\d\/\d/.test(rest) || points.some((p) => p < 0)) return null;
+    const [start, ...ends] = points;
+    if (ends.some((e) => e < start)) return null;
+    // Alternatives ("ending May 2028 (Aug 2028 if 16 months)") count when one fits.
+    fits = start >= month(earliest) && (!to || (ends.length ? ends.some((e) => e <= month(to)) : start < month(to)));
+  }
+  // "For the 12-week internship" / "a 4-month term" must fit between the earliest start and available-until.
+  const length = /\b(\d+|one|two|three|four|five|six|eight|twelve|sixteen)[- ]?(months?|weeks?)\b/i.exec(q);
+  if (length && to) {
+    const words: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, eight: 8, twelve: 12 };
+    const n = Number(length[1]) || words[length[1].toLowerCase()] || 16;
+    const days = /^w/i.test(length[2]) ? n * 7 : n * 30;
+    if ((Date.parse(to) - Date.parse(earliest)) / 864e5 + 3 < days) fits = false;
+  }
+  const need = Math.max(
+    fullTime ? 35 : 0,
+    ...[...q.matchAll(/\b(\d{2})\s*\+?\s*(?:hours|hrs|h)\b/gi)].map((m) => +m[1]),
+  );
+  const hours = parseFloat(prefs.hoursPerWeek);
+  const yes = fits && !(hours < need);
+  const all = hours < need ? [...sources, "preferences.hoursPerWeek"] : sources;
+  const d = yesNoDecision(f, yes, all);
+  if (d || !f.options) return d;
+  // Statements without Yes or No: "I can commit to the whole term" / "I cannot commit to the whole term".
+  const hits = f.options.flatMap((o, i) =>
+    !/\b(prefer not|not sure|unsure|maybe|depends|other|n\/a|decline)\b/i.test(o) && RE_NEGATED.test(o) !== yes
+      ? [i]
+      : [],
+  );
+  return hits.length === 1
+    ? {
+        fieldId: f.id,
+        action: "fill",
+        optionIndexes: hits,
+        intendedAnswer: f.options[hits[0]],
+        confidence: "high",
+        sources: all,
+      }
+    : null;
+}
+
 function dayOfWindow(mon: string, day: string, year: string): string | null {
   const month = MONTHS.indexOf(mon.slice(0, 3).toLowerCase()) + 1;
   if (!month) return null;
@@ -1900,26 +2033,16 @@ function dayOfWindow(mon: string, day: string, year: string): string | null {
  * one) fits the profile's earliest start to available-until, by month. Celestica's got "No", which rejects. A job
  * after the internship is fullTimeAfterDecision's; a start date alone is startOnDecision's.
  */
-export function windowDecision(f: FieldDescriptor, prefs: Profile["preferences"]): Decision | null {
+export function windowDecision(
+  f: FieldDescriptor,
+  prefs: Profile["preferences"],
+  job?: Pick<JobContext, "jobTitle" | "title"> | null,
+): Decision | null {
   const { earliestStartDate: from, availableUntil: to } = prefs;
-  if (isMulti(f) || !to) return null;
+  if (isMulti(f)) return null;
   const sources = ["preferences.earliestStartDate", "preferences.availableUntil"];
-  const range = RE_TERM_DATES.exec(f.label);
-  if (
-    range &&
-    /\b(?:can|could|will|would) you (?:work|commit|be able to work)\b/i.test(f.label) &&
-    RE_WHOLE_TERM.test(f.label) &&
-    !RE_AFTER_INTERNSHIP.test(f.label) &&
-    !RE_NEGATED.test(f.label)
-  ) {
-    // In "May 4 to August 31, 2027" the final year applies to both dates.
-    const [, firstMonth, firstDay, firstYear, lastMonth, lastDay, lastYear] = range;
-    const start = dayOfWindow(firstMonth, firstDay, firstYear || lastYear);
-    const end = dayOfWindow(lastMonth, lastDay, lastYear);
-    const today = todayIso();
-    if (start && end && start <= end)
-      return yesNoDecision(f, start >= (from && from > today ? from : today) && end <= to, sources);
-  }
+  const term = stintDecision(f, prefs, internshipJob(job), sources);
+  if (term || !to) return term;
   if (!/\bavailab|\bable to (work|commit|complete)\b|\bcommit\b/i.test(f.label)) return null;
   if (/\bavailable to (start|begin)\b|\bstart\w* between\b/i.test(f.label)) return null;
   if (!/\b(end\w*|finish\w*|conclud\w*|until|through|thru|till)\b|\bfrom\b[^?]*\bto\b/i.test(f.label)) return null;
@@ -2781,8 +2904,8 @@ export function localDecisions(input: MapInput): Map<string, Decision> {
       exerciseDecision(f) ??
       clearanceDecision(f, job, input.profile) ??
       sinDecision(f, input.profile.workAuthorization) ??
-      fullTimeAfterDecision(f, input.profile) ??
-      windowDecision(f, input.profile.preferences) ??
+      fullTimeAfterDecision(f, input.profile, input.job) ??
+      windowDecision(f, input.profile.preferences, input.job) ??
       // Not the candidate's own country for an unknown job's: the question it follows up may name one.
       currentStatusDecision(f, workCountry(f.label, home, job), input.profile.workAuthorization.entries) ??
       workAuthDecision(f, countries.get(f.id), input.profile.workAuthorization.entries) ??

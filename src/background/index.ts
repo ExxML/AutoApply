@@ -525,7 +525,9 @@ const handlers: Handlers = {
   async CHOOSE_OPTIONS({ items, groupId }, sender) {
     const ctx = await serviceCtx(groupSignal(sender, groupId));
     if ("error" in ctx) return ctx;
-    return { choices: await chooseOptions(ctx, items, await store.get("profile")) };
+    const tab = await runTab(sender);
+    const job = tab?.id !== undefined ? await getJobContext(tab.id) : null;
+    return { choices: await chooseOptions(ctx, items, await store.get("profile"), job) };
   },
 
   async DRAFT_ESSAYS({ items, groupId }, sender) {
