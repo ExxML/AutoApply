@@ -48,7 +48,11 @@ beforeEach(async () => {
       }),
     },
     windows: { update: vi.fn(async () => undefined) },
-    tabGroups: { query: vi.fn(async () => []), update: vi.fn(async () => undefined) },
+    tabGroups: {
+      get: vi.fn(async () => ({ collapsed: false })),
+      query: vi.fn(async () => []),
+      update: vi.fn(async () => undefined),
+    },
   });
   pump = vi.fn();
   await initReviewTabs(pump);
@@ -66,6 +70,45 @@ describe("retained review tabs", () => {
     expect(await openReview("job")).toBe(true);
     expect(chrome.tabs.update).toHaveBeenLastCalledWith(7, { active: true });
     expect(chrome.tabs.remove).not.toHaveBeenCalled();
+  });
+  it("prepares the review before Chrome freezes it and wakes it only when opened", async () => {
+    const tab = { id: 7, windowId: 1, groupId: -1, active: false, frozen: false } as chrome.tabs.Tab;
+    const group = { id: 1, windowId: 1, title: "AutoApply Review", collapsed: true } as chrome.tabGroups.TabGroup;
+    vi.mocked(chrome.tabs.get).mockImplementation(async () => ({ ...tab }));
+    vi.mocked(chrome.tabGroups.get).mockImplementation(async () => ({ ...group }));
+    Object.assign(chrome.tabGroups, { query: vi.fn(async () => [group]) });
+    vi.mocked(chrome.tabs.group).mockImplementation(async () => {
+      expect(contexts.get(7)).toEqual({ key: "job", ready: true });
+      tab.groupId = group.id;
+      tab.frozen = group.collapsed;
+      return group.id;
+    });
+    vi.mocked(chrome.tabGroups.update).mockImplementation(async (_, update) => {
+      if (update.collapsed !== undefined) group.collapsed = update.collapsed;
+      return { ...group };
+    });
+    vi.mocked(chrome.tabs.update).mockImplementation(async (_, update) => {
+      if (update.active) {
+        tab.active = true;
+        tab.frozen = false;
+      }
+      return { ...tab };
+    });
+    const send = vi.mocked(chrome.tabs.sendMessage);
+    const reply = send.getMockImplementation()!;
+    send.mockImplementation(async (...args) => {
+      expect(tab.frozen).toBe(false);
+      return reply(...args);
+    });
+
+    await retainReview("job", 7);
+    expect(tab.frozen).toBe(true);
+    expect((await reviewList()).live).toEqual(["job"]);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(await openReview("job")).toBe(true);
+    expect(group.collapsed).toBe(false);
+    expect(tab.active).toBe(true);
+    expect(send).toHaveBeenLastCalledWith(7, { type: "YOLO_REVIEW_PING", key: "job" }, { frameId: 0 });
   });
   it("survives a worker restart but never claims a restored empty document is filled", async () => {
     await retainReview("job", 7);

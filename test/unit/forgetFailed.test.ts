@@ -28,7 +28,7 @@ beforeEach(async () => {
     tabs: {
       onRemoved: events(),
       onUpdated: events(),
-      get: vi.fn(async (id: number) => ({ id, windowId: 1, active: false })),
+      get: vi.fn(async (id: number) => ({ id, windowId: 1, groupId: -1, active: false })),
       update: vi.fn(async () => undefined),
       ungroup: vi.fn(async () => undefined),
       remove: vi.fn(async () => undefined),

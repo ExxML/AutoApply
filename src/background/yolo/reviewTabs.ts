@@ -79,6 +79,12 @@ export async function retainReview(key: string, tabId: number, documentId?: stri
   await persist();
   watch();
   await chrome.tabs.update(tabId, { autoDiscardable: false });
+  // A collapsed group can freeze its tabs. Set up the filled document before moving it into the group.
+  await chrome.tabs.sendMessage(
+    tabId,
+    { type: "YOLO_REVIEW_CONTEXT", key, ready: true },
+    { frameId: 0, ...(documentId ? { documentId } : {}) },
+  );
   const tab = await chrome.tabs.get(tabId);
   // Reuse a single review group per window; don't move a foreground tab out from under the user.
   const groups = await chrome.tabGroups.query({ title: "AutoApply Review", windowId: tab.windowId });
@@ -87,11 +93,6 @@ export async function retainReview(key: string, tabId: number, documentId?: stri
     title: "AutoApply Review",
     ...(!groups[0] && !tab.active ? { collapsed: true } : {}),
   });
-  await chrome.tabs.sendMessage(
-    tabId,
-    { type: "YOLO_REVIEW_CONTEXT", key, ready: true },
-    { frameId: 0, ...(documentId ? { documentId } : {}) },
-  );
   held.ready = true;
   await persist();
 }
@@ -109,16 +110,29 @@ export async function releaseReview(key: string, close = false) {
   }
 }
 
+async function paused(tab: chrome.tabs.Tab): Promise<boolean> {
+  if (tab.frozen) return true;
+  if (tab.active || tab.groupId < 0) return false;
+  // A collapsed tab can freeze between a tabs.get and a message, including in Chrome versions without tab.frozen.
+  const group = await chrome.tabGroups.get(tab.groupId).catch(() => null);
+  return group?.collapsed ?? false;
+}
+
 export async function reviewList() {
   const live: string[] = [];
   let stale = false;
   await Promise.all(
     Object.entries(tabs).map(async ([key, t]) => {
       if (!t.ready) return;
-      const reply = await chrome.tabs
-        .sendMessage(t.tabId, { type: "YOLO_REVIEW_PING", key }, { frameId: 0 })
-        .catch(() => null);
-      if (reply?.ready) live.push(key);
+      const tab = await chrome.tabs.get(t.tabId).catch(() => null);
+      const ready =
+        tab &&
+        !tab.discarded &&
+        ((await paused(tab)) ||
+          (await chrome.tabs.sendMessage(t.tabId, { type: "YOLO_REVIEW_PING", key }, { frameId: 0 }).catch(() => null))
+            ?.ready);
+      if (tabs[key] !== t || !t.ready) return;
+      if (ready) live.push(key);
       else {
         t.ready = false;
         stale = true;
@@ -136,6 +150,10 @@ export async function reviewList() {
 export async function openReview(key: string): Promise<boolean> {
   const held = tabs[key];
   if (!held?.ready) return false;
+  const tab = await chrome.tabs.get(held.tabId).catch(() => null);
+  if (!tab || tab.discarded) return false;
+  const needsActivation = await paused(tab);
+  if (needsActivation && !(await showTab(held.tabId))) return false;
   const live = await chrome.tabs
     .sendMessage(held.tabId, { type: "YOLO_REVIEW_PING", key }, { frameId: 0 })
     .catch(() => null);
@@ -144,7 +162,7 @@ export async function openReview(key: string): Promise<boolean> {
     await persist();
     return false;
   }
-  return showTab(held.tabId);
+  return needsActivation || showTab(held.tabId);
 }
 
 /** Brings a held tab to the front, out of its collapsed group. */
