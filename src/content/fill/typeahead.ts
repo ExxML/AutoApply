@@ -5,6 +5,7 @@ import type { FieldHandle } from "../scan/fields";
 import {
   busy,
   closeDropdown,
+  controlsAncestorList,
   findOptionsContainer,
   openDropdown,
   optText,
@@ -91,6 +92,7 @@ export async function fillTypeahead(
     if (c) await settle(c);
     return c;
   };
+  let reopen = suggest;
   let c = await suggest();
   // A place search may find nothing for "Vancouver, BC" and plenty for "Vancouver" (SmartRecruiters). An address
   // search finds "7396 202 Street Langley", not the full address or its street alone (Teamtailor): street and city
@@ -135,14 +137,15 @@ export async function fillTypeahead(
     // A list filtered by what's typed, naming ranges: Oracle's salary lists "$40,001 - $50,000", nothing for "41600".
     // Only a sure match there: the AI chose "Armstrong, BC" for Langley off Oracle's unfiltered cities.
     const all = h.desc.kind === "typeahead" ? await openDropdown(h) : null;
-    // A UI5 box's own short list (SuccessFactors' "Faculty of Study?": "Bachelor of Science", …, none naming the
-    // answer "Computer Science" given before the list was seen): the AI picks from it, as from a dropdown's.
-    const own = !!all && all === ui5Host(h) && optionElements(all).length <= 60;
+    // Some widgets expose their own short list when no search is active (including nested screening comboboxes).
+    // Match the requested answer against the whole list, e.g. "May 2028" against "2028 or later".
+    const own = !!all && (all === ui5Host(h) || controlsAncestorList(input, all)) && optionElements(all).length <= 60;
     if (!all || (localMatch(intended, optionElements(all).map(optText)) === null && !own)) {
       await closeDropdown(h, all);
       return { outcome: "flag", note: "No suggestions appeared" };
     }
     c = all;
+    reopen = () => openDropdown(h);
   }
   let els = optionElements(c);
   let texts = els.map(optText);
@@ -169,7 +172,7 @@ export async function fillTypeahead(
   let el: HTMLElement | undefined = els[i];
   // The AI takes seconds to choose; another fill taking focus meanwhile closes the list, detaching the option.
   if (!el.isConnected || optText(el) !== want) {
-    const again = await suggest();
+    const again = await reopen();
     el = again ? optionElements(again).find((o) => optText(o) === want) : undefined;
     if (!el) {
       await closeDropdown(h, again);
