@@ -3066,6 +3066,10 @@ describe("mapFields chunking and splitting (§10.7)", () => {
     expect(await ask(late)).toBe("No");
     expect(await ask("Are you available to work from January 2027 to April 2027?")).toBe("Yes");
     expect(await ask("Are you available to work from September 2026 to April 2027?")).toBe("No");
+    expect(await ask("Can you work full-time for the whole internship, May 4 to August 31, 2027", "radio_group")).toBe(
+      "Yes",
+    );
+    expect(await ask("Can you work full-time for the whole internship, May 1 to May 2, 2028?")).toBe("No");
     // A job after the internship stays with the full-time rule: No, as the candidate returns to school.
     expect(
       await ask(
