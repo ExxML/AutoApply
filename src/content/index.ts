@@ -658,6 +658,8 @@ async function doFill(h: FieldHandle, op: FillOp, okStatus: Status, tooltip: str
 
 const RE_COUNTRY_FIELD =
   /^(country|country\/region|country or region|country\/territory|(country )?phone (country )?code)$/i;
+const RE_ADDRESS_COUNTRY = /^(country|country\/region|country or region|country\/territory)$/i;
+const RE_ADDRESS_REGION = /^(county|province|state|state\s*(?:\/|or)\s*province)$/i;
 /**
  * A site's own default country where the profile names another: Workday tenants preselect theirs ("United States of
  * America (+1)"), whose states then left a Canadian's province unanswerable. Not someone's answer, so it is filled.
@@ -983,9 +985,9 @@ async function runPipeline(opts: { rerun?: boolean; depth?: number; round?: numb
     if (yolo) await trimEntries(config.entryCounts, oursIn, ctrl.signal);
     unsaved.push(...(await addEntries(config.entryCounts, ctrl.signal)));
     unsaved.push(...(await editInvalidEntries(ctrl.signal)));
-    const all = rescan();
+    let all = rescan();
     mark("scan");
-    const targets = all.filter((h) => {
+    const shouldFill = (h: FieldHandle) => {
       const s = states.get(h.id);
       if (s?.userOwned) return false;
       if (!s || s.status === "pending") return true;
@@ -994,7 +996,32 @@ async function runPipeline(opts: { rerun?: boolean; depth?: number; round?: numb
       if (!opts.rerun) return false;
       if (!yolo) return ["needs", "failed", "check"].includes(s.status);
       return ["needs", "failed"].includes(s.status) || (s.status === "check" && !readValue(h));
-    });
+    };
+    let targets = all.filter(shouldFill);
+    // A region above a defaulted country can still list that country's regions. Set the profile's country before
+    // reading the dependent fields, since the page can change their labels and options without replacing the controls.
+    const regions = yolo ? all.filter((h) => RE_ADDRESS_REGION.test(h.desc.label)) : [];
+    const countries = regions.length ? all.filter((h) => RE_ADDRESS_COUNTRY.test(h.desc.label)) : [];
+    if (countries.length === 1) {
+      const [country] = countries;
+      const { kind, section } = country.desc;
+      if (
+        targets.includes(country) &&
+        (kind === "select" || kind === "dropdown") &&
+        !RE_ENTRY_SECTION.test(section ?? "") &&
+        defaultCountry(country)
+      ) {
+        const home = config.profileSnapshotForDeterministic.personal.address.country;
+        const op: FillOp = { type: "options", texts: [home] };
+        await doFill(country, op, "filled", "personal.address.country", ctrl);
+        if (states.get(country.id)?.status === "filled") {
+          for (const region of regions) harvested.delete(region.id);
+          await transitionsEnd();
+          all = rescan();
+          targets = all.filter(shouldFill);
+        }
+      }
+    }
     for (const h of targets) setStatus(h, "pending");
     report();
 

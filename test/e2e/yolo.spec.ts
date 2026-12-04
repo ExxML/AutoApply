@@ -249,6 +249,14 @@ test("corrects a site's preselected country to the profile's", async ({ sw, page
   expect((await saved(sw)).text).toContain("Province = British Columbia");
 });
 
+test("sets the country before reading a region dropdown above it", async ({ sw, page }) => {
+  await seed(sw, { caps: true });
+  void page;
+  await queue(sw, `${BASE}yolo-dependent-region.html`, { reviewFills: false });
+  await outcome(sw).toBe("submitted");
+  expect((await saved(sw)).text).toContain("Province = British Columbia");
+});
+
 test("queues a job again when short rate limits keep coming", async ({ sw, page, mock }) => {
   test.setTimeout(120_000);
   await seed(sw, { caps: true });
