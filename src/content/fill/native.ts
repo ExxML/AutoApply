@@ -23,12 +23,18 @@ const ok = (shown?: string): FillResult => ({ outcome: "ok", shown });
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 const pad = (n: number) => String(n).padStart(2, "0");
 
-export function parseDate(v: string): { y: number; m: number; d?: number } | null {
+export function parseDate(v: string, dayFirst = false): { y: number; m: number; d?: number } | null {
   const t = v.trim().toLowerCase();
   let m = /^(\d{4})-(\d{1,2})(?:-(\d{1,2}))?$/.exec(t);
   if (m) return { y: +m[1], m: +m[2], d: m[3] ? +m[3] : undefined };
   m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(t);
-  if (m) return { y: +m[3], m: +m[1], d: +m[2] };
+  if (m) {
+    const first = +m[1];
+    const second = +m[2];
+    // When both orders are possible, follow the format requested by the field.
+    const reverse = dayFirst && second <= 12;
+    return { y: +m[3], m: reverse ? second : first, d: reverse ? first : second };
+  }
   m = /^(\d{1,2})\/(\d{4})$/.exec(t);
   if (m) return { y: +m[2], m: +m[1] };
   m = /^([a-z]{3})[a-z]*\.?,? (\d{4})$/.exec(t);
@@ -57,13 +63,14 @@ async function fillDateSections(h: FieldHandle, raw: string): Promise<FillResult
     : { outcome: "mismatch", note: `Expected "${raw}", shows "${shown}"` };
 }
 
-function sameDate(a: string, b: string): boolean {
-  const x = parseDate(a);
-  const y = parseDate(b);
+function sameDate(a: string, b: string, dayFirst: boolean): boolean {
+  const x = parseDate(a, dayFirst);
+  const y = parseDate(b, dayFirst);
   return !!x && !!y && x.y === y.y && x.m === y.m && (x.d === undefined || y.d === undefined || x.d === y.d);
 }
 
 const RE_DATE_PH = /^(mm|dd|yyyy|yy)([/.-])(mm|dd|yyyy|yy)(?:\2(mm|dd|yyyy|yy))?$/i;
+const expectsDayFirst = (el: HTMLInputElement) => RE_DATE_PH.exec(el.placeholder.trim())?.[1].toLowerCase() === "dd";
 
 /** Converts a value to what the input accepts: ISO for type=date/month, else the placeholder's format. */
 export function formatDateFor(el: HTMLInputElement, value: string): string {
@@ -74,7 +81,8 @@ export function formatDateFor(el: HTMLInputElement, value: string): string {
     /^(en(-us)?)?$/i.test(document.documentElement.lang);
   // A box that only takes a date gets the date inside a worded answer.
   const inside = /[a-z]{3,9}\.? \d{1,2},? \d{4}|\d{4}-\d{1,2}(-\d{1,2})?|\d{1,2}\/\d{1,2}\/\d{4}/i.exec(value)?.[0];
-  const p = parseDate(value) ?? (calendar || isDateField(el) ? parseDate(inside ?? "") : null);
+  const dayFirst = expectsDayFirst(el);
+  const p = parseDate(value, dayFirst) ?? (calendar || isDateField(el) ? parseDate(inside ?? "", dayFirst) : null);
   if (!p) return value;
   if (el.type === "date") return `${p.y}-${pad(p.m)}-${pad(p.d ?? 1)}`;
   if (el.type === "month") return `${p.y}-${pad(p.m)}`;
@@ -204,6 +212,7 @@ export function fitLength(v: string, max?: number): string {
 export async function fillText(h: FieldHandle, raw: string): Promise<FillResult> {
   if (h.sections) return fillDateSections(h, raw);
   const el = h.el as HTMLInputElement | HTMLTextAreaElement;
+  const dayFirst = el instanceof HTMLInputElement && expectsDayFirst(el);
   let value = el instanceof HTMLInputElement ? formatDateFor(el, raw) : raw;
   value = fitLength(value, h.desc.maxLength);
   const mode = h.desc.kind === "tel" ? "digits" : "text";
@@ -220,7 +229,7 @@ export async function fillText(h: FieldHandle, raw: string): Promise<FillResult>
   await sleep(0);
   // A date the field shows but refuses (Teck's date picker marked "January 2026" invalid, wanting "Jan 1, 2026"),
   // declaring no format: the ways dates are written, until one is taken.
-  const date = parseDate(value);
+  const date = parseDate(value, dayFirst);
   if (date && el instanceof HTMLInputElement && !refusedBefore && (refused(el) || (await sleep(50), refused(el)))) {
     for (const v of dateForms(date)) {
       focus(el);
@@ -233,7 +242,7 @@ export async function fillText(h: FieldHandle, raw: string): Promise<FillResult>
   }
   if (sameValue(value, el.value, mode)) return ok(value);
   // Date widgets reformat what they are given (SmartRecruiters: "2026-08" → "08/2026").
-  if (sameDate(value, el.value)) return ok(el.value);
+  if (sameDate(value, el.value, dayFirst)) return ok(el.value);
   // Probably an input mask: clear and type it.
   focus(el);
   setNativeValue(el, "");
@@ -242,15 +251,17 @@ export async function fillText(h: FieldHandle, raw: string): Promise<FillResult>
   await sleep(0);
   if (sameValue(value, el.value, h.desc.kind === "tel" ? "digits" : "alnum")) return ok(el.value);
   // A date widget that misreads a month's name takes it in numbers (SmartRecruiters: "January 2026" → "08/2027").
-  const p = parseDate(value);
-  if (p && parseDate(el.value))
-    for (const v of [p.d ? `${pad(p.m)}/${pad(p.d)}/${p.y}` : `${pad(p.m)}/${p.y}`, `${p.y}-${pad(p.m)}`]) {
+  if (date && parseDate(el.value, dayFirst)) {
+    const { d, m, y } = date;
+    const numeric = d ? (dayFirst ? `${pad(d)}/${pad(m)}/${y}` : `${pad(m)}/${pad(d)}/${y}`) : `${pad(m)}/${y}`;
+    for (const v of [numeric, `${y}-${pad(m)}`]) {
       focus(el);
       setNativeValue(el, v);
       blur(el);
       await sleep(0);
-      if (sameDate(v, el.value)) return ok(el.value);
+      if (sameDate(v, el.value, dayFirst)) return ok(el.value);
     }
+  }
   if (isDateField(el)) return { outcome: "flag", note: `Pick the date manually: ${value}` };
   return el.value
     ? { outcome: "mismatch", note: `Expected "${value}", shows "${el.value}"` }
