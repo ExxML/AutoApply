@@ -1749,6 +1749,13 @@ const RE_LASTING_STINT = new RegExp(
 /** A stint with an end: "from January to April 2027", "Jan–Apr 2027", "for 12 months", "a 4-month work term". */
 const RE_BOUNDED =
   /\b(\d+|one|two|three|four|five|six|eight|twelve|sixteen)[- ]?(months?|weeks?)\b|(?<!long[- ])\b(work )?terms?\b|\bsemesters?\b|\b(from|between)\b[^?.]{0,30}\b(to|through|until|till|and)\b|\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s*(-|–|—|to|through|until)\s*(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)/i;
+const RE_WHOLE_TERM = /\b(?:whole|entire|full) (?:internship|co-?op|placement|work[- ]term)\b/i;
+const TERM_MONTH = String.raw`(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)`;
+const TERM_DAY = String.raw`\s+(\d{1,2})(?:st|nd|rd|th)?`;
+const RE_TERM_DATES = new RegExp(
+  String.raw`\b${TERM_MONTH}\.?${TERM_DAY}(?:,?\s+(20\d\d))?\s*(?:[-–—]|\b(?:to|through|until)\b)\s*${TERM_MONTH}\.?${TERM_DAY},?\s+(20\d\d)\b`,
+  "i",
+);
 
 /**
  * Whether a statement about starting full-time holds for a student graduating in `grad` (negation not read):
@@ -1787,7 +1794,7 @@ function fullTimeTruth(text: string, grad: string): boolean | null {
     return null;
   if (at !== null) {
     // "Full-time from January to April 2027" is an internship's term; a job has no end.
-    if (!after && RE_BOUNDED.test(text)) return null;
+    if (!after && (RE_BOUNDED.test(text) || (RE_WHOLE_TERM.test(text) && RE_TERM_DATES.test(text)))) return null;
     return RE_LASTING.test(text) ? at >= gy * 12 + gm - 1 : null;
   }
   // Undated, only right after the internship: "after your internship and graduation" stays with the model.
@@ -1879,6 +1886,14 @@ function startOnDecision(f: FieldDescriptor, prefs: Profile["preferences"]): Dec
 const RE_MONTH_YEAR =
   /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?,?\s+(?:\d{1,2}(?:st|nd|rd|th)?,?\s+)?(20\d\d)\b/gi;
 
+function dayOfWindow(mon: string, day: string, year: string): string | null {
+  const month = MONTHS.indexOf(mon.slice(0, 3).toLowerCase()) + 1;
+  if (!month) return null;
+  const iso = `${year}-${String(month).padStart(2, "0")}-${day.padStart(2, "0")}`;
+  const date = new Date(`${iso}T00:00:00Z`);
+  return Number.isFinite(date.getTime()) && date.toISOString().startsWith(iso) ? iso : null;
+}
+
 /**
  * "The internship start date will be in May 2027 and will end in May 2028. (Ending in Aug 2028 if 16 months) Are you
  * available for work within this timeframe?": Yes when one of the windows it offers (the first date to each later
@@ -1887,7 +1902,25 @@ const RE_MONTH_YEAR =
  */
 export function windowDecision(f: FieldDescriptor, prefs: Profile["preferences"]): Decision | null {
   const { earliestStartDate: from, availableUntil: to } = prefs;
-  if (isMulti(f) || !to || !/\bavailab|\bable to (work|commit|complete)\b|\bcommit\b/i.test(f.label)) return null;
+  if (isMulti(f) || !to) return null;
+  const sources = ["preferences.earliestStartDate", "preferences.availableUntil"];
+  const range = RE_TERM_DATES.exec(f.label);
+  if (
+    range &&
+    /\b(?:can|could|will|would) you (?:work|commit|be able to work)\b/i.test(f.label) &&
+    RE_WHOLE_TERM.test(f.label) &&
+    !RE_AFTER_INTERNSHIP.test(f.label) &&
+    !RE_NEGATED.test(f.label)
+  ) {
+    // In "May 4 to August 31, 2027" the final year applies to both dates.
+    const [, firstMonth, firstDay, firstYear, lastMonth, lastDay, lastYear] = range;
+    const start = dayOfWindow(firstMonth, firstDay, firstYear || lastYear);
+    const end = dayOfWindow(lastMonth, lastDay, lastYear);
+    const today = todayIso();
+    if (start && end && start <= end)
+      return yesNoDecision(f, start >= (from && from > today ? from : today) && end <= to, sources);
+  }
+  if (!/\bavailab|\bable to (work|commit|complete)\b|\bcommit\b/i.test(f.label)) return null;
   if (/\bavailable to (start|begin)\b|\bstart\w* between\b/i.test(f.label)) return null;
   if (!/\b(end\w*|finish\w*|conclud\w*|until|through|thru|till)\b|\bfrom\b[^?]*\bto\b/i.test(f.label)) return null;
   const stint = f.label.replace(RE_LASTING_STINT, " ");
@@ -1910,7 +1943,7 @@ export function windowDecision(f: FieldDescriptor, prefs: Profile["preferences"]
   const today = todayIso();
   const earliest = month(from && from > today ? from : today);
   const ok = start >= earliest && ends.some((e) => e <= month(to));
-  return yesNoDecision({ ...f, label: q }, ok, ["preferences.earliestStartDate", "preferences.availableUntil"]);
+  return yesNoDecision({ ...f, label: q }, ok, sources);
 }
 
 /**
