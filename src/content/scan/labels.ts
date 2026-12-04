@@ -68,7 +68,9 @@ export function labelElementFor(el: HTMLElement): HTMLLabelElement | null {
 
 /** Steps 1–3 of §11.5 for a single control. */
 export function controlLabel(el: HTMLElement): string {
-  return ownName(el) || wrapperLabel(el);
+  // File pickers can be hidden behind a visible upload button. The accessibility tree omits their explicit name.
+  const fileLabel = el instanceof HTMLInputElement && el.type === "file" ? el.getAttribute("aria-label") : null;
+  return ownName(el) || wrapperLabel(el) || collapse(fileLabel ?? "");
 }
 
 /**

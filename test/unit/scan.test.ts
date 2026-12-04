@@ -827,6 +827,18 @@ describe("skipping and visibility (§11.3, §11.6)", () => {
     expect(resume).toMatch(/^Resume\b/);
   });
 
+  it("keeps a hidden upload's specific name without inheriting the section's required-fields message", () => {
+    setBody(`<form><section><h2>Personal information</h2><p>Fields marked with * are required.</p>
+      <div><div><button type="button" aria-label="Upload profile image"></button>
+        <input type="file" accept=".png,.jpg" aria-label="Upload profile image" style="display:none">
+      </div></div><label>First name <input required></label>
+    </section></form>`);
+    expect(fields().map(({ desc }) => [desc.label, desc.required])).toEqual([
+      ["Upload profile image", false],
+      ["First name", true],
+    ]);
+  });
+
   it("skips a résumé uploader whose own panel offers to autocomplete the application (SmartRecruiters)", () => {
     setBody(`<form><div><h3>Easy Apply</h3><p>Choose an option to autocomplete your application.</p>
         <div><label for="a">Choose a file or drop it here</label><input type="file" id="a"></div></div>
