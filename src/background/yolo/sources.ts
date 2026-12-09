@@ -276,10 +276,12 @@ export const indeedSearch = (q: string, loc: string, days: number, page = 0) =>
   `https://${indeedHost(loc)}/jobs?q=${enc(q)}&l=${enc(loc)}&fromage=${[1, 3, 7, 14].find((d) => d >= days) ?? 14}&sort=date${page ? `&start=${page * 10}` : ""}`;
 
 /**
- * Indeed's account page, asked with HEAD (headers only): signed out, it redirects to sign-in at /auth; signed in, it
- * answers 200 where it is (live, 2026-11-04). The sign-in is Indeed-wide, so it covers every country's search.
+ * Indeed's profile page, asked with HEAD (headers only): signed out, it redirects to sign-in at /account/login, then
+ * /auth; signed in, it answers 200 where it is (live, 2026-12-09). The sign-in is Indeed-wide, so it covers every
+ * country's search. Not /settings/account: signed in, that now asks for an emailed code at
+ * /account/login/emailtwofactorauth (read as signed out) and emails the user that code at every check.
  */
-export const INDEED_ACCOUNT = "https://secure.indeed.com/settings/account";
+export const INDEED_ACCOUNT = "https://profile.indeed.com/";
 /** Whether the INDEED_ACCOUNT probe, at the URL it ended on, landed on Indeed's sign-in page. */
 export const indeedSignedOut = (finalUrl: string) =>
   /^https:\/\/secure\.indeed\.com\/(auth|account\/login)\b/.test(finalUrl);
