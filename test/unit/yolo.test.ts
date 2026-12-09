@@ -18,6 +18,7 @@ import {
   jobrightFeed,
   parseFeed,
   parseGlassdoor,
+  INDEED_ACCOUNT,
   indeedSignedOut,
   parseIndeed,
   parseJobrightFeed,
@@ -518,9 +519,9 @@ window.mosaic.providerData["mosaic-provider-other"]={"a":"}"};</script></body></
   });
 
   it("tells Indeed's sign-in page from the account page it guards", () => {
-    expect(indeedSignedOut("https://secure.indeed.com/auth?hl=en&continue=%2Fsettings%2Faccount")).toBe(true);
+    expect(indeedSignedOut("https://secure.indeed.com/auth?continue=https%3A%2F%2Fprofile.indeed.com%2F")).toBe(true);
     expect(indeedSignedOut("https://secure.indeed.com/account/login?continue=x")).toBe(true);
-    expect(indeedSignedOut("https://secure.indeed.com/settings/account")).toBe(false);
+    expect(indeedSignedOut(INDEED_ACCOUNT)).toBe(false);
     expect(indeedSignedOut("")).toBe(false);
   });
 
@@ -1535,10 +1536,10 @@ describe("discovery", () => {
     const f = async (url: string, init?: RequestInit) => {
       // Indeed's own requests: an employer-board lookup per posting follows, as for every board.
       if (url.includes("indeed.com/")) asked.push([url.replace(/\?.*/, ""), init?.method, init?.credentials]);
-      if (url === "https://secure.indeed.com/settings/account") {
+      if (url === "https://profile.indeed.com/") {
         const r = new Response("");
         Object.defineProperty(r, "url", {
-          value: signedIn ? url : "https://secure.indeed.com/auth?hl=en&continue=%2Fsettings%2Faccount",
+          value: signedIn ? url : "https://secure.indeed.com/auth?continue=https%3A%2F%2Fprofile.indeed.com%2F",
         });
         return r;
       }
@@ -1562,7 +1563,7 @@ describe("discovery", () => {
     // has nothing new.
     expect(await run()).toBe(2);
     expect(asked).toEqual([
-      ["https://secure.indeed.com/settings/account", "HEAD", "include"],
+      ["https://profile.indeed.com/", "HEAD", "include"],
       ["https://ca.indeed.com/jobs", undefined, "include"],
       ["https://ca.indeed.com/jobs", undefined, "include"],
       ["https://ca.indeed.com/jobs", undefined, "include"],
@@ -1590,7 +1591,7 @@ describe("discovery", () => {
     signedIn = false;
     asked.length = 0;
     expect(await run()).toBe(0);
-    expect(asked).toEqual([["https://secure.indeed.com/settings/account", "HEAD", "include"]]);
+    expect(asked).toEqual([["https://profile.indeed.com/", "HEAD", "include"]]);
 
     expect(signedOut).toEqual([false, false, false, true]);
     expect(blocked).toEqual([false, false, true]);

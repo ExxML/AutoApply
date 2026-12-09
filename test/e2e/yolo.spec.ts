@@ -801,13 +801,13 @@ test("AI tailor without a LaTeX résumé: YOLO refuses to turn on, and a queued 
 
 test("shows in red in the popup, right after turn-on, a source YOLO can't read", async ({ context, sw, page }) => {
   await seed(sw, { caps: true });
-  // Signed out of Jobright and of Indeed (whose account page sends signed-out visitors to /auth).
+  // Signed out of Jobright and of Indeed (whose profile page sends signed-out visitors to /auth).
   await context.route("https://jobright.ai/swan/**", (r) =>
     r.fulfill({ status: 401, contentType: "application/json", body: '{"success":false,"errorCode":41001}' }),
   );
-  await context.route("https://secure.indeed.com/**", (r) =>
-    new URL(r.request().url()).pathname === "/settings/account"
-      ? r.fulfill({ status: 302, headers: { location: "/auth?hl=en&continue=%2Fsettings%2Faccount" } })
+  await context.route("https://profile.indeed.com/**", (r) =>
+    new URL(r.request().url()).pathname === "/"
+      ? r.fulfill({ status: 302, headers: { location: "https://secure.indeed.com/auth?continue=https%3A%2F%2Fprofile.indeed.com%2F" } })
       : r.fulfill({ status: 200, contentType: "text/html", body: "<title>Sign in | Indeed</title>" }),
   );
   await sw.evaluate(async () => {
@@ -848,10 +848,10 @@ test("warns under a source's toggle in settings as soon as it's turned on, YOLO 
     asked.push(r.request().url());
     return r.fulfill({ status: 401, contentType: "application/json", body: '{"success":false,"errorCode":41001}' });
   });
-  await context.route("https://secure.indeed.com/**", (r) => {
+  await context.route("https://profile.indeed.com/**", (r) => {
     asked.push(`${r.request().method()} ${r.request().url()}`);
-    return new URL(r.request().url()).pathname === "/settings/account"
-      ? r.fulfill({ status: 302, headers: { location: "/auth?hl=en&continue=%2Fsettings%2Faccount" } })
+    return new URL(r.request().url()).pathname === "/"
+      ? r.fulfill({ status: 302, headers: { location: "https://secure.indeed.com/auth?continue=https%3A%2F%2Fprofile.indeed.com%2F" } })
       : r.fulfill({ status: 200, contentType: "text/html", body: "<title>Sign in | Indeed</title>" });
   });
   await sw.evaluate(async () => {
@@ -873,7 +873,7 @@ test("warns under a source's toggle in settings as soon as it's turned on, YOLO 
   // Only the sign-in checks, one per source turned on: no search, and YOLO stays off.
   expect(asked).toEqual([
     // (The redirect to /auth is followed past Playwright's routing.)
-    "HEAD https://secure.indeed.com/settings/account",
+    "HEAD https://profile.indeed.com/",
     "https://jobright.ai/swan/msg/has-unread",
   ]);
   expect((await storage<{ enabled?: boolean }>(sw, "yolo")).enabled).toBeFalsy();
