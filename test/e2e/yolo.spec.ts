@@ -807,7 +807,10 @@ test("shows in red in the popup, right after turn-on, a source YOLO can't read",
   );
   await context.route("https://profile.indeed.com/**", (r) =>
     new URL(r.request().url()).pathname === "/"
-      ? r.fulfill({ status: 302, headers: { location: "https://secure.indeed.com/auth?continue=https%3A%2F%2Fprofile.indeed.com%2F" } })
+      ? r.fulfill({
+          status: 302,
+          headers: { location: "https://secure.indeed.com/auth?continue=https%3A%2F%2Fprofile.indeed.com%2F" },
+        })
       : r.fulfill({ status: 200, contentType: "text/html", body: "<title>Sign in | Indeed</title>" }),
   );
   await sw.evaluate(async () => {
@@ -851,7 +854,10 @@ test("warns under a source's toggle in settings as soon as it's turned on, YOLO 
   await context.route("https://profile.indeed.com/**", (r) => {
     asked.push(`${r.request().method()} ${r.request().url()}`);
     return new URL(r.request().url()).pathname === "/"
-      ? r.fulfill({ status: 302, headers: { location: "https://secure.indeed.com/auth?continue=https%3A%2F%2Fprofile.indeed.com%2F" } })
+      ? r.fulfill({
+          status: 302,
+          headers: { location: "https://secure.indeed.com/auth?continue=https%3A%2F%2Fprofile.indeed.com%2F" },
+        })
       : r.fulfill({ status: 200, contentType: "text/html", body: "<title>Sign in | Indeed</title>" });
   });
   await sw.evaluate(async () => {
