@@ -350,7 +350,7 @@ YOLO opens Apply, handles supported account/sign-in steps, fills and reviews eac
 - **Review YOLO fills with AI** and **Use AI navigation when stuck** are both on by default and independent. They use the review model configured under AI.
 - **YOLO email** overrides the profile email for YOLO applications/accounts; empty uses your profile email.
 - Required documents use your YOLO résumé and cover letter settings. Missing protected information or unresolved challenges can leave the application under **Needs you**, with a desktop notification.
-- **Real input on bot-checked pages** is off by default. Choose Clicks, Typing or Both to send supported input through Chrome's debugger in application tabs. Chrome displays a debugging bar while attached; cancelling it disables real input for that job and falls back to script input. It is not used in hidden frames and does not solve CAPTCHAs.
+- **Real input on bot-checked pages** is off by default. Choose Clicks, Typing or Both to send supported input through Chrome's debugger in application tabs. Chrome displays a debugging bar while attached; cancelling it disables real input for that job and falls back to script input. It is not used in hidden frames and does not solve CAPTCHAs. The bar also shrinks the page in every other tab while it shows, which can make some pages jump (YouTube Shorts skips back a short or two); no input reaches those tabs.
 
 ### Accounts and email verification
 
