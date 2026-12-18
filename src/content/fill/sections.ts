@@ -1,6 +1,7 @@
 // Repeatable sections (Workday "Work Experience" → Add / Add Another): open as many entries as the profile has,
 // before the scan, so their fields get filled. A section the profile has nothing for is never added to. Entries that
 // open as an editor with its own Save (SmartRecruiters) are saved once filled; nothing else is ever saved.
+import { computeAccessibleName } from "dom-accessibility-api";
 import { RE_FORBIDDEN_CLICK } from "../../shared/constants";
 import { collapse } from "../../shared/normalize";
 import type { EntryCounts } from "../../shared/types";
@@ -64,8 +65,11 @@ const clickable = (el: HTMLElement, label: string) =>
 function entryCount(section: Element): number {
   // "Education 2", or the number first: SuccessFactors' "1. Language Skills" (each resumed run added another row).
   const numbered = deepQueryAll(HEADINGS, section).filter((h) => /\s\d+$|^\d+[.)]\s/.test(textOf(h))).length;
-  // Its Delete is a link (UI5's ui5-link) as often as a button.
-  const buttons = deepQueryAll(`${BUTTONS},a,[role=link],[ui5-link]`, section).map(textOf);
+  // Its Delete is a link (UI5's ui5-link) as often as a button, or an icon named by aria-labelledby (SuccessFactors'
+  // "Delete English": each pass counted one open row and added another).
+  const buttons = deepQueryAll(`${BUTTONS},a,[role=link],[ui5-link]`, section).map(
+    (b) => textOf(b) || computeAccessibleName(b),
+  );
   // SmartRecruiters names the entry: "Delete experience Software Engineer Intern Acme Labs".
   const entries = buttons.filter((t) => /^(delete|remove)\b/i.test(t) || RE_SAVE.test(t)).length;
   const open = deepQueryAll("input:not([type=hidden]),textarea,select", section).length ? 1 : 0;

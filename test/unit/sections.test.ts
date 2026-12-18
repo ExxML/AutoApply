@@ -82,6 +82,19 @@ describe("addEntries", () => {
     expect(added).toBe(2);
   });
 
+  it("counts rows by their icon Delete named through aria-labelledby (SuccessFactors' classic profile)", async () => {
+    const row = (n: number, lang: string) =>
+      `<div><div id="d${n}" class="displayNone">Delete</div><div class="sr-only">Entry ${n}</div>
+        <h4><span id="t${n}">${lang}</span></h4><a role="button" aria-labelledby="d${n} t${n}" class="sapIcon"></a>
+        <label for="l${n}">Language</label><input id="l${n}" value="${lang}"></div>`;
+    setBody(`<section><h3>Language Skills</h3><a role="button" id="add">+ Add Another</a>
+      ${row(1, "English")}${row(2, "Mandarin")}</section>`);
+    let clicks = 0;
+    document.getElementById("add")!.addEventListener("click", () => clicks++);
+    await addEntries({ ...none, languages: 2 }, new AbortController().signal);
+    expect(clicks).toBe(0);
+  });
+
   it("adds to a section that already has entries", async () => {
     setBody(workdaySection("Education", 1));
     wireAdds();
