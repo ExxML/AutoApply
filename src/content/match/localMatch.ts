@@ -80,6 +80,8 @@ function degreeMatch(answer: string, options: string[]): number | null {
   return hits.length && hits.every((i) => normalize(options[i]) === normalize(options[hits[0]])) ? hits[0] : null;
 }
 
+const RE_ASSENT = /^(i )?(understand|accept|agree|acknowledge|consent|confirm)\b/;
+
 export function localMatch(answer: string, options: string[]): number | null {
   const a = normalize(answer);
   if (!a) return null;
@@ -98,7 +100,12 @@ export function localMatch(answer: string, options: string[]): number | null {
   // A Yes or No a list words out ("No, I was not referred"): the one option starting so. Rules answer an unread list
   // with a bare Yes/No; the AI matching it could pick the other.
   // Never a country or region: "No" is Norway's ISO code.
-  if (a === "yes" || a === "no") return unique(options, (o) => normalize(o).split(" ")[0], a);
+  if (a === "yes" || a === "no") {
+    const yn = unique(options, (o) => normalize(o).split(" ")[0], a);
+    // A list offering only an assent ("I Understand", Skyworks' SuccessFactors acknowledgement): Yes is it.
+    if (yn !== null || a === "no" || new Set(options.map(normalize)).size !== 1) return yn;
+    return RE_ASSENT.test(normalize(options[0])) ? 0 : null;
+  }
   const c = unique(options, canonicalCountry, canonicalCountry(answer));
   if (c !== null) return c;
   const r = unique(options, canonicalRegion, canonicalRegion(answer));

@@ -39,6 +39,12 @@ describe("localMatch (§13.3)", () => {
     expect(localMatch("Bachelor of Science", ["Bachelor of Arts", "Master of Science"])).toBeNull();
     expect(localMatch("Bachelor of Science", ["Bachelors", "Other"])).toBeNull();
   });
+  it("matches Yes to a list offering only an assent (SuccessFactors' acknowledgement)", () => {
+    expect(localMatch("Yes", ["I Understand", "I Understand"])).toBe(0);
+    expect(localMatch("Yes", ["I agree"])).toBe(0);
+    expect(localMatch("No", ["I Understand"])).toBeNull();
+    expect(localMatch("Yes", ["I agree", "I do not agree"])).toBeNull();
+  });
   it("matches a bare Yes or No to the one option starting so, never a country", () => {
     expect(localMatch("No", ["Yes, I was referred", "No, I applied directly"])).toBe(1);
     expect(localMatch("Yes", ["Yes, I am authorized", "No"])).toBe(0);
