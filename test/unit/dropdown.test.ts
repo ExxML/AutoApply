@@ -3,11 +3,13 @@ import { setBody, stubLayout } from "./dom";
 import { newScanState, scan, type FieldHandle } from "../../src/content/scan/fields";
 import {
   closeDropdown,
+  findOptionsContainer,
   fillDropdown,
   harvestOptions,
   openDropdown,
   optionElements,
   searchOptions,
+  snapshot,
 } from "../../src/content/fill/dropdown";
 import { abbreviates, fillTypeahead } from "../../src/content/fill/typeahead";
 import { fill } from "../../src/content/fill/engine";
@@ -247,6 +249,19 @@ describe("remote dropdowns (Select2 AJAX)", () => {
     const choose = vi.fn(async () => null);
     expect(await fillTypeahead(h, "Native", "Native", choose)).toMatchObject({ outcome: "ok", shown: "Fluent" });
     expect([picked, choose.mock.calls.length]).toEqual(["Fluent", 0]);
+  });
+
+  it("never reads another picklist's re-rendered list as this one's suggestions (SuccessFactors)", async () => {
+    setBody(`<div><label for="a">Language</label><input id="a" role="combobox" aria-controls="la"></div>
+      <div><label for="b">Speaking Proficiency</label><input id="b" role="combobox" aria-controls="lb"></div>
+      <ul id="la" role="listbox" hidden></ul>`);
+    const [, b] = scan(newScanState()).handles;
+    const before = snapshot();
+    const la = document.getElementById("la")!;
+    la.innerHTML = `<li role="option">English</li><li role="option">French</li>`;
+    la.hidden = false;
+    b.el.focus();
+    expect(findOptionsContainer(b, before)).toBeNull();
   });
 
   it("a remote search dropdown picks the AI's choice even if the list closed while it chose, and verifies the pick", async () => {

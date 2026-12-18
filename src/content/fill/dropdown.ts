@@ -9,7 +9,7 @@ import {
 import { collapse, normalize } from "../../shared/normalize";
 import type { FieldHandle } from "../scan/fields";
 import { deepQueryAll, shadowOf } from "../scan/traverse";
-import { isVisible } from "../scan/visibility";
+import { composedContains, isVisible } from "../scan/visibility";
 import { isTextInput } from "../scan/widgets";
 import { dispatching, focus, key, realClick, setNativeValue, sleep, typeText, waitFor } from "./events";
 import type { FillResult } from "./native";
@@ -119,20 +119,38 @@ export const controlsAncestorList = (input: HTMLElement, list: HTMLElement) =>
   input.getRootNode() !== list.getRootNode() &&
   controlledBy([input]).includes(list);
 
+/** The focused element, inside shadow roots too. */
+function deepActive(): Element | null {
+  let a = document.activeElement;
+  while (a?.shadowRoot?.activeElement) a = a.shadowRoot.activeElement;
+  return a;
+}
+
 /** The options container that appeared for this widget (§14.5.1 step 2). */
 export function findOptionsContainer(h: FieldHandle, before: Snapshot): HTMLElement | null {
   const host = ui5Host(h);
   if (host && optionElements(host).length) return host;
-  for (const c of controlledBy([h.el, h.searchInput, h.el.querySelector("[aria-controls],[aria-owns]") ?? undefined]))
-    if (isVisible(c) && optionElements(c).length) return c;
+  const mine = [h.el, h.searchInput, h.el.querySelector("[aria-controls],[aria-owns]") ?? undefined];
+  for (const c of controlledBy(mine)) if (isVisible(c) && optionElements(c).length) return c;
+  // A list another field's box names as its own: SuccessFactors re-renders the last picklist's list as the next is
+  // typed in, and Speaking Proficiency was offered Language's "English · French". Never the box being typed in (a
+  // select2 search in its own popup).
+  let owned: HTMLElement[] | undefined;
+  const theirs = (list: Element) =>
+    (owned ??= controlledBy(
+      deepQueryAll("input[role=combobox]").filter(
+        (e) => !mine.includes(e) && e !== deepActive() && !composedContains(h.container, e),
+      ),
+    )).some((o) => o === list || o.contains(list));
   for (const lb of deepQueryAll("[role=listbox]"))
-    if (lb !== h.listbox && !before.boxes.has(lb) && isVisible(lb) && optionElements(lb).length) return lb;
+    if (lb !== h.listbox && !before.boxes.has(lb) && isVisible(lb) && optionElements(lb).length && !theirs(lb))
+      return lb;
   const fresh = deepQueryAll(OPTION_SELECTORS).filter(
     (o) => !before.options.has(o) && !h.el.contains(o) && isVisible(o) && isRealOption(o),
   );
   const parents = new Map<Element, number>();
   for (const o of fresh) if (o.parentElement) parents.set(o.parentElement, (parents.get(o.parentElement) ?? 0) + 1);
-  for (const [p, n] of parents) if (n >= 2 || fresh.length === 1) return p as HTMLElement;
+  for (const [p, n] of parents) if ((n >= 2 || fresh.length === 1) && !theirs(p)) return p as HTMLElement;
   return null;
 }
 
