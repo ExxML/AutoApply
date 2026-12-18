@@ -1018,6 +1018,18 @@ describe("file uploads", () => {
     },
   );
 
+  it("presses an upload dialog's own Upload after choosing the file (SuccessFactors)", async () => {
+    setBody(`<div role="dialog"><h2>Upload Resume</h2><label for="f">Choose File</label>
+      <input type="file" id="f" aria-label="To choose a file from your computer press Spacebar">
+      <button type="button">Upload</button><button type="button">Cancel</button></div>`);
+    const pressed: string[] = [];
+    for (const b of document.querySelectorAll("button")) b.addEventListener("click", () => pressed.push(b.textContent!));
+    const [h] = scan(newScanState()).handles;
+
+    expect(await fillFile(h, meta, btoa("%PDF-new"))).toMatchObject({ outcome: "ok" });
+    expect(pressed).toEqual(["Upload"]);
+  });
+
   it("keeps an identical file without repeating its upload events", async () => {
     setBody(`<label for="r">Resume</label><input type="file" id="r">`);
     const input = document.querySelector<HTMLInputElement>("input")!;

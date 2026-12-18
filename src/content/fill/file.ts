@@ -16,7 +16,7 @@ import type { FieldHandle, ScanState } from "../scan/fields";
 import { deepQueryAll, shadowOf } from "../scan/traverse";
 import { isVisible, isVisibleAnyOpacity, outOfSight } from "../scan/visibility";
 import { pressable, RE_FOR_BOTS } from "../yolo/nav";
-import { clickForPicker, dispatching, isForbiddenClick, waitFor } from "./events";
+import { clickForPicker, dispatching, isForbiddenClick, realClick, sleep, waitFor } from "./events";
 import type { FillResult } from "./native";
 
 /** The kinds of document an upload's own words ask for, besides the résumé and cover letter. */
@@ -63,7 +63,11 @@ const fileInputIn = (el: Element) =>
   el instanceof HTMLInputElement && el.type === "file" ? el : el.querySelector<HTMLInputElement>("input[type=file]");
 
 const uploadDialogs = () => deepQueryAll('dialog[open],[role="dialog"]').filter(isVisible);
-const RE_LOCAL_FILE = /^(?:(?:upload|choose|select)(?: a file)? from )?(?:(?:my|your|this) )?(?:computer|device)$/i;
+// SuccessFactors' dialog names its input "To choose a file from your computer press Spacebar".
+const RE_LOCAL_FILE =
+  /^(?:(?:upload|choose|select)(?: a file)? from )?(?:(?:my|your|this) )?(?:computer|device)$|^to (?:choose|select) a file from (?:my|your|this) (?:computer|device)\b/i;
+/** What sends the file chosen in an upload dialog: SuccessFactors' "Upload Resume" dialog holds it until "Upload". */
+const RE_DIALOG_SEND = /^(upload|attach)( (the )?(file|document|r[ée]sum[ée]|resume))?$/i;
 
 /** Some uploaders render a file-source chooser outside the field after its visible attachment button is pressed. */
 function localFileInNewDialog(before: Element[]): HTMLInputElement | null {
@@ -146,6 +150,21 @@ export async function fillFile(h: FieldHandle, meta: DocumentMeta, base64: strin
         clickForPicker(btn) ?? (await waitFor(() => fileInputIn(h.container) ?? localFileInNewDialog(dialogs), 1000));
       if (input) setInput(input);
     }
+  }
+  // The input holds the file at once, but a dialog's own "Upload" sends it: SuccessFactors' "Upload Resume" dialog,
+  // which it also opens by itself on its profile page, said "Your Resume is not on file" without it.
+  const dialog = input?.closest('dialog,[role="dialog"]');
+  if (dialog) {
+    // One that sends by itself on choosing closes or drops its button meanwhile.
+    await sleep(500);
+    const b = deepQueryAll("button,[role=button]", dialog).find(
+      (b) =>
+        isVisible(dialog) &&
+        pressable(b) &&
+        !b.matches(':disabled,[aria-disabled="true"]') &&
+        RE_DIALOG_SEND.test(collapse(b.textContent ?? "")),
+    );
+    if (b) realClick(b);
   }
   const ok = await waitFor(() => uploadedIn(h, meta.fileName, before), 3000);
   return ok ? { outcome: "ok", shown: meta.fileName } : { outcome: "flag", note: "Upload the file manually" };
