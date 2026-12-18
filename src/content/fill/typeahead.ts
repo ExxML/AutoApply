@@ -58,6 +58,9 @@ const suggestBox = (input: HTMLElement) =>
   input.hasAttribute("aria-autocomplete") ||
   !!((input.getRootNode() as ShadowRoot).host as HTMLElement | undefined)?.hasAttribute("show-suggestions");
 
+/** The note of an answer the widget's whole list, read, doesn't offer (IG's Language list: English, French). */
+export const NOT_LISTED = "Not among its options";
+
 export async function fillTypeahead(
   h: FieldHandle,
   query: string,
@@ -155,8 +158,9 @@ export async function fillTypeahead(
     // Match the requested answer against the whole list, e.g. "May 2028" against "2028 or later".
     const own = !!all && (all === ui5Host(h) || controlsAncestorList(input, all)) && optionElements(all).length <= 60;
     if (!all || (localMatch(intended, optionElements(all).map(optText)) === null && !own)) {
+      const note = all && optionElements(all).length ? NOT_LISTED : "No suggestions appeared";
       await closeDropdown(h, all);
-      return { outcome: "flag", note: "No suggestions appeared" };
+      return { outcome: "flag", note };
     }
     c = all;
     reopen = () => openDropdown(h);

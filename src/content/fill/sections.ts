@@ -308,6 +308,29 @@ export async function trimEntries(
 }
 
 /**
+ * YOLO: deletes the entry row holding `field`: the smallest box around it with a Delete or Remove (by its text or its
+ * name, SuccessFactors' icon "Delete English"), when that box holds just that one and no other field asking what
+ * `field` asks (another row's). False when there is no such row or it stays.
+ */
+export async function removeEntryOf(field: HTMLElement): Promise<boolean> {
+  const name = (b: HTMLElement) => textOf(b) || computeAccessibleName(b);
+  const asks = (f: Element) => collapse(computeAccessibleName(f)).replace(/^\W+/, "");
+  const own = asks(field);
+  for (let box = parentOf(field), i = 0; box && box !== document.body && i < 16; box = parentOf(box), i++) {
+    const removes = deepQueryAll(`${BUTTONS},a`, box).filter(
+      (b) => RE_REMOVE.test(name(b)) && !RE_FILE_WORD.test(name(b)) && clickable(b, name(b)),
+    );
+    if (!removes.length) continue;
+    if (removes.length > 1 || !own || deepQueryAll(FIELDS, box).some((f) => f !== field && asks(f) === own))
+      return false;
+    const [remove] = removes;
+    await holdScroll(async () => dispatching(() => remove.click()));
+    return !!(await waitFor(() => !field.isConnected || !isVisible(field), 2000));
+  }
+  return false;
+}
+
+/**
  * Saves the entries addEntries opened, once their fields are filled. Only those editors' own Save buttons: never the
  * application's Save/Submit/Next, and never a button that would submit a form.
  */
