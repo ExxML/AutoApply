@@ -340,6 +340,19 @@ export async function collectOptions(
 }
 
 /** Harvest options of a closed dropdown (§14.5.1); null if it cannot open or exceeds `budgetMs`. */
+/**
+ * A combobox with its own list button beside it, named as it is (SuccessFactors' picklists: "Language" and its
+ * "Language" button): a list to pick from, read like a dropdown's, though typing into it filters it.
+ */
+export function listCombobox(h: FieldHandle): boolean {
+  const name = h.el.getAttribute("aria-label");
+  return (
+    h.el.matches("input[role=combobox]") &&
+    !!name &&
+    [...(h.el.parentElement?.querySelectorAll("button") ?? [])].some((b) => b.getAttribute("aria-label") === name)
+  );
+}
+
 export async function harvestOptions(h: FieldHandle, budgetMs = Infinity): Promise<string[] | null> {
   const c = await openDropdown(h);
   if (!c) return null;
