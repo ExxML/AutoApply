@@ -57,6 +57,29 @@ function proficiencyMatch(answer: string, options: string[]): number | null {
   return best !== null && levels.filter((l) => l === levels[best!]).length === 1 ? best : null;
 }
 
+/** Degree levels: an answer naming one ("Bachelor of Science"), and an option naming only it ("Bachelors"). */
+const DEGREES: [RegExp, RegExp][] = [
+  [/\bassociates?\b/, /^associates?( degree)?$/],
+  [/\bbachelors?\b|^b ?(a|s|sc|asc|eng|comm)$/, /^(bachelors?|undergraduate)( degree)?$/],
+  [/\bmasters?\b|^m ?(a|s|sc|asc|eng)$|^mba$/, /^masters?( degree)?$/],
+  [/\bdoctor|^ph ?d$/, /^(doctorate|doctoral degree|ph ?d)$/],
+];
+
+/**
+ * A degree on a list of bare levels: "Bachelor of Science" is SuccessFactors' "Bachelors" (Associates · Bachelors ·
+ * Masters · Doctorate). Only on such a scale (two or more levels listed), one wording per level.
+ */
+function degreeMatch(answer: string, options: string[]): number | null {
+  const a = normalize(answer);
+  const want = DEGREES.filter(([named]) => named.test(a));
+  if (want.length !== 1) return null;
+  const levels = options.map((o) => DEGREES.findIndex(([, bare]) => bare.test(normalize(o))));
+  if (levels.filter((l) => l >= 0).length < 2) return null;
+  const hits = levels.flatMap((l, i) => (l === DEGREES.indexOf(want[0]) ? [i] : []));
+  // The same wording listed again is the same pick (IG's list gives each level three times).
+  return hits.length && hits.every((i) => normalize(options[i]) === normalize(options[hits[0]])) ? hits[0] : null;
+}
+
 export function localMatch(answer: string, options: string[]): number | null {
   const a = normalize(answer);
   if (!a) return null;
@@ -70,7 +93,7 @@ export function localMatch(answer: string, options: string[]): number | null {
   // The one option qualifying the answer: "Chinese (Mandarin)" for Mandarin, on lists naming no plain "Mandarin".
   const q = unique(options, qualified, a);
   if (q !== null) return q;
-  const p = proficiencyMatch(answer, options);
+  const p = proficiencyMatch(answer, options) ?? degreeMatch(answer, options);
   if (p !== null) return p;
   // A Yes or No a list words out ("No, I was not referred"): the one option starting so. Rules answer an unread list
   // with a bare Yes/No; the AI matching it could pick the other.
