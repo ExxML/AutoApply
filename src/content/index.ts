@@ -31,7 +31,7 @@ import type {
 import { extractJobContext, jobUrl, ldPosting, phenomPostingUrl, readPay } from "./jobContextExtract";
 import { deterministicValue, isFreeText, matchLearned, RE_CITY_FIELD, shoutedName } from "./match/deterministic";
 import { localMatchAll } from "./match/localMatch";
-import { harvestOptions, ui5Host } from "./fill/dropdown";
+import { harvestOptions, listCombobox, ui5Host } from "./fill/dropdown";
 import { fill, serial, type FillOp } from "./fill/engine";
 import { dispatching, haltFill, isFilling, sleep, waitFor } from "./fill/events";
 import { findDropzones } from "./fill/file";
@@ -1059,8 +1059,12 @@ async function runPipeline(opts: { rerun?: boolean; depth?: number; round?: numb
       const toHarvest = pending
         // A UI5 box lists its options from its arrow, though it reads as a search box: read first like a dropdown's
         // (SuccessFactors' Status answered blind as "Currently Enrolled", "In Progress", "Current": none an option).
+        // So does a box with its own list button (SuccessFactors' picklists: gender answered blind as "Male", on
+        // Woman · Man · Non-Binary).
         .filter(
-          (h) => (h.desc.kind === "dropdown" || (h.desc.kind === "typeahead" && !!ui5Host(h))) && !h.desc.optionsKnown,
+          (h) =>
+            (h.desc.kind === "dropdown" || (h.desc.kind === "typeahead" && (!!ui5Host(h) || listCombobox(h)))) &&
+            !h.desc.optionsKnown,
         )
         .sort((a, b) => Number(b.desc.required) - Number(a.desc.required));
       const later = new Set(toHarvest);

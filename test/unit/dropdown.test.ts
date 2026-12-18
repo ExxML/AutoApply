@@ -6,6 +6,7 @@ import {
   findOptionsContainer,
   fillDropdown,
   harvestOptions,
+  listCombobox,
   openDropdown,
   optionElements,
   searchOptions,
@@ -249,6 +250,14 @@ describe("remote dropdowns (Select2 AJAX)", () => {
     const choose = vi.fn(async () => null);
     expect(await fillTypeahead(h, "Native", "Native", choose)).toMatchObject({ outcome: "ok", shown: "Fluent" });
     expect([picked, choose.mock.calls.length]).toEqual(["Fluent", 0]);
+  });
+
+  it("tells a picklist with its own list button from a search box (SuccessFactors)", () => {
+    setBody(`<div><label for="g">What is your gender?</label><div><input id="g" role="combobox" aria-label="What is your gender?"
+      aria-controls="gl"><button type="button" aria-label="What is your gender?"></button></div></div>
+      <div><label for="c">City</label><div><input id="c" role="combobox" aria-label="City"><button>Clear</button></div></div>`);
+    const [g, c] = scan(newScanState()).handles;
+    expect([listCombobox(g), listCombobox(c)]).toEqual([true, false]);
   });
 
   it("never reads another picklist's re-rendered list as this one's suggestions (SuccessFactors)", async () => {
