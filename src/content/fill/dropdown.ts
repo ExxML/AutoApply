@@ -9,7 +9,7 @@ import {
 import { collapse, normalize } from "../../shared/normalize";
 import type { FieldHandle } from "../scan/fields";
 import { deepQueryAll, shadowOf } from "../scan/traverse";
-import { composedContains, isVisible } from "../scan/visibility";
+import { isVisible } from "../scan/visibility";
 import { isTextInput } from "../scan/widgets";
 import { dispatching, focus, key, realClick, setNativeValue, sleep, typeText, waitFor } from "./events";
 import type { FillResult } from "./native";
@@ -138,9 +138,8 @@ export function findOptionsContainer(h: FieldHandle, before: Snapshot): HTMLElem
   let owned: HTMLElement[] | undefined;
   const theirs = (list: Element) =>
     (owned ??= controlledBy(
-      deepQueryAll("input[role=combobox]").filter(
-        (e) => !mine.includes(e) && e !== deepActive() && !composedContains(h.container, e),
-      ),
+      // Its container can hold the other boxes (SuccessFactors' table: Reading Proficiency took Speaking's list).
+      deepQueryAll("input[role=combobox]").filter((e) => !mine.includes(e) && e !== deepActive()),
     )).some((o) => o === list || o.contains(list));
   for (const lb of deepQueryAll("[role=listbox]"))
     if (lb !== h.listbox && !before.boxes.has(lb) && isVisible(lb) && optionElements(lb).length && !theirs(lb))

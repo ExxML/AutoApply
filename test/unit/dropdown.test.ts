@@ -252,10 +252,12 @@ describe("remote dropdowns (Select2 AJAX)", () => {
   });
 
   it("never reads another picklist's re-rendered list as this one's suggestions (SuccessFactors)", async () => {
-    setBody(`<div><label for="a">Language</label><input id="a" role="combobox" aria-controls="la"></div>
-      <div><label for="b">Speaking Proficiency</label><input id="b" role="combobox" aria-controls="lb"></div>
-      <ul id="la" role="listbox" hidden></ul>`);
+    // Both boxes in one table, as SuccessFactors lays out a language row's fields.
+    setBody(`<table><tr><td><label for="a">Language</label></td><td><input id="a" role="combobox" aria-controls="la"></td></tr>
+      <tr><td><label for="b">Speaking Proficiency</label></td><td><input id="b" role="combobox" aria-controls="lb"></td></tr>
+      </table><ul id="la" role="listbox" hidden></ul>`);
     const [, b] = scan(newScanState()).handles;
+    b.container = document.querySelector("table")!; // as wide as SuccessFactors' field boxes read
     const before = snapshot();
     const la = document.getElementById("la")!;
     la.innerHTML = `<li role="option">English</li><li role="option">French</li>`;
