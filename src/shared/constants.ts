@@ -302,7 +302,8 @@ export const RE_TYPEAHEAD_HINT =
   /location|city|school|university|college|company|employer|search|autocomplete|typeahead/i;
 // SuccessFactors' selects open on "No Selection".
 export const RE_PLACEHOLDER_OPTION = /^(select|choose|please select|no selection|--|—|-)(\b|\s|$)/i;
-export const RE_NO_OPTIONS = /^(no options|no results|no matches|nothing found|loading|searching)/i;
+// SuccessFactors' typeahead: "There were no results".
+export const RE_NO_OPTIONS = /^((there (were|are|is) )?no (options|results|matches)|nothing found|loading|searching)/i;
 
 /** Appendix C.3 */
 export const DROPDOWN_TRIGGER_SELECTORS = [

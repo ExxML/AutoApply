@@ -219,6 +219,36 @@ describe("remote dropdowns (Select2 AJAX)", () => {
     expect(choose).toHaveBeenCalledExactlyOnceWith(options);
   });
 
+  it("reads the whole list when the typed answer finds 'There were no results' (SuccessFactors' proficiency)", async () => {
+    // Its list opens in an overlay its box doesn't name; a status region beside the box says what the search found.
+    setBody(`<div><label for="p">Speaking Proficiency</label><div class="sr-only" role="status" id="st"></div>
+      <input id="p" role="combobox" aria-controls="p_list" aria-expanded="false" autocomplete="off"></div>
+      <div id="menu" class="globalMenu" hidden></div>`);
+    const input = document.querySelector("input")!;
+    const menu = document.getElementById("menu")!;
+    const status = document.getElementById("st")!;
+    const LEVELS = ["No Selection", "Beginner", "Fluent", "Intermediate"];
+    let picked = "";
+    const show = (texts: string[]) => {
+      menu.hidden = false;
+      input.setAttribute("aria-expanded", "true");
+      status.textContent = texts.length ? `${texts.length} results` : "There were no results";
+      menu.innerHTML = texts.length
+        ? texts.map((t) => `<a role="menuitem" class="globalMenuItem">${t}</a>`).join("")
+        : `<div role="alert" class="no-results globalMenuItem">There were no results</div>`;
+      for (const a of menu.querySelectorAll("a"))
+        a.addEventListener("click", () => ((input.value = picked = a.textContent!), (menu.hidden = true)));
+    };
+    input.addEventListener("input", () =>
+      show(LEVELS.filter((l) => l.toLowerCase().startsWith(input.value.toLowerCase()))),
+    );
+    input.addEventListener("click", () => !input.value && show(LEVELS));
+    const h = scan(newScanState()).handles.find((x) => x.el === input)!;
+    const choose = vi.fn(async () => null);
+    expect(await fillTypeahead(h, "Native", "Native", choose)).toMatchObject({ outcome: "ok", shown: "Fluent" });
+    expect([picked, choose.mock.calls.length]).toEqual(["Fluent", 0]);
+  });
+
   it("a remote search dropdown picks the AI's choice even if the list closed while it chose, and verifies the pick", async () => {
     // react-select (Greenhouse location): typing lists suggestions; a pick shows in the control and empties the input.
     setBody(`<div><label>Location (City)</label><div class="select__control"><div class="select__value"></div>
@@ -1023,7 +1053,8 @@ describe("file uploads", () => {
       <input type="file" id="f" aria-label="To choose a file from your computer press Spacebar">
       <button type="button">Upload</button><button type="button">Cancel</button></div>`);
     const pressed: string[] = [];
-    for (const b of document.querySelectorAll("button")) b.addEventListener("click", () => pressed.push(b.textContent!));
+    for (const b of document.querySelectorAll("button"))
+      b.addEventListener("click", () => pressed.push(b.textContent!));
     const [h] = scan(newScanState()).handles;
 
     expect(await fillFile(h, meta, btoa("%PDF-new"))).toMatchObject({ outcome: "ok" });

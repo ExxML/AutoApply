@@ -1,10 +1,12 @@
 // §14.6 typeahead: type, wait for suggestions, pick by safe local match or the AI.
+import { RE_NO_OPTIONS } from "../../shared/constants";
 import { collapse, normalize } from "../../shared/normalize";
 import { localMatch } from "../match/localMatch";
 import type { FieldHandle } from "../scan/fields";
 import {
   busy,
   closeDropdown,
+  controlledBy,
   controlsAncestorList,
   findOptionsContainer,
   openDropdown,
@@ -116,6 +118,18 @@ export async function fillTypeahead(
     await closeDropdown(h, c);
     typed = country;
     c = await suggest();
+  }
+  // A search answering "There were no results" (SuccessFactors' proficiency for "Native", told in a status region beside
+  // its box): what was typed is no pick, though the box keeps it, so the widget's whole list is read instead, below
+  // (Beginner · Intermediate · Fluent).
+  const none = () =>
+    [...h.container.querySelectorAll("[role=status],[aria-live]"), ...controlledBy([input]).filter(isVisible)].some(
+      (n) => RE_NO_OPTIONS.test(collapse(n.textContent ?? "")),
+    );
+  if (h.desc.kind === "typeahead" && (c ? !optionElements(c).length : none())) {
+    await closeDropdown(h, c);
+    setNativeValue(input, "");
+    c = null;
   }
   if (!c) {
     // A dropdown's search box only filters its list: text left there selects nothing.
