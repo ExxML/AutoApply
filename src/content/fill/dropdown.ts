@@ -99,7 +99,7 @@ function linkedElement(el: Element, id: string): HTMLElement | null {
   return document.getElementById(id);
 }
 
-function controlledBy(els: (Element | undefined)[]): HTMLElement[] {
+export function controlledBy(els: (Element | undefined)[]): HTMLElement[] {
   const out: HTMLElement[] = [];
   for (const el of els) {
     if (!el) continue;
