@@ -221,13 +221,18 @@ const resigning = () => {
   }
 };
 
+/** UKG's sign-in (signin-ca.ultipro.ca, signin-us.ultipro.com, signin-us.ukg.net). */
+const RE_UKG_SIGNIN = /^signin(-[a-z0-9]+)?\.(ultipro\.(com|ca)|ukg\.net)$/i;
+
 /**
  * The site turned down the password held, or the sign-up. SuccessFactors keeps no account whose emailed passcode was
  * never entered: its sign-in refuses the password saved for it and its reset sends nothing (Bombardier, Lincoln
- * Electric), so it signs up again first, once. Elsewhere, and a refused sign-up, reset the password by email.
+ * Electric), so it signs up again first, once. UKG's likewise until its Register page (with its CAPTCHA) is sent
+ * (Hammond, Pason). Elsewhere, and a refused sign-up, reset the password by email.
  */
 export async function refusedAccount(kind: "signin" | "signup" | "reset"): Promise<AuthOutcome> {
-  if (kind === "signin" && siteKey().startsWith("sf:") && !resigning()) {
+  const unkept = siteKey().startsWith("sf:") || RE_UKG_SIGNIN.test(new URL(location.href).hostname);
+  if (kind === "signin" && unkept && !resigning()) {
     const toSignup = findButton(RE_TO_SIGNUP);
     remember(RESIGNUP, String(Date.now()));
     // Not when the frame's storage is refused: a sign-up it can't remember would come back here.
