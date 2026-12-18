@@ -454,6 +454,19 @@ describe("YOLO buttons", () => {
     vi.unstubAllGlobals();
   });
 
+  it("signs up through SuccessFactors' \"Don't have an account yet?\" with no account held, never a reset", async () => {
+    vi.stubGlobal("chrome", { runtime: { sendMessage: async () => null } });
+    vi.stubGlobal("location", { href: "https://career5.successfactors.eu/careers?company=atlascopcoP" });
+    setBody(`<h1>Sign In</h1><input name="username" aria-label="Email"><input type="password">
+      <button type="submit">Sign In</button><a href="#">Forgot your password?</a><a href="#">Don’t have an account yet?</a>`);
+    const pressed: string[] = [];
+    for (const a of document.querySelectorAll("a")) a.addEventListener("click", () => pressed.push(a.textContent!));
+    expect(await handleAuth("signin", async () => undefined)).toEqual({ ok: true });
+    expect(pressed).toEqual(["Don’t have an account yet?"]);
+    vi.unstubAllGlobals();
+    sessionStorage.clear();
+  });
+
   it("signs up again once when SuccessFactors refuses the password held, then resets it", async () => {
     // Bombardier: an account saved before its emailed passcode was entered never existed; the reset sent nothing.
     sessionStorage.clear();
