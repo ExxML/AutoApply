@@ -26,6 +26,19 @@ describe("localMatch (§13.3)", () => {
     expect(localMatch("Native", ["Native", "1 year", "3 years"])).toBe(0);
     expect(localMatch("Fluent", ["Yes", "No"])).toBeNull();
   });
+  it("matches a degree to its level on a list of bare levels (SuccessFactors' Degree)", () => {
+    const levels = ["No Selection", "Associates", "Bachelors", "Doctorate", "GED", "High School Diploma", "Masters"];
+    expect(localMatch("Bachelor of Science", levels)).toBe(2);
+    expect(localMatch("Master of Engineering", levels)).toBe(6);
+    expect(localMatch("Bachelor of Science", ["Associates", "Associates", "Bachelors", "Bachelors", "Masters"])).toBe(
+      2,
+    );
+    expect(localMatch("Bachelor of Science", ["Associates", "Bachelors", "Bachelor's Degree"])).toBeNull();
+    expect(localMatch("Bachelor of Science", ["Associate Degree", "Bachelor's Degree", "Master's Degree"])).toBe(1);
+    // Named degrees, or no scale: the AI's to choose.
+    expect(localMatch("Bachelor of Science", ["Bachelor of Arts", "Master of Science"])).toBeNull();
+    expect(localMatch("Bachelor of Science", ["Bachelors", "Other"])).toBeNull();
+  });
   it("matches a bare Yes or No to the one option starting so, never a country", () => {
     expect(localMatch("No", ["Yes, I was referred", "No, I applied directly"])).toBe(1);
     expect(localMatch("Yes", ["Yes, I am authorized", "No"])).toBe(0);
