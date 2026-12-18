@@ -11,9 +11,10 @@ import { findButton, labelOf, press, pressable } from "./nav";
 
 const RE_SIGNIN_BTN = /^(sign ?in|log ?in|continue|next|submit)$/i;
 const RE_SIGNUP_BTN = /^(create (an |a |my |your )?(new )?account|sign ?up|register|continue|next|submit)$/i;
-// Avature (National Bank): "Don't have a profile yet? … Create profile".
+// Avature (National Bank): "Don't have a profile yet? … Create profile". SuccessFactors' newer sign-in (Atlas Copco):
+// a "Don't have an account yet?" link.
 const RE_TO_SIGNUP =
-  /^(create (an |a |my |your )?(new )?(account|profile)|sign ?up|register|new user\??|don'?t have an account\?.*)$/i;
+  /^(create (an |a |my |your )?(new )?(account|profile)|sign ?up|register|new user\??|don['’]?t have an account( yet)?\?.*)$/i;
 const RE_TO_SIGNIN = /^(sign ?in|log ?in|already have an account\?.*)$/i;
 const RE_FORGOT = /forgot (your )?password|reset (your )?password/i;
 // What sends a reset or verification email from its form: never the "Sign In" beside it (Workday's sits below its
