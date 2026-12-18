@@ -285,12 +285,15 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
     /** Unknown steps in a row on this page load. */
     let unknowns = 0;
     for (let i = 0; i < 30; i++) {
-      // A navigation that never commits (a download, a 204) leaves the page as it was.
+      await settle();
+      // After the settle: a form's POST starts unloading the page a moment after its press, and UKG's sign-up read
+      // again then pressed "Log in" over its pending sign-in. A navigation that never commits (a download, a 204)
+      // leaves the page as it was.
       if (leaving) {
         await sleep(15_000);
         leaving = false;
+        await settle();
       }
-      await settle();
       const facts = pageFacts(deps.fieldStats());
       setGraded(facts.scored);
       const step = await send({
