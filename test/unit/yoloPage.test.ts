@@ -488,6 +488,15 @@ describe("YOLO buttons", () => {
     pressed = signin();
     expect(await refusedAccount("signin")).toEqual({ ok: true });
     expect(pressed).toEqual(["Forgot your password?"]);
+    // UKG's too (Hammond): its account waits on the Register page's CAPTCHA.
+    sessionStorage.clear();
+    vi.stubGlobal("location", { href: "https://signin-ca.ultipro.ca/u/login?state=x" });
+    setBody(`<h1>Welcome, come on in!</h1><input id="username"><input type="password"><button>Sign in</button>
+      <a href="#">Forgot password?</a><p>Don't have an account?</p><a href="#">Sign up</a>`);
+    pressed = [];
+    for (const a of document.querySelectorAll("a")) a.addEventListener("click", () => pressed.push(a.textContent!));
+    expect(await refusedAccount("signin")).toEqual({ ok: true });
+    expect(pressed).toEqual(["Sign up"]);
     // Other sites: the reset straight away.
     sessionStorage.clear();
     vi.stubGlobal("location", { href: "https://jobs.example.com/login" });
