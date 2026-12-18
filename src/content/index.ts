@@ -39,11 +39,13 @@ import {
   addEntries,
   editInvalidEntries,
   expandSections,
+  removeEntryOf,
   resumeEntries,
   saveEntries,
   trimEntries,
   type EntryKind,
 } from "./fill/sections";
+import { NOT_LISTED } from "./fill/typeahead";
 import { readValue } from "./fill/verify";
 import {
   consentPair,
@@ -174,6 +176,10 @@ const WAITING_MARK = "autoapply-yolo-waiting";
 let hasGuessedAnswers = false;
 /** Why the run can't go on, from the last fill (a required ID number, no résumé). */
 let yoloFatal: string | undefined;
+/** Language rows this page's YOLO run deleted for a language its list doesn't offer, and never adds again. */
+let unlistedLanguages = 0;
+/** Fields whose answer their whole list was read without (NOT_LISTED), though a later note replaced that one. */
+const unlisted = new Set<string>();
 /** Résumés and cover letters uploaded per field, for the overlay to preview. */
 const uploads = new Map<string, UploadedDoc>();
 /** The posting an apply page that names no location is for (Phenom), read once. */
@@ -330,6 +336,7 @@ function setStatus(h: FieldHandle, status: Status, note?: string, tooltip?: stri
   s.status = status;
   s.note = note;
   s.tooltip = tooltip;
+  if (note === NOT_LISTED) unlisted.add(h.id);
   if (status === "needs" || status === "failed") s.learnable = true;
   if (status !== "pending" && status !== "working") s.value = readValue(h);
   states.set(h.id, s);
@@ -983,7 +990,8 @@ async function runPipeline(opts: { rerun?: boolean; depth?: number; round?: numb
     if (!TOP && !IN_HOST && rescan().length) await revealFrame();
     await expandSections(ctrl.signal);
     if (yolo) await trimEntries(config.entryCounts, oursIn, ctrl.signal);
-    unsaved.push(...(await addEntries(config.entryCounts, ctrl.signal)));
+    const want = { ...config.entryCounts, languages: Math.max(0, config.entryCounts.languages - unlistedLanguages) };
+    unsaved.push(...(await addEntries(want, ctrl.signal)));
     unsaved.push(...(await editInvalidEntries(ctrl.signal)));
     let all = rescan();
     mark("scan");
@@ -1732,6 +1740,22 @@ function unfilledRequired(): FieldHandle[] {
   });
 }
 
+/**
+ * A language row whose language the page's whole list doesn't offer (IG's SuccessFactors lists English and French,
+ * the profile adds Mandarin): an applicant lists only what it offers, so the row goes. True when one went.
+ */
+async function dropUnlistedLanguages(): Promise<boolean> {
+  let dropped = false;
+  for (const h of unfilledRequired()) {
+    if (!unlisted.has(h.id) || !/^\W*language\W*$/i.test(h.desc.label)) continue;
+    // Not by its section: SuccessFactors' rows read as under the Education heading before them.
+    if (!(await removeEntryOf(h.el))) continue;
+    unlistedLanguages++;
+    dropped = true;
+  }
+  return dropped;
+}
+
 async function yoloFill(): Promise<FillReport> {
   yoloFatal = undefined;
   for (let pass = 0; pass < 4; pass++) {
@@ -1747,7 +1771,9 @@ async function yoloFill(): Promise<FillReport> {
       };
     }
     if (yoloFatal) return { unfilled: [], fatal: yoloFatal };
-    if (!unfilledRequired().length || pass >= 1) break;
+    if (!unfilledRequired().length) break;
+    if (await dropUnlistedLanguages()) continue;
+    if (pass >= 1) break;
   }
   return {
     unfilled: unfilledRequired().map((h) => {

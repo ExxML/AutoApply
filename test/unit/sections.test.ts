@@ -4,6 +4,7 @@ import {
   addEntries,
   editInvalidEntries,
   expandSections,
+  removeEntryOf,
   resumeEntries,
   saveEntries,
   trimEntries,
@@ -93,6 +94,19 @@ describe("addEntries", () => {
     document.getElementById("add")!.addEventListener("click", () => clicks++);
     await addEntries({ ...none, languages: 2 }, new AbortController().signal);
     expect(clicks).toBe(0);
+  });
+
+  it("deletes the one row around a field, never a row holding several Deletes", async () => {
+    const row = (n: number, lang: string) =>
+      `<div id="r${n}"><div id="d${n}" class="displayNone">Delete</div><h4><span id="t${n}">${lang}</span></h4>
+        <a role="button" aria-labelledby="d${n} t${n}"></a><label for="l${n}">Language</label><input id="l${n}"></div>`;
+    setBody(`<section><h3>Language Skills</h3>${row(1, "English")}${row(2, "Mandarin")}</section>`);
+    for (const a of document.querySelectorAll("a"))
+      a.addEventListener("click", () => a.closest("div[id^=r]")!.remove());
+    expect(await removeEntryOf(document.getElementById("l2")!)).toBe(true);
+    expect([...document.querySelectorAll("input")].map((i) => i.id)).toEqual(["l1"]);
+    setBody(`<div><a role="button">Delete</a><a role="button">Delete</a><input id="x"></div>`);
+    expect(await removeEntryOf(document.getElementById("x")!)).toBe(false);
   });
 
   it("adds to a section that already has entries", async () => {
