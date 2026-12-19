@@ -22,13 +22,10 @@ test("learning: a manually answered flagged field is saved and reused without re
   await expect(card).toHaveCount(0);
   await expect(badge(page, Q)).toHaveAttribute("data-color", "green");
 
-  const profile = await storage<{ learnedAnswers: { question: string; answer: string; host: string }[] }>(
-    sw,
-    "profile",
-  );
-  expect(profile.learnedAnswers).toEqual([
-    expect.objectContaining({ question: Q, answer: "TypeScript", host: "localhost" }),
-  ]);
+  // The card closes before the save reaches the worker: wait for the write.
+  await expect
+    .poll(async () => (await storage<{ learnedAnswers: unknown[] }>(sw, "profile")).learnedAnswers)
+    .toEqual([expect.objectContaining({ question: Q, answer: "TypeScript", host: "localhost" })]);
 
   const before = mock.calls_("map").length;
   await page.reload();
