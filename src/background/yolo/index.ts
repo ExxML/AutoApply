@@ -6,7 +6,7 @@ import { resumeProblem } from "../../shared/resumeMode";
 import { collapse } from "../../shared/normalize";
 import { createStorage, session } from "../../shared/storage";
 import type { AiTask } from "../../shared/settings";
-import type { ApiError, DocumentMeta, Settings } from "../../shared/types";
+import type { ApiError, DocumentMeta, JobContext, Settings } from "../../shared/types";
 import {
   defaultYolo,
   FORGETTABLE,
@@ -1250,6 +1250,50 @@ async function markByUser(key: string, mark: (key: string) => Promise<Applicatio
   return { ok: true as const };
 }
 
+/** A cover letter PDF written for `job` (an upload box asking `question`, or the popup's Generate). */
+export async function coverLetterPdf(
+  question: string,
+  job: JobContext | null,
+  signal?: AbortSignal,
+): Promise<{ meta: DocumentMeta } | { error: ApiError }> {
+  const ctx = await deps.serviceCtx("write");
+  if ("error" in ctx) return ctx;
+  const profile = await store.get("profile");
+  const letter = await letterText(
+    async (words) =>
+      (
+        await draftEssays(
+          { ...ctx, signal: signal ?? ctx.signal, settings: { ...ctx.settings, coverLetterDefaultWords: words } },
+          [{ fieldId: "cl", question, kind: "cover_letter" }],
+          profile,
+          job,
+        )
+      )[0],
+    ctx.settings.coverLetterDefaultWords,
+    ctx.settings.coverLetterOnePage,
+  );
+  if ("error" in letter) return { error: { kind: "other", message: letter.error } };
+  const id = `yolo-${crypto.randomUUID()}`;
+  const base64 = textPdf(letter.text);
+  const name = `${profile.personal.firstName} ${profile.personal.lastName}`.trim().replace(/\s+/g, "_") || "Cover";
+  const meta: DocumentMeta = {
+    id,
+    label: "Cover letter (generated)",
+    kind: "cover_letter",
+    fileName: `${name}_Cover_Letter.pdf`,
+    mimeType: "application/pdf",
+    size: Math.floor((base64.length * 3) / 4),
+    isPrimaryResume: false,
+    uploadedAt: Date.now(),
+  };
+  await Promise.all([
+    session.set(`yolodoc:${id}`, { meta, base64 }),
+    // For the overlay: the job as draftEssays gave it to the AI.
+    session.set(`docjob:${id}`, jobBrief(job) ?? {}),
+  ]);
+  return { meta };
+}
+
 export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
   async YOLO_STATUS() {
     const [apps, queue, state, run, alarm, check] = await Promise.all([
@@ -1855,43 +1899,7 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
 
   async COVER_LETTER_PDF({ question }, sender) {
     const tab = await runTab(sender);
-    const ctx = await deps.serviceCtx("write");
-    if ("error" in ctx) return ctx;
-    const profile = await store.get("profile");
-    const job = tab?.id !== undefined ? await getJobContext(tab.id) : null;
-    const letter = await letterText(
-      async (words) =>
-        (
-          await draftEssays(
-            { ...ctx, settings: { ...ctx.settings, coverLetterDefaultWords: words } },
-            [{ fieldId: "cl", question, kind: "cover_letter" }],
-            profile,
-            job,
-          )
-        )[0],
-      ctx.settings.coverLetterDefaultWords,
-      ctx.settings.coverLetterOnePage,
-    );
-    if ("error" in letter) return { error: { kind: "other", message: letter.error } };
-    const id = `yolo-${crypto.randomUUID()}`;
-    const base64 = textPdf(letter.text);
-    const name = `${profile.personal.firstName} ${profile.personal.lastName}`.trim().replace(/\s+/g, "_") || "Cover";
-    const meta: DocumentMeta = {
-      id,
-      label: "Cover letter (generated)",
-      kind: "cover_letter",
-      fileName: `${name}_Cover_Letter.pdf`,
-      mimeType: "application/pdf",
-      size: Math.floor((base64.length * 3) / 4),
-      isPrimaryResume: false,
-      uploadedAt: Date.now(),
-    };
-    await Promise.all([
-      session.set(`yolodoc:${id}`, { meta, base64 }),
-      // For the overlay: the job as draftEssays gave it to the AI.
-      session.set(`docjob:${id}`, jobBrief(job) ?? {}),
-    ]);
-    return { meta };
+    return coverLetterPdf(question, tab?.id !== undefined ? await getJobContext(tab.id) : null);
   },
 
   /** A manual fill's answers and uploads, kept for the tab until the user submits (APPLY_ATTEMPT). */

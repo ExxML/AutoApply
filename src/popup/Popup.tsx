@@ -1,5 +1,13 @@
-import { useEffect, useState } from "preact/hooks";
-import { ensureContentScript, isErr, send, type TabStatusResponse } from "../shared/messages";
+import { useEffect, useRef, useState } from "preact/hooks";
+import {
+  ensureContentScript,
+  isErr,
+  send,
+  type MadeDoc,
+  type MadeDocKind,
+  type Responses,
+  type TabStatusResponse,
+} from "../shared/messages";
 import { formatTime } from "../shared/time";
 import type { StatusCounts } from "../shared/types";
 import type { YoloStatus } from "../shared/yolo";
@@ -61,6 +69,138 @@ export function tabsText(y: YoloStatus): string {
 
 const openOptions = (hash: string) =>
   void chrome.tabs.create({ url: chrome.runtime.getURL(`src/options/index.html#${hash}`) });
+
+/** Saves a made document to Downloads; false when it's no longer kept (the browser restarted). */
+async function download(id: string): Promise<boolean> {
+  const d = await send({ type: "GET_DOCUMENT", id }).catch(() => null);
+  if (!d) return false;
+  const bytes = Uint8Array.from(atob(d.base64), (c) => c.charCodeAt(0));
+  const url = URL.createObjectURL(new Blob([bytes], { type: d.meta.mimeType }));
+  Object.assign(document.createElement("a"), { href: url, download: d.meta.fileName }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return true;
+}
+
+const DOC_NAMES: [MadeDocKind, string][] = [
+  ["resume", "résumé"],
+  ["cover_letter", "cover letter"],
+];
+
+/** Generate a résumé or cover letter for the tab's job, to attach by hand where autofill can't. */
+function MakeDocs({ tabId }: { tabId: number }) {
+  const [made, setMade] = useState<Responses["MADE_DOCS"] | null>(null);
+  const [gone, setGone] = useState<Partial<Record<MadeDocKind, boolean>>>({});
+  const set = (kind: MadeDocKind, d: MadeDoc | undefined) => setMade((m) => m && { ...m, [kind]: d });
+  /** Each kind's latest press: a reply to an earlier one (since cancelled) is dropped. */
+  const presses = useRef<Partial<Record<MadeDocKind, number>>>({});
+
+  useEffect(() => {
+    const load = () => void send({ type: "MADE_DOCS", tabId }).then(setMade, () => undefined);
+    load();
+    // Made in the background: a popup reopened mid-make sees it finish.
+    const keys = [`madeResume:${tabId}`, `madeLetter:${tabId}`];
+    const changed = (changes: Record<string, chrome.storage.StorageChange>, area: string) =>
+      area === "session" && keys.some((k) => k in changes) && load();
+    chrome.storage.onChanged.addListener(changed);
+    return () => chrome.storage.onChanged.removeListener(changed);
+  }, [tabId]);
+
+  const make = async (kind: MadeDocKind) => {
+    const prev = made?.[kind];
+    const press = (presses.current[kind] = (presses.current[kind] ?? 0) + 1);
+    // Pressed while it's being made: cancel, as though never asked for.
+    if (prev && "pending" in prev) {
+      set(kind, undefined);
+      await send({ type: "CANCEL_DOC", tabId, kind }).catch(() => undefined);
+      return;
+    }
+    set(kind, { pending: Date.now() });
+    setGone((g) => ({ ...g, [kind]: false }));
+    try {
+      await ensureContentScript(tabId);
+      // A second press asks for a new résumé (or retries a failed one): the first is kept for the job, for fills.
+      const r = await send({ type: "MAKE_DOC", tabId, kind, fresh: !!prev });
+      if (!r || presses.current[kind] !== press) return;
+      set(kind, r);
+      if ("meta" in r) await download(r.meta.id);
+    } catch {
+      if (presses.current[kind] !== press) return;
+      set(kind, { error: { kind: "other", message: "Couldn't reach AutoApply. Please try again." } });
+    }
+  };
+
+  if (!made) return null;
+  return (
+    <div class="make-docs">
+      <div class="tabs-row">
+        {DOC_NAMES.map(([kind, name]) => {
+          const d = made[kind];
+          const pending = !!d && "pending" in d;
+          return (
+            <button
+              type="button"
+              class="btn"
+              onClick={() => void make(kind)}
+              disabled={!pending && kind === "resume" && !made.tailorReady}
+              aria-busy={pending}
+            >
+              {pending ? `Cancel ${name}` : `${d && "meta" in d ? "Regenerate" : "Generate"} ${name}`}
+            </button>
+          );
+        })}
+      </div>
+      <p class="help">
+        For this page's job, to attach yourself: your tailoring prompt and cover letter settings, as autofill uses them.
+      </p>
+      {!made.tailorReady && (
+        <p class="help">
+          To generate résumés,{" "}
+          <a
+            href="#"
+            onClick={(e) => {
+              e.preventDefault();
+              openOptions("/documents");
+            }}
+          >
+            upload a LaTeX résumé
+          </a>{" "}
+          in Documents.
+        </p>
+      )}
+      {DOC_NAMES.map(([kind, name]) => {
+        const d = made[kind];
+        if (!d) return null;
+        if ("pending" in d)
+          return (
+            <p class="help" role="status">
+              Writing {name}… Press Cancel to stop.
+            </p>
+          );
+        if ("error" in d)
+          return (
+            <p class="err" role="alert">
+              {d.error.message}
+            </p>
+          );
+        return (
+          <p class="help made-doc" role="status">
+            <a
+              href="#"
+              title="Download again"
+              onClick={(e) => {
+                e.preventDefault();
+                void download(d.meta.id).then((ok) => setGone((g) => ({ ...g, [kind]: !ok })));
+              }}
+            >
+              {d.meta.fileName}
+            </a>{" "}
+            · {gone[kind] ? "No longer available: generate it again." : d.note}
+          </p>
+        );
+      })}
+    </div>
+  );
+}
 
 export function Popup() {
   const [tab, setTab] = useState<chrome.tabs.Tab | null>(null);
@@ -178,6 +318,7 @@ export function Popup() {
         Fill this page
       </button>
       {msg && <p class="err">{msg}</p>}
+      {host && tab?.id !== undefined && <MakeDocs tabId={tab.id} />}
       <div class="meta">
         {info?.ready ? "Ready" : "Setup needed"} · Model: {info?.model ?? "none"}
         {info?.provider !== "claude" && ` · ${info?.keysTotal ?? 0} keys · ${info?.keysHealthy ?? 0} healthy`}

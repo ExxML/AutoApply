@@ -1998,6 +1998,11 @@ function onMessage(msg: Message, _sender: unknown, sendResponse: (r: unknown) =>
     case "READ_JOB_TAB":
       sendResponse(tabJob());
       return false;
+    case "SHARE_JOB_CONTEXT":
+      void shareJobContext()
+        .catch(() => undefined)
+        .then(() => sendResponse({ ok: true }));
+      return true;
     case "FRAME_STATUS":
       if (TOP) {
         childFrames.set(msg.status.frameId, msg.status);
