@@ -312,7 +312,7 @@ export const session = {
   /** Removes the per-tab keys of tabs not in `open`. */
   async pruneTabs(open: Set<number | undefined>) {
     const closed = Object.keys(await chrome.storage.session.get(null)).filter((k) => {
-      const id = /^(jobContext|jobPay|tabStatus|fillAnswers):(\d+)$/.exec(k)?.[2];
+      const id = /^(jobContext|jobPay|tabStatus|fillAnswers|madeResume|madeLetter):(\d+)$/.exec(k)?.[2];
       return id !== undefined && !open.has(Number(id));
     });
     if (closed.length) await chrome.storage.session.remove(closed);

@@ -216,8 +216,16 @@ export type Message =
   | { type: "PICK_FIELD"; via: "menu" | "key" }
   | { type: "READ_POSTING" }
   | { type: "READ_JOB_TAB" }
+  /** Send the background this page's job context now, as a fill does (popup's Generate résumé / cover letter). */
+  | { type: "SHARE_JOB_CONTEXT" }
   // popup → B
   | { type: "TAB_STATUS"; tabId: number }
+  /** A résumé tailored, or a cover letter written, for the tab's job, for the user to attach themselves. */
+  | { type: "MAKE_DOC"; tabId: number; kind: MadeDocKind; fresh?: boolean }
+  /** Stop making the tab's document of `kind`, and forget it. */
+  | { type: "CANCEL_DOC"; tabId: number; kind: MadeDocKind }
+  /** The tab's documents made by MAKE_DOC (kept while the popup is closed). */
+  | { type: "MADE_DOCS"; tabId: number }
   // O → B
   | { type: "ADD_KEY"; label: string; key: string }
   | { type: "TEST_KEY"; id: string }
@@ -229,6 +237,10 @@ export type Message =
 
 export type Ok = { ok: true };
 export type Err = { error: ApiError };
+
+export type MadeDocKind = "resume" | "cover_letter";
+/** `pending`: when it started being made, maybe for a popup since closed. */
+export type MadeDoc = { meta: DocumentMeta; note: string } | Err | { pending: number };
 
 export interface TabStatusResponse {
   status: TabStatus | null;
@@ -277,6 +289,12 @@ export interface Responses {
   TOGGLE_OVERLAY: Ok;
   PICK_FIELD: Ok;
   TAB_STATUS: TabStatusResponse;
+  SHARE_JOB_CONTEXT: Ok;
+  /** Null: cancelled, or replaced by a newer press. */
+  MAKE_DOC: MadeDoc | null;
+  CANCEL_DOC: Ok;
+  /** `tailorReady`: a LaTeX résumé is uploaded to tailor. */
+  MADE_DOCS: { tailorReady: boolean } & Partial<Record<MadeDocKind, MadeDoc>>;
   ADD_KEY: Ok | Err;
   TEST_KEY: Ok | Err;
   REFRESH_MODELS: Ok | Err;

@@ -1,5 +1,5 @@
 // Service worker: message router, commands, onInstalled.
-import { ensureContentScript, type Message, type Responses } from "../shared/messages";
+import { ensureContentScript, type MadeDoc, type MadeDocKind, type Message, type Responses } from "../shared/messages";
 import { createStorage, migrate, session } from "../shared/storage";
 import { normalize } from "../shared/normalize";
 import { needsNoCanadianPermit } from "../shared/constants";
@@ -33,6 +33,7 @@ import { pickResume } from "./services/pickResume";
 import { tailoredDoc, tailoredResume } from "./services/tailorResume";
 import { isTailoredDoc, TAILOR_PLACEHOLDER } from "../shared/resumeMode";
 import {
+  coverLetterPdf,
   initYolo,
   isYoloDoc,
   recoverLost,
@@ -125,6 +126,12 @@ const ready = initYolo({
 
 // ---------- helpers ----------
 /** What the AI is offered in AI tailor mode, for a file field it decides wants the résumé. */
+/** A popup Generate still "pending" after this was cut off with its worker (MADE_DOCS). */
+const MADE_DOC_STALE_MS = 10 * 60_000;
+/** The popup's documents being made (MAKE_DOC), by madeKey, for CANCEL_DOC. */
+const making = new Map<string, AbortController>();
+const madeKey = (tabId: number, kind: MadeDocKind) => `${kind === "resume" ? "madeResume" : "madeLetter"}:${tabId}`;
+
 const TAILORED_PLACEHOLDER_META = {
   id: TAILOR_PLACEHOLDER,
   label: "Résumé (tailored for this job)",
@@ -456,6 +463,66 @@ const handlers: Handlers = {
     if ("error" in r) return { error: { kind: "other", message: r.error } };
     await yoloNote(sender, r.tailored ? `Résumé tailored: ${r.note}` : `Untailored résumé uploaded: ${r.note}`);
     return { meta: r.meta, tailored: r.tailored, note: r.note };
+  },
+
+  /**
+   * The popup's Generate: the résumé tailoring and cover letter a fill would upload, for the user to attach themselves
+   * on pages AutoApply can't fill. Kept per tab, so a popup closed meanwhile shows it when reopened.
+   */
+  async MAKE_DOC({ tabId, kind, fresh }) {
+    const key = madeKey(tabId, kind);
+    making.get(key)?.abort();
+    const ctrl = new AbortController();
+    making.set(key, ctrl);
+    // Nothing kept once cancelled (CANCEL_DOC cleared it), nor over a newer press's.
+    const save = async (r: MadeDoc) => (ctrl.signal.aborted ? null : (await session.set(key, r), r));
+    await save({ pending: Date.now() });
+    // A fetch doesn't keep the worker alive, and the popup may close long before the AI answers.
+    const keepAlive = setInterval(() => void chrome.runtime.getPlatformInfo(), 20_000);
+    try {
+      // The page's job read now, merged with its earlier pages' as a fill's is: the résumé a fill tailors is this one.
+      await sendToTab(tabId, { type: "SHARE_JOB_CONTEXT" }, 0);
+      const job = await getJobContext(tabId);
+      if (!job?.text && !job?.header)
+        return await save({ error: { kind: "other", message: "No job description found on this page" } });
+      if (kind === "cover_letter") {
+        const r = await coverLetterPdf("Cover letter", job, ctrl.signal);
+        return await save("error" in r ? r : { meta: r.meta, note: "Written for this job" });
+      }
+      const r = await tailoredResume(store, job, () => serviceCtx(ctrl.signal, "write"), fresh);
+      return await save(
+        "error" in r
+          ? { error: { kind: "other", message: r.error } }
+          : { meta: r.meta, note: r.tailored ? `Tailored: ${r.note}` : `Untailored résumé: ${r.note}` },
+      );
+    } catch (e) {
+      return await save({ error: toApiError(e) });
+    } finally {
+      clearInterval(keepAlive);
+      if (making.get(key) === ctrl) making.delete(key);
+    }
+  },
+
+  /** The popup's press on a document being made: its AI calls stop, and it's as though never asked for. */
+  async CANCEL_DOC({ tabId, kind }) {
+    const key = madeKey(tabId, kind);
+    making.get(key)?.abort();
+    making.delete(key);
+    // Also a worker's leftover "pending", with no run behind it to stop.
+    await session.remove(key);
+    return { ok: true };
+  },
+
+  async MADE_DOCS({ tabId }) {
+    const [tailor, resume, letter] = await Promise.all([
+      store.get("tailorResume"),
+      session.get<MadeDoc>(madeKey(tabId, "resume")),
+      session.get<MadeDoc>(madeKey(tabId, "cover_letter")),
+    ]);
+    // A worker stopped mid-make leaves "pending" behind: past any tailoring's longest run, it isn't coming.
+    const live = (d: MadeDoc | null) =>
+      d && !("pending" in d && Date.now() - d.pending > MADE_DOC_STALE_MS) ? d : undefined;
+    return { tailorReady: !!tailor, resume: live(resume), cover_letter: live(letter) };
   },
 
   async REVIEW_FORM({ page, fields, groupId, yolo }, sender) {

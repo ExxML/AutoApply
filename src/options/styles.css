@@ -1180,6 +1180,16 @@ main:has(.applications-table-scroll) {
   font-weight: 600;
   overflow-wrap: anywhere;
 }
+.popup .make-docs {
+  margin-top: 8px;
+}
+.popup .make-docs p {
+  margin: 4px 0 0;
+}
+.popup .made-doc a {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
 .popup .links {
   display: flex;
   gap: 14px;
