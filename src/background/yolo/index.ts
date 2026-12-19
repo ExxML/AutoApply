@@ -141,9 +141,10 @@ async function learnTabHost(url: string) {
   await store.set({ yoloTabHosts: [...hosts, hostOf(url)].slice(-200) });
 }
 
-async function setState(patch: Partial<YoloState>) {
-  await store.set({ yoloState: { ...(await store.get("yoloState")), ...patch } });
-}
+const stateLock = serial();
+/** Serialized: a slow writer (a sign-in check) would otherwise write back the state it read, undoing a newer patch. */
+const setState = (patch: Partial<YoloState>) =>
+  stateLock(async () => store.set({ yoloState: { ...(await store.get("yoloState")), ...patch } }));
 
 function notify(id: string, title: string, message: string) {
   // Cleared first: on Windows, Chromium shows no popup for an id whose earlier toast is still in the notification list.

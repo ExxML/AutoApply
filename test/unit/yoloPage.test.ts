@@ -429,7 +429,9 @@ describe("YOLO buttons", () => {
     const order: string[] = [];
     box.addEventListener("click", () => order.push(`box ${box.checked}`));
     document.querySelector("[data-test=skip-info-gathering]")!.addEventListener("click", () => order.push("skip"));
-    document.querySelector("[data-test=b-update-info-gathering]")!.addEventListener("click", () => order.push("update"));
+    document
+      .querySelector("[data-test=b-update-info-gathering]")!
+      .addEventListener("click", () => order.push("update"));
     expect(declineAlertOffer()).toBe(true);
     expect(order).toEqual(["box false", "skip"]);
     expect(declineAlertOffer()).toBe(false); // once per dialog
