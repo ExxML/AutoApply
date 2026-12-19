@@ -135,6 +135,33 @@ export function press(el: HTMLElement) {
   pointerClick(top && (el.contains(top) || el.parentElement?.contains(top)) ? top : el, at);
 }
 
+/** A dialog offering job alerts, not asking for the application (Glassdoor's after its Apply: "Notify me when new … jobs"). */
+const RE_ALERT_OFFER = /job alerts?|\bnotify me\b|\bupdate your (job )?preferences\b/i;
+const RE_DECLINE = /^(skip( for now)?|not now|no,? thanks?( you)?|maybe later)$/i;
+const declined = new WeakSet<Element>();
+
+/**
+ * Declines a job alert offered in a dialog over the page, once per dialog: its ticked boxes unticked first, since
+ * Glassdoor's "Skip for now" still saves the alert its pre-ticked "Notify me" asks for (live, 2026-12-18). Never a
+ * dialog with the application's own fields or buttons. Whether it pressed the decline.
+ */
+export function declineAlertOffer(): boolean {
+  for (const d of deepQueryAll("dialog[open],[aria-modal=true],[role=dialog],[role=alertdialog]")) {
+    if (declined.has(d) || !isVisible(d) || !RE_ALERT_OFFER.test(d.innerText)) continue;
+    if (d.querySelector("input[type=password],input[type=file],[required],[aria-required=true]")) continue;
+    if (findButton(RE_SUBMIT, [], d) || findButton(RE_NEXT, [], d) || findButton(RE_APPLY, [], d)) continue;
+    const no = deepQueryAll(CLICKABLE, d).find((b) => RE_DECLINE.test(labelOf(b)) && usable(b) && pressable(b));
+    if (!no) continue;
+    declined.add(d);
+    const ticked = () => [...d.querySelectorAll<HTMLInputElement>("input[type=checkbox]")].filter((c) => c.checked);
+    for (const c of ticked()) c.click();
+    if (ticked().length) return false; // a box that won't untick: declining would sign up for it
+    press(no);
+    return true;
+  }
+  return false;
+}
+
 const ALERTS =
   '[role=alert],[aria-live=assertive],[data-automation-id*="error" i],[class*="error" i]:not(input):not(textarea):not(select)';
 
