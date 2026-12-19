@@ -26,6 +26,7 @@ import { IN_HOST } from "./frame";
 import { realFor, realPress, setGraded, setRealMode } from "./real";
 import {
   alertText,
+  declineAlertOffer,
   findApply,
   findButton,
   findNext,
@@ -294,6 +295,9 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
         leaving = false;
         await settle();
       }
+      // A job alert offered over the page (Glassdoor's, after its Apply): declined, never filled. Glassdoor opens the
+      // employer's site only then.
+      if (declineAlertOffer()) continue;
       const facts = pageFacts(deps.fieldStats());
       setGraded(facts.scored);
       const step = await send({

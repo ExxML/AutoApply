@@ -8,7 +8,7 @@ import { confirmation, confirmFirst, kindOf, refused, verifyFailed } from "../..
 
 const classify = (fields: number, hidden = false, requiredFields = 0) =>
   kindOf(pageFacts({ fields, requiredFields }), hidden);
-import { findApply, findNext, findSubmit, validationErrors } from "../../src/content/yolo/nav";
+import { declineAlertOffer, findApply, findNext, findSubmit, validationErrors } from "../../src/content/yolo/nav";
 import {
   acceptNotices,
   awaitReset,
@@ -414,6 +414,35 @@ describe("YOLO buttons", () => {
     expect(accept).toHaveBeenCalledOnce();
     expect(unrelated).not.toHaveBeenCalled();
     expect(isVisible(document.querySelector('button[type="submit"]')!)).toBe(true);
+  });
+
+  it("declines a job alert offered over the posting, its pre-ticked box unticked first (Glassdoor)", () => {
+    setBody(`<button data-test="applyButton">Apply on employer site</button>
+    <dialog open aria-modal="true">
+      <h2>You're all set to apply – take a moment to set yourself up for an easier search</h2>
+      <label>Desired job title <input type="text" value="Software Engineer Intern"></label>
+      <label><input type="checkbox" checked data-test="notify-me-checkbox-input">
+        Notify me when new Software Engineer Intern, Summer 2027 - Toronto, Canada jobs in Toronto are available.</label>
+      <button data-test="skip-info-gathering">Skip for now</button><button data-test="b-update-info-gathering">Update</button>
+    </dialog>`);
+    const box = document.querySelector<HTMLInputElement>("[type=checkbox]")!;
+    const order: string[] = [];
+    box.addEventListener("click", () => order.push(`box ${box.checked}`));
+    document.querySelector("[data-test=skip-info-gathering]")!.addEventListener("click", () => order.push("skip"));
+    document.querySelector("[data-test=b-update-info-gathering]")!.addEventListener("click", () => order.push("update"));
+    expect(declineAlertOffer()).toBe(true);
+    expect(order).toEqual(["box false", "skip"]);
+    expect(declineAlertOffer()).toBe(false); // once per dialog
+
+    // Its other wording (an alert already saved: no box), and none that is the application's own.
+    setBody(`<div role="dialog"><p>Update your preferences to see jobs that are tailored to your interests.</p>
+      <button>Skip for now</button><button>Update</button></div>`);
+    expect(declineAlertOffer()).toBe(true);
+    setBody(`<div role="dialog"><input required><label><input type="checkbox" checked> Get job alerts</label>
+      <button>Submit application</button><button>No thanks</button></div>`);
+    expect(declineAlertOffer()).toBe(false);
+    setBody(`<div role="dialog"><p>Join our talent community</p><button>Not now</button></div>`);
+    expect(declineAlertOffer()).toBe(false);
   });
 
   it("prefers Workday's own controls, Apply Manually first", () => {

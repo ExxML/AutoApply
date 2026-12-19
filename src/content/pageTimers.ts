@@ -286,10 +286,21 @@ if (inHost)
 // In the hidden host, a page's popup (an "Apply" that opens the ATS in a new window) would be a visible tab: it
 // loads in the same frame instead. The frame's name (src/offscreen/host.ts) tells it from other extensions' frames.
 if (inHost && ao.length === 1 && window.name === "autoapply-yolo") {
+  /** When a blank popup's next address was set (performance.now()), or 0 for a blank popup still waiting for one. */
+  let popupAt: number | undefined;
   window.open = ((url?: string | URL) => {
-    if (url) location.href = String(url);
+    const u = String(url ?? "");
+    if (u && u !== "about:blank") location.href = u;
+    else popupAt = 0;
     return window;
   }) as typeof window.open;
+  // A blank popup gets its address next (Glassdoor's: about:blank, then its link to the employer), and the page may move
+  // itself on a moment later (Glassdoor to a search page, 0.1 s on), which would cancel it: the popup's address stands.
+  navigation.addEventListener("navigate", (e) => {
+    if (popupAt === undefined || e.destination.sameDocument || !e.cancelable) return;
+    if (!popupAt) popupAt = performance.now();
+    else if (performance.now() - popupAt < 3000) e.preventDefault();
+  });
   // So does a form or link aimed at the top window, which the host is (SuccessFactors' Apply posts to its career site
   // with target="_top", and nothing happened).
   const here = (el: HTMLFormElement | HTMLAnchorElement | null) => {

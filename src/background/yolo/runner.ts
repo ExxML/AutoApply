@@ -216,10 +216,27 @@ export function watchTab(run: Run) {
   };
   // A page opening its next step in a new tab: carry on in the run's tab instead.
   openedListener = (tab) => {
-    if (tab.openerTabId !== run.tabId || tab.id === undefined) return;
-    const url = tab.pendingUrl ?? tab.url;
-    void closeTab(tab.id);
-    if (url && run.tabId !== undefined) void chrome.tabs.update(run.tabId, { url });
+    const id = tab.id;
+    if (tab.openerTabId !== run.tabId || id === undefined) return;
+    const follow = (url: string | undefined) => {
+      void closeTab(id);
+      if (url && run.tabId !== undefined) void chrome.tabs.update(run.tabId, { url });
+    };
+    const url = tab.pendingUrl || tab.url;
+    if (url && url !== "about:blank") return follow(url);
+    // A blank window the page gives its address next (Glassdoor's apply: about:blank, then its link to the employer).
+    const addressed = (tabId: number, _: unknown, t: chrome.tabs.Tab) => {
+      const u = t.pendingUrl || t.url;
+      if (tabId !== id || !u || u === "about:blank") return;
+      chrome.tabs.onUpdated.removeListener(addressed);
+      follow(u);
+    };
+    chrome.tabs.onUpdated.addListener(addressed);
+    setTimeout(() => {
+      if (!chrome.tabs.onUpdated.hasListener(addressed)) return;
+      chrome.tabs.onUpdated.removeListener(addressed);
+      follow(undefined);
+    }, 5000);
   };
   chrome.tabs.onUpdated.addListener(tabListener);
   chrome.tabs.onCreated.addListener(openedListener);
