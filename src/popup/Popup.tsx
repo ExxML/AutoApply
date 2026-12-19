@@ -31,7 +31,7 @@ export function statusText(r: TabStatusResponse | null): string {
 }
 
 export function yoloText(y: YoloStatus): string {
-  if (!y.enabled) return "Finds new jobs matching your searches and applies to them in the background.";
+  if (!y.enabled) return "Applies to new jobs from your searches, in the background.";
   const line = (parts: (string | undefined)[]) => parts.filter(Boolean).join(" · ");
   // Rendered with white-space: pre-line, so "\n" breaks the batch summary from the rest.
   return [
@@ -56,8 +56,7 @@ export function yoloText(y: YoloStatus): string {
 /** The job-tabs run's progress, or what the button does. */
 export function tabsText(y: YoloStatus): string {
   const left = (y.tabJobs ?? 0) + (y.tabRun ? 1 : 0);
-  if (!left)
-    return "Applies to each job posting open in this window, in its own tab, one at a time. Other tabs are left alone.";
+  if (!left) return "Applies to each job posting open in this window, one at a time.";
   return [
     y.tabRun && y.running ? `Applying: ${y.running}` : "",
     `${left} job tab${left === 1 ? "" : "s"} left`,
@@ -66,6 +65,9 @@ export function tabsText(y: YoloStatus): string {
     .filter(Boolean)
     .join(" · ");
 }
+
+/** Skipped job tabs listed in full; the rest go in a tooltip, so the popup stays under its 600px height cap. */
+const SKIPPED_SHOWN = 2;
 
 const openOptions = (hash: string) =>
   void chrome.tabs.create({ url: chrome.runtime.getURL(`src/options/index.html#${hash}`) });
@@ -149,9 +151,10 @@ function MakeDocs({ tabId }: { tabId: number }) {
           );
         })}
       </div>
-      <p class="help">
-        For this page's job, to attach yourself: your tailoring prompt and cover letter settings, as autofill uses them.
-      </p>
+      {/* Once one is made, its file line says the rest. */}
+      {!made.resume && !made.cover_letter && (
+        <p class="help">Made for this page's job with your autofill settings, to attach yourself.</p>
+      )}
       {!made.tailorReady && (
         <p class="help">
           To generate résumés,{" "}
@@ -310,9 +313,11 @@ export function Popup() {
           <img src="/icons/48.png" alt="" width={24} height={24} /> AutoApply
         </a>
       </h1>
-      <div class="host">{host || "No page"}</div>
-      <div class="status" role="status">
-        {statusText(info)}
+      <div class="page">
+        <span class="host">{host || "No page"}</span>
+        <span class="status" role="status">
+          {statusText(info)}
+        </span>
       </div>
       <button type="button" class="btn primary" onClick={() => void fill()} disabled={!host}>
         Fill this page
@@ -364,8 +369,8 @@ export function Popup() {
       )}
       {yolo && yolo.searches > 0 && (yolo.enabled || yolo.queued > 0) && (
         <div class="yolo-actions">
-          {yolo.enabled && (
-            <>
+          <div class="tabs-row">
+            {yolo.enabled && (
               <button
                 type="button"
                 class="btn"
@@ -376,25 +381,27 @@ export function Popup() {
               >
                 {startingBatch === "discover" ? "Starting batch…" : "Force start batch"}
               </button>
-              <p id="force-batch-help" class="help">
-                Starts a new batch now and resets the next batch timer.
-              </p>
-            </>
+            )}
+            <button
+              type="button"
+              class="btn"
+              onClick={() => void startBatch(true)}
+              disabled={!!startingBatch || !yolo.queued || !yolo.batchSize}
+              aria-describedby="queued-batch-help"
+              aria-busy={startingBatch === "queue"}
+            >
+              {startingBatch === "queue" ? "Starting batch…" : "Apply queued jobs"}
+            </button>
+          </div>
+          {yolo.enabled && (
+            <p id="force-batch-help" class="help">
+              Force start: a new batch now. Resets the batch timer.
+            </p>
           )}
-          <button
-            type="button"
-            class="btn"
-            onClick={() => void startBatch(true)}
-            disabled={!!startingBatch || !yolo.queued || !yolo.batchSize}
-            aria-describedby="queued-batch-help"
-            aria-busy={startingBatch === "queue"}
-          >
-            {startingBatch === "queue" ? "Starting batch…" : "Apply queued jobs"}
-          </button>
           <p id="queued-batch-help" class="help">
             {!yolo.batchSize
               ? "Set Applications per batch above 0 in Settings → YOLO mode."
-              : "Uses only queued jobs for this batch. Turns YOLO on and resets the timer; scheduled batches still find new jobs."}
+              : "Apply queued: one batch from the queue. Turns YOLO on, resets the timer."}
           </p>
           {batchError && (
             <p class="err" role="alert">
@@ -405,29 +412,31 @@ export function Popup() {
       )}
       {yolo && (
         <div class="yolo-actions">
-          <button
-            type="button"
-            class="btn"
-            onClick={() => void applyTabs()}
-            disabled={reading || tab?.windowId === undefined}
-            aria-describedby="tabs-help"
-            aria-busy={reading}
-          >
-            {reading ? "Reading tabs…" : "YOLO apply to job tabs"}
-          </button>
-          {(!!yolo.tabJobs || yolo.tabRun) && (
-            <div class="tabs-row" role="group" aria-label="Stop applying to job tabs">
-              <button type="button" class="btn danger" onClick={() => void stopTabs(true)}>
-                Stop now
-              </button>
-              {/* Only while a tab is being applied to with more after it: otherwise both stop the same way. */}
-              {yolo.tabRun && !!yolo.tabJobs && (
-                <button type="button" class="btn" onClick={() => void stopTabs(false)}>
-                  Stop after this tab
+          <div class="tabs-row tabs-run">
+            <button
+              type="button"
+              class="btn"
+              onClick={() => void applyTabs()}
+              disabled={reading || tab?.windowId === undefined}
+              aria-describedby="tabs-help"
+              aria-busy={reading}
+            >
+              {reading ? "Reading tabs…" : "YOLO apply to job tabs"}
+            </button>
+            {(!!yolo.tabJobs || yolo.tabRun) && (
+              <div class="tabs-row" role="group" aria-label="Stop applying to job tabs">
+                <button type="button" class="btn danger" onClick={() => void stopTabs(true)}>
+                  Stop now
                 </button>
-              )}
-            </div>
-          )}
+                {/* Only while a tab is being applied to with more after it: otherwise both stop the same way. */}
+                {yolo.tabRun && !!yolo.tabJobs && (
+                  <button type="button" class="btn" onClick={() => void stopTabs(false)}>
+                    Stop after this tab
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
           <p id="tabs-help" class="help" role="status">
             {tabsText(yolo)}
           </p>
@@ -447,11 +456,21 @@ export function Popup() {
               </p>
               {!!tabsResult.skipped.length && (
                 <ul class="tabs-skipped">
-                  {tabsResult.skipped.map((s) => (
+                  {tabsResult.skipped.slice(0, SKIPPED_SHOWN).map((s) => (
                     <li>
                       <span class="tab-name">{s.label}</span>: {s.reason}
                     </li>
                   ))}
+                  {tabsResult.skipped.length > SKIPPED_SHOWN && (
+                    <li
+                      title={tabsResult.skipped
+                        .slice(SKIPPED_SHOWN)
+                        .map((s) => `${s.label}: ${s.reason}`)
+                        .join("\n")}
+                    >
+                      {tabsResult.skipped.length - SKIPPED_SHOWN} more
+                    </li>
+                  )}
                 </ul>
               )}
             </div>
