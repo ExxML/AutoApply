@@ -1107,6 +1107,25 @@ describe("file uploads", () => {
     },
   );
 
+  it("replaces another file through the dialog its Edit document opens (SuccessFactors)", async () => {
+    setBody(`<div class="attach"><label>Resume/Cover Letter</label><span id="f">Old_Letter.pdf</span>
+      <span role="button" tabindex="0" aria-label="Edit document Old_Letter.pdf Opens a dialog"></span></div>`);
+    document.querySelector("[role=button]")!.addEventListener("click", () => {
+      document.body.insertAdjacentHTML(
+        "beforeend",
+        `<div role="dialog"><span id="u">Upload from Device</span><input type="file" aria-labelledby="u"></div>`,
+      );
+      document.querySelector("input")!.addEventListener("change", (e) => {
+        document.getElementById("f")!.textContent = (e.target as HTMLInputElement).files![0].name;
+        document.querySelector("[role=dialog]")!.remove();
+      });
+    });
+    const box = document.querySelector<HTMLElement>(".attach")!;
+    const h = { el: box, container: box, desc: { kind: "file", label: "Resume/Cover Letter" } } as FieldHandle;
+    expect(await fillFile(h, meta, btoa("%PDF"))).toMatchObject({ outcome: "ok" });
+    expect(box.textContent).toContain(meta.fileName);
+  });
+
   it("matches a file to accepted extensions written without their dots (Dayforce)", () => {
     expect(compatibleDoc(meta, [], "doc,docx,pdf,rtf")).toBe(meta);
     expect(compatibleDoc(meta, [], "doc,docx")).toBeNull();

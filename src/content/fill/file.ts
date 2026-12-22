@@ -75,6 +75,8 @@ const uploadDialogs = () => deepQueryAll('dialog[open],[role="dialog"]').filter(
 // SuccessFactors' dialog names its input "To choose a file from your computer press Spacebar".
 const RE_LOCAL_FILE =
   /^(?:(?:upload|choose|select)(?: a file)? from )?(?:(?:my|your|this) )?(?:computer|device)$|^to (?:choose|select) a file from (?:my|your|this) (?:computer|device)\b/i;
+/** Beside a file already there: SuccessFactors' pencil opens the same dialog on the account's last one. */
+const RE_REPLACE_FILE = /\b(edit|replace|change) (the |your )?(document|file|attachment|r[ée]sum[ée]|cv)\b/i;
 /** What sends the file chosen in an upload dialog: SuccessFactors' "Upload Resume" dialog holds it until "Upload". */
 const RE_DIALOG_SEND = /^((upload|attach)( (the )?(file|document|r[ée]sum[ée]|resume))?|done)$/i;
 
@@ -154,7 +156,7 @@ export async function fillFile(h: FieldHandle, meta: DocumentMeta, base64: strin
       if (!pressable(b) || isForbiddenClick(b) || b.matches(':disabled,[aria-disabled="true"]')) return false;
       const label = computeAccessibleName(b) || collapse(b.textContent ?? "");
       return (
-        RE_UPLOAD_BUTTON.test(label) &&
+        (RE_UPLOAD_BUTTON.test(label) || RE_REPLACE_FILE.test(label)) &&
         !/\b(download|delete|remove)\b/i.test(label) &&
         !RE_FOR_BOTS.test(label) &&
         defang(label) === label
