@@ -1,5 +1,5 @@
 // §14.6 typeahead: type, wait for suggestions, pick by safe local match or the AI.
-import { RE_NO_OPTIONS } from "../../shared/constants";
+import { NOT_LISTED, RE_NO_OPTIONS } from "../../shared/constants";
 import { collapse, normalize } from "../../shared/normalize";
 import { localMatch } from "../match/localMatch";
 import type { FieldHandle } from "../scan/fields";
@@ -75,9 +75,6 @@ async function pickDate(input: HTMLInputElement, date: NonNullable<ReturnType<ty
   }
   return { outcome: "flag", note: `Pick the date manually: ${dateForms(date)[0]}` };
 }
-
-/** The note of an answer the widget's whole list, read, doesn't offer (IG's Language list: English, French). */
-export const NOT_LISTED = "Not among its options";
 
 export async function fillTypeahead(
   h: FieldHandle,

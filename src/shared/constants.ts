@@ -26,6 +26,9 @@ export const EXCLUDED_MODEL_PATTERNS = [
   "learnlm",
 ];
 
+/** The note of an answer the widget's whole list, read, doesn't offer (IG's Language list: English, French). */
+export const NOT_LISTED = "Not among its options";
+
 // ---------- ATS hosts (Appendix C.1) ----------
 export const ATS_HOSTS = [
   "greenhouse.io",

@@ -13,6 +13,7 @@ import {
   canonicalCountry,
   HUB_REGIONS,
   HUBS,
+  NOT_LISTED,
   RE_CONSENT,
   RE_ENTRY_SECTION,
   RE_JOB_BOARD,
@@ -1543,15 +1544,69 @@ function currentEmployerDecision(f: FieldDescriptor, experience: Profile["experi
   return i < 0 ? null : { ...base, optionIndexes: [i], intendedAnswer: f.options[i] };
 }
 
+/** The number of a language row's section: "Languages 2", "1. Language Skills". */
+const languageRow = (f: FieldDescriptor) => {
+  const n = /\blanguages?\b/i.test(f.section ?? "") && /^(\d+)[.)]\s|\s(\d+)\s*$/.exec(f.section ?? "");
+  return n ? Number(n[1] ?? n[2]) : 0;
+};
+const asksLanguage = (f: FieldDescriptor) => languageRow(f) > 0 && !isMulti(f) && /^\W*language\W*$/i.test(f.label);
+/** Names lists use for a language beside its own: Ryan's Workday has Chinese for Mandarin. */
+const LANGUAGE_NAMES: Record<string, string[]> = {
+  mandarin: ["chinese"],
+  cantonese: ["chinese"],
+  farsi: ["persian"],
+  persian: ["farsi"],
+  tagalog: ["filipino"],
+  filipino: ["tagalog"],
+};
+function languageOption(language: string, options: string[]): number {
+  const own = normalize(language);
+  const words = options.map((o) => normalize(o).split(" "));
+  for (const name of [own, ...(LANGUAGE_NAMES[own] ?? [])]) {
+    const i = words.findIndex((w) => w.join(" ") === name);
+    if (i >= 0) return i;
+    const hits = words.flatMap((w, k) => (name && w.includes(name) ? [k] : []));
+    if (hits.length) return hits.length === 1 ? hits[0] : -1;
+  }
+  return -1;
+}
+
+/**
+ * The profile's languages in the order this page's rows hold them: only those its Language list offers. Ryan's lists
+ * no English, so row 1 is Mandarin; both rows got Chinese, which it refused.
+ */
+export function rowLanguages(fields: FieldDescriptor[], languages: Profile["skills"]["languages"]) {
+  const options = fields.find((f) => asksLanguage(f) && f.options?.length)?.options;
+  return options ? languages.filter((l) => languageOption(l.language, options) >= 0) : languages;
+}
+
+/** A language row's Language, when the list lacks one of the profile's; a row past those it offers is NOT_LISTED. */
+function languageRowDecision(
+  f: FieldDescriptor,
+  rows: Profile["skills"]["languages"],
+  languages: Profile["skills"]["languages"],
+): Decision | null {
+  if (!asksLanguage(f) || !f.options?.length || rows.length === languages.length) return null;
+  const lang = rows[languageRow(f) - 1];
+  if (!lang) return flag(f.id, NOT_LISTED);
+  const i = languageOption(lang.language, f.options);
+  return {
+    fieldId: f.id,
+    action: "fill",
+    optionIndexes: [i],
+    intendedAnswer: f.options[i],
+    confidence: "high",
+    sources: ["skills.languages"],
+  };
+}
+
 /**
  * A language row's "Years of Experience" offering "Native" (SuccessFactors' "1. Language Skills": Native, 1 year,
  * 3 years…): Native for a language the profile has as native. The review answered "0 - 1 Years".
  */
 function languageYearsDecision(f: FieldDescriptor, languages: Profile["skills"]["languages"]): Decision | null {
-  if (!/\byears? of experience\b|\bexperience\b/i.test(f.label) || !/\blanguages?\b/i.test(f.section ?? ""))
-    return null;
-  const n = /^(\d+)[.)]\s|\s(\d+)\s*$/.exec(f.section ?? "");
-  const lang = n ? languages[Number(n[1] ?? n[2]) - 1] : undefined;
+  if (!/\byears? of experience\b|\bexperience\b/i.test(f.label)) return null;
+  const lang = languages[languageRow(f) - 1];
   if (!lang || !/native|bilingual|mother tongue|first language/i.test(lang.proficiency)) return null;
   const base = { fieldId: f.id, action: "fill" as const, confidence: "high" as const, sources: ["skills"] };
   if (!f.options) return f.kind === "dropdown" || f.kind === "typeahead" ? { ...base, intendedAnswer: "Native" } : null;
@@ -2767,6 +2822,7 @@ async function guessFlagged(
       !matchesProfileConsent(f, consentPrefs) &&
       !trapLabel(f.label) &&
       !decisions[i].sources?.includes(SCREENING_SOURCE) &&
+      decisions[i].note !== NOT_LISTED &&
       (f.required || (guessesOptional(f) && !needsNoSource(f))) &&
       f.kind !== "file" &&
       !(f.options?.length && f.options.every((o) => !o.trim())),
@@ -2894,6 +2950,7 @@ export function localDecisions(input: MapInput): Map<string, Decision> {
   const fullTime = experienceMonths(
     input.profile.experience.filter((e) => !/\b(intern(ship)?|co-?op)\b/i.test(`${e.employmentType} ${e.title}`)),
   );
+  const rows = rowLanguages(input.fields, input.profile.skills.languages);
   const local = new Map<string, Decision>();
   for (const f of input.fields) {
     const excluding = /\b(excluding|not including|other than|besides)\b[^?]*\b(internships?|co-?ops?)\b/i.test(f.label);
@@ -2916,7 +2973,8 @@ export function localDecisions(input: MapInput): Map<string, Decision> {
       graduationDecision(f, input.profile) ??
       currentStudentDecision(f, input.profile.education) ??
       currentEmployerDecision(f, input.profile.experience) ??
-      languageYearsDecision(f, input.profile.skills.languages) ??
+      languageRowDecision(f, rows, input.profile.skills.languages) ??
+      languageYearsDecision(f, rows) ??
       entryDateDecision(f, input.profile) ??
       entryLocationDecision(f, input.profile.experience) ??
       heardDecision(f, input.profile.referral.howDidYouHearDefault, input.job?.company) ??
@@ -2987,9 +3045,12 @@ export async function mapFields(
     if (answer && f.hint?.startsWith("Follow-up to the previous question"))
       answeredBefore.set(f.id, `${f.hint}. The candidate answered it: "${answer}".`);
   });
+  const rows = rowLanguages(input.fields, input.profile.skills.languages);
   const sent = (f: FieldDescriptor) => {
     const country = countries.get(f.id);
-    const hint = answeredBefore.get(f.id);
+    // Its rows skip the languages its list lacks: the Nth is no longer the profile's Nth.
+    const language = rows.length < input.profile.skills.languages.length && rows[languageRow(f) - 1]?.language;
+    const hint = answeredBefore.get(f.id) ?? (language ? `This entry is the candidate's ${language}` : undefined);
     return {
       ...f,
       ...(hint ? { hint } : {}),

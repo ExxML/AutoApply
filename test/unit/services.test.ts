@@ -1954,6 +1954,42 @@ describe("mapFields chunking and splitting (§10.7)", () => {
     expect(r.decisions.map((d) => d.intendedAnswer ?? d.action)).toEqual(["Native", "flag", "flag"]);
   });
 
+  it("fills language rows only with the profile's languages their list offers (Ryan's Workday)", async () => {
+    let asked: FieldDescriptor[] = [];
+    const gemini = {
+      call: async (s: { payload: { fields?: FieldDescriptor[] } }) => {
+        asked = s.payload.fields ?? asked;
+        const decisions = asked.map((f) => ({ fieldId: f.id, action: "flag", confidence: "low" }));
+        return { data: { decisions, verdicts: [] }, usedModel: "m", keyLabel: "k" };
+      },
+    } as unknown as Gemini;
+    const profile = emptyProfile();
+    profile.skills.languages = [
+      { language: "English", proficiency: "Native" },
+      { language: "Mandarin", proficiency: "Fluent" },
+    ];
+    const row = (id: string, label: string, n: number, options: string[]) =>
+      field(id, { label, kind: "dropdown", options, section: `Languages ${n}`, required: true });
+    const map = async (list: string[]) =>
+      (
+        await mapFields(
+          { ai: gemini, settings: defaultSettings(), model: "m", fallback: null },
+          {
+            fields: [row("a", "Language*", 1, list), row("b", "Read", 1, ["Basic"]), row("c", "Language*", 2, list)],
+            profile,
+            documents: [],
+            job: null,
+            yolo: true,
+          },
+        )
+      ).decisions;
+    const [a, , c] = await map(["Select One", "Chinese", "French"]);
+    expect([a.intendedAnswer, c.action, c.note]).toEqual(["Chinese", "flag", "Not among its options"]);
+    expect(asked.find((f) => f.id === "b")?.hint).toContain("Mandarin");
+    // Every language offered: the rows stay the AI's.
+    expect((await map(["English", "Chinese"]))[0].action).toBe("flag");
+  });
+
   it("answers a highest degree completed or not with the degree in progress", async () => {
     const gemini = {
       call: async (s: { payload: { fields?: FieldDescriptor[] } }) => {

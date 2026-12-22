@@ -2,6 +2,7 @@
 // Fills only when the user triggers it. Never sees API keys; never clicks submit/next. The exception is a YOLO run
 // (./yolo), which the user turned on: it fills and submits in a page the background loaded for it.
 import {
+  NOT_LISTED,
   canonicalCountry,
   profileConsentAnswer,
   RE_APPLIED,
@@ -49,7 +50,7 @@ import {
   trimEntries,
   type EntryKind,
 } from "./fill/sections";
-import { NOT_LISTED, shownBeside } from "./fill/typeahead";
+import { shownBeside } from "./fill/typeahead";
 import { readValue } from "./fill/verify";
 import {
   consentPair,
