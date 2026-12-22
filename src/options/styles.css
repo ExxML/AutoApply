@@ -652,6 +652,17 @@ label.inline {
   border: 1px solid var(--line);
   border-radius: 8px;
 }
+.form .panel-box {
+  grid-column: 1 / -1;
+}
+.takeover-spot {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 2px dashed var(--line);
+  border-radius: 50%;
+}
 .cmd.tall {
   max-height: 24em;
 }

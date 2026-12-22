@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>CAPTCHA widget</title>
+  </head>
+  <body>
+    <!-- A CAPTCHA's own frame: blank at first, as the real ones are, then its checkbox. -->
+    <script>
+      setTimeout(() => {
+        const box = document.createElement("div");
+        box.id = "recaptcha-anchor";
+        box.style.cssText = "width: 28px; height: 28px; border: 2px solid";
+        document.body.append(box);
+        window.drawnAt = Date.now();
+      }, 4000);
+    </script>
+  </body>
+</html>

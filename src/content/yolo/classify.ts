@@ -52,7 +52,7 @@ export function codeInput(): HTMLInputElement | null {
 }
 
 /** A challenge someone must solve: a visible image/checkbox frame, never the invisible score badge or one solved. */
-function challenge(): HTMLIFrameElement | undefined {
+export function challenge(): HTMLIFrameElement | undefined {
   // A solved widget stays on the page; its response token says it's done.
   const tokens = deepQueryAll(
     '[name="g-recaptcha-response"],[name="h-captcha-response"],[name="cf-turnstile-response"]',

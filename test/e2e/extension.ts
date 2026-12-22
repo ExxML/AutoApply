@@ -7,7 +7,8 @@ import { MockGemini } from "../mockGemini";
 import { SCHEMA_VERSION } from "../../src/shared/storage";
 
 export const BASE = "http://localhost:5501/jobs/";
-const EXT = path.resolve("dist");
+// AA_EXT: another build, so a test run needn't replace the one a browser has loaded from dist/.
+const EXT = path.resolve(process.env.AA_EXT ?? "dist");
 
 // A tiny but valid one-page PDF.
 const PDF = Buffer.from(

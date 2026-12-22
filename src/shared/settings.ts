@@ -94,6 +94,8 @@ const base = z.object({
   tailorOnePage: b(true),
   showBadges: b(true),
   learnPrompts: b(false),
+  /** Take the user to a CAPTCHA, the mouse on it, instead of notifying them (background/takeover.ts). */
+  captchaTakeover: b(false),
   excludedHosts: z.array(z.string()).catch([]),
   maxFieldsPerRequest: n(40, 1, 200),
   requestTimeoutMs: n(25000, 1000, 120000),

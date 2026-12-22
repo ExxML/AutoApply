@@ -31,6 +31,12 @@ export default tseslint.config(
     rules: { "no-empty-pattern": "off" },
   },
   {
+    // macOS's osascript: its bridge's globals, and methods called by naming them.
+    files: ["src/native/*.js"],
+    languageOptions: { globals: { ObjC: "readonly", $: "readonly" } },
+    rules: { "@typescript-eslint/no-unused-expressions": "off" },
+  },
+  {
     files: ["test/fixtures/**/*.js"],
     languageOptions: { globals: { React: "readonly", ReactDOM: "readonly" } },
   },

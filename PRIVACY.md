@@ -53,7 +53,7 @@ AutoApply uses your data only to fill job applications and for nothing else. You
 - **Access to all sites:** job applications appear on many different domains. AutoApply reads a page's form only when you ask it to fill that page.
 - **storage / unlimitedStorage:** stores your profile and uploaded documents locally.
 - **scripting, tabs:** run the form filler on open tabs and respond to the popup and the keyboard shortcut.
-- **nativeMessaging (optional, asked for only if you choose Claude):** talk to the Claude bridge script on your computer.
+- **nativeMessaging (optional, asked for only if you choose Claude or set up the CAPTCHA helper):** talk to the Claude bridge script or the CAPTCHA helper on your computer. The helper is sent only screen positions; it blocks input for a moment without reading or recording it, and moves the mouse to the CAPTCHA and clicks it once.
 
 ## Changes
 

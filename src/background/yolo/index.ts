@@ -83,6 +83,7 @@ import {
   waitForEmail,
   waitForFeedCode,
 } from "./gmail";
+import { giveBack } from "../takeover";
 import { closeFrame, closeTab, openTab } from "./host";
 import { altKey, applyUrl, jobKey, leftPosting, namesPosting, postingNumber, restartUrl } from "./jobKey";
 import { findOnEmployerBoard } from "./careers";
@@ -235,12 +236,14 @@ async function indeedTab(url: string): Promise<string | null> {
   // Reused only while it's still on Indeed: the user may have gone elsewhere in it.
   if (old?.id !== undefined && /(^|\.)indeed\.com$/.test(new URL(old.url || old.pendingUrl || "about:blank").hostname))
     await chrome.tabs.update(old.id, { url });
-  else indeedTabId = await openTab(url, true);
+  else indeedTabId = await openTab(url, !(await store.get("settings")).captchaTakeover);
   const id = indeedTabId!;
   indeedWaiting = true;
   let asked = false;
+  /** Taken to the check (takeover.ts), the user left it: the batch goes on without Indeed. */
+  let left = false;
   try {
-    for (const end = Date.now() + INDEED_WAIT_MS; Date.now() < end;) {
+    for (const end = Date.now() + INDEED_WAIT_MS; Date.now() < end && !left;) {
       await new Promise((r) => setTimeout(r, 1000));
       const tab = await chrome.tabs.get(id).catch(() => null);
       if (!tab) return null;
@@ -252,19 +255,29 @@ async function indeedTab(url: string): Promise<string | null> {
       // Still checked once loaded (a cleared tab reads within a few seconds): the user's to tick.
       if (!asked && tab.status === "complete") {
         asked = true;
-        await chrome.tabs.update(id, { active: true });
-        await chrome.windows.update(tab.windowId, { focused: true }).catch(() => undefined);
-        notify(
-          INDEED_NOTE,
-          "Indeed needs you",
-          'Tick Indeed\'s "Verify you are human" box in the tab YOLO opened. YOLO holds off applying until then.',
-        );
+        const show = async () => {
+          await chrome.tabs.update(id, { active: true });
+          await chrome.windows.update(tab.windowId, { focused: true }).catch(() => undefined);
+          notify(
+            INDEED_NOTE,
+            "Indeed needs you",
+            'Tick Indeed\'s "Verify you are human" box in the tab YOLO opened. YOLO holds off applying until then.',
+          );
+        };
+        if (!(await store.get("settings")).captchaTakeover) await show();
+        else
+          // No answer: the check passed, and its page went with it.
+          void chrome.tabs.sendMessage(id, { type: "CAPTCHA_ASK" }, { frameId: 0 }).then(
+            (r) => (r === "off" ? show().catch(() => undefined) : void (left = r === "left")),
+            () => undefined,
+          );
         await setState({ indeedBlocked: true, pauseReason: INDEED_PAUSE });
       }
     }
     return null;
   } finally {
     indeedWaiting = false;
+    await giveBack(id);
     void chrome.notifications.clear(INDEED_NOTE);
     if ((await store.get("yoloState")).pauseReason === INDEED_PAUSE) await setState({ pauseReason: "" });
   }
@@ -1667,6 +1680,8 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
       leftPosting(run.item.url, sender.url ?? url)
     )
       kind = "closed";
+    // A check that reloaded the page once passed: the user goes back to what they were doing.
+    if (kind !== "captcha") void giveBack(run.tabId);
     let stop: string | undefined;
     // An emailed link must land back on the run's sites (a click tracker's destination is only known now). The browser
     // says where the page is, not the page.

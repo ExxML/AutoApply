@@ -66,7 +66,8 @@ import { nextMidnightPacific } from "../shared/time";
 import type { Guess } from "../shared/yolo";
 import { composedContains, isVisible } from "./scan/visibility";
 import { HOST_TAG } from "./scan/traverse";
-import { RE_SIGNUP_BOX } from "./yolo/classify";
+import { botWall, captchaShown, RE_SIGNUP_BOX } from "./yolo/classify";
+import { askUser, captchaPoint, checkboxDrawn, frameOrigin } from "./yolo/takeover";
 import { jobContext, postingContext, shareOnApply, tabJob } from "./posting";
 import { drive, type FillReport } from "./yolo/driver";
 import { DRIVER_FRAME, endTransitions, IN_HOST, throttled } from "./yolo/frame";
@@ -1178,7 +1179,8 @@ async function runPipeline(opts: { rerun?: boolean; depth?: number; round?: numb
       const q = queued;
       queued = null;
       void runPipeline(q);
-    }
+    } else if (!yolo && !ctrl.signal.aborted && config?.settings.captchaTakeover && captchaShown())
+      void askUser(() => !captchaShown());
   }
 }
 
@@ -1991,6 +1993,18 @@ function onMessage(msg: Message, _sender: unknown, sendResponse: (r: unknown) =>
       releaseYolo();
       showWaiting(msg.text);
       break;
+    case "CAPTCHA_POINT":
+      void captchaPoint(msg.shown).then(sendResponse);
+      return true;
+    case "CAPTCHA_DRAWN":
+      if (checkboxDrawn()) sendResponse(true);
+      return false;
+    case "FRAME_ORIGIN":
+      sendResponse(frameOrigin(msg.url));
+      return false;
+    case "CAPTCHA_ASK":
+      void askUser(() => !botWall()).then(sendResponse);
+      return true;
     case "READ_POSTING":
       // No read of a page that isn't about a job: this runs whenever the page opens a new tab.
       sendResponse(postingContext());

@@ -3,7 +3,8 @@ import { isErr, send } from "../../shared/messages";
 import type { AiTask, ClaudeTask } from "../../shared/settings";
 import { formatDateTime } from "../../shared/time";
 import type { ClaudeModel, Settings } from "../../shared/types";
-import { installerScript, setupCommand, uninstallCommand, type SetupOs } from "../claudeSetup";
+import { installerScript, setupCommand, uninstallCommand } from "../claudeSetup";
+import type { SetupOs } from "../nativeSetup";
 import { save, useStored } from "../store";
 import { Toggle } from "./controls";
 

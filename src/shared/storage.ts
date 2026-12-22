@@ -115,8 +115,10 @@ export const LOCAL_SCHEMAS = {
   modelCapabilities: rec(ModelCapsSchema),
   /** Claude Code answered a Test connection and hasn't failed setup since (background/claude). */
   claudeReady: z.boolean().catch(false),
-  /** Options page to reopen after the restart that finishes connecting Claude ("" when none; background CLAUDE_TEST). */
+  /** Options page to reopen after the restart that native messaging needs ("" when none; background nativeRestart). */
   claudeRestart: z.string().catch(""),
+  /** The CAPTCHA helper passed its Test (background/takeover.ts). */
+  takeoverReady: z.boolean().catch(false),
   /** The models Claude Code offers the user's sign-in, in its order (background CLAUDE_MODELS). */
   claudeModels: list(ClaudeModelSchema),
   claudeModelsFetchedAt: z.number().catch(0),

@@ -49,7 +49,8 @@ export default defineManifest({
     // Test-harness builds only (tools/yolo-sweep/build.mjs): a headless browser can't show the permission prompt.
     ...(process.env.AA_NATIVE_REQUIRED === "1" ? (["nativeMessaging"] as const) : []),
   ],
-  // Claude through the user's own Claude Code (background/claude/bridge.ts); asked for only when chosen.
+  // Claude through the user's own Claude Code (background/claude/bridge.ts) and the CAPTCHA helper
+  // (background/takeover.ts); asked for only when chosen.
   optional_permissions: process.env.AA_NATIVE_REQUIRED === "1" ? [] : ["nativeMessaging"],
   host_permissions: ["<all_urls>"],
   // The bundled pdfLaTeX (public/latex) is WebAssembly, for AI résumé tailoring. Only the extension's own code runs.

@@ -30,6 +30,7 @@ import { chooseOptions } from "./services/chooseOptions";
 import { draftEssays } from "./services/draftEssays";
 import { parseResume } from "./services/parseResume";
 import { pickResume } from "./services/pickResume";
+import { giveBack, takeOver, TakeoverError } from "./takeover";
 import { tailoredDoc, tailoredResume } from "./services/tailorResume";
 import { isTailoredDoc, TAILOR_PLACEHOLDER } from "../shared/resumeMode";
 import {
@@ -109,7 +110,7 @@ const started = (async () => {
   });
   await migrate();
   const s = await store.getMany(["settings", "apiKeys", "keyState", "modelCapabilities", "claudeRestart"]);
-  // CLAUDE_TEST reloaded the extension to restart this worker: reopen the options page that closed.
+  // nativeRestart reloaded the extension to restart this worker: reopen the options page that closed.
   if (s.claudeRestart) {
     void store.set({ claudeRestart: "" });
     void chrome.tabs.create({ url: s.claudeRestart });
@@ -293,6 +294,24 @@ async function currentTabStatus(tabId: number): Promise<TabStatus | null> {
   const fresh = { ...s, frames };
   await session.setTabStatus(tabId, fresh);
   return fresh;
+}
+
+/**
+ * Chromium builds chrome.runtime once per worker, leaving out methods it can't use yet, so a worker started before the
+ * nativeMessaging grant never gets connectNative. Only a reload restarts it; that closes the options page, so the new
+ * worker reopens it (see ready), with `search` in its address, to test again. Never returns then.
+ */
+async function nativeRestart(sender: chrome.runtime.MessageSender, search: string) {
+  if (
+    typeof chrome.runtime.connectNative === "function" ||
+    !(await chrome.permissions.contains({ permissions: ["nativeMessaging"] }))
+  )
+    return;
+  const url = new URL(sender.url ?? chrome.runtime.getURL("src/options/index.html#/ai"));
+  url.search = search;
+  await store.set({ claudeRestart: url.href });
+  chrome.runtime.reload();
+  await new Promise<never>(() => {});
 }
 
 /** Drops closed tabs' session data on a fill, instead of a tabs.onRemoved listener waking the worker on every close. */
@@ -758,22 +777,44 @@ const handlers: Handlers = {
     return { proposed: await parseResume(ctx, text) };
   },
 
+  /** Takes the user to the CAPTCHA in the sender's frame. Not shown: the setting is off, or the helper can't. */
+  async CAPTCHA_TAKEOVER({ last }, sender) {
+    const tabId = sender.tab?.id;
+    if (!settings.captchaTakeover || tabId === undefined) return { shown: false, pointed: false };
+    try {
+      const { pointed } = await takeOver(tabId, sender.frameId, sender.url, last);
+      return { shown: true, pointed };
+    } catch (e) {
+      console.warn("[AutoApply] CAPTCHA takeover:", (e as Error)?.message);
+      return { shown: false, pointed: false };
+    }
+  },
+
+  async CAPTCHA_DONE(_, sender) {
+    await giveBack(sender.tab?.id);
+    return { ok: true };
+  },
+
+  async TAKEOVER_TEST({ restarted }, sender) {
+    const tabId = sender.tab?.id;
+    if (tabId === undefined) throw new BadRequestError("Open AutoApply's settings in a tab first.");
+    if (!restarted) await nativeRestart(sender, "?takeover-restarted");
+    try {
+      const { pointed, why, ms, wayland } = await takeOver(tabId);
+      if (!pointed) throw new TakeoverError("The page was too busy to say where its target is. Test again.");
+      if (why) throw new TakeoverError(why);
+      return { ms, wayland };
+    } catch (e) {
+      if (!(e instanceof TakeoverError)) throw e;
+      return { error: { kind: "other", message: e.message } };
+    } finally {
+      await giveBack(tabId);
+    }
+  },
+
   /** Asks Claude Code for a tiny reply with the autofill model; success marks Claude set up. */
   async CLAUDE_TEST({ restarted }, sender) {
-    // Chromium builds chrome.runtime once per worker, leaving out methods it can't use yet, so a worker started
-    // before the nativeMessaging grant never gets connectNative. Only a reload restarts it; that closes the options
-    // page, so the new worker reopens it (see ready) to test again.
-    if (
-      !restarted &&
-      typeof chrome.runtime.connectNative !== "function" &&
-      (await chrome.permissions.contains({ permissions: ["nativeMessaging"] }))
-    ) {
-      const url = new URL(sender.url ?? chrome.runtime.getURL("src/options/index.html#/ai"));
-      url.search = "?claude-restarted";
-      await store.set({ claudeRestart: url.href });
-      chrome.runtime.reload();
-      return new Promise<never>(() => {});
-    }
+    if (!restarted) await nativeRestart(sender, "?claude-restarted");
     const t0 = Date.now();
     try {
       const r = await claude.call(

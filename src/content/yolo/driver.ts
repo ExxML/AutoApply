@@ -23,6 +23,7 @@ import {
 } from "./auth";
 import { botWall, captchaShown, embeddedForm, pageFacts, pageText, scoreCheck } from "./classify";
 import { IN_HOST } from "./frame";
+import { needsClick, takeToCaptcha } from "./takeover";
 import { realFor, realPress, setGraded, setRealMode } from "./real";
 import {
   alertText,
@@ -349,11 +350,17 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
           const page = snapshot();
           // A widget's challenge goes once solved; a challenge page (Cloudflare's "Just a moment…") changes.
           const cleared = () => (facts.captcha ? !captchaShown() : snapshot() !== page);
-          // A check that passes by itself (Cloudflare's "Verifying…") gets a moment first.
-          if (await waitFor(cleared, CAPTCHA_SELF_CLEAR_MS)) continue;
-          if (IN_HOST) return needs("CAPTCHA");
+          // A checkbox only the user can tick: they're taken to it now (Behavior > Auto CAPTCHAs).
+          let taken = !IN_HOST && needsClick() ? await takeToCaptcha(cleared) : "off";
+          if (taken === "off") {
+            // A check that passes by itself (Cloudflare's "Verifying…") gets a moment first.
+            if (await waitFor(cleared, CAPTCHA_SELF_CLEAR_MS)) continue;
+            if (IN_HOST) return needs("CAPTCHA");
+            taken = await takeToCaptcha(cleared);
+          }
+          if (taken === "cleared") continue;
           // The user is here (a visible tab, or a parked one they opened): their whole wait.
-          if (hello.visible && (await waitFor(cleared, CAPTCHA_WAIT_MS))) continue;
+          if (taken === "off" && hello.visible && (await waitFor(cleared, CAPTCHA_WAIT_MS))) continue;
           // Parked: the tab stays as it is for the user and the queue goes on; opening the application drives this
           // page on from here (background/yolo/parked.ts).
           if ((await send({ type: "YOLO_CAPTCHA" }).catch(() => null))?.parked) return "parked";

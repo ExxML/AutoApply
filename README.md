@@ -287,10 +287,21 @@ Profile settings for interview recording, AI assessment, new job opportunities a
 | Review manual fills with AI   | On; YOLO review is configured separately                                            |
 | Show field badges             | On                                                                                  |
 | Offer to save my answers      | Off; enable prompts to remember answers you enter for flagged questions             |
+| Auto CAPTCHAs                 | Off; needs the CAPTCHA helper (below)                                               |
 | Fields per AI request         | 40; adjustable from 1–200, with larger pages split into parallel batches            |
 | Request timeout               | 25,000 ms; essays receive twice the timeout and Claude has an additional multiplier |
 | Parallel AI requests          | 4; adjustable from 1–16                                                             |
 | Excluded sites                | Hostnames on which AutoApply is disabled                                            |
+
+### Auto CAPTCHAs
+
+When a page AutoApply is applying on, filling or searching needs a CAPTCHA (reCAPTCHA, hCaptcha, Cloudflare and similar), this brings its tab forward, moves your mouse onto the CAPTCHA and clicks it once. It waits until the checkbox has loaded, so that click counts. If a puzzle opens, you solve it; if the click couldn't be made, you click. Mouse, keyboard and touch are blocked for that instant (under a tenth of a second when measured on Windows). Once it's solved, or after 10 seconds without a click (2 minutes for a puzzle), you're put back in your previous tab and app; YOLO sets an unsolved job aside with its usual notification and goes on. AutoApply never solves puzzles, and never does this over a full-screen app. Some sites' terms forbid automated clicks on their checks; leave the setting off to click every CAPTCHA yourself.
+
+Extensions can't move or click the mouse, so turning the setting on shows a one-time setup, separate from the Claude bridge: paste one command into PowerShell (Windows) or Terminal (macOS/Linux), then click **Test**, which moves your mouse to a target on the page, clicks it and checks that the click landed. **What this runs** shows the helper's source; **Uninstall** gives its removal command. The helper is installed at `%LOCALAPPDATA%\AutoApply\captcha-helper` or `~/.autoapply/captcha-helper` and runs only during a takeover.
+
+- **Windows:** only Ctrl+Alt+Del gets through.
+- **macOS:** the click needs the Accessibility permission, which macOS asks for the first time; without it you click. A left-hand browser sidebar can put the mouse off target.
+- **Linux:** needs X11 and Python 3, and libXtst for the click (without it you click). Wayland lets no app move the mouse or block input, so there the tab comes forward and you move the mouse and click.
 
 Higher batch sizes/concurrency can increase provider pressure. Review and AI navigation add requests; saved answers, local matching and résumé Variant select avoid AI calls for those decisions.
 
@@ -320,7 +331,7 @@ Search filters include:
 
 For a company site, enter its actual listings/search page. Generic pages are not paginated or clicked through; a search URL can include `{q}` for your query. Board jobs are routed to employer applications; LinkedIn Easy Apply is not supported.
 
-If Indeed requires a bot check during discovery, AutoApply can open the search in front, notify you and wait up to 10 minutes for you to complete it. It does not solve the challenge.
+If Indeed requires a bot check during discovery, AutoApply can open the search in front, notify you and wait up to 10 minutes for you to complete it. With **Auto CAPTCHAs** on, it also clicks the checkbox; a puzzle is yours to solve.
 
 ### Queue controls and starting batches
 
@@ -436,14 +447,14 @@ Local matching, PDF text extraction, résumé-variant selection and LaTeX compil
 
 API keys are kept out of content scripts and page code, masked in settings after entry and never logged. JSON exports **include them by default** unless you clear the checkbox; YOLO OAuth client settings may also be included, so treat backups as private.
 
-The extension requests broad site access because applications can be hosted anywhere. Storage, tabs, alarms, offscreen pages, notifications, tab groups and request-rule permissions support autofill/YOLO; identity supports Gmail. The debugger permission supports optional real input and is declared at installation even when that setting is off. **Native messaging** is requested when connecting Claude.
+The extension requests broad site access because applications can be hosted anywhere. Storage, tabs, alarms, offscreen pages, notifications, tab groups and request-rule permissions support autofill/YOLO; identity supports Gmail. The debugger permission supports optional real input and is declared at installation even when that setting is off. **Native messaging** is requested when connecting Claude or testing the CAPTCHA helper.
 
 ## Compatibility and limitations
 
 - Autofill is designed for varied job sites through a general scanner/filler/reviewer. No list of supported ATSs guarantees every form or widget will work.
 - Browser-internal/restricted pages cannot be filled. Host exclusions and browser site-access settings can also prevent AutoApply from running.
 - Custom calendar widgets that reject typed dates, some synthetic-event-resistant controls, cross-origin upload dropzones and uploaders requiring an OS action may need manual input.
-- CAPTCHAs and unresolved bot checks require you; real input and tab fallback do not guarantee a site's acceptance.
+- CAPTCHA puzzles and unresolved bot checks require you (**Behavior → Auto CAPTCHAs** clicks the checkbox for you); real input and tab fallback do not guarantee a site's acceptance.
 - Government IDs and payment numbers are manual. Account passwords are handled only through YOLO's separate authentication workflow.
 - Discovery can miss small or ambiguous locations; generic career pages are read once without pagination. AI relevance screening uses listing metadata, not full descriptions.
 - LinkedIn Easy Apply is unsupported; use an employer's posting link.
@@ -462,6 +473,7 @@ The extension requests broad site access because applications can be hosted anyw
 | Model overloaded / 503                              | Retries and the configured fallback may recover; try another primary/fallback model.                                                                               |
 | All keys rate-limited                               | Read the retry time. Manual retries are automatic only for short waits; use separate-project capacity or wait for reset.                                           |
 | Claude bridge missing / configured for another copy | Rerun the setup command for this extension ID. Reinstalling the bridge can also expose newer capabilities.                                                         |
+| CAPTCHA helper missing or stopped                   | Rerun the setup command under Behavior → Auto CAPTCHAs, then Test. Antivirus or Windows Smart App Control can block a helper that holds input.                     |
 | Claude not signed in / too old                      | Run `claude`, sign in with `/login` as needed, or run `claude update`; then Test connection.                                                                       |
 | Claude usage limit reached                          | Wait until the displayed reset or change provider to Gemini with usable keys/models. Hybrid mode still needs Claude capacity for its Claude tasks.                 |
 | YOLO finds no jobs                                  | Check search/location/date filters and Applications → Last source check, including Indeed/Jobright sign-in warnings.                                               |
@@ -500,6 +512,8 @@ npm run test:live   # Build + opt-in real Gemini smoke tests
 ```
 
 **End-to-end tests:** run `npx playwright install chromium` once. Tests use bundled Chromium's extension-capable headless mode with `channel: "chromium"`; no display server or xvfb is needed. Fixtures are served on ports 5501 and 5502 for cross-origin frames. `test/mockGemini.ts` intercepts Google requests, including service-worker calls, and simulates quota/rate errors, overloads, invalid keys and slow responses.
+
+**CAPTCHA helper tests:** skipped unless `AA_TAKEOVER=1` is set, because they block input and move and click your real mouse for a moment. CI runs them on Windows, macOS and Linux: `npx vitest run test/unit/takeoverHost.test.ts`. On macOS, the click needs the Accessibility permission.
 
 **Live Gemini tests:** skipped unless `GEMINI_API_KEY` is set. `GEMINI_MODEL` overrides model selection; otherwise a Flash-Lite model from the live catalog is used. These tests make real provider requests.
 

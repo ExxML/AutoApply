@@ -139,6 +139,10 @@ export type Message =
   | { type: "YOLO_WAIT_EMAIL"; since: number; want: "link" | "code" }
   /** A tab's run met a CAPTCHA that didn't pass by itself: its tab is parked for the user (parked.ts). */
   | { type: "YOLO_CAPTCHA" }
+  /** Take the user to this frame's CAPTCHA (background/takeover.ts), and return them once it is solved or left. */
+  /** `last`: a second try, which goes ahead even if its checkbox never shows as drawn. */
+  | { type: "CAPTCHA_TAKEOVER"; last?: boolean }
+  | { type: "CAPTCHA_DONE" }
   /** A page loaded in a tab a resumed run left waiting for the user (parked.ts): whether it still waits, and for what. */
   | { type: "YOLO_WAITING_CHECK" }
   /** The user pressed Continue YOLO in a waiting tab. */
@@ -149,6 +153,14 @@ export type Message =
   | { type: "TAILOR_RESUME"; groupId: string; fresh?: boolean }
   /** Real (trusted) input through Chrome's debugger, in CSS pixels of the tab's viewport (background/yolo/realInput.ts). */
   | { type: "REAL_INPUT"; op: RealOp }
+  /** Where the frame's CAPTCHA is, scrolled into view. `shown`: its tab is in front by now. */
+  | { type: "CAPTCHA_POINT"; shown: boolean }
+  /** To every frame: only a CAPTCHA's own, its checkbox drawn, answers. */
+  | { type: "CAPTCHA_DRAWN" }
+  /** To the top frame: where its frame at `url` starts in it. */
+  | { type: "FRAME_ORIGIN"; url: string }
+  /** To a page that may be a bot check: take the user to it if it doesn't pass by itself. */
+  | { type: "CAPTCHA_ASK" }
   // B → C (a YOLO run in a tab), B → offscreen host
   | { type: "YOLO_ATTACH" }
   /** The resumed run got stuck here: the tab waits for the user to finish the step and press Continue YOLO. */
@@ -233,7 +245,24 @@ export type Message =
   | { type: "VALIDATE_MODEL"; model: string }
   | { type: "PARSE_RESUME"; text: string }
   | { type: "CLAUDE_TEST"; restarted?: boolean }
-  | { type: "CLAUDE_MODELS"; force: boolean };
+  | { type: "CLAUDE_MODELS"; force: boolean }
+  /** Does a takeover onto the settings page's own target (options/components/Takeover.tsx). */
+  | { type: "TAKEOVER_TEST"; restarted?: boolean };
+
+/** A CAPTCHA's place in its page, in CSS pixels, with what puts it on screen. */
+export interface CaptchaPoint {
+  x: number;
+  y: number;
+  innerWidth: number;
+  innerHeight: number;
+  outerWidth: number;
+  outerHeight: number;
+  screenX: number;
+  screenY: number;
+  dpr: number;
+  /** It is a checkbox, whose own frame says when it is drawn (CAPTCHA_DRAWN). */
+  box: boolean;
+}
 
 export type Ok = { ok: true };
 export type Err = { error: ApiError };
@@ -302,6 +331,8 @@ export interface Responses {
   PARSE_RESUME: { proposed: Partial<Profile> } | Err;
   CLAUDE_TEST: { model: string; ms: number } | Err;
   CLAUDE_MODELS: Ok | Err;
+  /** `ms`: how long input was blocked. `wayland`: only the tab came forward. */
+  TAKEOVER_TEST: { ms: number; wayland: boolean } | Err;
   APPLY_ATTEMPT: Ok;
   FILL_ANSWERS: Ok;
   SAVED_DELETE: Ok;
@@ -339,6 +370,13 @@ export interface Responses {
   YOLO_CREDENTIAL: { email: string; password: string; created: boolean } | null;
   YOLO_WAIT_EMAIL: { link?: string; code?: string } | Err;
   YOLO_CAPTCHA: { parked: boolean };
+  /** `pointed` false: no CAPTCHA drawn yet, so the mouse stayed. */
+  CAPTCHA_TAKEOVER: { shown: boolean; pointed: boolean };
+  CAPTCHA_DONE: Ok;
+  CAPTCHA_ASK: "cleared" | "left" | "off";
+  CAPTCHA_POINT: CaptchaPoint | null;
+  CAPTCHA_DRAWN: true;
+  FRAME_ORIGIN: CaptchaPoint | null;
   YOLO_WAITING_CHECK: { text: string } | null;
   /** `ok` false: nothing waits in this tab; `queued`: it carries on once YOLO is free. */
   YOLO_CONTINUE: { ok: boolean; queued?: boolean };
