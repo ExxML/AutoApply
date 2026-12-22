@@ -23,6 +23,8 @@ import {
   handleAuth,
   handleVerify,
   refusedAccount,
+  setLogin,
+  signinInstead,
   signupInstead,
   siteKey,
 } from "../../src/content/yolo/auth";
@@ -660,6 +662,24 @@ describe("YOLO buttons", () => {
     for (const b of document.querySelectorAll("button")) b.addEventListener("click", () => (pressed = b.textContent!));
     expect(await refusedAccount("signup")).toEqual({ ok: true });
     expect(pressed).toBe("Sign In");
+  });
+
+  it("signs in from a sign-up when the site's password is held (Precision Drilling's SuccessFactors)", async () => {
+    sessionStorage.clear();
+    const account = { email: "me@x.com", password: "Aa1!aaaaaaaaaaaaaa", created: false };
+    vi.stubGlobal("chrome", { runtime: { sendMessage: async () => account } });
+    setBody(`<h2>Career Opportunities: Create an Account</h2><p>Already a registered user? <a href="#">Please sign in</a></p>
+      <input type="email"><input type="password"><input type="password"><button>Create Account</button>`);
+    let back = false;
+    document.querySelector("a")!.addEventListener("click", () => (back = true));
+    expect(await handleAuth("signup", async () => undefined)).toEqual({ ok: true });
+    expect(back).toBe(true);
+    expect(await signinInstead()).not.toBeNull();
+    // Not while its own sign-up is under way: the form is back with errors, no account made.
+    await setLogin();
+    expect(await signinInstead()).toBeNull();
+    sessionStorage.clear();
+    vi.unstubAllGlobals();
   });
 
   it("sends a reset email, never the Sign In beside it, and follows its link from the sign-in after", async () => {

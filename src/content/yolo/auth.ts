@@ -15,7 +15,8 @@ const RE_SIGNUP_BTN = /^(create (an |a |my |your )?(new )?account|sign ?up|regis
 // a "Don't have an account yet?" link.
 const RE_TO_SIGNUP =
   /^(create (an |a |my |your )?(new )?(account|profile)|sign ?up|register|new user\??|don['’]?t have an account( yet)?\?.*)$/i;
-const RE_TO_SIGNIN = /^(sign ?in|log ?in|already have an account\?.*)$/i;
+// SuccessFactors: "Already a registered user? Please sign in".
+const RE_TO_SIGNIN = /^((please )?(sign|log) ?in|already have an account\?.*)$/i;
 const RE_FORGOT = /forgot (your )?password|reset (your )?password/i;
 // What sends a reset or verification email from its form: never the "Sign In" beside it (Workday's sits below its
 // Reset Password, and the lowest match was pressed, so the email was never sent).
@@ -165,6 +166,7 @@ export async function handleAuth(
   fillRest: () => Promise<unknown>,
 ): Promise<AuthOutcome> {
   const site = siteKey();
+  if (kind !== "signup") remember(SIGNING_UP, null); // the site has the account
   const stored = await send({ type: "YOLO_CREDENTIAL", site, create: false });
   if (kind === "signin") {
     if (!stored) {
@@ -192,13 +194,10 @@ export async function handleAuth(
     press(b);
     return { ok: true };
   }
-  // An account we made before: sign in rather than sign up again, unless that sign-in was refused (refusedAccount).
-  if (kind === "signup" && stored && !resigning()) {
-    const toSignin = findButton(RE_TO_SIGNIN, ['[data-automation-id="signInLink"]']);
-    if (toSignin) {
-      press(toSignin);
-      return { ok: true };
-    }
+  const toSignin = kind === "signup" ? await signinInstead() : null;
+  if (toSignin) {
+    press(toSignin);
+    return { ok: true };
   }
   const creds = await send({ type: "YOLO_CREDENTIAL", site, create: true });
   if (!creds) return { fail: "Couldn't store a password" };
@@ -211,6 +210,13 @@ export async function handleAuth(
   if (!b) return { fail: "No create-account button" };
   press(b);
   return { ok: true };
+}
+
+/** An account we made before: sign in rather than sign up again, unless that sign-in was refused (refusedAccount). */
+export async function signinInstead(): Promise<HTMLElement | null> {
+  if (resigning() || within(SIGNING_UP) || !(await send({ type: "YOLO_CREDENTIAL", site: siteKey(), create: false })))
+    return null;
+  return findButton(RE_TO_SIGNIN, ['[data-automation-id="signInLink"]']);
 }
 
 /**
@@ -236,19 +242,23 @@ export const findSignup = () => findButton(RE_SIGNUP_BTN, ['[data-automation-id=
 export async function setLogin(): Promise<AuthOutcome> {
   const creds = await send({ type: "YOLO_CREDENTIAL", site: siteKey(), create: true });
   if (!creds) return { fail: "Couldn't store a password" };
+  remember(SIGNING_UP, String(Date.now()));
   await fillCredentials(creds.email, creds.password);
   return { ok: true };
 }
 
 /** When this tab's sign-in sent the run to sign up again (refusedAccount), so the sign-up makes a new password. */
 const RESIGNUP = "autoapply-resignup";
-const resigning = () => {
+/** When this tab filled a sign-up form: shown again with its errors, it has no account to sign in to yet. */
+const SIGNING_UP = "autoapply-signing-up";
+const within = (key: string) => {
   try {
-    return Date.now() - Number(sessionStorage.getItem(RESIGNUP) ?? 0) < 20 * 60_000;
+    return Date.now() - Number(sessionStorage.getItem(key) ?? 0) < 20 * 60_000;
   } catch {
     return false;
   }
 };
+const resigning = () => within(RESIGNUP);
 
 /** UKG's sign-in (signin-ca.ultipro.ca, signin-us.ultipro.com, signin-us.ukg.net). */
 const RE_UKG_SIGNIN = /^signin(-[a-z0-9]+)?\.(ultipro\.(com|ca)|ukg\.net)$/i;

@@ -20,6 +20,7 @@ import {
   handleVerify,
   refusedAccount,
   setLogin,
+  signinInstead,
   signupInstead,
   siteKey,
 } from "./auth";
@@ -372,7 +373,7 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
       }
       // A login inside the application form (iCIMS' Candidate Profile: résumé, contact details and a password): set
       // it, then fill and submit the page as a form step, with its checks and refills.
-      const signupForm = kind === "signup" && facts.requiredFields > 3;
+      const signupForm = kind === "signup" && facts.requiredFields > 3 && !(await signinInstead());
       if (signupForm) {
         const r = await setLogin();
         if ("fail" in r) return needs(r.fail);
