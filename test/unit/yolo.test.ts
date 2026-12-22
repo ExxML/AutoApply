@@ -245,6 +245,12 @@ describe("job keys", () => {
   });
 
   it("starts applications on the form page where the URL allows", () => {
+    // CN's posting in French: its English one.
+    expect(applyUrl("https://careers.cn.ca/job/Montreal-Intern-H3B-2M9/1616-fr_CA/")).toBe(
+      "https://careers.cn.ca/job/Montreal-Intern-H3B-2M9/1616-en_US/",
+    );
+    const english = "https://jobs.voith.com/job/Intern-ON/79551-en_GB/";
+    expect(applyUrl(english)).toBe(english);
     expect(applyUrl("https://jobs.lever.co/co/abc-123")).toBe("https://jobs.lever.co/co/abc-123/apply");
     expect(applyUrl("https://jobs.ashbyhq.com/org/abc-123?utm_source=x")).toBe(
       "https://jobs.ashbyhq.com/org/abc-123/application",

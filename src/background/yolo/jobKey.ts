@@ -194,6 +194,10 @@ export function applyUrl(raw: string): string {
   else if (host === "jobs.ashbyhq.com" && path.split("/").length === 3) u.pathname = `${path}/application`;
   else if (/\.myworkday(jobs|site)\.com$/.test(host) && path.includes("/job/") && !path.includes("/apply"))
     u.pathname = `${path}/apply/applyManually`;
+  // SuccessFactors' newer career sites keep a posting's languages side by side ("…/1616-fr_CA/"): the wording rules are
+  // English, and CN's French application stuck at its sign-up.
+  else if (/\/job\/.*\/\d+-(?!en_)[a-z]{2}_[A-Z]{2}$/.test(path))
+    u.pathname = path.replace(/[a-z]{2}_[A-Z]{2}$/, "en_US/");
   else if (host === "apply.workable.com" && /\/j\/[^/]+$/.test(path)) u.pathname = `${path}/apply`;
   return u.toString();
 }
