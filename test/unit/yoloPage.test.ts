@@ -46,6 +46,8 @@ describe("YOLO page kinds", () => {
       `<h2>Sign in</h2><input type="email"><button>Continue</button><p>First time here?</p><button>Create an account</button>`,
     );
     expect(classify(1)).toBe("signin");
+    setBody(`<h1>Sign Up</h1><input type="email"><button>Continue</button><button>Sign In</button>`);
+    expect(classify(1)).toBe("signup");
     // Workday's sign-up still rendering: no fields yet under its "Create Account/Sign In" step.
     setBody(`<h2 data-automation-id="progressBarActiveStep">Create Account/Sign In</h2><p>Create Account</p>`);
     expect(classify(0)).toBe("unknown");
@@ -648,6 +650,16 @@ describe("YOLO buttons", () => {
     expect(pressed).toEqual(["Forgot your password?"]);
     vi.unstubAllGlobals();
     sessionStorage.clear();
+  });
+
+  it("signs in with the address alone where the site emails a code, not a password (Qualcomm's Eightfold)", async () => {
+    sessionStorage.clear();
+    setBody(`<h1>Sign Up</h1><div role="alert">An account already exists with this email.</div><input type="email">
+      <button>Continue</button><button>Sign In</button>`);
+    let pressed = "";
+    for (const b of document.querySelectorAll("button")) b.addEventListener("click", () => (pressed = b.textContent!));
+    expect(await refusedAccount("signup")).toEqual({ ok: true });
+    expect(pressed).toBe("Sign In");
   });
 
   it("sends a reset email, never the Sign In beside it, and follows its link from the sign-in after", async () => {

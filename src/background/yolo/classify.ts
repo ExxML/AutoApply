@@ -84,6 +84,9 @@ function stepKind(f: PageFacts, hidden: boolean): StepKind {
     RE_SIGNUP.test(f.text)
   )
     return "signin";
+  // Its sign-up, asking the address alone: as a form step, "An account already exists with this email" ended the run.
+  if (f.fields === 1 && /(^|\|)\s*sign ?up\s*(\||$)/i.test(f.headings) && /(sign|log) ?in\b/i.test(f.text))
+    return "signup";
   // Not a page asking questions of its own (iCIMS's "Enter Your Information" email step beside an iframe): loading
   // the frame instead looped back to the posting.
   if (f.fields < 3 && !f.requiredFields && f.embedded) return "embedded";

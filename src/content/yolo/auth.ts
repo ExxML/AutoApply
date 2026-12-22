@@ -260,7 +260,14 @@ const RE_UKG_SIGNIN = /^signin(-[a-z0-9]+)?\.(ultipro\.(com|ca)|ukg\.net)$/i;
  * (Hammond, Pason). Elsewhere, and a refused sign-up, reset the password by email.
  */
 export async function refusedAccount(kind: "signin" | "signup" | "reset"): Promise<AuthOutcome> {
-  const unkept = siteKey().startsWith("sf:") || RE_UKG_SIGNIN.test(new URL(location.href).hostname);
+  // An account with no password (Eightfold emails a code instead): the address signs in, or signs up.
+  const passwordless = !visiblePasswords().length;
+  const toSignin = kind === "signup" && passwordless && findButton(RE_TO_SIGNIN);
+  if (toSignin) {
+    press(toSignin);
+    return { ok: true };
+  }
+  const unkept = passwordless || siteKey().startsWith("sf:") || RE_UKG_SIGNIN.test(new URL(location.href).hostname);
   return (kind === "signin" && unkept && signUpAgain()) || forgotPassword();
 }
 
