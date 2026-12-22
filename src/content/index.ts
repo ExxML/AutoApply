@@ -39,6 +39,7 @@ import {
   addEntries,
   clearLeftovers,
   editInvalidEntries,
+  filledEditors,
   expandSections,
   removeEntryOf,
   resumeEntries,
@@ -1169,6 +1170,7 @@ async function runPipeline(opts: { rerun?: boolean; depth?: number; round?: numb
       if (yolo) {
         const ours = [...applied].flatMap(([id, [op]]) => (op.type === "clear" ? [] : [handles.get(id)?.el]));
         clearLeftovers(new Set(ours.filter((el) => !!el)));
+        unsaved.push(...filledEditors(oursIn).filter((b) => !unsaved.includes(b)));
       }
       if (unsaved.length) await saveEntries(unsaved.splice(0));
     }

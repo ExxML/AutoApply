@@ -4,6 +4,7 @@ import {
   addEntries,
   clearLeftovers,
   editInvalidEntries,
+  filledEditors,
   expandSections,
   removeEntryOf,
   resumeEntries,
@@ -125,6 +126,17 @@ describe("addEntries", () => {
     clearLeftovers(new Set([document.querySelector("input")!]));
     const boxes = document.querySelectorAll<HTMLInputElement>("input,textarea");
     expect([...boxes].map((b) => b.value)).toEqual(["Acme", "", "", "Mine"]);
+  });
+
+  it("finds the Save of an editor the page opened itself, once we filled it (HiBob)", () => {
+    const editor = (id: string) => `<div id="${id}"><span>${id}</span><button type="button" disabled>Add</button><div>
+      <input value="x"><button type="button" aria-label="Open calendar"></button>
+      <button type="button">Cancel</button><button type="button">Save</button></div></div>`;
+    setBody(`${editor("education")}${editor("experience")}
+      <div role="dialog"><input><button type="button">Accept all</button><button type="button">Save</button></div>
+      <form><input><button type="button">Cancel</button><button type="button">Save</button><button>Submit</button></form>`);
+    const ours = (box: Element) => !!box.querySelector("#education input") || !!box.closest("#education,form");
+    expect(filledEditors(ours).map((b) => b.closest("[id]")?.id)).toEqual(["education"]);
   });
 
   it("counts and saves entries in forms of their own, each named by its Update (Dayforce)", async () => {

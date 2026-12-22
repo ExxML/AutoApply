@@ -191,6 +191,22 @@ export async function addEntries(want: EntryCounts, signal: AbortSignal): Promis
 }
 
 /**
+ * Save buttons of entry editors the page opened by itself (HiBob's empty Education and Experience): each beside its own
+ * Cancel, in a box with fields `ours` filled, before any Add, submit or navigation button. Unsaved, the site refused
+ * the application.
+ */
+export function filledEditors(ours: (box: Element) => boolean): HTMLElement[] {
+  return saveButtons().filter((save) => {
+    for (let box = parentOf(save); box && box !== document.body; box = parentOf(box)) {
+      const others = deepQueryAll(BUTTONS, box).filter((b) => b !== save && isVisible(b));
+      if (others.some((b) => RE_SAVE.test(textOf(b)) || RE_ADD.test(textOf(b)) || isForbiddenClick(b))) return false;
+      if (others.some((b) => /^cancel$/i.test(textOf(b))) && ours(box)) return true;
+    }
+    return false;
+  });
+}
+
+/**
  * Opens the entries the site marks invalid in their summary tiles, so their missing fields get filled: Oracle's
  * imported education ("Fields to fix: 1", its Degree unset) blocked the application until edited. Only a tile with no
  * controls of its own and an "Edit" button; resolves with the Save buttons of the editors that opened (for saveEntries).
