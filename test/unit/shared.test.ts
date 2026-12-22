@@ -29,6 +29,8 @@ describe("normalize", () => {
     expect(humanize("applicant[first_name]")).toBe("applicant first name");
     expect(cleanLabel("First name *")).toBe("First name");
     expect(cleanLabel("Phone (optional)")).toBe("Phone");
+    // Epic Games joins its star to the label with invisible word joiners.
+    expect(cleanLabel("Country\u2060*\u2060:")).toBe("Country");
     expect(cleanLabel("Is a visa required")).toBe("Is a visa required");
   });
 });

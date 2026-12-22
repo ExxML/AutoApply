@@ -24,7 +24,7 @@ import { dropdownText, sameValue } from "./verify";
 import { isVisible } from "../scan/visibility";
 
 /** The pick a combobox shows beside its emptied search box: react-select's single value (Epic Games). */
-function shownBeside(input: HTMLElement): string {
+export function shownBeside(input: HTMLElement): string {
   // Up to the question's label; not a screen-reader copy (select2 3.x keeps one beside its keyboard proxy).
   const question = (p: Element) =>
     [...p.querySelectorAll("label")].some((l) => !/offscreen|sr-only|visually-hidden/.test(l.className));

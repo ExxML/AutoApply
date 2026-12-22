@@ -45,7 +45,7 @@ import {
   trimEntries,
   type EntryKind,
 } from "./fill/sections";
-import { NOT_LISTED } from "./fill/typeahead";
+import { NOT_LISTED, shownBeside } from "./fill/typeahead";
 import { readValue } from "./fill/verify";
 import {
   consentPair,
@@ -1752,7 +1752,9 @@ function unfilledRequired(): FieldHandle[] {
     // An uploader empties its file input once it has taken the file (SmartRecruiters): its status says it's done.
     if (s === "needs" || s === "failed") return true;
     // So does one that held its file when scanned (iCIMS, after parsing the résumé).
-    return s !== "skipped" && !(h.desc.kind === "file" && (s === "filled" || h.prefilled)) && !readValue(h);
+    if (s === "skipped" || (h.desc.kind === "file" && (s === "filled" || h.prefilled)) || readValue(h)) return false;
+    // A combobox empties its search box once picked from: Epic Games' phone country shows "+1" beside it.
+    return !(s && h.desc.kind === "typeahead" && shownBeside(h.el));
   });
 }
 

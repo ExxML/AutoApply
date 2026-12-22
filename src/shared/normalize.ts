@@ -29,7 +29,7 @@ export const ellipsize = (s: string, n: number): string => (s.length > n ? `${cl
 // Zero-width characters aren't \s: an empty MUI Select shows a lone U+200B, which read as a value.
 export const collapse = (s: string): string =>
   s
-    .replace(/[\u200B-\u200D\uFEFF]/g, "")
+    .replace(/[\u200B-\u200D\u2060\uFEFF]/g, "")
     .replace(/\s+/g, " ")
     .trim();
 
