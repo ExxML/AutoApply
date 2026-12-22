@@ -101,7 +101,13 @@ function stepKind(f: PageFacts, hidden: boolean): StepKind {
   return "unknown";
 }
 
-export const refused = (f: PageFacts) => RE_REFUSED.test(f.alerts);
+/** A sign-in turned down in plain text, no alert (Amazon's A to Z: "The login information you provided appears to be incorrect"). */
+const RE_LOGIN_WRONG =
+  /\b(log-?in|sign-?in|user ?name|password|credentials|e-?mail)\b[^.!?\n]{0,60}\b(incorrect|invalid|wrong|(did|do|does)(n['’]t| not) match|not recognized)\b|\b(incorrect|invalid|wrong) (log-?in|user ?name|password|credentials|e-?mail)\b/i;
+
+/** `last`: the run's step before. Text alone counts only on a sign-in that came back to itself. */
+export const refused = (f: PageFacts, last = "") =>
+  RE_REFUSED.test(f.alerts) || (f.passwords === 1 && last.startsWith("signin|") && RE_LOGIN_WRONG.test(f.text));
 
 /** A confirmation page that holds the application until its emailed link opens. */
 export const confirmFirst = (f: PageFacts) => f.fields < 3 && !f.onward && RE_CONFIRM_FIRST.test(f.text);

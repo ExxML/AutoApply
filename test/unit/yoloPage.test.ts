@@ -114,6 +114,14 @@ describe("YOLO page kinds", () => {
     setBody(`<h2>Register</h2><div role="alert">There's an existing record with that email.</div>
       <input type="email"><input type="password"><input type="password">`);
     expect(refused(pageFacts({ fields: 3, requiredFields: 3 }))).toBe(true);
+    // Amazon's A to Z says it in plain text: only on a sign-in back after one.
+    setBody(`<h4>Error</h4><p>The login information you provided appears to be incorrect. Please try again.</p>
+      <h1>Enter your password</h1><input type="password"><button>Continue</button>`);
+    const again = pageFacts({ fields: 1, requiredFields: 1 });
+    expect(refused(again, "signin|/|Enter your password|1")).toBe(true);
+    expect(refused(again, "form|/authenticate||1")).toBe(false);
+    setBody(`<p>Credentials are case sensitive. Forgot your password?</p><input type="password">`);
+    expect(refused(pageFacts({ fields: 1, requiredFields: 1 }), "signin|/||1")).toBe(false);
     // Workday's sign-in refusing an unverified account.
     setBody(`<h2>Sign In</h2><div role="alert">Verify your account before you sign in or request a verification email.</div>
       <input type="email" value="a@b.c"><input type="password"><button>Sign In</button>`);

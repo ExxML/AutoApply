@@ -1754,7 +1754,7 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
     await saveRun(run);
     return {
       kind,
-      refused: /^(signin|signup|reset)$/.test(kind) && refused(facts),
+      refused: /^(signin|signup|reset)$/.test(kind) && refused(facts, run.steps.at(-2)),
       // Turned down as a bot each time (a visible tab, the user's browser, usually passes), or already sent: the
       // user's to finish, never a failure.
       ...(stop ? { stop, needs: kind === "flagged" || kind === "captcha" || !!run.confirming } : goto ? { goto } : {}),
