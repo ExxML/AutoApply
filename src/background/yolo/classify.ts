@@ -126,7 +126,9 @@ export const verifyFailed = (f: PageFacts) => RE_VERIFY_FAILED.test(f.text);
 /** An account step, or a page of its own address asking only for one's email (Amazon's /authenticate). */
 export const signingIn = (kind: StepKind, f: PageFacts) =>
   /^(signin|signup|reset|verify)$/.test(kind) ||
-  (kind === "form" && f.fields < 3 && /(^|[/_-])(auth(enticat(e|ion)|orize)?|log-?in|sign-?in|sso)([/_.-]|$)/i.test(f.path));
+  (kind === "form" &&
+    f.fields < 3 &&
+    /(^|[/_-])(auth(enticat(e|ion)|orize)?|log-?in|sign-?in|sso)([/_.-]|$)/i.test(f.path));
 
 /** What tells one step from the next, for loop detection. */
 export const signature = (kind: StepKind, f: PageFacts) => `${kind}|${f.path}|${f.headings}|${f.fields}`;
