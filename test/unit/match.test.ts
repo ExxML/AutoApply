@@ -147,6 +147,16 @@ describe("deterministic matching (§13.2)", () => {
     expect(deterministicValue(f("x", { autocomplete: "address-level1", maxLength: 2 }), p)?.value).toBe("BC");
     expect(deterministicValue(f("x", { autocomplete: "tel", kind: "tel" }), p)?.value).toBe("6045551234");
   });
+  it("reads which link a url box asks from its label", () => {
+    const links = { linkedin: "https://linkedin.com/in/ada", github: "https://github.com/ada", other: [] };
+    const q = { ...p, links: { ...p.links, ...links, portfolio: "", website: "" } };
+    const url = (label: string) => deterministicValue(f(label, { autocomplete: "url" }), q)?.value;
+    // Synopsys's got the LinkedIn address.
+    expect(url("Github Profile Link")).toBe("https://github.com/ada");
+    expect(url("LinkedIn")).toBe("https://linkedin.com/in/ada");
+    expect(url("Link")).toBe("https://linkedin.com/in/ada");
+    expect(url("Twitter URL")).toBeUndefined();
+  });
   it("reads a bare Address as the street when the form asks the city apart", () => {
     const q = structuredClone(p);
     q.address.line1 = "1234 56 Street";

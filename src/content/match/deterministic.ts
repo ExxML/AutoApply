@@ -54,10 +54,18 @@ const RE_BARE_ADDRESS = /^((home|mailing|street|residential|current|permanent) )
 /** A form's own city box, for telling what its bare "Address" asks. */
 export const RE_CITY_FIELD = /^((current|home) )?(city|town)(\/town)?$/i;
 const PLACES = new Set<DetKey>(["location", "city", "region", "postalCode", "streetAddress", "line1", "line2"]);
+const LINKS = new Set<DetKey>(["linkedin", "github", "portfolio"]);
+/** A link the profile has no field for: the AI decides. */
+const RE_OTHER_LINK =
+  /\b(twitter|facebook|instagram|youtube|medium|dribbble|behance|kaggle|leetcode|stack ?overflow|devpost|google scholar)\b/i;
 
 function keyFor(d: FieldDescriptor): DetKey | null {
   const tokens = (d.autocomplete ?? "").toLowerCase().split(/\s+/).filter(Boolean);
   const ac = AUTOCOMPLETE_MAP[tokens[tokens.length - 1] ?? ""];
+  // "url" says only that a link goes there: Synopsys's "Github Profile Link" got the LinkedIn one.
+  const links = ac === "url" ? LABEL_RULES.filter(([re, k]) => LINKS.has(k) && re.test(d.label)) : [];
+  if (links.length === 1) return links[0][1];
+  if (ac === "url" && RE_OTHER_LINK.test(d.label)) return null;
   if (ac) return ac === "dateOfBirth" && !/birth/i.test(d.label) ? null : ac;
   // A conditional question ("If located in the US, in what city and state…") may not apply: the AI decides.
   if (/^if\b/i.test(d.label)) return null;
