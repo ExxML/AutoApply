@@ -50,17 +50,19 @@ async function fillDateSections(h: FieldHandle, raw: string): Promise<FillResult
   const p = yearOnly ? { y: Number(raw.trim()), m: 1 } : parseDate(raw);
   if (!p) return { outcome: "flag", note: `Pick the date manually: ${raw}` };
   const want = { m: pad(p.m), d: pad(p.d ?? 1), y: String(p.y) };
-  for (const s of h.sections!) {
-    focus(s);
-    setNativeValue(s, "");
-    await typeText(s, want[datePart(s)!], 5);
-    blur(s);
+  const wrong = () => h.sections!.filter((s) => Number(s.value) !== Number(want[datePart(s)!]));
+  // Workday can drop the month once the year goes in after it ("Invalid Date: /2026"); beside a year, it stays.
+  for (const parts of [() => h.sections!, wrong]) {
+    for (const s of parts()) {
+      focus(s);
+      setNativeValue(s, "");
+      await typeText(s, want[datePart(s)!], 5);
+      blur(s);
+    }
+    await sleep(50);
   }
-  await sleep(0);
   const shown = readValue(h);
-  return h.sections!.every((s) => Number(s.value) === Number(want[datePart(s)!]))
-    ? ok(shown)
-    : { outcome: "mismatch", note: `Expected "${raw}", shows "${shown}"` };
+  return !wrong().length ? ok(shown) : { outcome: "mismatch", note: `Expected "${raw}", shows "${shown}"` };
 }
 
 function sameDate(a: string, b: string, dayFirst: boolean): boolean {

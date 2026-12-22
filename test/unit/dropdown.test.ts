@@ -841,6 +841,21 @@ describe("dates split into Month / Day / Year boxes (Workday)", () => {
     expect(readValue(start)).toBe("01/01/2027");
   });
 
+  it("types the month again when the page drops it as the year goes in (Workday)", async () => {
+    setBody(`<div><label id="g-label">From</label>
+      <div role="group" aria-labelledby="g-label">${box("Month")}${box("Year")}</div></div>`);
+    const [month, year] = document.querySelectorAll("input");
+    let had = false;
+    year.addEventListener("input", () => {
+      if (had || !year.value) return;
+      had = true;
+      month.value = "";
+    });
+    const [from] = scan(newScanState()).handles;
+    expect(await fill(from, { type: "text", value: "2026-01" }, deps())).toMatchObject({ outcome: "ok" });
+    expect([month.value, year.value]).toEqual(["01", "2026"]);
+  });
+
   it("types only the year into a lone Year box", async () => {
     setBody(`<div><label id="f-label">From</label><div role="group" aria-labelledby="f-label">${box("Year")}</div></div>
       <div><label id="t-label">To (Actual or Expected)</label><div role="group" aria-labelledby="t-label">${box("Year")}</div></div>`);
