@@ -3,6 +3,7 @@ import { setBody, stubLayout } from "./dom";
 import {
   addEntries,
   clearLeftovers,
+  describesEntry,
   editInvalidEntries,
   filledEditors,
   expandSections,
@@ -117,6 +118,14 @@ describe("addEntries", () => {
     });
     await trimEntries(none, () => true, new AbortController().signal);
     expect(document.getElementById("s")!.children).toHaveLength(1);
+  });
+
+  it("tells a past job's description from an essay question", () => {
+    setBody(`<div><label>Job title<input></label><label>Company<input></label><label>Description<textarea id="d"></textarea></label></div>
+      <div><label>Current company<input></label><label>Why us?<textarea id="w"></textarea></label></div>
+      <section><label>Summary<textarea id="s"></textarea></label><label>Phone<input></label></section>`);
+    const is = (id: string, label: string) => describesEntry(document.getElementById(id)!, label);
+    expect([is("d", "Description"), is("w", "Why us?"), is("s", "Summary")]).toEqual([true, false, false]);
   });
 
   it("empties what a parser left beside our answers (Dayforce)", () => {

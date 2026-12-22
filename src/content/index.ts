@@ -38,6 +38,7 @@ import { findDropzones } from "./fill/file";
 import {
   addEntries,
   clearLeftovers,
+  describesEntry,
   editInvalidEntries,
   filledEditors,
   expandSections,
@@ -1344,7 +1345,13 @@ async function reviewPage(groupId: string, ctrl: AbortController): Promise<"none
       // Prose is the essay writer's (its rules against AI-sounding text, the question's limits), not the review's.
       // Screening quantities are fills, never essays (shared/screening.ts).
       const screening = fix.sources.includes(SCREENING_SOURCE);
-      if (!screening && (h.desc.kind === "textarea" || h.desc.kind === "contenteditable") && fix.answer.length > 200) {
+      // Nor is a past job's description: the essay writer put a cover letter there (HME's UKG, HiBob).
+      if (
+        !screening &&
+        (h.desc.kind === "textarea" || h.desc.kind === "contenteditable") &&
+        fix.answer.length > 200 &&
+        !describesEntry(h.el, h.desc.label)
+      ) {
         if (!config.settings.draftEssays) {
           setStatus(h, "needs", "Write this yourself");
           continue;

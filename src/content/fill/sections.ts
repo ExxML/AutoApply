@@ -263,6 +263,21 @@ let firstTiles: Set<string> | undefined;
 /** The first values (title and employer, degree and school) of each entry we saved. */
 const savedRecords: string[][] = [];
 
+const RE_ENTRY_TEXT =
+  /^((job|role|work|position) )?(description|summary|duties|responsibilities|achievements|accomplishments)( (and|&) (description|duties|responsibilities|achievements|accomplishments))?$/i;
+
+/** What a past job or degree was about: a box so named, asked beside its employer, title or school. No essay question. */
+export function describesEntry(field: Element, label: string): boolean {
+  if (!RE_ENTRY_TEXT.test(label)) return false;
+  for (let box = parentOf(field), i = 0; box && box !== document.body && i < 12; box = parentOf(box), i++) {
+    const fields = deepQueryAll(FIELDS, box);
+    if (fields.length > 15) return false;
+    const names = fields.map((f) => `${computeAccessibleName(f)} ${f.getAttribute("placeholder") ?? ""}`).join(" ");
+    if (RE_JOB_WORD.test(names) || RE_SCHOOL_WORD.test(names)) return true;
+  }
+  return false;
+}
+
 /**
  * Named by its Delete (iCIMS: "Delete Experience (2)"), else by what its
  * fields ask: labels and placeholders (Breezy names its boxes only by placeholders), then its text. School words first:
