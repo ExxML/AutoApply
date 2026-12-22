@@ -21,6 +21,7 @@ const RE_FORGOT = /forgot (your )?password|reset (your )?password/i;
 // Reset Password, and the lowest match was pressed, so the email was never sent).
 const RE_SEND_BTN =
   /^(verify|confirm|continue|next|submit|send( (me )?(a |the )?(reset )?(link|email|code))?|reset( (my |your )?password)?)$/i;
+const RE_SEND_RESET = /^send (me )?(a )?password reset (e-?mail|link)$/i;
 // A code page's "Sign in" too: the code is the sign-in's second step.
 const RE_VERIFY_BTN = new RegExp(`${RE_SEND_BTN.source}|^sign ?in$`, "i");
 // What saves the new password on the page a reset link opens.
@@ -326,6 +327,16 @@ export async function handleVerify(since: number, email: string): Promise<AuthOu
   // A page saying it sent a code can draw its box a moment later; without one, the email holds a link.
   const input =
     codeInput() ?? (/\b(code|passcode|pin)\b/i.test(document.body.innerText) ? await waitFor(codeInput, 5000) : null);
+  // An "account already exists" page: its reset email is one press away, the address known (Celestica).
+  const reset = findButton(RE_SEND_RESET);
+  if (reset) {
+    const before = remember(EMAIL_ASKED, String(Date.now()));
+    if (!Number(before)) {
+      press(reset);
+      return { ok: true };
+    }
+    remember(EMAIL_ASKED, before); // asked already: its email, below
+  }
   // "Forgot password" asks for the address first.
   const ask = emailInputs().find((e) => !e.value);
   if (ask && !input) {

@@ -362,6 +362,9 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
         case "success":
           return result({ status: "submitted", doneUrl: location.href, guesses: deps.guesses() });
         case "captcha": {
+          // A password reset asked for: its emailed link signs in without this check.
+          const reset = await awaitReset();
+          if (reset && "ok" in reset) break;
           const signup = await signupInstead();
           if (signup) {
             press(signup);

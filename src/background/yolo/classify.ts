@@ -31,6 +31,9 @@ const RE_REFUSED =
 /** A "forgot password" form shown in place, under no heading of its own (EA's Avature: "Reset Password … Continue"). */
 const RE_RESET_ASK = /\b(e-?mail|send) you an? (link|code|e-?mail)\b[^.]{0,40}\breset (your )?password/i;
 
+/** SuccessFactors, after a sign-up's passcode: "There is already an account with the email … Send Password Reset Email". */
+const RE_ACCOUNT_EXISTS = /\balready an account with\b[^]{0,200}\bpassword reset\b/i;
+
 /**
  * `hidden`: the run is in the hidden frame, where bot checks fail but a tab often passes them, or never shows them:
  * the frame is a cross-site one (the site's own cookies set by script are dropped, and Cloudflare's checks can't run)
@@ -60,7 +63,11 @@ function stepKind(f: PageFacts, hidden: boolean): StepKind {
   // sign-in turning an unverified account away with an alert over its form. A form merely mentioning email is a form.
   if ((RE_VERIFY.test(f.text) && (f.codeInput || (!f.passwords && f.fields < 3))) || RE_VERIFY.test(f.alerts))
     return "verify";
-  if (!f.passwords && (RE_FORGOT.test(f.headings) || (f.fields < 3 && RE_RESET_ASK.test(f.text)))) return "verify";
+  if (
+    !f.passwords &&
+    (RE_FORGOT.test(f.headings) || (f.fields < 3 && (RE_RESET_ASK.test(f.text) || RE_ACCOUNT_EXISTS.test(f.text))))
+  )
+    return "verify";
   if (f.passwords >= 2) return RE_RESET.test(f.headings) ? "reset" : "signup";
   // TikTok's /create-account is headed "Sign in" like its login: the address says which it is.
   if (f.passwords === 1)

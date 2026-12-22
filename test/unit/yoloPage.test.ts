@@ -661,6 +661,29 @@ describe("YOLO buttons", () => {
     vi.unstubAllGlobals();
   });
 
+  it("asks for the reset email an 'account already exists' page offers, then follows its link (Celestica)", async () => {
+    const sent: string[] = [];
+    vi.stubGlobal("chrome", {
+      runtime: {
+        sendMessage: async (m: { type: string }) => (sent.push(m.type), { link: `${location.origin}/#exists-link` }),
+      },
+    });
+    sessionStorage.clear();
+    setBody(`<h2>Career Opportunities: Create an Account</h2><p>There is already an account with the email me@x.com.
+      Click Sign In to sign in to the account, or Send Password Reset Email if you have forgotten your password.</p>
+      <button>Sign In</button><button>Send Password Reset Email</button>`);
+    expect(classify(0)).toBe("verify");
+    const pressed: string[] = [];
+    for (const b of document.querySelectorAll("button"))
+      b.addEventListener("click", () => pressed.push(b.textContent!));
+    expect(await handleVerify(0, "me@x.com")).toEqual({ ok: true });
+    expect([pressed, sent]).toEqual([["Send Password Reset Email"], []]);
+    expect(await handleVerify(0, "me@x.com")).toEqual({ ok: true });
+    expect([pressed.length, sent, location.hash]).toEqual([1, ["YOLO_WAIT_EMAIL"], "#exists-link"]);
+    vi.unstubAllGlobals();
+    sessionStorage.clear();
+  });
+
   it("types an emailed code one character per box when the page splits it", async () => {
     const asked: number[] = [];
     vi.stubGlobal("chrome", {
