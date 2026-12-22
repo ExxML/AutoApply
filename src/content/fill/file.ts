@@ -178,7 +178,7 @@ export async function fillFile(h: FieldHandle, meta: DocumentMeta, base64: strin
     // One may show only once the file is in: HiBob's "Done".
     const b = await waitFor(
       () => sends().find((b) => isVisible(box) && pressable(b) && !b.matches(':disabled,[aria-disabled="true"]')),
-      sends().length ? 10_000 : 0,
+      sends().length || box.querySelector(".uppy-Root") ? 20_000 : 0,
     );
     if (b) realClick(b);
   }
