@@ -206,6 +206,14 @@ function excludedContext(el: HTMLElement, label: string, mainForm: HTMLFormEleme
   const signup = '[id*="newsletter" i],[class*="newsletter" i],[id*="subscribe" i],[class*="subscribe" i]';
   if (el.closest(`nav,[role=navigation],[role=search],${signup}`)) return true;
   const form = el.closest("form");
+  // The site's own job search above an application (Mastercard's Phenom: "Search job title", "Search Location").
+  if (
+    form &&
+    /search/i.test(`${form.id} ${form.className}`) &&
+    [...form.querySelectorAll("input")].some((i) => /^search\b/i.test(i.getAttribute("aria-label") ?? i.placeholder)) &&
+    !form.querySelector("input[type=file],input[type=email],input[type=tel],textarea")
+  )
+    return true;
   // Site chrome: Samsara's footer language picker.
   if (el.closest("header,footer") && !form) return true;
   if (!form) {
