@@ -160,6 +160,16 @@ function labelAbove(unit: Unit, container: Element, owner: Map<Element, Set<Unit
   return "";
 }
 
+/** The same, for a control nothing nearer names, however deep in its widget: Epic Games' dropdowns sit ten levels in. */
+function labelFarAbove(unit: Unit, container: Element, units: Unit[]): string {
+  for (let p = parentOf(container), i = 0; p && p !== document.body && i < 12; p = parentOf(p), i++) {
+    if (units.some((o) => o !== unit && composedContains(p!, o.el))) break;
+    const t = precedingText(p, unit.el);
+    if (t) return t;
+  }
+  return "";
+}
+
 const RE_BARE_ANSWER = /^(yes|i agree|agree|i accept|accept|i acknowledge|acknowledged?)$/i;
 /** A lone box labelled only "Yes": the question is elsewhere. */
 const bareAnswer = (el: HTMLElement, unit: Unit) => unit.kind === "checkbox" && RE_BARE_ANSWER.test(controlLabel(el));
@@ -285,7 +295,8 @@ export function scan(state: ScanState, root: Element | null = document.body): Sc
             precedingText(container, el, [...memberLabels, labelElementFor(el) ?? el])) ||
       labelAbove(u, container, owner, collected.order) ||
       (bareAnswer(el, u) ? controlLabel(el) : "") ||
-      fallbackLabel(u.searchInput ?? el);
+      fallbackLabel(u.searchInput ?? el) ||
+      labelFarAbove(u, container, units);
     // The page's own label as the scan reads it: its bot-trap tests hold whatever the review calls the question.
     const pageLabel = finishLabel(rawLabel);
     let label = forced?.label || state.relabeled.get(el) || pageLabel;

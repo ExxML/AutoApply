@@ -263,6 +263,23 @@ describe("grouping (§11.5)", () => {
     ]);
   });
 
+  it("names a dropdown deep in its widget by the question above, not its own Select prompt (Epic Games)", () => {
+    const pick = (
+      q: string,
+      n: number,
+    ) => `<div class="field-group"><div><label for="${q}">${q}\u2060*\u2060:</label></div>
+      <div><div><div><div class="dropdown-autocomplete"><div><div><div class="css-xewewq-placeholder">Select</div>
+      <div class="css-iqsof5"><div><input id="react-select-${n}-input" type="text" aria-autocomplete="list"></div></div>
+      </div></div></div></div></div></div></div>`;
+    setBody(
+      `<form><h2>Apply</h2>${pick("Have you worked here before?", 3)}${pick("I confirm my answers are true.", 4)}</form>`,
+    );
+    expect(fields().map((h) => [h.desc.label, h.desc.required])).toEqual([
+      ["Have you worked here before?", true],
+      ["I confirm my answers are true.", true],
+    ]);
+  });
+
   it("sees transparent radios whose shown labels are hidden from screen readers only (Eaton's Eightfold)", () => {
     const radio = (v: string, label = "") =>
       `<div><input type="radio" id="r${v}" name="q" style="opacity:0" aria-label="${v}, Do you like it?">` +

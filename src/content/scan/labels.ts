@@ -153,6 +153,8 @@ export function legendOf(groupEl: Element | null): Element | null {
   );
 }
 
+const RE_BARE_PROMPT = /^(please )?(select|choose)( one| an option)?\s*(\.{3}|…)?$/i;
+
 /**
  * Step 5: visible text in `container` preceding `control`, excluding `skip` subtrees. Last 300 chars, or the first
  * <label>'s text when longer: Ashby's Yes/No pills follow their <label> and a long note, and the cut kept the note.
@@ -168,7 +170,8 @@ export function precedingText(container: Element, control: Element, skip: Elemen
     if (!p || p.closest("option,[role=option],select,textarea,script,style,[hidden]")) continue;
     if (skip.some((s) => s.contains(n))) continue;
     const t = n.textContent?.trim();
-    if (!t) continue;
+    // The box's own prompt asks nothing: Epic Games' questions above their dropdowns all read "Select".
+    if (!t || RE_BARE_PROMPT.test(t)) continue;
     parts.push(t);
     const l = p.closest("label");
     if (!label && l && container.contains(l)) label = textOf(l);
@@ -207,7 +210,8 @@ export function fallbackLabel(el: HTMLElement): string {
   const title = el.getAttribute("title");
   if (title) return collapse(title);
   const name = el.getAttribute("name") || el.id;
-  return name ? humanize(name) : "";
+  // react-select numbers its own boxes: no name of a question.
+  return name && !/^react-select-\d+-input$/.test(name) ? humanize(name) : "";
 }
 
 export function finishLabel(s: string): string {
