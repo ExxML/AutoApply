@@ -135,8 +135,9 @@ function buildOwnerMap(units: Unit[]): Map<Element, Set<Unit>> {
   const m = new Map<Element, Set<Unit>>();
   for (const u of units)
     for (const el of u.members ?? [u.el]) {
-      let n: Element | null = el;
-      for (let i = 0; i < 8 && n; i++, n = parentOf(n)) {
+      // All the way up: Voith's SuccessFactors form sits deeper than 8 levels, so a shallow language menu was taken for the page's
+      // only field and its container, the whole page, hid the résumé's upload.
+      for (let n: Element | null = el; n; n = parentOf(n)) {
         let s = m.get(n);
         if (!s) m.set(n, (s = new Set()));
         s.add(u);

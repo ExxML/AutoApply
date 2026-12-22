@@ -1219,6 +1219,25 @@ describe("file uploads", () => {
     expect(await fillFile(h, meta, btoa("%PDF"))).toMatchObject({ outcome: "ok" });
   });
 
+  it("finds a résumé and a cover letter upload side by side, whatever shallow field the page also has (Voith)", () => {
+    // SuccessFactors' quick apply: a language menu near the top, the form itself nested far deeper.
+    const up = (doc: string, name: string) => `<div class="attachmentField"><label>${doc}</label>
+      <div class="attachmentBtn">${name} <span role="button" aria-label="${name}"></span></div></div>`;
+    const deep = (html: string) => "<div>".repeat(12) + html + "</div>".repeat(12);
+    setBody(`<div id="page"><div><label for="lang">Language</label><select id="lang"><option>English</option></select></div>
+      ${deep(`${"<div>".repeat(5)}<label for="mail">Email</label><input id="mail">${"</div>".repeat(5)}
+        <div class="attachmentFlexContainer">${up("* Resume/CV", "Upload a Resume")}${up("Cover Letter", "Attach a Cover Letter")}</div>`)}
+      </div>`);
+    const st = newScanState();
+    const { handles } = scan(st);
+    expect(handles.find((h) => h.desc.label === "Language")!.container.id).not.toBe("page");
+    const zones = findDropzones(handles, st);
+    expect(zones.map((z) => [z.desc.label.includes("Resume/CV"), z.desc.label.includes("Cover Letter")])).toEqual([
+      [true, false],
+      [false, true],
+    ]);
+  });
+
   it("set a dropzone's input kept on <body> without opening the file picker (Dropzone.js, Disney)", async () => {
     setBody(`<div class="upload-area"><button type="button">Upload Resume</button><span>PDF or DOCX</span></div>`);
     const input = Object.assign(document.createElement("input"), { type: "file" });

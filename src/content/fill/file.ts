@@ -215,13 +215,23 @@ export function findDropzones(handles: FieldHandle[], state: ScanState): FieldHa
     }
     return [];
   });
-  for (const box of [...deepQueryAll('[class*="drop" i],[class*="upload" i],[class*="attach" i]'), ...browse]) {
+  const boxes = [...deepQueryAll('[class*="drop" i],[class*="upload" i],[class*="attach" i]'), ...browse];
+  /** A row of a résumé's box and a cover letter's (SuccessFactors' quick apply) is two uploads, not one for both. */
+  const twoUploads = (z: Element) => {
+    const own = boxes.filter((b) => b !== z && z.contains(b)).map((b) => collapse(b.textContent ?? ""));
+    return (
+      own.some((t) => RE_RESUME_ONLY.test(t) && !RE_COVER_LETTER.test(t)) &&
+      own.some((t) => RE_COVER_LETTER.test(t) && !RE_RESUME_ONLY.test(t))
+    );
+  };
+  for (const box of boxes) {
     const own = collapse(box.textContent ?? "");
     const z = RE_RESUME_FILE.test(own) || !box.parentElement ? box : box.parentElement;
     const text = z === box ? own : collapse(z.textContent ?? "");
     // A Browse button is an upload by itself; other boxes must say so.
     if (!RE_RESUME_FILE.test(text) || text.length > 300 || !isVisible(z)) continue;
     if (!browse.includes(box) && !RE_DROPZONE.test(text)) continue;
+    if (twoUploads(z)) continue;
     // UI5's hidden input is scanned unlabeled, or named by its tooltip ("All files will be replaced on each upload",
     // Teck's cover letter, which the review then took for a transcript upload): the box's words name it.
     const bare =
