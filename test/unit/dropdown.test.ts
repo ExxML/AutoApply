@@ -867,6 +867,15 @@ describe("dates split into Month / Day / Year boxes (Workday)", () => {
     expect([month.value, year.value]).toEqual(["01", "2026"]);
   });
 
+  it("takes its question from the legend when the boxes are named by their value", async () => {
+    setBody(`<h4>Education 1</h4><fieldset><legend><label>When do you expect to complete your degree program?<abbr aria-hidden="true">*</abbr></label></legend>
+      <div aria-hidden="true" id="v">current value is MM/YYYY</div>
+      <div role="group" aria-labelledby="v">${box("Month")}${box("Year")}</div></fieldset>`);
+    const [h] = scan(newScanState()).handles;
+    expect(h.desc.label).toMatch(/^When do you expect to complete your degree program\?/);
+    expect(h.desc.section).toBe("Education 1");
+  });
+
   it("types only the year into a lone Year box", async () => {
     setBody(`<div><label id="f-label">From</label><div role="group" aria-labelledby="f-label">${box("Year")}</div></div>
       <div><label id="t-label">To (Actual or Expected)</label><div role="group" aria-labelledby="t-label">${box("Year")}</div></div>`);

@@ -409,7 +409,13 @@ export function scan(state: ScanState, root: Element | null = document.body): Sc
       /^(if (yes|no|so|not|other)\b|please (specify|explain|elaborate)\b|if you (answered|selected))/i.test(label)
     )
       d.hint = clip(`Follow-up to the previous question: "${prev.desc.label}"${d.hint ? `. ${d.hint}` : ""}`, 600);
-    const section = sectionFor(el, collected.order, collected.headings);
+    // A date's own legend ("From") is its question, not the section it sits in ("Work Experience 1").
+    const own = u.sections ? legendOf(u.groupEl ?? null) : null;
+    const section = sectionFor(
+      el,
+      collected.order,
+      own ? collected.headings.filter((x) => x !== own) : collected.headings,
+    );
     if (section && section !== label) d.section = section;
     const required =
       [el, u.searchInput, u.groupEl, s2for, proxiedSelect(el), ...(members ?? [])].some(

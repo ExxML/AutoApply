@@ -131,7 +131,8 @@ function ownName(el: HTMLElement): string {
 export function groupLabel(groupEl: Element | null): string {
   if (!groupEl) return "";
   const lb = byIds(groupEl, "aria-labelledby");
-  if (lb) return lb;
+  // Workday names a date's boxes by what they hold ("current value is MM/YYYY"); its legend asks the question.
+  if (lb && !/^current value is\b/i.test(lb)) return lb;
   const al = groupEl.getAttribute("aria-label");
   if (al) return collapse(al);
   const legend = legendOf(groupEl);
