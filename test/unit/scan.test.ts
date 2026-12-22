@@ -263,6 +263,27 @@ describe("grouping (§11.5)", () => {
     ]);
   });
 
+  it("sees transparent radios whose shown labels are hidden from screen readers only (Eaton's Eightfold)", () => {
+    const radio = (v: string, label = "") =>
+      `<div><input type="radio" id="r${v}" name="q" style="opacity:0" aria-label="${v}, Do you like it?">` +
+      `<label for="r${v}" aria-hidden="true" ${label}>${v}</label></div>`;
+    const paint = () => {
+      for (const l of document.querySelectorAll("label")) {
+        const box = { x: 0, y: 0, top: 0, left: 0, right: 45, bottom: 16, width: 45, height: 16 } as DOMRect;
+        l.getClientRects = () => [box] as unknown as DOMRectList;
+        l.getBoundingClientRect = () => box;
+      }
+    };
+    setBody(`<p>Do you like it?</p><div role="radiogroup">${radio("Yes")}${radio("No")}</div>`);
+    paint();
+    expect(fields().map((h) => [h.desc.kind, h.desc.options])).toEqual([["radio_group", ["Yes", "No"]]]);
+    // A bot trap's: nobody sees it.
+    const out = 'style="opacity:0"';
+    setBody(`<p>Do you like it?</p><div role="radiogroup">${radio("Yes", out)}${radio("No", out)}</div>`);
+    paint();
+    expect(fields()).toEqual([]);
+  });
+
   it("reads an empty ARIA radio's option from the label it names (SuccessFactors)", () => {
     const opt = (id: string, v: string) =>
       `<div><span role="radio" aria-checked="false" aria-labelledby="${id}"><span class="dot"></span></span><label id="${id}">${v}</label></div>`;

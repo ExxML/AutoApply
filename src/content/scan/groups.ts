@@ -4,7 +4,7 @@ import { collapse } from "../../shared/normalize";
 import type { FieldKind } from "../../shared/types";
 import { labelElementFor, precedingText, proxiedSelect, textOf } from "./labels";
 import type { Collected } from "./traverse";
-import { isVisible, parentOf } from "./visibility";
+import { isPainted, isVisible, parentOf } from "./visibility";
 import { isDropdownTrigger, isTextInput, wrapsSingleControl } from "./widgets";
 
 export interface Unit {
@@ -80,7 +80,16 @@ export function memberText(m: HTMLElement): string {
 const choiceVisible = (m: HTMLElement) => {
   if (isVisible(m)) return true;
   const l = m instanceof HTMLInputElement ? labelElementFor(m) : null;
-  return !!l && isVisible(l);
+  if (!l || isVisible(l)) return !!l;
+  // Eightfold hides the label its radio's aria-label repeats from screen readers only: people see and click it.
+  return (
+    l.getAttribute("aria-hidden") === "true" &&
+    !!m.getAttribute("aria-label") &&
+    m.getAttribute("aria-hidden") !== "true" &&
+    !!l.parentElement &&
+    isVisible(l.parentElement) &&
+    isPainted(l)
+  );
 };
 
 /**

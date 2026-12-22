@@ -8,6 +8,17 @@ export const isVisible = (el: Element): boolean => visible(el, true);
  */
 export const isVisibleAnyOpacity = (el: Element): boolean => visible(el, false);
 
+/** Whether the element itself is drawn on the page, whatever screen readers are told; not its ancestors' opacity. */
+export function isPainted(el: Element): boolean {
+  const cs = getComputedStyle(el);
+  return (
+    !!el.getClientRects().length &&
+    !/hidden|collapse/.test(cs.visibility) &&
+    Number(cs.opacity || 1) > 0.05 &&
+    !concealed(el)
+  );
+}
+
 function visible(el: Element, byOpacity: boolean): boolean {
   if (!el.getClientRects().length) return false;
   if (typeof el.checkVisibility === "function" && !el.checkVisibility({ visibilityProperty: true })) return false;
