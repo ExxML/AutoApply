@@ -30,6 +30,7 @@ import { realFor, realPress, setGraded, setRealMode } from "./real";
 import {
   alertText,
   declineAlertOffer,
+  declineProfileSave,
   findApply,
   findButton,
   findNext,
@@ -140,7 +141,7 @@ async function changed(before: string, ms: number): Promise<boolean> {
  * After a final Submit: the site's answer, not the page's first stir ("Submitting…"). Read as the form again meanwhile,
  * it was filled once more under its confirmation, which Comeet's page (Clarius) left 7 s later, unseen.
  */
-const answered = (submit: HTMLElement, path = location.pathname) =>
+const answered = (submit?: HTMLElement, path = location.pathname) =>
   waitFor(
     () =>
       leaving ||
@@ -148,8 +149,7 @@ const answered = (submit: HTMLElement, path = location.pathname) =>
       RE_APPLIED.test(pageText()) ||
       validationErrors().length > 0 ||
       captchaShown() ||
-      !submit.isConnected ||
-      !isVisible(submit),
+      (!!submit && (!submit.isConnected || !isVisible(submit))),
     15_000,
   );
 
@@ -332,6 +332,11 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
       // A job alert offered over the page (Glassdoor's, after its Apply): declined, never filled. Glassdoor opens the
       // employer's site only then.
       if (declineAlertOffer()) continue;
+      // Asked by the Submit just pressed: its answer, or the form still shown would be sent once more.
+      if (declineProfileSave()) {
+        await answered();
+        continue;
+      }
       const facts = pageFacts(deps.fieldStats());
       setGraded(facts.scored);
       const step = await send({

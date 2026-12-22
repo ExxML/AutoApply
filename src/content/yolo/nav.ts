@@ -162,6 +162,27 @@ export function declineAlertOffer(): boolean {
   return false;
 }
 
+const RE_PROFILE_SAVE = /\bsave\b[^?]{0,60}\bto (your|my) (presence|profile|account)\b[^?]{0,20}\?/i;
+
+/**
+ * Answers No to a dialog asking, on Submit, whether to keep the application's changes in the user's account (UKG: "You
+ * have made changes to your documents. Would you like to save these changes to your presence?"): the application goes
+ * on, the account stays as it was. Whether it pressed No.
+ */
+export function declineProfileSave(): boolean {
+  for (const d of deepQueryAll("dialog[open],[aria-modal=true],[role=dialog],[role=alertdialog]")) {
+    if (declined.has(d) || !isVisible(d) || !RE_PROFILE_SAVE.test(d.innerText)) continue;
+    if (d.querySelector("input,select,textarea")) continue;
+    const buttons = deepQueryAll(CLICKABLE, d).filter((b) => usable(b) && pressable(b));
+    const no = buttons.find((b) => /^no$/i.test(labelOf(b)));
+    if (!no || !buttons.some((b) => /^yes$/i.test(labelOf(b)))) continue;
+    declined.add(d);
+    press(no);
+    return true;
+  }
+  return false;
+}
+
 const ALERTS =
   '[role=alert],[aria-live=assertive],[data-automation-id*="error" i],[class*="error" i]:not(input):not(textarea):not(select)';
 

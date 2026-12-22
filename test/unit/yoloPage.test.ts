@@ -8,7 +8,14 @@ import { confirmation, confirmFirst, kindOf, refused, verifyFailed } from "../..
 
 const classify = (fields: number, hidden = false, requiredFields = 0) =>
   kindOf(pageFacts({ fields, requiredFields }), hidden);
-import { declineAlertOffer, findApply, findNext, findSubmit, validationErrors } from "../../src/content/yolo/nav";
+import {
+  declineAlertOffer,
+  declineProfileSave,
+  findApply,
+  findNext,
+  findSubmit,
+  validationErrors,
+} from "../../src/content/yolo/nav";
 import {
   acceptNotices,
   acceptOpenNotice,
@@ -471,6 +478,25 @@ describe("YOLO buttons", () => {
     show(dialog("Data Privacy Agreement"));
     expect(await acceptOpenNotice()).toBe(true);
     expect(agree).toHaveBeenCalledOnce();
+  });
+
+  it("answers No to saving the application's changes to the account, asked on Submit (UKG)", () => {
+    const modal = (q: string, extra = "") =>
+      `<div role="dialog"><p>${q}</p>${extra}<button>Yes</button><button>No</button></div>`;
+    const pressed: string[] = [];
+    const show = (html: string) => {
+      setBody(html);
+      for (const b of document.querySelectorAll("button"))
+        b.addEventListener("click", () => pressed.push(b.textContent!));
+    };
+    show(modal("You have made changes to your documents. Would you like to save these changes to your presence?"));
+    expect(declineProfileSave()).toBe(true);
+    expect(declineProfileSave()).toBe(false); // once per dialog
+    show(modal("Are you a former employee?"));
+    expect(declineProfileSave()).toBe(false);
+    show(modal("Save these changes to your profile?", "<input>"));
+    expect(declineProfileSave()).toBe(false);
+    expect(pressed).toEqual(["No"]);
   });
 
   it("declines a job alert offered over the posting, its pre-ticked box unticked first (Glassdoor)", () => {
