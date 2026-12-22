@@ -1283,6 +1283,31 @@ describe("file uploads", () => {
     expect(await fillFile(h, meta, btoa("%PDF"))).toMatchObject({ outcome: "ok" });
   });
 
+  it("puts the transcript after the résumé in one upload for both (Capital One's Workday)", async () => {
+    setBody(`<div role="group" aria-labelledby="t"><h4 id="t">Resume / Transcript</h4><div class="up"><label for="f">Upload a file (5MB max)</label>
+      <input id="f" type="file" multiple required><ul></ul></div></div>`);
+    const input = document.querySelector("input")!;
+    const names = () => [...document.querySelectorAll("li")].map((l) => l.textContent);
+    input.addEventListener("change", () =>
+      document.querySelector("ul")!.insertAdjacentHTML("beforeend", `<li>${input.files![0].name}</li>`),
+    );
+    const [h] = scan(newScanState()).handles;
+    expect(h.desc.section).toBe("Resume / Transcript");
+    const transcript = { ...meta, id: "t", kind: "transcript" as const, fileName: "Transcript.pdf" };
+    const documents = [meta, transcript];
+    const r = await fill(
+      h,
+      { type: "file", documentId: meta.id },
+      {
+        ...deps(),
+        documents,
+        getDocument: async (id) => ({ meta: documents.find((d) => d.id === id)!, base64: btoa(id) }),
+      },
+    );
+    expect(r).toMatchObject({ outcome: "ok", docId: meta.id });
+    expect(names()).toEqual([meta.fileName, "Transcript.pdf"]);
+  });
+
   it("takes only the documents an upload's own words ask for", () => {
     const upload = (html: string) => {
       setBody(html);

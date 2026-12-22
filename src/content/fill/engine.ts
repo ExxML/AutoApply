@@ -7,7 +7,7 @@ import type { FieldHandle } from "../scan/fields";
 import { nativeOptions } from "../scan/widgets";
 import { fillDropdown, harvestOptions, searchOptions } from "./dropdown";
 import { holdScroll, sleep, waitFor } from "./events";
-import { compatibleDoc, documentFits, fillFile } from "./file";
+import { accepts, compatibleDoc, documentFits, fillFile, resumeAndTranscript } from "./file";
 import {
   clearValue,
   fillCheckbox,
@@ -242,7 +242,20 @@ async function dispatchKind(h: FieldHandle, op: FillOp, deps: EngineDeps): Promi
       const doc = compatibleDoc(meta, deps.documents, h.desc.accept);
       if (!doc) return flag(`No uploaded file matches ${h.desc.accept}`);
       const data = await deps.getDocument(doc.id);
-      return data ? { ...(await fillFile(h, data.meta, data.base64)), docId: doc.id } : flag("Document not found");
+      if (!data) return flag("Document not found");
+      const r = await fillFile(h, data.meta, data.base64);
+      // The transcript after the résumé, where one upload takes both.
+      const transcript =
+        r.outcome === "ok" && meta.kind === "resume" && resumeAndTranscript(h)
+          ? deps.documents.find((d) => d.kind === "transcript" && accepts(h.desc.accept, d))
+          : undefined;
+      const more = transcript && !h.container.textContent?.includes(transcript.fileName);
+      const second = more ? await deps.getDocument(transcript.id) : null;
+      if (second) {
+        const t = await fillFile(h, second.meta, second.base64);
+        if (t.outcome !== "ok") return t;
+      }
+      return { ...r, docId: doc.id };
     }
   }
 }

@@ -36,7 +36,7 @@ import { localMatchAll } from "./match/localMatch";
 import { harvestOptions, listCombobox, ui5Host } from "./fill/dropdown";
 import { fill, serial, type FillOp } from "./fill/engine";
 import { dispatching, haltFill, isFilling, sleep, waitFor } from "./fill/events";
-import { findDropzones } from "./fill/file";
+import { findDropzones, resumeAndTranscript } from "./fill/file";
 import {
   addEntries,
   clearLeftovers,
@@ -418,14 +418,14 @@ function stop() {
 /** A résumé/CV upload (not a cover letter's), the fields Upload résumés decides. */
 const isResumeUpload = (h: FieldHandle) => {
   const text = `${h.desc.label} ${h.desc.hint ?? ""}`;
-  return h.desc.kind === "file" && !asksCoverLetter(text) && RE_RESUME_ONLY.test(text);
+  return h.desc.kind === "file" && !asksCoverLetter(text) && (RE_RESUME_ONLY.test(text) || resumeAndTranscript(h));
 };
 
 function primaryDocFor(h: FieldHandle): string | null | undefined {
   const text = `${h.desc.label} ${h.desc.hint ?? ""}`;
   const docs = config.documentsIndex;
   if (asksCoverLetter(text)) return docs.find((d) => d.kind === "cover_letter")?.id ?? null;
-  if (RE_RESUME_ONLY.test(text))
+  if (RE_RESUME_ONLY.test(text) || resumeAndTranscript(h))
     return resumeId ?? (docs.find((d) => d.isPrimaryResume) ?? docs.find((d) => d.kind === "resume"))?.id ?? null;
   return undefined; // not a résumé/cover-letter field: ask the AI
 }
@@ -846,7 +846,9 @@ function localFill(h: FieldHandle, env: LocalEnv): boolean {
     !config.settings.overwritePrefilled &&
     !defaultCountry(h) &&
     !shoutedName(h.desc, det.personal) &&
-    !rejected.has(h.id)
+    !rejected.has(h.id) &&
+    // A draft's transcript alone, where the résumé goes too.
+    !(resumeAndTranscript(h) && !RE_RESUME_ONLY.test(h.container.textContent ?? ""))
   ) {
     setStatus(h, "prefilled");
     return true;

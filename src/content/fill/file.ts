@@ -40,6 +40,19 @@ export function documentFits(h: FieldHandle, kind: DocumentMeta["kind"]): boolea
   if (RE_OTHER_DOC.test(text)) wants.add("other");
   return !wants.size || wants.has(kind);
 }
+/**
+ * One upload taking several files, named by its question or section as the résumé's and the transcript's: Capital
+ * One's "Resume / Transcript" ("your resume followed by your transcript") got the transcript alone.
+ */
+export function resumeAndTranscript(h: FieldHandle): boolean {
+  const text = `${h.desc.label} ${h.desc.hint ?? ""} ${h.desc.section ?? ""}`;
+  return (
+    h.desc.kind === "file" &&
+    !!(fileInputIn(h.el) ?? fileInputIn(h.container))?.multiple &&
+    RE_RESUME_ONLY.test(text) &&
+    /\btranscripts?\b/i.test(text)
+  );
+}
 /** "Complement your resume with a cover letter": a cover letter's box naming the résumé it accompanies. */
 // No leading \b: a box's text runs its heading into it ("Cover LetterComplement your resume").
 const RE_COVER_LETTER_MENTION = /(complement|accompany|accompanies|along with|with|to) your r[ée]sum[ée]\b/gi;
