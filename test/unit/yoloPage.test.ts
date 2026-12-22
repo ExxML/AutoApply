@@ -688,6 +688,15 @@ describe("YOLO buttons", () => {
     expect([pressed, sent]).toEqual([["Send Password Reset Email"], []]);
     expect(await handleVerify(0, "me@x.com")).toEqual({ ok: true });
     expect([pressed.length, sent, location.hash]).toEqual([1, ["YOLO_WAIT_EMAIL"], "#exists-link"]);
+    // Amazon's, before it sends a code.
+    sessionStorage.clear();
+    setBody(`<h1>Verify your email</h1><p>Select an email address to receive a verification code.</p>
+      <label><input type="radio" checked> m******e@x.com</label><button>Send code</button><button>Back</button>`);
+    expect(classify(1)).toBe("verify");
+    for (const b of document.querySelectorAll("button"))
+      b.addEventListener("click", () => pressed.push(b.textContent!));
+    expect(await handleVerify(0, "me@x.com")).toEqual({ ok: true });
+    expect([pressed.at(-1), sent.length]).toEqual(["Send code", 1]);
     vi.unstubAllGlobals();
     sessionStorage.clear();
   });
