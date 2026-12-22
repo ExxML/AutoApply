@@ -212,6 +212,16 @@ export async function handleAuth(
   return { ok: true };
 }
 
+/**
+ * The way to sign up beside a sign-in guarded by a CAPTCHA (Scotiabank's SuccessFactors), when the site has no account
+ * of ours yet: that check is only for signing in.
+ */
+export async function signupInstead(): Promise<HTMLElement | null> {
+  if (visiblePasswords().length !== 1 || !findButton(/^(sign ?in|log ?in)$/i)) return null;
+  const way = findButton(RE_TO_SIGNUP, ['[data-automation-id="createAccountLink"]']);
+  return way && !(await send({ type: "YOLO_CREDENTIAL", site: siteKey(), create: false })) ? way : null;
+}
+
 /** A sign-in that opens on a choice of providers (Workday's "Sign in with Apple / Google / email"): email shows the form. */
 export const emailSignIn = () =>
   findButton(/^(sign ?in|log ?in|sign ?up|continue|register) with (your )?e-?mail( address)?$/i, [

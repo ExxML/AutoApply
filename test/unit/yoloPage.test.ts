@@ -16,6 +16,7 @@ import {
   handleAuth,
   handleVerify,
   refusedAccount,
+  signupInstead,
   siteKey,
 } from "../../src/content/yolo/auth";
 import { realFor, setGraded, setRealMode } from "../../src/content/yolo/real";
@@ -530,6 +531,22 @@ describe("YOLO buttons", () => {
     expect(pressed).toEqual(["Don’t have an account yet?"]);
     vi.unstubAllGlobals();
     sessionStorage.clear();
+  });
+
+  it("signs up past a sign-in's CAPTCHA with no account there (Scotiabank's SuccessFactors)", async () => {
+    const page = `<h2>Career Opportunities: Sign In</h2><input type="text" name="username"><input type="password">
+      <button>Sign In</button><a href="#new">Create an account</a>`;
+    let stored: object | null = null;
+    vi.stubGlobal("chrome", { runtime: { sendMessage: async () => stored } });
+    setBody(page);
+    expect((await signupInstead())?.textContent).toBe("Create an account");
+    stored = { email: "me@x.com", password: "x" };
+    expect(await signupInstead()).toBeNull();
+    // A sign-up form's own button is no way past its CAPTCHA.
+    stored = null;
+    setBody(`<h2>Create Account</h2><input type="password"><button>Create Account</button>`);
+    expect(await signupInstead()).toBeNull();
+    vi.unstubAllGlobals();
   });
 
   it("signs up again once when SuccessFactors refuses the password held, then resets it", async () => {

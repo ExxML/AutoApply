@@ -19,6 +19,7 @@ import {
   handleVerify,
   refusedAccount,
   setLogin,
+  signupInstead,
   siteKey,
 } from "./auth";
 import { botWall, captchaShown, embeddedForm, pageFacts, pageText, scoreCheck } from "./classify";
@@ -343,6 +344,11 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
         case "success":
           return result({ status: "submitted", doneUrl: location.href, guesses: deps.guesses() });
         case "captcha": {
+          const signup = await signupInstead();
+          if (signup) {
+            press(signup);
+            break;
+          }
           // Never solved by YOLO: in a tab the run waits for the user, then carries on. Everything else first, so
           // they only have the challenge left to do (BambooHR's and JazzHR's checkbox sits on the form itself); not
           // in the hidden frame, which can't show it to anyone.
