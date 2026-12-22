@@ -869,6 +869,8 @@ describe("verification emails", () => {
     expect(extract("<p>Your verification code is: <b>482913</b></p><p>Ref 2026</p>", "code")).toBe("482913");
     expect(extract("Use passcode X7K2QP to sign in", "code")).toBe("X7K2QP");
     expect(extract("Hello there", "code")).toBeNull();
+    const gap = `</td></tr>\r\n${" ".repeat(40)}<tr><td>\r\n${" ".repeat(40)}`;
+    expect(extract(`<p>Use this code to activate your IBMid:${gap}<b>4829135</b></p>`, "code")).toBe("4829135");
     expect(extract("Req 15658. Your one-time password is: Q7ZK2M41", "code")).toBe("Q7ZK2M41");
   });
 });

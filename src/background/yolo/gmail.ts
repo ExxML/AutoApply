@@ -159,10 +159,12 @@ export function extract(body: string, want: "link" | "code", sites?: string[]): 
     const tracked = links.find((l) => TRACKERS.has(l.site) && RE_LINK_TEXT.test(l.text) && !RE_NOT_LINK.test(l.text));
     return (own ?? tracked)?.url ?? null;
   }
+  // Spaces run together: an HTML email's layout can put lines of them between the word and its code (IBM's).
   const t = body
     .replace(/<(style|script)[\s\S]*?<\/\1>/gi, " ")
     .replace(/<[^>]+>/g, " ")
-    .replace(/&nbsp;/g, " ");
+    .replace(/&nbsp;/g, " ")
+    .replace(/\s+/g, " ");
   // Letters and digits with a digit somewhere: a code, not the word after "code".
   return (
     /\b(?:code|passcode|pin|otp|one[- ]time password)\b[\s\S]{0,80}?\b(\d{4,8}|(?=[A-Za-z]*\d)[A-Za-z0-9]{6,10})\b/i.exec(
