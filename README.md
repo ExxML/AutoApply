@@ -192,11 +192,11 @@ Uploads are matched to the requested document kind and accepted file types. A st
 
 Manual autofill and YOLO have separate **Upload résumés** settings in **Behavior** and **YOLO Mode → Applying**.
 
-| Mode                          | Behavior                                                                                                                                                                          |
-| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Variant select** (default)  | Selects the best-fitting résumé document using its label and extracted text against the job title/description. No AI request; the primary résumé wins when no variant stands out. |
-| **AI tailor**                 | Tailors your uploaded LaTeX résumé to the job, compiles it locally to PDF and uploads the result while the rest of the form fills.                                                |
-| **Flag for me** (manual only) | Leaves résumé uploads for you. YOLO requires a configured résumé upload method.                                                                                                   |
+| Mode                          | Behavior                                                                                                                                                                                                                                |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Variant select** (default)  | Selects the best-fitting résumé document for the job title/description: a keyword label that clearly fits best decides, otherwise label and extracted text together. No AI request; the primary résumé wins when no variant stands out. |
+| **AI tailor**                 | Tailors your uploaded LaTeX résumé to the job, compiles it locally to PDF and uploads the result while the rest of the form fills.                                                                                                      |
+| **Flag for me** (manual only) | Leaves résumé uploads for you. YOLO requires a configured résumé upload method.                                                                                                                                                         |
 
 For **AI tailor**, upload a self-contained pdfLaTeX `.tex` file up to **1 MB** under **Documents → Résumé for AI tailoring**. It is checked and test-compiled on upload. Article-based templates such as Jake's Resume and supported moderncv styles work with the bundled packages; templates requiring XeLaTeX/LuaLaTeX, external images or extra input files do not.
 

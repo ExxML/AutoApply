@@ -3891,6 +3891,48 @@ describe("pickResume", () => {
     expect(swe("Python and SQL; you will work across the stack with a great team.")).toBe("js");
     // Without texts (a DOCX), the label still decides.
     expect(pickResume(two, job("Software Engineer", "Embedded systems, firmware"), {})).toBe("sys");
+    // A label's one word used in passing doesn't outweigh the contents.
+    expect(swe("React, TypeScript, CSS and Node. Design systems, payment systems, build systems.")).toBe("js");
+  });
+
+  it("lets a keyword label that clearly fits best outweigh incidental words in another résumé's text", () => {
+    const four = [
+      doc("product", "Product Manager, Product Owner, Product Strategy, Roadmap, Backlog, User Stories, Discovery, UX"),
+      doc(
+        "program",
+        "Program Manager, Project Management, Governance, Risk, Milestones, Implementation, Deliverables",
+        {
+          isPrimaryResume: true,
+        },
+      ),
+      doc("analyst", "Data Analyst, Business Intelligence, Reporting, Dashboards, SQL, Power BI, Tableau, Forecasting"),
+      doc("people", "Operations Manager, Area Manager, Warehouse Manager, Logistics Manager, Workforce, Supervisor"),
+    ];
+    const shared =
+      "Project management, program governance, risk, milestones, implementation, deliverables, operations.";
+    const texts = {
+      program: shared,
+      analyst: shared,
+      people: shared,
+      product: `${shared} Employee groups, global retail customers, regional sales, technology solutions, quality, growth.`,
+    };
+    const pick = (title: string, text: string) => pickResume(four, job(title, text), texts);
+    // Everseen's posting (#7), shortened.
+    expect(
+      pick(
+        "Senior Operations Manager",
+        "Responsible for the technical execution and project management of customer implementations across the region. " +
+          "Oversee project plans, ensuring tasks, milestones, risks and issues are managed. Responsible for the " +
+          "governance of the region and its deliverables. Work with sales on technology solutions for global retail " +
+          "customers. Regional customers, quality, growth and every employee matter to our global retail business.",
+      ),
+    ).toBe("program");
+    expect(pick("Product Manager", "Own the roadmap and backlog, run discovery, write user stories with UX.")).toBe(
+      "product",
+    );
+    expect(pick("Data Analyst", "Build Tableau and Power BI dashboards, write SQL, own reporting.")).toBe("analyst");
+    expect(pick("Warehouse Manager", "Lead supervisors, logistics and workforce planning.")).toBe("people");
+    expect(pick("Nurse", "Care for patients.")).toBe("program");
   });
 });
 
