@@ -2540,7 +2540,7 @@ describe("mapFields chunking and splitting (§10.7)", () => {
           field("d", { label: "End date month", section: "Education", kind: "dropdown", options: months }),
           field("e", { label: "Start date month", section: "Employment" }),
           field("f", { label: "Start Date", section: "Work Experience 1", kind: "date" }),
-          field("g", { label: "To", section: "Work Experience 2", kind: "text" }),
+          field("g", { label: "To", section: "Previous Employment 2", kind: "text" }),
           field("h", { label: "End Date", section: "Education", kind: "month" }),
           field("i", { label: "Start Date", section: "Employment", kind: "dropdown", options: months }),
           // Analog Devices' Workday entry "Location" got the home address.

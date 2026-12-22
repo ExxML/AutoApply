@@ -406,7 +406,9 @@ export const AUTOCOMPLETE_MAP: Record<string, DetKey> = {
 };
 
 /** A résumé entry's section ("Work Experience 2", Greenhouse's "Employment"): its fields describe that entry. */
-export const RE_ENTRY_SECTION = /^(employment|work experience|experience|education)(?: (\d+))?$/i;
+// SuccessFactors' too: "Previous Employment 1", "Education History".
+export const RE_ENTRY_SECTION =
+  /^((?:(?:previous|past|formal) )?(?:employment|work experience|experience|education)(?: history)?)(?: (\d+))?$/i;
 
 /** Word boundaries were added to state/region/unit/apt so "personal statement" etc. don't match. */
 export const LABEL_RULES: [RegExp, DetKey][] = [
