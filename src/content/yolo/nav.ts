@@ -186,12 +186,19 @@ export function declineProfileSave(): boolean {
 const ALERTS =
   '[role=alert],[aria-live=assertive],[data-automation-id*="error" i],[class*="error" i]:not(input):not(textarea):not(select)';
 
+/**
+ * An alert that only says to wait. IBM's login "Please wait" read as its answer: the page was filled again as its
+ * password page came, and "Log in" pressed there with no password.
+ */
+const RE_WAITING =
+  /^(?:(?:active )?(?:loading|uploading|processing|submitting|saving)(?: indicator)?|(?:one moment )?please(?: wait)?|[\s.…,]+)+$/i;
+
 /** Visible messages the page shows about the last step (errors, banners), as one text. */
 export const alertText = () =>
   deepQueryAll(ALERTS)
     .filter(isVisible)
     .map(labelOf)
-    .filter((t) => t.length > 2 && t.length < 300)
+    .filter((t) => t.length > 2 && t.length < 300 && !RE_WAITING.test(t))
     .join(" | ");
 
 /** Visible validation messages: the page refused a step. */
@@ -200,6 +207,7 @@ export function validationErrors(): HTMLElement[] {
     if (!usable(el)) return false;
     if (el.getAttribute("aria-invalid") === "true") return true;
     const t = labelOf(el);
+    if (RE_WAITING.test(t)) return false;
     return t.length > 2 && t.length < 300 && /required|invalid|error|must|please|enter|select|missing|problem/i.test(t);
   });
 }

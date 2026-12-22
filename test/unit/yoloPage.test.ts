@@ -4,11 +4,18 @@ import { botWall, captchaShown, embeddedForm, pageFacts } from "../../src/conten
 import { cardText } from "../../src/content/yolo/driver";
 import { isVisible, isVisibleAnyOpacity } from "../../src/content/scan/visibility";
 import { indeedCardsInPage, parseIndeed } from "../../src/background/yolo/sources";
-import { confirmation, confirmFirst, kindOf, refused, verifyFailed } from "../../src/background/yolo/classify";
+import {
+  confirmation,
+  confirmFirst,
+  kindOf,
+  refused,
+  verifyFailed,
+} from "../../src/background/yolo/classify";
 
 const classify = (fields: number, hidden = false, requiredFields = 0) =>
   kindOf(pageFacts({ fields, requiredFields }), hidden);
 import {
+  alertText,
   declineAlertOffer,
   declineProfileSave,
   findApply,
@@ -50,6 +57,10 @@ describe("YOLO page kinds", () => {
     expect(classify(1)).toBe("signin");
     setBody(`<h1>Sign Up</h1><input type="email"><button>Continue</button><button>Sign In</button>`);
     expect(classify(1)).toBe("signup");
+    // IBM's asks for its ID first, under another heading.
+    setBody(`<p>Log in to IBM </p><p>Don’t have an account? <a href="#">Create an IBMid</a></p><input name="username">
+      <button>Continue</button><input type="checkbox"><h2>Powered by IBM Security Verify</h2>`);
+    expect(classify(2)).toBe("signin");
     // Workday's sign-up still rendering: no fields yet under its "Create Account/Sign In" step.
     setBody(`<h2 data-automation-id="progressBarActiveStep">Create Account/Sign In</h2><p>Create Account</p>`);
     expect(classify(0)).toBe("unknown");
@@ -140,6 +151,8 @@ describe("YOLO page kinds", () => {
     // A form that only mentions an email is filled, not waited on.
     setBody(`<p>We'll send a confirmation email once you submit.</p><input><input><input>`);
     expect(classify(3)).toBe("form");
+    setBody(`<label>Password <input type="password"></label><p>Incorrect IBMid or password. Please try again!</p>`);
+    expect(refused(pageFacts({ fields: 1, requiredFields: 0 }), "signin|/auth||0")).toBe(true);
   });
 
   it("holds a submission for its emailed link only when the page says it's required", () => {
@@ -856,6 +869,11 @@ describe("YOLO buttons", () => {
       `<div role="alert">Saved</div><div class="field-error">This field is required</div><input aria-invalid="true">`,
     );
     expect(validationErrors().map((e) => e.tagName)).toEqual(["DIV", "INPUT"]);
+    // A loading notice is no answer (IBM's login).
+    setBody(`<div role="alert">Active loading indicator Please wait</div><div role="alert">Uploading...</div>
+      <div role="alert">Please enter your password</div>`);
+    expect(alertText()).toBe("Please enter your password");
+    expect(validationErrors()).toHaveLength(1);
   });
 
   it("keys site accounts per Workday tenant", () => {

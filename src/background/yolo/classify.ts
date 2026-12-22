@@ -31,6 +31,8 @@ const RE_REFUSED =
 /** A "forgot password" form shown in place, under no heading of its own (EA's Avature: "Reset Password … Continue"). */
 const RE_RESET_ASK = /\b(e-?mail|send) you an? (link|code|e-?mail)\b[^.]{0,40}\breset (your )?password/i;
 
+/** A login's own page, before its password: "Log in to IBM. Don't have an account? Create an IBMid". */
+const RE_ID_FIRST = /\b(log|sign) ?in to\b[^]{0,120}\bdon['’]?t have an account\b/i;
 /** SuccessFactors, after a sign-up's passcode: "There is already an account with the email … Send Password Reset Email". */
 const RE_ACCOUNT_EXISTS = /\balready an account with\b[^]{0,200}\bpassword reset\b/i;
 
@@ -84,6 +86,9 @@ function stepKind(f: PageFacts, hidden: boolean): StepKind {
     RE_SIGNUP.test(f.text)
   )
     return "signin";
+  // IBM's asks for its ID first, "Remember me" beside it: filled as a form, the run went on to reset the password of an
+  // account it never had.
+  if (f.fields > 0 && f.fields < 3 && f.onward && !f.apply && RE_ID_FIRST.test(f.text)) return "signin";
   // Its sign-up, asking the address alone: as a form step, "An account already exists with this email" ended the run.
   if (f.fields === 1 && /(^|\|)\s*sign ?up\s*(\||$)/i.test(f.headings) && /(sign|log) ?in\b/i.test(f.text))
     return "signup";
@@ -112,9 +117,9 @@ export const workdaySent = (url: string, last = "") =>
   last.startsWith("form|") &&
   /^https:\/\/[^/]+\.myworkday(jobs|site)\.com\/[^?#]*\?([^#]*&)?Job_Application_ID=\w/i.test(url);
 
-/** A sign-in turned down in plain text, no alert (Amazon's A to Z: "The login information you provided appears to be incorrect"). */
+/** A sign-in turned down in plain text, no alert (Amazon's A to Z: "The login information you provided appears to be incorrect"; IBM's: "Incorrect IBMid or password"). */
 const RE_LOGIN_WRONG =
-  /\b(log-?in|sign-?in|user ?name|password|credentials|e-?mail)\b[^.!?\n]{0,60}\b(incorrect|invalid|wrong|(did|do|does)(n['’]t| not) match|not recognized)\b|\b(incorrect|invalid|wrong) (log-?in|user ?name|password|credentials|e-?mail)\b/i;
+  /\b(log-?in|sign-?in|user ?name|password|credentials|e-?mail)\b[^.!?\n]{0,60}\b(incorrect|invalid|wrong|(did|do|does)(n['’]t| not) match|not recognized)\b|\b(incorrect|invalid|wrong) (\w+ (or|and) )?(log-?in|user ?name|password|credentials|e-?mail)\b/i;
 
 /** `last`: the run's step before. Text alone counts only on a sign-in that came back to itself. */
 export const refused = (f: PageFacts, last = "") =>
