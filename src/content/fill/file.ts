@@ -47,10 +47,19 @@ const RE_COVER_LETTER_MENTION = /(complement|accompany|accompanies|along with|wi
 export function accepts(accept: string | undefined, meta: DocumentMeta): boolean {
   if (!accept?.trim()) return true;
   const ext = "." + (meta.fileName.split(".").pop() ?? "").toLowerCase();
-  return accept
-    .split(",")
-    .map((t) => t.trim().toLowerCase())
-    .some((t) => t === ext || t === meta.mimeType || (t.endsWith("/*") && meta.mimeType.startsWith(t.slice(0, -1))));
+  return (
+    accept
+      .split(",")
+      .map((t) => t.trim().toLowerCase())
+      // "pdf" for ".pdf": Dayforce leaves the dots out, and got no résumé.
+      .some(
+        (t) =>
+          t === ext ||
+          `.${t}` === ext ||
+          t === meta.mimeType ||
+          (t.endsWith("/*") && meta.mimeType.startsWith(t.slice(0, -1))),
+      )
+  );
 }
 
 /** Pick a document of the same kind whose type the field accepts. */

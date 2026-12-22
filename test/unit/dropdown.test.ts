@@ -15,7 +15,7 @@ import {
 import { abbreviates, fillTypeahead } from "../../src/content/fill/typeahead";
 import { fill } from "../../src/content/fill/engine";
 import { realClick } from "../../src/content/fill/events";
-import { documentFits, fillFile, findDropzones } from "../../src/content/fill/file";
+import { compatibleDoc, documentFits, fillFile, findDropzones } from "../../src/content/fill/file";
 import { fillText } from "../../src/content/fill/native";
 import { dropdownText, readValue } from "../../src/content/fill/verify";
 
@@ -1106,6 +1106,11 @@ describe("file uploads", () => {
       expect(events).toEqual(["input", "change"]);
     },
   );
+
+  it("matches a file to accepted extensions written without their dots (Dayforce)", () => {
+    expect(compatibleDoc(meta, [], "doc,docx,pdf,rtf")).toBe(meta);
+    expect(compatibleDoc(meta, [], "doc,docx")).toBeNull();
+  });
 
   it("presses an upload dialog's Done, shown once its uploader has the file and swapped its input (HiBob)", async () => {
     setBody(`<div id="c"><div>Resume</div><div>Upload your resume</div><button type="button">Add file</button></div>`);
