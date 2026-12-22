@@ -9,6 +9,7 @@ import {
   controlledBy,
   controlsAncestorList,
   findOptionsContainer,
+  listCombobox,
   openDropdown,
   optText,
   optionElements,
@@ -83,7 +84,10 @@ export async function fillTypeahead(
   choose: (options: string[]) => Promise<number | null>,
 ): Promise<FillResult> {
   const input = (h.searchInput ?? h.el) as HTMLInputElement;
-  if (normalize(input.value) && normalize(input.value) === normalize(intended))
+  // Not one the page refuses as it stands: text no pick put there (SuccessFactors' "State/Province is required" beside
+  // CN's "British Columbia").
+  const refused = input.getAttribute("aria-invalid") === "true";
+  if (!refused && normalize(input.value) && normalize(input.value) === normalize(intended))
     return { outcome: "ok", shown: input.value };
   // The site's own code for the name, set by another pick: Oracle's city sets Province "BC", which lists no "British
   // Columbia" to type.
@@ -158,6 +162,9 @@ export async function fillTypeahead(
       key(input, "Escape");
     } else if (ui5Host(h)) {
       // A UI5 box drops what matches none of its options on leaving: its whole list is read instead, below.
+      setNativeValue(input, "");
+    } else if (listCombobox(h)) {
+      // SuccessFactors' keeps the text and submits no pick, its list slow to come for a form just drawn again.
       setNativeValue(input, "");
     } else if (input.value && suggestBox(input)) {
       // Its list unread, a suggest box can keep only what's picked or entered and clear typed text on leaving.
