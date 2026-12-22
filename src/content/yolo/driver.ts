@@ -117,6 +117,17 @@ async function settle(maxMs = 8000) {
   mo.disconnect();
 }
 
+/** Marks the tab for pageTimers.ts; false when it was already, or the page has no storage. */
+function framesFromStart(): boolean {
+  try {
+    if (sessionStorage.getItem("autoapply-frames")) return false;
+    sessionStorage.setItem("autoapply-frames", "1");
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** What a click should change: the address, the step's heading, the set of fields, or the form framed in the page. */
 const snapshot = () =>
   `${location.href}|${pageText().slice(0, 400)}|${deepQueryAll("input,select,textarea").length}|${embeddedForm() ?? ""}`;
@@ -572,6 +583,12 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
         default:
           // A privacy notice over the page hides everything else on it (Scotiabank's sign-up).
           if (await acceptOpenNotice()) continue;
+          // UKG's page shows itself in its first animation frame, which a background tab never gets: loaded again with
+          // frames delivered from its start (pageTimers.ts). Once: its later pages in this tab load so too.
+          if (document.hidden && !IN_HOST && pageText().trim().length < 40 && framesFromStart()) {
+            location.reload();
+            return;
+          }
           // Still rendering (Oracle's next section takes several seconds), or a page we don't know: give up only once
           // it stops changing. A second unknown step goes to the navigator even if the page keeps changing (a
           // carousel or clock), before the loop guard ends the run (Microsoft's sign-in choice).

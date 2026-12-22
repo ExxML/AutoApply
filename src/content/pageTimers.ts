@@ -278,6 +278,22 @@ if (inHost && location.protocol === "https:") {
   });
 }
 
+/**
+ * A YOLO run's background tab whose page stayed blank without its first animation frame (UKG's web components show
+ * themselves in one): the run marked the tab and loaded it again (content/yolo/driver.ts), patched from its start.
+ */
+function framesFromStart(): boolean {
+  try {
+    return document.hidden && !!sessionStorage.getItem("autoapply-frames");
+  } catch {
+    return false; // no storage for this page
+  }
+}
+if (!inHost && framesFromStart()) {
+  filling = true;
+  swap(true);
+}
+
 // Anti-clickjacking (OWASP's, on SuccessFactors career sites) hides the body unless the page is the top window, which
 // it never is in the host: the run saw a blank page. Its style goes once the page is parsed.
 if (inHost)
