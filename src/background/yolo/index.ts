@@ -782,16 +782,20 @@ async function waitForUser(run: Run, r: YoloResult): Promise<boolean> {
   await releaseRealInput(run.tabId);
   await keepResponses(a.key, run);
   notify(`yolo:${a.key}`, "AutoApply needs you", text);
-  await chrome.tabs
+  await showContinue(run, text);
+  void pump();
+  return true;
+}
+
+/** Shows Continue YOLO in the overlay of the page a run left to the user. */
+const showContinue = (run: Run, text: string) =>
+  chrome.tabs
     .sendMessage(
-      run.tabId,
+      run.tabId!,
       { type: "YOLO_WAITING", text },
       { frameId: 0, ...(run.documentId ? { documentId: run.documentId } : {}) },
     )
     .catch(() => undefined);
-  void pump();
-  return true;
-}
 
 /** The Applications entry a run's result makes. */
 async function outcome(run: Run, r: YoloResult): Promise<Application> {
@@ -1865,16 +1869,18 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
     const run = await getRun();
     if (!fromRun(run, sender) || run.mode !== "apply" || run.host === "frame" || run.tabId === undefined)
       return { parked: false };
-    const reason = "Solve the CAPTCHA in its tab; YOLO finishes the application after";
+    const reason = "Solve the CAPTCHA in its tab, then press Continue YOLO there";
     // The user is there to help: the tab waits for their Continue YOLO, as for any other stop.
     if (resumed(run)) return { parked: await waitForUser(run, { status: "needs", reason, guesses: run.guesses }) };
     const a = await outcome(run, { status: "needs", reason, guesses: run.guesses });
-    if (!(await park(a.key, run))) return { parked: false };
+    const text = `${a.company} – ${a.title}: solve the CAPTCHA`;
+    if (!(await park(a.key, run, undefined, text))) return { parked: false };
     await record(a);
     if (!(await end(run.id, true))) return { parked: true };
     await releaseRealInput(run.tabId);
     await keepResponses(a.key, run);
-    notify(`yolo:${a.key}`, "AutoApply needs you", `${a.company} – ${a.title}: solve the CAPTCHA (click to open it)`);
+    notify(`yolo:${a.key}`, "AutoApply needs you", `${text} (click to open it)`);
+    await showContinue(run, text);
     void pump();
     return { parked: true };
   },

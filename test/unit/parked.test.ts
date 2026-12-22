@@ -60,6 +60,14 @@ describe("resumed runs waiting for Continue YOLO", () => {
     expect(await parkedKeys()).toEqual(["captcha"]);
   });
 
+  it("goes on from a CAPTCHA the user solved in its tab, still opened from Applications as before", async () => {
+    await park("captcha", run(1), undefined, "Acme – Intern: solve the CAPTCHA");
+    expect(await waitingText(1)).toBe("Acme – Intern: solve the CAPTCHA");
+    expect(await waitingFor("captcha")).toBeNull();
+    expect(await continueParked(1)).toBe("captcha");
+    expect(await takeContinued()).toEqual({ id: "r1", tabId: 1 });
+  });
+
   it("forgets a Continue pressed for an earlier wait when the run waits again", async () => {
     await park("stuck", run(2), "first");
     await continueParked(2);

@@ -1,13 +1,13 @@
 // Tabs held for the user: the filled form waits there, the queue goes on, and opening the application later drives
-// the same page on (index.ts adopt) instead of starting over. A resumed run's tab (`waiting`) carries on only once the
-// user presses Continue YOLO in it (`go`).
+// the same page on (index.ts adopt) instead of starting over. So does Continue YOLO pressed in it (`go`), for a user who
+// went to the tab by themselves; a resumed run's tab (`waiting`) carries on only that way.
 import { session } from "../../shared/storage";
 import type { Run } from "./runner";
 
 const KEY = "yoloParked";
 /** Each holds a live application page in memory. */
 export const MAX_PARKED = 3;
-type Entry = Run & { waiting?: string; go?: boolean };
+type Entry = Run & { waiting?: string; solve?: string; go?: boolean };
 type Parked = Record<string, Entry>;
 let changing: Promise<unknown> = Promise.resolve();
 
@@ -33,7 +33,7 @@ async function take(p: Parked, key: string | undefined): Promise<Run | null> {
   delete p[key!];
   await session.set(KEY, p);
   await release(entry.tabId);
-  const { waiting: _w, go: _g, ...run } = entry;
+  const { waiting: _w, solve: _s, go: _g, ...run } = entry;
   return run;
 }
 
@@ -41,8 +41,11 @@ const read = async () => Object.entries((await session.get<Parked>(KEY)) ?? {});
 
 export const parkedKeys = async () => Object.keys((await session.get<Parked>(KEY)) ?? {});
 
-/** Holds the run's tab for the user; false at the limit (tabs closed since don't count). `waiting`: what it waits for. */
-export const park = (key: string, run: Run, waiting?: string) =>
+/**
+ * Holds the run's tab for the user; false at the limit (tabs closed since don't count). `waiting`: what a resumed run
+ * waits for. `solve`: the CAPTCHA any other run left there.
+ */
+export const park = (key: string, run: Run, waiting?: string, solve?: string) =>
   change(async (p) => {
     await prune(p);
     if (run.tabId === undefined || (!p[key] && Object.keys(p).length >= MAX_PARKED)) {
@@ -50,7 +53,7 @@ export const park = (key: string, run: Run, waiting?: string) =>
       return false;
     }
     // Never a Continue pressed for an earlier wait.
-    p[key] = { ...run, waiting, go: false };
+    p[key] = { ...run, waiting, solve, go: false };
     await session.set(KEY, p);
     // Chrome's memory saver would reload it, losing the form.
     await chrome.tabs.update(run.tabId, { autoDiscardable: false }).catch(() => undefined);
@@ -76,13 +79,16 @@ export const waitingFor = async (key: string) => {
   return e?.tabId === undefined ? null : { tabId: e.tabId, waiting: e.waiting! };
 };
 
-/** What this tab waits for, if it is a waiting one. */
-export const waitingText = async (tabId: number) => (await read()).find(([, r]) => r.tabId === tabId)?.[1].waiting;
+/** What this tab waits for, if it is a waiting one or one left at a CAPTCHA. */
+export const waitingText = async (tabId: number) => {
+  const r = (await read()).find(([, r]) => r.tabId === tabId)?.[1];
+  return r?.waiting ?? r?.solve;
+};
 
 /** Continue YOLO pressed in this tab: its run is driven on once the run slot is free. Its key, or null. */
 export const continueParked = (tabId: number) =>
   change(async (p) => {
-    const key = Object.keys(p).find((k) => p[k].tabId === tabId && p[k].waiting);
+    const key = Object.keys(p).find((k) => p[k].tabId === tabId && (p[k].waiting || p[k].solve));
     if (!key) return null;
     p[key].go = true;
     await session.set(KEY, p);
