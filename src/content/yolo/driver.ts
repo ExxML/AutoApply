@@ -12,6 +12,7 @@ import { deepQueryAll } from "../scan/traverse";
 import { isVisible, isVisibleAnyOpacity } from "../scan/visibility";
 import {
   acceptNotices,
+  acceptOpenNotice,
   awaitReset,
   emailSignIn,
   findSignup,
@@ -301,6 +302,8 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
     if (hello.posting) await deps.readPosting(hello.posting);
     let refills = 0;
     let pickedWay = false;
+    /** The page at a CAPTCHA has been filled for the user. */
+    let prefilled = false;
     /** Presses of Next/Submit in a row that changed nothing. */
     let idle = 0;
     /** Unknown steps in a row on this page load. */
@@ -373,7 +376,12 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
           // Never solved by YOLO: in a tab the run waits for the user, then carries on. Everything else first, so
           // they only have the challenge left to do (BambooHR's and JazzHR's checkbox sits on the form itself); not
           // in the hidden frame, which can't show it to anyone.
-          if (facts.fields && !IN_HOST) await fill();
+          // Once: filling Scotiabank's sign-up opened its privacy statement over the challenge, again each time.
+          if (facts.fields && !IN_HOST && !prefilled) {
+            prefilled = true;
+            await fill();
+            await acceptOpenNotice();
+          }
           const page = snapshot();
           // A widget's challenge goes once solved; a challenge page (Cloudflare's "Just a moment…") changes.
           const cleared = () => (facts.captcha ? !captchaShown() : snapshot() !== page);
@@ -562,6 +570,8 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
           continue;
         }
         default:
+          // A privacy notice over the page hides everything else on it (Scotiabank's sign-up).
+          if (await acceptOpenNotice()) continue;
           // Still rendering (Oracle's next section takes several seconds), or a page we don't know: give up only once
           // it stops changing. A second unknown step goes to the navigator even if the page keeps changing (a
           // carousel or clock), before the loop guard ends the run (Microsoft's sign-in choice).
