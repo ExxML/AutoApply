@@ -11,6 +11,7 @@ const classify = (fields: number, hidden = false, requiredFields = 0) =>
 import { declineAlertOffer, findApply, findNext, findSubmit, validationErrors } from "../../src/content/yolo/nav";
 import {
   acceptNotices,
+  acceptOpenNotice,
   awaitReset,
   handleAuth,
   handleVerify,
@@ -428,6 +429,25 @@ describe("YOLO buttons", () => {
     expect(accept).toHaveBeenCalledOnce();
     expect(unrelated).not.toHaveBeenCalled();
     expect(isVisible(document.querySelector('button[type="submit"]')!)).toBe(true);
+  });
+
+  it("accepts a privacy notice the page puts over itself, never one asking questions or for cookies", async () => {
+    // Eaton's Eightfold, once a résumé is chosen.
+    const dialog = (title: string, body = "") => `<input id="name"><div role="dialog" aria-label="${title}">
+      <p>Please confirm you agree to the Data Privacy Policy</p>${body}<button>Cancel</button><button id="ok">I Agree</button></div>`;
+    const agree = vi.fn(() => document.querySelector('[role="dialog"]')!.remove());
+    const show = (html: string) => {
+      setBody(html);
+      document.getElementById("ok")!.addEventListener("click", agree);
+    };
+    show(dialog("Cookies and data privacy"));
+    expect(await acceptOpenNotice()).toBe(false);
+    show(dialog("Data Privacy Agreement", `<input type="checkbox">`));
+    expect(await acceptOpenNotice()).toBe(false);
+    expect(agree).not.toHaveBeenCalled();
+    show(dialog("Data Privacy Agreement"));
+    expect(await acceptOpenNotice()).toBe(true);
+    expect(agree).toHaveBeenCalledOnce();
   });
 
   it("declines a job alert offered over the posting, its pre-ticked box unticked first (Glassdoor)", () => {

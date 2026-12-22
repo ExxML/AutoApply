@@ -69,6 +69,7 @@ import { HOST_TAG } from "./scan/traverse";
 import { botWall, captchaShown, RE_SIGNUP_BOX } from "./yolo/classify";
 import { askUser, captchaPoint, checkboxDrawn, frameOrigin } from "./yolo/takeover";
 import { jobContext, postingContext, shareOnApply, tabJob } from "./posting";
+import { acceptOpenNotice } from "./yolo/auth";
 import { drive, type FillReport } from "./yolo/driver";
 import { DRIVER_FRAME, endTransitions, IN_HOST, throttled } from "./yolo/frame";
 import { labelOf } from "./yolo/nav";
@@ -117,6 +118,10 @@ const BADGE: Partial<Record<Status, [BadgeColor, string]>> = {
 // The YOLO host's frame is its page's top frame; the host itself (an extension page) runs nothing of ours.
 const TOP = window === window.top || DRIVER_FRAME;
 const HOST = location.hostname;
+
+/** A résumé still on its way in, or being read (Eightfold: "Scanning…", "Upload is in progress"). */
+const RE_UPLOADING = /\b(scanning|uploading|analy[sz]ing|parsing)\b.{0,20}(…|\.\.\.)|\bupload is in progress\b/i;
+const PARSE_MAX_MS = 20_000;
 
 let config: RuntimeConfig;
 const scanState = newScanState();
@@ -1132,6 +1137,11 @@ async function runPipeline(opts: { rerun?: boolean; depth?: number; round?: numb
     // YOLO starts tailoring before finding an upload box; its usage limit must still stop this page.
     if (tailoring) await tailoring;
     mark("done");
+    // Accepted before the review reads the page: the résumé only uploads now, and its parser rewrites the form.
+    if (yolo && !ctrl.signal.aborted && (await acceptOpenNotice())) {
+      await sleep(1000);
+      await waitFor(() => !RE_UPLOADING.test(document.body.innerText), PARSE_MAX_MS);
+    }
     // Résumé parsers (SmartRecruiters) re-render the form, emptying fields filled before: re-apply those answers.
     // Answers can also reveal follow-up questions (Greenhouse: Hispanic/Latino "No" → race): fill them in another pass.
     const depth = opts.depth ?? 0;

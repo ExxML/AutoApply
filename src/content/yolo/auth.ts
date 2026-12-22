@@ -106,11 +106,31 @@ async function confirmNotice(findAccept: () => HTMLElement | null) {
   await sleep(300);
 }
 
+/** Presses the accept button of a notice shown over the page. */
+const acceptIn = (notice: Element) =>
+  confirmNotice(() => {
+    const accept = findButton(RE_ACCEPT_BTN, [], notice) ?? undefined;
+    return pressable(accept) ? accept : null;
+  });
+
+/**
+ * Accepts a privacy notice the page put over itself, with no questions of its own: Eaton's Eightfold opens its "Data
+ * Privacy Agreement" once a résumé is chosen, and uploads it only then. Whether there was one.
+ */
+export async function acceptOpenNotice(): Promise<boolean> {
+  const notice = openNotice();
+  if (!notice || deepQueryAll("input:not([type=hidden]),select,textarea", notice).length) return false;
+  if (!findButton(RE_ACCEPT_BTN, [], notice)) return false;
+  await acceptIn(notice);
+  return true;
+}
+
 /**
  * A required notice the page opens in a dialog to accept, with no box to tick: SuccessFactors' sign-up refused to go
  * on until "Acknowledge that you have read the Applicant Privacy Notice" was opened and accepted.
  */
 export async function acceptNotices() {
+  if (await acceptOpenNotice()) return;
   const openers = deepQueryAll('[aria-haspopup="dialog"]').filter((opener) => {
     const label = `${opener.getAttribute("aria-label") ?? ""} ${opener.innerText}`;
     return RE_NOTICE.test(label) && !RE_OPTIONAL_CONSENT.test(label);
@@ -124,10 +144,7 @@ export async function acceptNotices() {
       ? await waitFor(openNotice, 3000)
       : null);
   if (pending) {
-    await confirmNotice(() => {
-      const accept = findButton(RE_ACCEPT_BTN, [], pending) ?? undefined;
-      return pressable(accept) ? accept : null;
-    });
+    await acceptIn(pending);
     return;
   }
 
