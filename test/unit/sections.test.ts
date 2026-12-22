@@ -52,6 +52,14 @@ function wireAdds() {
 const entries = (title: string) => document.querySelectorAll(`[data-title="${title}"] h5`).length;
 
 describe("addEntries", () => {
+  it("adds past jobs to the previous employment, not to the time at this employer (Precision Drilling)", async () => {
+    const own = "Work Experience with Precision Drilling";
+    setBody(workdaySection(own) + workdaySection("Previous Employment"));
+    wireAdds();
+    await addEntries({ ...none, experience: 2 }, new AbortController().signal);
+    expect([entries(own), entries("Previous Employment")]).toEqual([0, 2]);
+  });
+
   it("trims parsed entries whose Cancel names them (Dayforce)", async () => {
     const entry = (what: string, k: number, n: number) => `<form><input><button type="submit">Update</button>
       <button type="reset" aria-label="Cancel ${what} History record ${k} of ${n} changes">Cancel</button></form>`;

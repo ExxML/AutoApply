@@ -11,11 +11,14 @@ import { composedContains, concealed, isVisible, parentOf } from "../scan/visibi
 import { dispatching, holdScroll, isForbiddenClick, setNativeValue, waitFor } from "./events";
 
 type Kind = keyof EntryCounts;
+/** Past jobs; not those at the employer itself ("Work Experience with Precision Drilling"), beside "Previous Employment". */
+export const RE_EXPERIENCE =
+  /^(?!.*(volunteer|\b(with|at) (?!(previous|past|other|your)\b))).*(experience|employment|work history)/i;
 const KINDS: [Kind, RegExp][] = [
   ["certifications", /certific|licen[cs]e/i],
   ["languages", /^(add )?(spoken )?languages?\b/i],
   ["education", /education|academic|schools?\b|degrees?\b/i],
-  ["experience", /^(?!.*volunteer).*(experience|employment|work history)/i],
+  ["experience", RE_EXPERIENCE],
   ["projects", /^(add )?projects?\b/i],
   ["websites", /websites?|\blinks?\b|portfolio/i],
 ];

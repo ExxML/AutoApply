@@ -48,6 +48,7 @@ import {
   resumeEntries,
   saveEntries,
   trimEntries,
+  RE_EXPERIENCE,
   type EntryKind,
 } from "./fill/sections";
 import { shownBeside } from "./fill/typeahead";
@@ -550,11 +551,7 @@ function sectionEntry(section = "", own = false): { kind: EntryKind; n: number }
   const s = section.replace(/\s*\((\d+)\)$/, " $1");
   if (own && !RE_ENTRY_SECTION.test(s)) return null;
   const [, base, n] = /^(.*?)(?: (\d+))?$/.exec(s)!;
-  const kind: EntryKind | null = /education/i.test(base)
-    ? "education"
-    : /^(?!.*volunteer).*(experience|employment|work history)/i.test(base)
-      ? "experience"
-      : null;
+  const kind: EntryKind | null = /education/i.test(base) ? "education" : RE_EXPERIENCE.test(base) ? "experience" : null;
   return kind && (n || RE_ENTRY_SECTION.test(s)) ? { kind, n: Number(n) || 1 } : null;
 }
 
