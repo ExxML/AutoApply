@@ -273,6 +273,7 @@ export const CAPTCHA_WAIT_MS = 10 * 60_000;
 export const CAPTCHA_SELF_CLEAR_MS = 20_000;
 /** How long a YOLO run blocked on a verification email waits for it to arrive. */
 export const EMAIL_WAIT_MS = 5 * 60_000;
+export const NO_EMAIL = "No verification email arrived";
 /** A timer firing at least this late means the computer slept meanwhile (YOLO's watchdog ticks every 30 s). */
 export const SLEPT_MS = 60_000;
 /**

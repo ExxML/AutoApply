@@ -684,6 +684,29 @@ describe("YOLO buttons", () => {
     sessionStorage.clear();
   });
 
+  it("signs up again, once, when the password reset's email never comes (HUB's Workday)", async () => {
+    vi.stubGlobal("chrome", {
+      runtime: { sendMessage: async () => ({ error: { kind: "other", message: "No verification email arrived" } }) },
+    });
+    sessionStorage.clear();
+    setBody(`<h2>Forgot Password</h2><input type="email"><button>Reset Password</button>
+      <button data-automation-id="createAccountLink">Create Account</button>`);
+    const pressed: string[] = [];
+    for (const b of document.querySelectorAll("button"))
+      b.addEventListener("click", () => pressed.push(b.textContent!));
+    const ask = () => ((document.querySelector("input")!.value = ""), handleVerify(0, "me@x.com"));
+    await ask();
+    expect(await handleVerify(0, "me@x.com")).toEqual({ ok: true });
+    expect(pressed).toEqual(["Reset Password", "Create Account"]);
+    await ask();
+    expect(await handleVerify(0, "me@x.com")).toEqual({ fail: "No verification email arrived" });
+    // An email nobody asked a reset for: the user's, as before.
+    sessionStorage.clear();
+    expect(await handleVerify(0, "me@x.com")).toEqual({ fail: "No verification email arrived" });
+    vi.unstubAllGlobals();
+    sessionStorage.clear();
+  });
+
   it("types an emailed code one character per box when the page splits it", async () => {
     const asked: number[] = [];
     vi.stubGlobal("chrome", {

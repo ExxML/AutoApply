@@ -1,7 +1,7 @@
 // YOLO coordinator: the check timer, the queue, the application log, and every message of a run. With YOLO off no
 // alarm exists, so none of this runs.
 import { ensureContentScript, type Message, type Responses, type YoloResult } from "../../shared/messages";
-import { RE_APPLIED, SLEPT_MS } from "../../shared/constants";
+import { EMAIL_WAIT_MS, NO_EMAIL, RE_APPLIED, SLEPT_MS } from "../../shared/constants";
 import { resumeProblem } from "../../shared/resumeMode";
 import { collapse } from "../../shared/normalize";
 import { createStorage, session } from "../../shared/storage";
@@ -1887,13 +1887,19 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
     if (want === "link" && !asking) return off("Unknown site");
     const sites = [asking, siteOfUrl(run.atsUrl ?? ""), siteOfUrl(run.item.url)].filter(Boolean);
     const email = await accountEmail();
+    const strange = new Set<string>();
     try {
       // No API client: codes can still come from the Gmail inbox signed in to this browser, links can't.
       if (!yolo.gmailClientId && want === "link") return off("Gmail isn't connected");
       const found = yolo.gmailClientId
-        ? await waitForEmail(() => gmailToken(yolo), email, since, want, sites)
+        ? await waitForEmail(() => gmailToken(yolo), email, since, want, sites, EMAIL_WAIT_MS, strange)
         : await waitForFeedCode(email, since);
-      if (!found) return { error: { kind: "other", message: "No verification email arrived" } };
+      if (!found)
+        return off(
+          strange.size
+            ? `No email linked to ${sites[0]}; one linked to ${[...strange].slice(0, 3).join(", ")}`
+            : NO_EMAIL,
+        );
       if (want === "code") return { code: found };
       // Read minutes later: the run as it is now.
       const now = await getRun();

@@ -1,7 +1,7 @@
 // Accounts on the employer's site (Workday needs one per company): sign in with stored credentials, else create
 // them, then pass email verification with a link or code from the YOLO inbox.
 import { computeAccessibleName } from "dom-accessibility-api";
-import { RE_CONSENT, RE_OPTIONAL_CONSENT, RE_SF_HOST } from "../../shared/constants";
+import { NO_EMAIL, RE_CONSENT, RE_OPTIONAL_CONSENT, RE_SF_HOST } from "../../shared/constants";
 import { isErr, send } from "../../shared/messages";
 import { setNativeValue, sleep, typeText, waitFor } from "../fill/events";
 import { deepQueryAll } from "../scan/traverse";
@@ -261,17 +261,25 @@ const RE_UKG_SIGNIN = /^signin(-[a-z0-9]+)?\.(ultipro\.(com|ca)|ukg\.net)$/i;
  */
 export async function refusedAccount(kind: "signin" | "signup" | "reset"): Promise<AuthOutcome> {
   const unkept = siteKey().startsWith("sf:") || RE_UKG_SIGNIN.test(new URL(location.href).hostname);
-  if (kind === "signin" && unkept && !resigning()) {
-    const toSignup = findButton(RE_TO_SIGNUP);
-    remember(RESIGNUP, String(Date.now()));
-    // Not when the frame's storage is refused: a sign-up it can't remember would come back here.
-    if (toSignup && resigning()) {
-      press(toSignup);
-      return { ok: true };
-    }
-  }
-  return forgotPassword();
+  return (kind === "signin" && unkept && signUpAgain()) || forgotPassword();
 }
+
+/** Goes to the sign-up once more, for an account that was never made: null when it did already, or has no way there. */
+function signUpAgain(): AuthOutcome | null {
+  if (resigning()) return null;
+  const toSignup = findButton(RE_TO_SIGNUP, ['[data-automation-id="createAccountLink"]']);
+  remember(RESIGNUP, String(Date.now()));
+  // Not when the frame's storage is refused: a sign-up it can't remember would come back here.
+  if (!toSignup || !resigning()) return null;
+  press(toSignup);
+  return { ok: true };
+}
+
+/**
+ * The password reset's email never came: the site has no such account ("…if an account exists for this email address",
+ * Workday). A sign-up cut off by a browser restart leaves its password in the vault, refused from then on (HUB).
+ */
+const noReset = (message: string): AuthOutcome => (message === NO_EMAIL && signUpAgain()) || { fail: message };
 
 /** "This email is already registered" with no password stored: reset it through the inbox. */
 export async function forgotPassword(): Promise<AuthOutcome> {
@@ -303,7 +311,7 @@ export async function awaitReset(): Promise<AuthOutcome | null> {
   if (!at || Date.now() - at > 20 * 60_000) return null;
   // A minute's slack: the email's timestamp and this clock can disagree.
   const r = await send({ type: "YOLO_WAIT_EMAIL", since: at - 60_000, want: "link" });
-  if (isErr(r)) return { fail: r.error.message };
+  if (isErr(r)) return noReset(r.error.message);
   if (!r.link) return { fail: "No password reset link" };
   location.href = r.link;
   return { ok: true };
@@ -355,7 +363,7 @@ export async function handleVerify(since: number, email: string): Promise<AuthOu
   // it costs one of the site's few tries.
   if (input) since = Math.max(since, Date.now() - 60_000);
   const r = await send({ type: "YOLO_WAIT_EMAIL", since, want: input ? "code" : "link" });
-  if (isErr(r)) return { fail: r.error.message };
+  if (isErr(r)) return asked ? noReset(r.error.message) : { fail: r.error.message };
   if (r.link) {
     location.href = r.link;
     return { ok: true };

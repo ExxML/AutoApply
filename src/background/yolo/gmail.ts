@@ -227,7 +227,17 @@ async function nap(): Promise<number> {
   return Date.now() - t - 10_000;
 }
 
-/** Polls the inbox for a message to `to` received after `since` that holds what `want`s (a link for `sites`); null after 5 minutes. */
+/** The other sites an email's account links lead to, for saying why an email that came was no use. */
+const strangeSites = (body: string, sites: string[]) =>
+  [...body.matchAll(/https?:\/\/[^\s"'<>]+/g)]
+    .map((m) => m[0])
+    .filter((u) => RE_LINK.test(u) && !RE_NOT_LINK.test(u) && !sites.includes(siteOfUrl(u)))
+    .map(siteOfUrl);
+
+/**
+ * Polls the mailbox for a message to `to` received after `since` that holds what `want`s (a link for `sites`, looked
+ * for in Spam too: it can lead nowhere else); null after 5 minutes. `strange` collects the other sites linked to.
+ */
 export async function waitForEmail(
   token: () => Promise<string>,
   to: string,
@@ -235,6 +245,7 @@ export async function waitForEmail(
   want: "link" | "code",
   sites: string[],
   timeoutMs = EMAIL_WAIT_MS,
+  strange = new Set<string>(),
 ): Promise<string | null> {
   const api = async <T>(path: string): Promise<T> => {
     const r = await fetch(`${API}/${path}`, { headers: { authorization: `Bearer ${await token()}` } });
@@ -245,14 +256,18 @@ export async function waitForEmail(
   const tried = new Set<string>();
   for (let end = Date.now() + timeoutMs; Date.now() < end; end += await nap()) {
     const q = `to:${to} after:${Math.floor(since / 1000) - 120}`;
-    const list = await api<{ messages?: { id: string }[] }>(`messages?maxResults=10&q=${encodeURIComponent(q)}`);
+    const list = await api<{ messages?: { id: string }[] }>(
+      `messages?maxResults=10&includeSpamTrash=${want === "link"}&q=${encodeURIComponent(q)}`,
+    );
     for (const { id } of list.messages ?? []) {
       if (tried.has(id)) continue;
       tried.add(id);
       const m = await api<{ internalDate: string; payload: Part }>(`messages/${id}?format=full`);
       if (Number(m.internalDate) < since - 60_000) continue;
-      const found = extract(bodyOf(m.payload), want, sites);
+      const body = bodyOf(m.payload);
+      const found = extract(body, want, sites);
       if (found) return found;
+      if (want === "link") for (const s of strangeSites(body, sites)) strange.add(s);
     }
   }
   return null;
