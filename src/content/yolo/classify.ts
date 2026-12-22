@@ -38,16 +38,23 @@ export function visiblePasswords(): HTMLInputElement[] {
   return deepQueryAll("input[type=password]").filter(isVisible) as HTMLInputElement[];
 }
 
+/** Boxes for some other code (a phone's, an address's), or for typing an email address again. */
+const RE_OTHER_CODE =
+  /(country|area|dial(l?ing)?|phone|zip|post(al)?|region|city|state|promo(tion)?|discount|referr(al|er)|job|school|course|program)[\s_-]*code|(verify|confirm|re-?(enter|type))[\s_-]*(your[\s_-]*)?e-?mail(?![\s_-]*(code|otp|pin|token))/i;
+const NO_CODE = new Set(["radio", "checkbox", "file", "email", "range", "date", "month"]);
+
+/** The box an emailed code goes in. */
 export function codeInput(): HTMLInputElement | null {
+  const boxes = (deepQueryAll("input") as HTMLInputElement[]).filter((i) => isVisible(i) && !NO_CODE.has(i.type));
+  // Eightfold marks most of its application's boxes one-time-code, to keep the browser from filling them: only a lone
+  // one, or a code's one-character boxes, says what it is.
+  const marked = boxes.filter((i) => i.autocomplete === "one-time-code");
   return (
-    (deepQueryAll("input").find(
-      (i) =>
-        isVisible(i) &&
-        ((i as HTMLInputElement).autocomplete === "one-time-code" ||
-          /code|otp|pin|token|verif/i.test(
-            `${i.id} ${(i as HTMLInputElement).name} ${i.getAttribute("aria-label") ?? ""} ${(i as HTMLInputElement).placeholder}`,
-          )),
-    ) as HTMLInputElement | undefined) ?? null
+    boxes.find((i) => {
+      if (i.autocomplete === "one-time-code" && (marked.length === 1 || i.maxLength === 1)) return true;
+      const words = `${i.id} ${i.name} ${i.getAttribute("aria-label") ?? ""} ${i.placeholder}`;
+      return /code|otp|pin|token|verif/i.test(words) && !RE_OTHER_CODE.test(words);
+    }) ?? null
   );
 }
 

@@ -333,6 +333,20 @@ describe("YOLO page kinds", () => {
     expect(embeddedForm()).toBe("https://jobs.smartrecruiters.com/oneclick-ui/company/WesternDigital/publication/id");
   });
 
+  it("does not take an application's boxes for an emailed code's (Eaton's Eightfold)", () => {
+    // It marks its boxes one-time-code to keep the browser from filling them.
+    setBody(`<h1>Application Form</h1>
+      <label>Verify your Email <input id="Contact_Information_VerifyEmail" autocomplete="email"></label>
+      <input id="input-4" aria-label="Country code" placeholder="Select country code">
+      <input id="Contact_Information_phone" autocomplete="one-time-code">
+      <input id="q_city" autocomplete="one-time-code"><button>Submit application</button>`);
+    expect(classify(12, false, 8)).toBe("form");
+    setBody(`<p>We sent you a code.</p><input autocomplete="one-time-code"><button>Continue</button>`);
+    expect(classify(1)).toBe("verify");
+    setBody(`<p>Enter the code we sent you.</p><input id="x" name="confirmEmailCode"><button>Continue</button>`);
+    expect(classify(5)).toBe("verify");
+  });
+
   it("sends a Cloudflare check in the hidden frame to a tab, where it often passes by itself", () => {
     setBody(`<iframe src="https://challenges.cloudflare.com/cdn-cgi/challenge-platform/x"></iframe>`);
     const f = document.querySelector("iframe")!;
