@@ -67,13 +67,16 @@ const uploadDialogs = () => deepQueryAll('dialog[open],[role="dialog"]').filter(
 const RE_LOCAL_FILE =
   /^(?:(?:upload|choose|select)(?: a file)? from )?(?:(?:my|your|this) )?(?:computer|device)$|^to (?:choose|select) a file from (?:my|your|this) (?:computer|device)\b/i;
 /** What sends the file chosen in an upload dialog: SuccessFactors' "Upload Resume" dialog holds it until "Upload". */
-const RE_DIALOG_SEND = /^(upload|attach)( (the )?(file|document|r[ée]sum[ée]|resume))?$/i;
+const RE_DIALOG_SEND = /^((upload|attach)( (the )?(file|document|r[ée]sum[ée]|resume))?|done)$/i;
 
 /** Some uploaders render a file-source chooser outside the field after its visible attachment button is pressed. */
 function localFileInNewDialog(before: Element[]): HTMLInputElement | null {
   const dialogs = uploadDialogs().filter((dialog) => !before.includes(dialog));
   if (dialogs.length !== 1) return null;
   const files = deepQueryAll('input[type="file"]', dialogs[0]) as HTMLInputElement[];
+  // An Uppy uploader (HiBob's "Add document"): its inputs, one for folders, are hidden behind its own buttons.
+  const uppy = files.find((i) => i.classList.contains("uppy-Dashboard-input") && !i.webkitdirectory && !i.disabled);
+  if (uppy) return uppy;
   if (files.length !== 1) return null;
   const [input] = files;
   // A native chooser can be transparent above its visible "My Computer" label.
@@ -119,12 +122,16 @@ export async function fillFile(h: FieldHandle, meta: DocumentMeta, base64: strin
   const file = new File([bytes], meta.fileName, { type: meta.mimeType });
   const dt = new DataTransfer();
   dt.items.add(file);
-  const setInput = (input: HTMLInputElement) =>
+  let dialog: Element | null = null;
+  const setInput = (input: HTMLInputElement) => {
+    // Now: Uppy (HiBob's dialog) puts a new input in its place once it has the file.
+    dialog = input.closest('dialog,[role="dialog"]');
     dispatching(() => {
       input.files = dt.files;
       input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
       input.dispatchEvent(new Event("change", { bubbles: true }));
     });
+  };
 
   let input = fileInputIn(h.el);
   if (input) setInput(input);
@@ -153,16 +160,16 @@ export async function fillFile(h: FieldHandle, meta: DocumentMeta, base64: strin
   }
   // The input holds the file at once, but a dialog's own "Upload" sends it: SuccessFactors' "Upload Resume" dialog,
   // which it also opens by itself on its profile page, said "Your Resume is not on file" without it.
-  const dialog = input?.closest('dialog,[role="dialog"]');
   if (dialog) {
+    const box: Element = dialog;
     // One that sends by itself on choosing closes or drops its button meanwhile.
     await sleep(500);
-    const b = deepQueryAll("button,[role=button]", dialog).find(
-      (b) =>
-        isVisible(dialog) &&
-        pressable(b) &&
-        !b.matches(':disabled,[aria-disabled="true"]') &&
-        RE_DIALOG_SEND.test(collapse(b.textContent ?? "")),
+    const sends = () =>
+      deepQueryAll("button,[role=button]", box).filter((b) => RE_DIALOG_SEND.test(collapse(b.textContent ?? "")));
+    // One may show only once the file is in: HiBob's "Done".
+    const b = await waitFor(
+      () => sends().find((b) => isVisible(box) && pressable(b) && !b.matches(':disabled,[aria-disabled="true"]')),
+      sends().length ? 10_000 : 0,
     );
     if (b) realClick(b);
   }

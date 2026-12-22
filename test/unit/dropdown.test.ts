@@ -1107,6 +1107,33 @@ describe("file uploads", () => {
     },
   );
 
+  it("presses an upload dialog's Done, shown once its uploader has the file and swapped its input (HiBob)", async () => {
+    setBody(`<div id="c"><div>Resume</div><div>Upload your resume</div><button type="button">Add file</button></div>`);
+    let done = 0;
+    document.querySelector("button")!.addEventListener("click", () => {
+      document.body.insertAdjacentHTML(
+        "beforeend",
+        `<div role="dialog"><h2>Add document</h2><input type="file" class="uppy-Dashboard-input" hidden><button type="button" hidden>Done</button></div>`,
+      );
+      const d = document.querySelector("[role=dialog]")!;
+      d.querySelector("input")!.addEventListener("change", (e) => {
+        const name = (e.target as HTMLInputElement).files![0].name;
+        (e.target as HTMLElement).outerHTML = `<input type="file">`;
+        setTimeout(() => d.querySelector("button")!.removeAttribute("hidden"), 100);
+        d.querySelector("button")!.addEventListener("click", () => {
+          done++;
+          d.remove();
+          document.getElementById("c")!.append(name);
+        });
+      });
+    });
+    const state = newScanState();
+    const [h] = findDropzones(scan(state).handles, state);
+    expect(h.desc.label).toMatch(/^Resume/);
+    expect(await fillFile(h, meta, btoa("%PDF"))).toMatchObject({ outcome: "ok" });
+    expect(done).toBe(1);
+  });
+
   it("presses an upload dialog's own Upload after choosing the file (SuccessFactors)", async () => {
     setBody(`<div role="dialog"><h2>Upload Resume</h2><label for="f">Choose File</label>
       <input type="file" id="f" aria-label="To choose a file from your computer press Spacebar">
