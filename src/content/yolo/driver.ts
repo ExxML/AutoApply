@@ -23,7 +23,7 @@ import {
   signupInstead,
   siteKey,
 } from "./auth";
-import { botWall, captchaShown, embeddedForm, pageFacts, pageText, scoreCheck } from "./classify";
+import { botWall, captchaShown, embeddedForm, pageFacts, pageText, scoreCheck, visiblePasswords } from "./classify";
 import { IN_HOST } from "./frame";
 import { needsClick, takeToCaptcha } from "./takeover";
 import { realFor, realPress, setGraded, setRealMode } from "./real";
@@ -444,6 +444,7 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
         case "signin":
         case "signup":
         case "reset": {
+          const { href } = location;
           // Refused before: the address has an account we hold no password for, so reset it by email. Back at the
           // sign-in after asking for that email: its link.
           const r =
@@ -457,7 +458,19 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
             if (n) continue;
             return needs(r.fail);
           }
-          break;
+          // The site's answer, as after a final Submit: HUB's Workday, read again with its sign-up on the way, had it
+          // pressed once more and the run stopped as stuck, signed in all the same.
+          const said = alertText();
+          await waitFor(
+            () =>
+              leaving ||
+              location.href !== href ||
+              visiblePasswords().length !== facts.passwords ||
+              alertText() !== said ||
+              captchaShown(),
+            20_000,
+          );
+          continue;
         }
         case "job": {
           const b = findApply();
