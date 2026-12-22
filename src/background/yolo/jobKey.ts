@@ -67,6 +67,16 @@ export function jobKey(raw: string): string {
   return `${host}/${path}${ids ? `?${ids}` : ""}`;
 }
 
+/** An Eightfold posting's id, on its own host or the employer's: careers.qualcomm.com/careers/job/<id>, …?pid=<id>. */
+const eightfoldId = (key: string) => /(?:^eightfold:[^:]+:|\/careers(?:\/job\/|\?pid=))(\d{9,})(?!\d)/.exec(key)?.[1];
+
+/** Whether two job keys name one posting: Qualcomm's was applied to again under its employer-domain address. */
+export function sameKey(a: string, b: string): boolean {
+  if (a === b) return true;
+  const id = eightfoldId(a);
+  return !!id && id === eightfoldId(b);
+}
+
 /**
  * Whether the address names one posting. SuccessFactors' shared application page ("career4.successfactors.com/careers
  * ?company=X") names none: as every Acuity job's key, the first one's record read as "already applied" for the next.

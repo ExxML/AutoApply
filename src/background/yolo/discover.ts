@@ -13,7 +13,7 @@ import {
 } from "../../shared/yolo";
 import { boardOf, careerSite, findOnEmployerBoard, type Fetcher } from "./careers";
 import { rejectReason } from "./filter";
-import { altKey, jobKey, termsDiffer } from "./jobKey";
+import { altKey, jobKey, sameKey, termsDiffer } from "./jobKey";
 import { loadPlaces } from "./places";
 import { updateQueue } from "./applicationStore";
 import { getRun } from "./runner";
@@ -91,7 +91,7 @@ export interface DiscoverDeps {
 export function applied(apps: Application[], key: string, alt: string, reapplyManual: boolean, title = ""): boolean {
   return apps.some(
     (a) =>
-      (a.key === key || (!!alt && a.alt === alt && !termsDiffer(a.title, title))) &&
+      (sameKey(a.key, key) || (!!alt && a.alt === alt && !termsDiffer(a.title, title))) &&
       (a.mode === "yolo" || a.mode === "added" || (a.status === "submitted" && !reapplyManual)),
   );
 }
@@ -107,7 +107,7 @@ export const RETRY = Number.MAX_SAFE_INTEGER;
 export function runnable(apps: Application[], i: QueueItem, reapplyManual: boolean): boolean {
   if (i.postedAt !== RETRY) return !applied(apps, i.key, i.alt, reapplyManual, i.title);
   return !apps.some(
-    (a) => a.status === "submitted" && a.at >= i.addedAt && (a.key === i.key || (!!i.alt && a.alt === i.alt)),
+    (a) => a.status === "submitted" && a.at >= i.addedAt && (sameKey(a.key, i.key) || (!!i.alt && a.alt === i.alt)),
   );
 }
 const groupOf = sourceGroup;

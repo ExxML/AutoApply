@@ -5,6 +5,7 @@ import {
   altKey,
   applyUrl,
   jobKey,
+  sameKey,
   leftPosting,
   namesPosting,
   postingNumber,
@@ -125,6 +126,12 @@ describe("job keys", () => {
     const ef = (id: string) => jobKey(`https://qualcomm.eightfold.ai/careers?pid=${id}&domain=qualcomm.com`);
     expect(ef("446721229661")).toBe("eightfold:qualcomm.eightfold.ai:446721229661");
     expect(ef("446721229661")).toBe(jobKey("https://qualcomm.eightfold.ai/careers/job/446721229661"));
+    // The employer's own domain shows the same posting, three ways.
+    const own = ["/job/446721229661", "/apply?pid=446721229661", "?pid=446721229661"].map((p) =>
+      jobKey(`https://careers.qualcomm.com/careers${p}`),
+    );
+    expect(own.every((k) => sameKey(k, ef("446721229661")) && sameKey(k, own[0]))).toBe(true);
+    expect(sameKey(own[0], ef("446721229662"))).toBe(false);
     expect(ef("446721156615")).not.toBe(ef("446721229661"));
   });
 
