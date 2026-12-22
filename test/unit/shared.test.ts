@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { installChromeMock } from "./chromeMock";
 import { cleanLabel, humanize, normalize } from "../../src/shared/normalize";
 import {
+  asksCoverLetter,
   canonicalCountry,
   canonicalRegion,
   profileConsentAnswer,
@@ -29,6 +30,13 @@ describe("normalize", () => {
     expect(humanize("applicant[first_name]")).toBe("applicant first name");
     expect(cleanLabel("First name *")).toBe("First name");
     expect(cleanLabel("Phone (optional)")).toBe("Phone");
+    // Scotiabank's one box for both takes the résumé.
+    expect(["Resume/Cover Letter", "Cover Letter and CV", "Cover Letter"].map(asksCoverLetter)).toEqual([
+      false,
+      false,
+      true,
+    ]);
+    expect(asksCoverLetter("Cover Letter Complement your resume with a cover letter")).toBe(true);
     // Epic Games joins its star to the label with invisible word joiners.
     expect(cleanLabel("Country\u2060*\u2060:")).toBe("Country");
     expect(cleanLabel("Is a visa required")).toBe("Is a visa required");

@@ -6,6 +6,7 @@ import {
   profileConsentAnswer,
   RE_APPLIED,
   RE_CONSENT,
+  asksCoverLetter,
   RE_COVER_LETTER,
   RE_ENTRY_SECTION,
   RE_OPTIONAL_CONSENT,
@@ -416,13 +417,13 @@ function stop() {
 /** A résumé/CV upload (not a cover letter's), the fields Upload résumés decides. */
 const isResumeUpload = (h: FieldHandle) => {
   const text = `${h.desc.label} ${h.desc.hint ?? ""}`;
-  return h.desc.kind === "file" && !RE_COVER_LETTER.test(text) && RE_RESUME_ONLY.test(text);
+  return h.desc.kind === "file" && !asksCoverLetter(text) && RE_RESUME_ONLY.test(text);
 };
 
 function primaryDocFor(h: FieldHandle): string | null | undefined {
   const text = `${h.desc.label} ${h.desc.hint ?? ""}`;
   const docs = config.documentsIndex;
-  if (RE_COVER_LETTER.test(text)) return docs.find((d) => d.kind === "cover_letter")?.id ?? null;
+  if (asksCoverLetter(text)) return docs.find((d) => d.kind === "cover_letter")?.id ?? null;
   if (RE_RESUME_ONLY.test(text))
     return resumeId ?? (docs.find((d) => d.isPrimaryResume) ?? docs.find((d) => d.kind === "resume"))?.id ?? null;
   return undefined; // not a résumé/cover-letter field: ask the AI

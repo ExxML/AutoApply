@@ -107,6 +107,10 @@ export function isAtsHost(host: string, path: string): boolean {
 export const RE_RESUME_FILE = /r[ée]sum[ée]|\bcv\b|cover letter/i;
 export const RE_RESUME_ONLY = /r[ée]sum[ée]|\bcv\b/i;
 export const RE_COVER_LETTER = /cover letter/i;
+/** One upload for both ("Resume/Cover Letter"): the résumé's, which an application can't go without. */
+const RE_RESUME_OR_COVER =
+  /(r[ée]sum[ée]s?|\bcv)\s*(\/|&|\+|,|and|or)\s*(your |a )?cover letter|cover letters?\s*(\/|&|\+|,|and|or)\s*(your |a )?(r[ée]sum[ée]|cv\b)/i;
+export const asksCoverLetter = (text: string) => RE_COVER_LETTER.test(text) && !RE_RESUME_OR_COVER.test(text);
 
 // ---------- Scanning (§11.3, §11.6, §18) ----------
 // Workday's sign-up bot trap: "Enter website. This input is for robots only, do not enter if you're human."
