@@ -34,11 +34,6 @@ const TOGGLES: [Bool, string, string][] = [
     "Offer to save my answers",
     "After you answer a field the extension couldn't, offer to remember it.",
   ],
-  [
-    "captchaTakeover",
-    "Auto CAPTCHAs",
-    "When a page AutoApply is applying on, filling or searching needs a CAPTCHA, its tab comes forward and your mouse is moved onto the CAPTCHA and clicks it once. If a puzzle opens, you solve it. Mouse, keyboard and touch are blocked for that instant. Once it's solved, or after 10 seconds without a click (2 minutes for a puzzle), you're back where you were. Never over a full-screen app. Off: you get a notification.",
-  ],
 ];
 
 const NUMBERS: [Num, string, string, number, number][] = [
@@ -76,7 +71,6 @@ export function Behavior() {
         {TOGGLES.map(([k, label, help]) => (
           <>
             <Toggle label={label} help={help} checked={s[k]} onChange={(v) => set({ [k]: v })} />
-            {k === "captchaTakeover" && s.captchaTakeover && <TakeoverSetup />}
             {k === "autoAcceptAcknowledgements" && (
               <SelectInput
                 label="Optional consents"
@@ -123,6 +117,14 @@ export function Behavior() {
             })
           }
         />
+        {/* Last, so the setup that appears under it shifts no other setting. */}
+        <Toggle
+          label="Auto CAPTCHAs"
+          help="When a page AutoApply is applying on, filling or searching needs a CAPTCHA, its tab comes forward and your mouse is moved onto the CAPTCHA and clicks it once. If a puzzle opens, you solve it. Mouse, keyboard and touch are blocked for that instant. Once it's solved, or after 10 seconds without a click (2 minutes for a puzzle), you're back where you were. Never over a full-screen app. Off: you get a notification."
+          checked={s.captchaTakeover}
+          onChange={(v) => set({ captchaTakeover: v })}
+        />
+        {s.captchaTakeover && <TakeoverSetup />}
       </div>
     </section>
   );
