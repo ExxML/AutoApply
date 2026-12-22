@@ -70,6 +70,9 @@ function keyFor(d: FieldDescriptor): DetKey | null {
   if (links.length === 1) return links[0][1];
   if (ac === "url" && RE_OTHER_LINK.test(d.label)) return null;
   if (ac) return ac === "dateOfBirth" && !/birth/i.test(d.label) ? null : ac;
+  // Someone else's: "Supervisor's Phone Number" got the candidate's (Precision Drilling).
+  if (/\b(supervisor|manager|reference|referee|recruiter|guardian|spouse|emergency contact)\b/i.test(d.label))
+    return null;
   // A conditional question ("If located in the US, in what city and state…") may not apply: the AI decides.
   if (/^if\b/i.test(d.label)) return null;
   // So may one naming what to type instead: "Zip Code (Non-U.S. based candidates, please enter "00000")" got V1A 2B3.
