@@ -1889,6 +1889,16 @@ describe("run watchdog", () => {
 });
 
 describe("embedded steps", () => {
+  it("knows a Workday application sent without an account by the address after its Submit (Proofpoint)", async () => {
+    const { workdaySent } = await import("../../src/background/yolo/classify");
+    const sent = "https://proofpoint.wd5.myworkdayjobs.com/en-US/proofpointcareers?Job_Application_ID=3b9b7a89";
+    expect(workdaySent(sent, "form|/x/apply/applyManually||3")).toBe(true);
+    expect(workdaySent(sent, "signin|/login||2")).toBe(false);
+    expect(workdaySent(sent)).toBe(false);
+    expect(workdaySent("https://proofpoint.wd5.myworkdayjobs.com/en-US/proofpointcareers", "form|a")).toBe(false);
+    expect(workdaySent("https://evil.example/?x=.myworkdayjobs.com/&Job_Application_ID=3b", "form|a")).toBe(false);
+  });
+
   it("reads a page with required questions of its own beside an iframe as a form", async () => {
     const { kindOf } = await import("../../src/background/yolo/classify");
     const facts = {

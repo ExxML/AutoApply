@@ -72,7 +72,7 @@ import {
   waitingFor,
   waitingText,
 } from "./parked";
-import { confirmation, confirmFirst, kindOf, refused, signature, verifyFailed } from "./classify";
+import { confirmation, confirmFirst, kindOf, refused, signature, verifyFailed, workdaySent } from "./classify";
 import { applied, discover, indeedSignedOutNow, inQueueOrder, readIndeed, RETRY, runnable } from "./discover";
 import {
   checkGmail,
@@ -1680,6 +1680,7 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
       leftPosting(run.item.url, sender.url ?? url)
     )
       kind = "closed";
+    if (workdaySent(sender.url ?? url, run.steps.at(-1))) kind = "success";
     // A check that reloaded the page once passed: the user goes back to what they were doing.
     if (kind !== "captcha") void giveBack(run.tabId);
     let stop: string | undefined;
