@@ -19,7 +19,7 @@ import {
   ui5Host,
 } from "./dropdown";
 import { blur, focus, key, realClick, setNativeValue, sleep, typeText, waitFor } from "./events";
-import type { FillResult } from "./native";
+import { dateForms, parseDate, type FillResult } from "./native";
 import { dropdownText, sameValue } from "./verify";
 import { isVisible } from "../scan/visibility";
 
@@ -58,6 +58,24 @@ const suggestBox = (input: HTMLElement) =>
   input.hasAttribute("aria-autocomplete") ||
   !!((input.getRootNode() as ShadowRoot).host as HTMLElement | undefined)?.hasAttribute("show-suggestions");
 
+/**
+ * A date box that opens a calendar (Eightfold's, a combobox like a list's): it keeps a date typed the way it reads
+ * them once Enter is pressed, and empties any other on leaving ("08/2026"), when open.
+ */
+async function pickDate(input: HTMLInputElement, date: NonNullable<ReturnType<typeof parseDate>>): Promise<FillResult> {
+  for (const v of dateForms(date)) {
+    focus(input);
+    realClick(input);
+    setNativeValue(input, v);
+    key(input, "Enter");
+    await sleep(50);
+    blur(input);
+    await sleep(50);
+    if (input.value) return { outcome: "ok", shown: input.value };
+  }
+  return { outcome: "flag", note: `Pick the date manually: ${dateForms(date)[0]}` };
+}
+
 /** The note of an answer the widget's whole list, read, doesn't offer (IG's Language list: English, French). */
 export const NOT_LISTED = "Not among its options";
 
@@ -73,6 +91,8 @@ export async function fillTypeahead(
   // The site's own code for the name, set by another pick: Oracle's city sets Province "BC", which lists no "British
   // Columbia" to type.
   if (abbreviates(input.value, intended)) return { outcome: "ok", shown: input.value };
+  const date = input.getAttribute("aria-haspopup") === "dialog" ? parseDate(intended) : null;
+  if (date) return pickDate(input, date);
   let typed = query || intended;
   const suggest = async () => {
     const before = snapshot();

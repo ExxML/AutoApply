@@ -182,7 +182,7 @@ const refused = (el: HTMLElement) =>
   /^(error|negative)$/i.test(((el.getRootNode() as ShadowRoot).host?.getAttribute("value-state") ?? "").trim());
 
 /** Ways a date is written, the unambiguous ones first: a day-first numeric one only off a US-English page. */
-function dateForms(p: Ymd): string[] {
+export function dateForms(p: Ymd): string[] {
   const d = p.d ?? 1;
   const us = /^(en(-us)?)?$/i.test(document.documentElement.lang);
   return [

@@ -84,6 +84,22 @@ describe("remote dropdowns (Select2 AJAX)", () => {
     expect(h.searchInput!.value).toBe("");
   });
 
+  it("enters a full date in a combobox that opens a calendar (Eightfold), which empties a month alone", async () => {
+    setBody(`<label for="d">Job Start Date</label>
+      <input id="d" role="combobox" aria-haspopup="dialog" aria-expanded="false" placeholder="Select date">`);
+    const h = scan(newScanState()).handles[0];
+    const input = h.el as HTMLInputElement;
+    let kept = "";
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && /^\d{4}-\d\d-\d\d$/.test(input.value)) kept = input.value = "01 Jan 2026";
+    });
+    input.addEventListener("blur", () => (input.value = kept));
+    expect(await fillTypeahead(h, "01/2026", "01/2026", async () => null)).toMatchObject({
+      outcome: "ok",
+      shown: "01 Jan 2026",
+    });
+  });
+
   it("takes a pick shown as a chip beside a multi-pick box that keeps the typed text (Oracle), clicking it once", async () => {
     setBody(`<div role="region"><label for="loc">Preferred Location</label><div>
       <input id="loc" name="preferredLocations" role="combobox" aria-autocomplete="list" aria-haspopup="listbox"
