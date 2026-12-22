@@ -120,7 +120,7 @@ export function Behavior() {
         {/* Last, so the setup that appears under it shifts no other setting. */}
         <Toggle
           label="Auto CAPTCHAs"
-          help="When a page AutoApply is applying on, filling or searching needs a CAPTCHA, its tab comes forward and your mouse is moved onto the CAPTCHA and clicks it once. If a puzzle opens, you solve it. Mouse, keyboard and touch are blocked for that instant. Once it's solved, or after 10 seconds without a click (2 minutes for a puzzle), you're back where you were. Never over a full-screen app. Off: you get a notification."
+          help="When a page AutoApply is applying on, filling or searching needs a CAPTCHA, its tab comes forward and your mouse is moved onto the CAPTCHA and clicks it once. If a puzzle opens, you solve it. Mouse, keyboard and touch are blocked for that instant. Once it's solved, or after 10 seconds without a click (2 minutes for a puzzle), you're back where you were. Never over a full-screen app. Off: YOLO sends a desktop notification; click it to open the CAPTCHA's tab."
           checked={s.captchaTakeover}
           onChange={(v) => set({ captchaTakeover: v })}
         />
