@@ -5,6 +5,7 @@ import { CAPTCHA_SELF_CLEAR_MS, CAPTCHA_WAIT_MS, EMAIL_WAIT_MS, topLevelUrl } fr
 import type { YoloResult } from "../../shared/messages";
 import { createStorage, session } from "../../shared/storage";
 import type { Guess, QueueItem, SubmissionReview } from "../../shared/yolo";
+import { giveBack } from "../takeover";
 import { closeTab, openFrame, openTab } from "./host";
 import { applyUrl } from "./jobKey";
 import type { Link } from "./sources";
@@ -153,6 +154,7 @@ export async function end(id: string, keepTab = false): Promise<Run | null> {
   await session.remove(KEY);
   unwatchTab();
   await chrome.alarms.clear(WATCHDOG);
+  await giveBack(run.tabId);
   if (!keepTab && (run.host === "tab" || (run.reviewKey && run.reviewTab)) && !ownTab(run)) await closeTab(run.tabId!);
   return run;
 }
@@ -223,6 +225,8 @@ export function watchTab(run: Run) {
       if (url && run.tabId !== undefined) void chrome.tabs.update(run.tabId, { url });
     };
     const url = tab.pendingUrl || tab.url;
+    // The browser's own new tab page: the user, in the run's tab (at its CAPTCHA), opened a tab for themselves.
+    if (url && !/^(https?:|about:blank)/.test(url)) return;
     if (url && url !== "about:blank") return follow(url);
     // A blank window the page gives its address next (Glassdoor's apply: about:blank, then its link to the employer).
     const addressed = (tabId: number, _: unknown, t: chrome.tabs.Tab) => {
