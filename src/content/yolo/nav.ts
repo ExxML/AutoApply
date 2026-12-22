@@ -207,7 +207,8 @@ export function validationErrors(): HTMLElement[] {
     if (!usable(el)) return false;
     if (el.getAttribute("aria-invalid") === "true") return true;
     const t = labelOf(el);
-    if (RE_WAITING.test(t)) return false;
+    // SuccessFactors' "Section has no errors" beside each section, read as a refused Submit.
+    if (RE_WAITING.test(t) || /\bno errors?\b/i.test(t)) return false;
     return t.length > 2 && t.length < 300 && /required|invalid|error|must|please|enter|select|missing|problem/i.test(t);
   });
 }

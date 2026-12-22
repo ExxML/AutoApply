@@ -872,7 +872,12 @@ describe("YOLO buttons", () => {
     // A loading notice is no answer (IBM's login).
     setBody(`<div role="alert">Active loading indicator Please wait</div><div role="alert">Uploading...</div>
       <div role="alert">Please enter your password</div>`);
+    const none = document.createElement("div");
+    none.setAttribute("role", "alert");
+    none.textContent = "Section has no errors";
     expect(alertText()).toBe("Please enter your password");
+    expect(validationErrors()).toHaveLength(1);
+    document.body.append(none);
     expect(validationErrors()).toHaveLength(1);
   });
 
