@@ -2,6 +2,7 @@ import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { setBody, stubLayout } from "./dom";
 import {
   addEntries,
+  clearLeftovers,
   editInvalidEntries,
   expandSections,
   removeEntryOf,
@@ -49,6 +50,83 @@ function wireAdds() {
 const entries = (title: string) => document.querySelectorAll(`[data-title="${title}"] h5`).length;
 
 describe("addEntries", () => {
+  it("trims parsed entries whose Cancel names them (Dayforce)", async () => {
+    const entry = (what: string, k: number, n: number) => `<form><input><button type="submit">Update</button>
+      <button type="reset" aria-label="Cancel ${what} History record ${k} of ${n} changes">Cancel</button></form>`;
+    setBody(`<div>${entry("Education", 1, 1)}</div><button type="button">Add Employment History</button>
+      <div>${[1, 2, 3].map((k) => entry("Employment", k, 3)).join("")}</div><button type="reset">Cancel</button>`);
+    for (const b of document.querySelectorAll("form [type=reset]"))
+      b.addEventListener("click", () => b.closest("form")!.remove());
+    expect(resumeEntries().map((e) => `${e.kind} ${e.n}`)).toEqual([
+      "education 1",
+      "experience 1",
+      "experience 2",
+      "experience 3",
+    ]);
+    await trimEntries({ ...none, experience: 2, education: 1 }, () => false, new AbortController().signal);
+    expect(resumeEntries().map((e) => `${e.kind} ${e.n}`)).toEqual(["education 1", "experience 1", "experience 2"]);
+  });
+
+  it("deletes parsed entries saved as tiles, answering the site's question, but not ours (Dayforce)", async () => {
+    const tile = (k: number, text: string) =>
+      `<div class="t"><b>${text}</b><button type="button" aria-label="Delete Employment History record ${k} of 3"></button></div>`;
+    const none0 = () => false;
+    const want = { ...none, experience: 1 };
+    setBody(`<div id="s"><button type="button">Add Employment History</button></div>`);
+    await trimEntries(want, none0, new AbortController().signal); // the first pass: nothing there yet
+    const s = document.getElementById("s")!;
+    s.insertAdjacentHTML(
+      "beforeend",
+      `<form><input value="Intern"><input value="Acme"><button type="submit" aria-label="Update Employment History record 1 of 1">Update</button></form>`,
+    );
+    s.querySelector("form")!.addEventListener("submit", (e) => (e.preventDefault(), s.querySelector("form")!.remove()));
+    await saveEntries([s.querySelector<HTMLElement>("form button")!]);
+    s.insertAdjacentHTML(
+      "beforeend",
+      tile(1, "Flutter, Dart") + tile(2, "Intern Acme Jan 2026") + tile(3, "DataCraft"),
+    );
+    for (const b of s.querySelectorAll(".t button"))
+      b.addEventListener("click", () => {
+        document.body.insertAdjacentHTML(
+          "beforeend",
+          `<div role="dialog"><p>Delete this item from your work history?</p><button>Cancel</button><button>OK</button></div>`,
+        );
+        document.querySelector("[role=dialog] button + button")!.addEventListener("click", () => {
+          document.querySelector("[role=dialog]")!.remove();
+          b.parentElement!.remove();
+        });
+      });
+    await trimEntries(want, none0, new AbortController().signal);
+    expect([...s.querySelectorAll(".t")].map((t) => t.textContent)).toEqual(["Intern Acme Jan 2026"]);
+  });
+
+  it("saves a parsed entry its Cancel won't take out, to delete it (Dayforce)", async () => {
+    setBody(`<div id="s"><button type="button">Add Employment History</button><form><input type="text">
+      <input type="text" value="Flutter"><input type="date" value="2024-12-01"><input type="date" value="2024-01-01">
+      <button type="submit" aria-label="Update Employment History record 1 of 1">Update</button>
+      <button type="reset" aria-label="Cancel Employment History record 1 of 1 changes">Cancel</button></form></div>`);
+    const form = document.querySelector("form")!;
+    form.addEventListener("reset", (e) => e.preventDefault());
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const v = [...form.querySelectorAll("input")].map((i) => i.value);
+      if (v.some((x) => !x) || v[3] <= v[2]) return;
+      form.outerHTML = `<p>${v[1]}<button type="button" aria-label="Delete Employment History record 1 of 1"></button></p>`;
+      document.querySelector("p button")!.addEventListener("click", () => document.querySelector("p")!.remove());
+    });
+    await trimEntries(none, () => true, new AbortController().signal);
+    expect(document.getElementById("s")!.children).toHaveLength(1);
+  });
+
+  it("empties what a parser left beside our answers (Dayforce)", () => {
+    setBody(`<button type="button">Add Employment History</button><form><input type="text" value="Acme"><input type="text">
+      <textarea>Found players aged 17-20</textarea><button type="submit" aria-label="Update Employment History record 1 of 1">Update</button>
+      <button type="reset" aria-label="Cancel Employment History record 1 of 1 changes">Cancel</button></form><textarea>Mine</textarea>`);
+    clearLeftovers(new Set([document.querySelector("input")!]));
+    const boxes = document.querySelectorAll<HTMLInputElement>("input,textarea");
+    expect([...boxes].map((b) => b.value)).toEqual(["Acme", "", "", "Mine"]);
+  });
+
   it("counts and saves entries in forms of their own, each named by its Update (Dayforce)", async () => {
     setBody(
       `<div id="s"><div><h2>Employment History</h2></div><button type="button">Add Employment History</button></div>`,

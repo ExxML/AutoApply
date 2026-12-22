@@ -37,6 +37,7 @@ import { dispatching, haltFill, isFilling, sleep, waitFor } from "./fill/events"
 import { findDropzones } from "./fill/file";
 import {
   addEntries,
+  clearLeftovers,
   editInvalidEntries,
   expandSections,
   removeEntryOf,
@@ -1164,7 +1165,13 @@ async function runPipeline(opts: { rerun?: boolean; depth?: number; round?: numb
         if (r !== "changed") break;
       }
     // Entry editors we opened (SmartRecruiters' Experience) are saved once nothing more will be filled in them.
-    if (!queued && !ctrl.signal.aborted && unsaved.length) await saveEntries(unsaved.splice(0));
+    if (!queued && !ctrl.signal.aborted) {
+      if (yolo) {
+        const ours = [...applied].flatMap(([id, [op]]) => (op.type === "clear" ? [] : [handles.get(id)?.el]));
+        clearLeftovers(new Set(ours.filter((el) => !!el)));
+      }
+      if (unsaved.length) await saveEntries(unsaved.splice(0));
+    }
   } catch (e) {
     if (lastError?.kind !== "allKeysExhausted")
       lastError = { kind: "other", message: (e as Error)?.message ?? String(e) };

@@ -8,7 +8,7 @@ import type { EntryCounts } from "../../shared/types";
 import { shownText } from "../scan/labels";
 import { deepQueryAll, shadowOf } from "../scan/traverse";
 import { composedContains, concealed, isVisible, parentOf } from "../scan/visibility";
-import { dispatching, holdScroll, isForbiddenClick, waitFor } from "./events";
+import { dispatching, holdScroll, isForbiddenClick, setNativeValue, waitFor } from "./events";
 
 type Kind = keyof EntryCounts;
 const KINDS: [Kind, RegExp][] = [
@@ -237,6 +237,15 @@ const RE_FILE_WORD = /\b(files?|resumes?|résumés?|cvs?|attachments?|documents?
 const RE_SCHOOL_WORD = /\b(schools?|institution|university|college|degree|major|field of study|specialization)\b/i;
 const RE_JOB_WORD = /\b(company|employer|job title|position)\b/i;
 const FIELDS = "input:not([type=hidden]),textarea,select";
+/** What takes an entry out, naming it: Dayforce's "Delete …", or for one not saved yet its Cancel. */
+const RE_RECORD_REMOVE = /^(?:delete|cancel) (.*)\brecord (\d+) of \d+( changes)?$/i;
+const recordOf = (b: Element) => RE_RECORD_REMOVE.exec(collapse(b.getAttribute("aria-label") ?? ""));
+/** A complete one it shows as text to edit or delete, with no fields to fill. */
+const isTile = (e: Entry) => !!recordOf(e.remove) && !deepQueryAll(FIELDS, e.box).length;
+/** Tiles on the page before our first pass, by their text: not our upload's doing. */
+let firstTiles: Set<string> | undefined;
+/** The first values (title and employer, degree and school) of each entry we saved. */
+const savedRecords: string[][] = [];
 
 /**
  * Named by its Delete (iCIMS: "Delete Experience (2)"), else by what its
@@ -246,6 +255,8 @@ const FIELDS = "input:not([type=hidden]),textarea,select";
 function entryKind(box: Element, remove: HTMLElement): EntryKind | null {
   const named = /^(?:delete|remove) (experience|education)\b/i.exec(textOf(remove))?.[1];
   if (named) return named.toLowerCase() as EntryKind;
+  const kind = kindOf(recordOf(remove)?.[1] ?? "");
+  if (kind) return kind === "education" || kind === "experience" ? kind : null;
   const fields = deepQueryAll(FIELDS, box);
   if (fields.some((f) => (f as HTMLInputElement).type === "file")) return null;
   const asked = [
@@ -271,43 +282,83 @@ export function resumeEntries(): Entry[] {
     if (!(el instanceof HTMLElement) || !el.matches(`${BUTTONS},a`)) continue;
     const t = textOf(el);
     if (RE_ADD.test(t)) adds.push(el);
-    else if (RE_REMOVE.test(t) && !RE_FILE_WORD.test(t) && isVisible(el)) removes.push(el);
+    else if ((recordOf(el) || (RE_REMOVE.test(t) && !RE_FILE_WORD.test(t))) && isVisible(el)) removes.push(el);
   }
   const count = { experience: 0, education: 0 };
   return removes.flatMap((remove) => {
     let box: Element = remove;
     for (let p = parentOf(box); p && p !== document.body; p = parentOf(p)) {
       if (removes.some((r) => r !== remove && composedContains(p, r))) break;
-      if (deepQueryAll(FIELDS, box).length && adds.some((a) => composedContains(p, a))) break;
+      if ((recordOf(remove) || deepQueryAll(FIELDS, box).length) && adds.some((a) => composedContains(p, a))) break;
       box = p;
     }
     const kind = entryKind(box, remove);
     if (!kind) return [];
     count[kind]++;
-    const named = /^(?:delete|remove) (?:experience|education) \((\d+)\)$/i.exec(textOf(remove))?.[1];
+    const named =
+      /^(?:delete|remove) (?:experience|education) \((\d+)\)$/i.exec(textOf(remove))?.[1] ?? recordOf(remove)?.[2];
     return [{ kind, n: named ? Number(named) : count[kind], box, remove }];
   });
 }
 
 /**
+ * Dayforce's Cancel only puts back what its résumé parser left, and only a saved entry has a Delete: an unfinished one we
+ * are about to delete is completed with its own text and saved, a tile for the next round.
+ */
+async function saveToDelete(e: Entry): Promise<boolean> {
+  const save = recordOf(e.remove) && deepQueryAll(BUTTONS, e.box).find((b) => savesRecord(b) && isVisible(b));
+  if (!save) return false;
+  const inputs = deepQueryAll("input", e.box) as HTMLInputElement[];
+  const texts = inputs.filter((i) => i.type === "text" && isVisible(i));
+  const text = texts.find((i) => i.value)?.value ?? "-";
+  for (const i of texts) if (!i.value) setNativeValue(i, text);
+  // In order: its project ended before it began, and the page wants an end after the start.
+  inputs.filter((i) => i.type === "date").forEach((i, k) => setNativeValue(i, `${2020 + k}-01-01`));
+  dispatching(() => save.click());
+  return !!(await waitFor(() => !save.isConnected || !isVisible(save), 5000));
+}
+
+const openDialogs = () => deepQueryAll("dialog[open],[role=dialog],[role=alertdialog]").filter(isVisible);
+
+/**
  * YOLO: deletes the entries a site's résumé parser added past the profile's (Breezy listed 7 jobs for 2, projects
- * among them), latest first. Entries `ours` holds (filled by us) stay.
+ * among them), latest first. Entries `ours` holds (filled by us) stay. Those it saved as tiles all go, in whatever order
+ * it listed them (Dayforce's projects came before the jobs): addEntries opens ours instead. Dayforce also puts its
+ * entries in the boxes we filled, so there every open one past the profile's goes: we never add those.
  */
 export async function trimEntries(
   want: EntryCounts,
   ours: (box: Element) => boolean,
   signal: AbortSignal,
 ): Promise<void> {
+  firstTiles ??= new Set(resumeEntries().flatMap((e) => (isTile(e) ? [textOf(e.box)] : [])));
+  const parsed = (text: string) =>
+    !firstTiles!.has(text) && !savedRecords.some((values) => values.every((v) => text.includes(v)));
   const next = () =>
-    resumeEntries().findLast((e) => e.n > want[e.kind] && !ours(e.box) && clickable(e.remove, textOf(e.remove)));
+    resumeEntries().findLast(
+      (e) =>
+        (isTile(e) ? parsed(textOf(e.box)) : e.n > want[e.kind] && (recordOf(e.remove) || !ours(e.box))) &&
+        clickable(e.remove, textOf(e.remove)),
+    );
   let e = next();
   if (!e) return;
   await holdScroll(async () => {
     for (let i = 0; e && i < 30 && !signal.aborted; i++, e = next()) {
       const { remove } = e;
+      const [count, dialogs] = [resumeEntries().length, openDialogs()];
+      const gone = () => !remove.isConnected || !isVisible(remove) || resumeEntries().length < count;
+      const confirm = () =>
+        openDialogs()
+          .filter((d) => !dialogs.includes(d) && /\b(delete|remove)\b/i.test(textOf(d)))
+          .flatMap((d) => deepQueryAll(BUTTONS, d))
+          .find((b) => /^(ok|yes|delete|remove|confirm|yes, (delete|remove)( it)?)$/i.test(textOf(b)) && isVisible(b));
       dispatching(() => remove.click());
+      await waitFor(() => gone() || confirm(), 2000);
+      // Dayforce: "Delete this item from your work history?"
+      const ok = gone() ? undefined : confirm();
+      if (ok) dispatching(() => ok.click());
       // A Delete that removed nothing is never pressed again. iCIMS only hides the entry.
-      if (!(await waitFor(() => !remove.isConnected || !isVisible(remove), 2000))) break;
+      if (!(await waitFor(gone, 2000)) && (isTile(e) || !(await saveToDelete(e)))) break;
     }
   });
 }
@@ -336,6 +387,18 @@ export async function removeEntryOf(field: HTMLElement): Promise<boolean> {
 }
 
 /**
+ * YOLO: empties the text a résumé parser wrote into an entry's boxes that we didn't fill (Dayforce put a project's
+ * description under the IT job). Only entries that name themselves; `filled` are the boxes we answered.
+ */
+export function clearLeftovers(filled: Set<Element>): void {
+  for (const { box, remove } of resumeEntries())
+    if (recordOf(remove))
+      for (const f of deepQueryAll("input[type=text],textarea", box) as HTMLInputElement[])
+        if (f.value && !filled.has(f) && !f.readOnly && !f.matches("[role=combobox]") && isVisible(f))
+          setNativeValue(f, "");
+}
+
+/**
  * Saves the entries addEntries opened, once their fields are filled. Only those editors' own Save buttons: never the
  * application's Save/Submit/Next, and never a button that would submit a form.
  */
@@ -343,6 +406,13 @@ export async function saveEntries(saves: HTMLElement[]): Promise<void> {
   await holdScroll(async () => {
     for (const b of saves) {
       if (!b.isConnected || !isVisible(b) || submitsForm(b)) continue;
+      if (savesRecord(b)) {
+        const texts = deepQueryAll("input", b.closest("form") ?? b).filter(
+          (i) => (i as HTMLInputElement).type === "text",
+        );
+        const values = texts.map((i) => collapse((i as HTMLInputElement).value)).filter(Boolean);
+        if (values.length) savedRecords.push(values.slice(0, 2));
+      }
       dispatching(() => b.click());
       // An editor that fails validation stays open, its fields badged for the user.
       await waitFor(() => !b.isConnected || !isVisible(b), 2000);
