@@ -337,7 +337,11 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
         await answered();
         continue;
       }
-      const facts = pageFacts(deps.fieldStats());
+      let stats = deps.fieldStats();
+      // A step's Next can show before its questions load (RBC's Workday): pressed then, required ones came back as
+      // errors, and optional ones would have been skipped unread. A step with none waits this once.
+      if (!stats.fields && findNext()) await waitFor(() => (stats = deps.fieldStats()).fields, 4000);
+      const facts = pageFacts(stats);
       setGraded(facts.scored);
       const step = await send({
         type: "YOLO_STEP",
