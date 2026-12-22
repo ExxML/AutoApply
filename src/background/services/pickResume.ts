@@ -25,6 +25,9 @@ const terms = (s: string) =>
  * for the résumés whose label or text has it, more the fewer of them do. Words all variants share cancel out, so
  * a JavaScript and a Systems résumé are told apart by what differs ("React" vs "kernel"). With no difference
  * found, the primary résumé.
+ *
+ * A label of keywords that clearly fits best decides alone: a long résumé's incidental words ("employee", "global")
+ * outweighed it, and its own words ("project") counted for nothing once every résumé's text had them.
  */
 export function pickResume(docs: DocumentMeta[], job: JobContext | null, texts: Record<string, string>): string | null {
   const resumes = docs.filter((d) => d.kind === "resume").sort((a, b) => +b.isPrimaryResume - +a.isPrimaryResume);
@@ -33,15 +36,20 @@ export function pickResume(docs: DocumentMeta[], job: JobContext | null, texts: 
   const weight = new Map<string, number>();
   for (const w of terms(job.text || job.header || "")) weight.set(w, Math.min((weight.get(w) ?? 0) + 1, 3));
   for (const w of new Set(terms(job.jobTitle))) weight.set(w, (weight.get(w) ?? 0) + 3);
-  const sets = resumes.map((d) => new Set(terms(`${d.label} ${texts[d.id] ?? ""}`)));
-  const rarity = new Map(
-    [...weight.keys()].map((w) => [w, Math.log(resumes.length / Math.max(1, sets.filter((s) => s.has(w)).length))]),
-  );
-  let top = 0;
-  sets.forEach((set, i) => {
-    let score = 0;
-    for (const [w, n] of weight) if (set.has(w)) score += n * rarity.get(w)!;
-    if (score > top) [best, top] = [resumes[i].id, score];
-  });
+  /** Each résumé's score by its words in `sets`, and how many of the job's words only it has. */
+  const rate = (sets: Set<string>[]) => {
+    const rated = resumes.map((d) => ({ id: d.id, score: 0, own: 0 }));
+    for (const [w, n] of weight) {
+      const having = rated.filter((_, i) => sets[i].has(w));
+      for (const r of having) r.score += n * Math.log(resumes.length / having.length);
+      if (having.length === 1) having[0].own++;
+    }
+    return rated.sort((a, b) => b.score - a.score);
+  };
+  const [first, second] = rate(resumes.map((d) => new Set(terms(d.label))));
+  // Not on a word or two: a frontend job's "design systems" isn't a match for "Software Engineer - Systems".
+  if (first.own >= 3 && first.score >= 1.5 * second.score) return first.id;
+  const [fit] = rate(resumes.map((d) => new Set(terms(`${d.label} ${texts[d.id] ?? ""}`))));
+  if (fit.score > 0) best = fit.id;
   return best;
 }

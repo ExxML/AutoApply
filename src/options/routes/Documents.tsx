@@ -228,9 +228,10 @@ export function Documents() {
       <ResumeModes />
       <p class="intro">
         <strong>Résumé variants:</strong> upload each tailored résumé (e.g. JavaScript, Systems) with kind Résumé. Each
-        application gets the variant whose contents and label best match the job’s title and description, judged by what
-        sets the variants apart, so a label of spelled-out keywords (“React TypeScript”) helps. With no clear match, or
-        for a DOCX (its text can’t be read), the label alone decides, then your primary résumé.
+        application gets the variant that best matches the job’s title and description, judged by what sets the variants
+        apart. A label of spelled-out keywords (“React, TypeScript, Node, CSS”) that clearly fits best decides;
+        otherwise label and contents count together (a DOCX’s text can’t be read, so only its label counts). With no
+        match, your primary résumé is used.
       </p>
       <div class="panel-box">
         <h2>Upload</h2>
