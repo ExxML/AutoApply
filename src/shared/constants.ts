@@ -326,6 +326,7 @@ export const DROPDOWN_TRIGGER_SELECTORS = [
 
 export const OPTION_SELECTORS = [
   "[role=option]",
+  "[role=treeitem][aria-selected]", // HiBob's selects list theirs in a tree
   '[class*="select__option"]',
   '[class*="Select-option"]',
   // react-select without a class prefix or option roles (Epic Games): ids are its own.

@@ -280,6 +280,13 @@ describe("grouping (§11.5)", () => {
     ]);
   });
 
+  it("reads a component's div button as a dropdown its label names, required when the component is (HiBob)", () => {
+    setBody(`<b-single-select required><label id="label-c" for="c">Country</label>
+      <div role="button" id="c" aria-haspopup="true" aria-expanded="false" aria-labelledby="label-c" tabindex="0">
+      <div data-placeholder="Select"></div></div></b-single-select>`);
+    expect(fields().map((h) => [h.desc.kind, h.desc.label, h.desc.required])).toEqual([["dropdown", "Country", true]]);
+  });
+
   it("sees transparent radios whose shown labels are hidden from screen readers only (Eaton's Eightfold)", () => {
     const radio = (v: string, label = "") =>
       `<div><input type="radio" id="r${v}" name="q" style="opacity:0" aria-label="${v}, Do you like it?">` +

@@ -1753,6 +1753,9 @@ function unfilledRequired(): FieldHandle[] {
     if (s === "needs" || s === "failed") return true;
     // So does one that held its file when scanned (iCIMS, after parsing the résumé).
     if (s === "skipped" || (h.desc.kind === "file" && (s === "filled" || h.prefilled)) || readValue(h)) return false;
+    // Answered No by leaving it unticked: HiBob marks an experience's "Is current" required. Never an agreement.
+    const op = applied.get(h.id)?.[0];
+    if (h.desc.kind === "checkbox" && !h.consent && op?.type === "checked" && !op.value) return false;
     // A combobox empties its search box once picked from: Epic Games' phone country shows "+1" beside it.
     return !(s && h.desc.kind === "typeahead" && shownBeside(h.el));
   });

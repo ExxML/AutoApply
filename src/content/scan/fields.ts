@@ -415,6 +415,8 @@ export function scan(state: ScanState, root: Element | null = document.body): Sc
         (n) => n && ((n as HTMLInputElement).required || n.getAttribute("aria-required") === "true"),
       ) ||
       /\*|\(required\)/i.test(rawLabel) ||
+      // A component says so on its own element (HiBob's <b-single-select required>).
+      (u.kind === "dropdown" && !!el.parentElement?.matches("[required]")) ||
       // Ashby marks required questions only with a CSS "*" after their label.
       [labelElementFor(el), legendOf(u.groupEl ?? el.closest("fieldset")), container.querySelector("label")].some(
         (n) => n && textOf(n) === rawLabel && getComputedStyle(n, "::after").content.includes("*"),

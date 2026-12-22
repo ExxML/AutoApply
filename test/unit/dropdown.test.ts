@@ -84,6 +84,23 @@ describe("remote dropdowns (Select2 AJAX)", () => {
     expect(h.searchInput!.value).toBe("");
   });
 
+  it("picks from a list kept as a tree (HiBob)", async () => {
+    setBody(`<label id="l">Country</label><div role="button" id="t" aria-haspopup="true" aria-expanded="false"
+      aria-labelledby="l" tabindex="0"><span id="v"></span></div><div id="overlay"></div>`);
+    const h = scan(newScanState()).handles[0];
+    h.el.addEventListener("click", () => {
+      document.getElementById("overlay")!.innerHTML =
+        `<div role="tree">${["Brazil", "Canada"].map((c) => `<div role="treeitem" aria-selected="false">${c}</div>`).join("")}</div>`;
+      for (const o of document.querySelectorAll("[role=treeitem]"))
+        o.addEventListener("click", () => {
+          document.getElementById("v")!.textContent = o.textContent;
+          document.getElementById("overlay")!.innerHTML = "";
+        });
+    });
+    expect(await fillDropdown(h, ["Canada"])).toMatchObject({ outcome: "ok" });
+    expect(document.getElementById("v")!.textContent).toBe("Canada");
+  });
+
   it("enters a full date in a combobox that opens a calendar (Eightfold), which empties a month alone", async () => {
     setBody(`<label for="d">Job Start Date</label>
       <input id="d" role="combobox" aria-haspopup="dialog" aria-expanded="false" placeholder="Select date">`);
