@@ -116,8 +116,9 @@ async function settle(maxMs = 8000) {
   mo.disconnect();
 }
 
-/** What a click should change: the address, the step's heading, or the set of fields. */
-const snapshot = () => `${location.href}|${pageText().slice(0, 400)}|${deepQueryAll("input,select,textarea").length}`;
+/** What a click should change: the address, the step's heading, the set of fields, or the form framed in the page. */
+const snapshot = () =>
+  `${location.href}|${pageText().slice(0, 400)}|${deepQueryAll("input,select,textarea").length}|${embeddedForm() ?? ""}`;
 
 async function changed(before: string, ms: number): Promise<boolean> {
   return !!(await waitFor(() => snapshot() !== before || validationErrors().length > 0 || captchaShown(), ms));

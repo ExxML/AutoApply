@@ -333,6 +333,20 @@ describe("YOLO page kinds", () => {
     const application = document.querySelector("iframe")!;
     application.getBoundingClientRect = f.getBoundingClientRect;
     expect(embeddedForm()).toBe("https://jobs.smartrecruiters.com/oneclick-ui/company/WesternDigital/publication/id");
+    // Comeet: its application's frame, not the share buttons' one beside it.
+    setBody(
+      `<iframe src="https://www.comeet.co/jobs/D7.009/A7.578/social?token=x"></iframe>
+       <iframe src="https://www.comeet.co/jobs/D7.009/A7.578/apply?token=x"></iframe>`,
+    );
+    for (const c of document.querySelectorAll("iframe")) c.getBoundingClientRect = f.getBoundingClientRect;
+    expect(embeddedForm()).toBe("https://www.comeet.co/jobs/D7.009/A7.578/apply?token=x");
+    // Its page never sizes it in a background tab.
+    const small = { ...f.getBoundingClientRect(), height: 100 };
+    for (const c of document.querySelectorAll("iframe")) c.getBoundingClientRect = () => small;
+    expect(embeddedForm()).toBeNull();
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+    expect(embeddedForm()).toBe("https://www.comeet.co/jobs/D7.009/A7.578/apply?token=x");
+    hidden.mockRestore();
   });
 
   it("does not take an application's boxes for an emailed code's (Eaton's Eightfold)", () => {
