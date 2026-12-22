@@ -72,7 +72,16 @@ import {
   waitingFor,
   waitingText,
 } from "./parked";
-import { confirmation, confirmFirst, kindOf, refused, signature, verifyFailed, workdaySent } from "./classify";
+import {
+  confirmation,
+  confirmFirst,
+  kindOf,
+  refused,
+  signature,
+  signingIn,
+  verifyFailed,
+  workdaySent,
+} from "./classify";
 import { applied, discover, indeedSignedOutNow, inQueueOrder, readIndeed, RETRY, runnable } from "./discover";
 import {
   checkGmail,
@@ -720,6 +729,8 @@ async function finish(run: Run, r: YoloResult, fromPage = false) {
   if (!(await end(run.id))) return;
   if (run.mode === "scrape") return resolveScrape(run, r);
   if (r.status === "blocked" && run.host === "frame" && yolo.tabFallback) {
+    // However it was found out: HiBob's pages, never rendered there, cost each job a minute before its tab.
+    await learnTabHost(applyUrl(run.item.url));
     // From the embedded form itself: Lyft's CareerPuck page, which framed its Greenhouse form, renders nothing in a
     // background tab.
     await start(
@@ -1751,6 +1762,11 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
     // reset, read as a loop when the run came back to it.
     if (run.steps.slice(run.returned ?? 0).filter((s) => s === sig).length >= 3)
       stop = kind === "flagged" ? "The site kept flagging it as automated" : `Stuck at the same ${kind} step`;
+    // A sign-in going round in the hidden frame, which drops cookies the site sets there (Amazon's A to Z): a tab keeps
+    // them. Not once an application's form was filled: it may have been sent.
+    const applying = run.steps.some((s) => s.startsWith("form|") && Number(s.split("|").pop()) > 2);
+    const tab =
+      !!stop?.startsWith("Stuck") && run.host === "frame" && yolo.tabFallback && !applying && signingIn(kind, facts);
     if (run.steps.length > 40) stop = "Too many steps";
     await saveRun(run);
     return {
@@ -1758,6 +1774,7 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
       refused: /^(signin|signup|reset)$/.test(kind) && refused(facts, run.steps.at(-2)),
       // Turned down as a bot each time (a visible tab, the user's browser, usually passes), or already sent: the
       // user's to finish, never a failure.
+      ...(tab ? { tab } : {}),
       ...(stop ? { stop, needs: kind === "flagged" || kind === "captcha" || !!run.confirming } : goto ? { goto } : {}),
     };
   },

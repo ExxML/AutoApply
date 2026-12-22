@@ -1889,6 +1889,15 @@ describe("run watchdog", () => {
 });
 
 describe("embedded steps", () => {
+  it("tells a sign-in's own pages from an application's (Amazon's /authenticate)", async () => {
+    const { signingIn } = await import("../../src/background/yolo/classify");
+    const page = (path: string, fields: number) => ({ path, fields }) as Parameters<typeof signingIn>[1];
+    expect(signingIn("signin", page("/", 1))).toBe(true);
+    expect(signingIn("form", page("/authenticate", 1))).toBe(true);
+    expect(signingIn("form", page("/authenticate", 12))).toBe(false);
+    expect(signingIn("form", page("/jobs/authoring-tools-engineer/apply", 2))).toBe(false);
+  });
+
   it("knows a Workday application sent without an account by the address after its Submit (Proofpoint)", async () => {
     const { workdaySent } = await import("../../src/background/yolo/classify");
     const sent = "https://proofpoint.wd5.myworkdayjobs.com/en-US/proofpointcareers?Job_Application_ID=3b9b7a89";

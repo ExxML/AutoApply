@@ -347,7 +347,7 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
       }
       if (step.stop)
         return result({
-          status: /already/i.test(step.stop) ? "skipped" : step.needs ? "needs" : "failed",
+          status: step.tab ? "blocked" : /already/i.test(step.stop) ? "skipped" : step.needs ? "needs" : "failed",
           // What the page says about it ("Verify your email first") is the likely why.
           reason: [step.stop, alertText().slice(0, 200)].filter(Boolean).join(": "),
           guesses: deps.guesses(),
