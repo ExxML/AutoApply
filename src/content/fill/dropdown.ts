@@ -476,10 +476,11 @@ const showsPart = (h: FieldHandle, text: string) => {
   return !!normalize(shown) && sameValue(shown, text, "contains");
 };
 
-async function pickOne(h: FieldHandle, text: string, within?: string): Promise<boolean> {
-  if (shows(h, text)) return true;
+/** The option picked: `text`, or the one taken in the list it opened. Null when none was. */
+async function pickOne(h: FieldHandle, text: string, within?: string): Promise<string | null> {
+  if (shows(h, text)) return text;
   let c = await openDropdown(h);
-  if (!c) return false;
+  if (!c) return null;
   // Exactly, else but for a leading "The": Intel's Workday search lists "The University of British Columbia".
   const bare = (t: string) => normalize(t).replace(/^the /, "");
   const exact = (t: string) => normalize(t) === normalize(text);
@@ -496,7 +497,7 @@ async function pickOne(h: FieldHandle, text: string, within?: string): Promise<b
   }
   if (!el) {
     await closeDropdown(h, c);
-    return false;
+    return null;
   }
   const index = optionElements(c).indexOf(el);
   const before = dropdownText(h);
@@ -513,28 +514,29 @@ async function pickOne(h: FieldHandle, text: string, within?: string): Promise<b
   const pre = snapshot();
   realClick(el);
   await sleep(40);
-  if (await took()) return true;
-  if (index < 0) return false;
+  if (await took()) return text;
+  if (index < 0) return null;
   // A category that opened its own list (Workday's "How Did You Hear About Us?") is no pick, and keys pressed now
   // land in that list: a student elsewhere got "WaterlooWorks".
   // A plain how-they-heard category (not "Employee Referral" › names) takes a pick even with no answer to look for.
   const heard = RE_HEARD_Q.test(h.desc.label) && commonHeardIndex([text], "") === 0;
   // Workday replaces its popup to show the category's own list.
-  const box = c.isConnected ? c : within || heard ? await waitFor(() => findOptionsContainer(h, pre), 1500) : null;
+  const box = c.isConnected ? c : await waitFor(() => findOptionsContainer(h, pre), 1500);
   const now = box && isVisible(box) ? optionElements(box) : null;
   if (now && (now.length !== listed.length || now.some((o, i) => o !== listed[i]))) {
     // Unless it was picked for an answer it lists, else its one or "Other" choice: GM's "Internet Job Board / Job
-    // Search" › "Other", for LinkedIn. With neither, a common plain one for how they heard ("Indeed").
-    if (!within && !heard) return false;
+    // Search" › "Other", for LinkedIn. With neither, a common plain one for how they heard ("Indeed"). A category's
+    // only choice is the category's: Proofpoint's attachment Category "Recruiting" › "Recruiting Documents".
+    if (!within && !heard && now.length !== 1) return null;
     const sub =
       (within ? now.find((o) => normalize(optText(o)) === normalize(within)) : undefined) ??
       (now.length === 1 ? now[0] : now.find((o) => /^other\b/i.test(optText(o)))) ??
       (heard ? now[commonHeardIndex(now.map(optText), within ?? "")] : undefined);
-    if (!sub) return false;
+    if (!sub) return null;
     const pick = optText(sub);
     realClick(sub);
     await sleep(40);
-    return shows(h, pick) || showsPart(h, pick) || shows(h, text);
+    return shows(h, pick) || showsPart(h, pick) || shows(h, text) ? pick : null;
   }
   // Keyboard-driven widgets: ArrowDown to the option, then Enter.
   const t = h.searchInput ?? triggerOf(h);
@@ -542,7 +544,7 @@ async function pickOne(h: FieldHandle, text: string, within?: string): Promise<b
   for (let i = 0; i <= index; i++) key(t, "ArrowDown");
   key(t, "Enter");
   await sleep(40);
-  return took();
+  return (await took()) ? text : null;
 }
 
 const CHIP_REMOVE =
@@ -583,8 +585,11 @@ export async function fillDropdown(
       ? { outcome: "ok", shown: texts.join(", ") }
       : { outcome: "mismatch", note: `Expected ${texts.join(", ")}` };
   }
+  const picked: string[] = [];
   for (const text of texts) {
-    if (!(await pickOne(h, text, within))) {
+    const pick = await pickOne(h, text, within);
+    if (pick) picked.push(pick);
+    else {
       const c = findOptionsContainer(h, { boxes: new Set(), options: new Set() });
       await closeDropdown(h, c);
       return { outcome: "failed", note: `Could not select "${text}"` };
@@ -606,7 +611,7 @@ export async function fillDropdown(
   if (open) await closeDropdown(h, open);
   if (only && extraChips(h, texts, only).length)
     return { outcome: "mismatch", note: `Expected only ${texts.join(", ")}, shows "${dropdownText(h)}"` };
-  return texts.every((t) => shows(h, t) || showsPart(h, t))
+  return texts.every((t, i) => [t, picked[i]].some((x) => shows(h, x) || showsPart(h, x)))
     ? { outcome: "ok", shown: dropdownText(h) }
     : { outcome: "mismatch", note: `Expected ${texts.join(", ")}, shows "${dropdownText(h)}"` };
 }

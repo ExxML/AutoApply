@@ -499,6 +499,17 @@ describe("remote dropdowns (Select2 AJAX)", () => {
     expect(picked).toBe("");
   });
 
+  it("takes the only choice a picked category lists (an attachment's Category on Proofpoint's Workday)", async () => {
+    const { h, ul } = select2(`<li role="option">Recruiting</li>`);
+    ul.addEventListener("click", (e) => {
+      const t = (e.target as Element).textContent!;
+      if (t === "Recruiting") ul.innerHTML = `<li role="option">Candidate Documents</li>`;
+      else h.el.textContent = t;
+    });
+    expect((await fillDropdown(h, ["Recruiting"])).outcome).toBe("ok");
+    expect(h.el.textContent).toBe("Candidate Documents");
+  });
+
   it("takes a common plain option in a how-they-heard category's own list, never a referral's", async () => {
     const run = async (category: string, within?: string) => {
       const { h, ul } = select2(`<li role="option">${category}</li><li role="option">Company Website</li>`);
