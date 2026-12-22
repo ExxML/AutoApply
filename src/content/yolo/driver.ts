@@ -1,7 +1,7 @@
 // YOLO's driver: runs in the page a YOLO run loaded and takes it from posting to confirmation, one step at a time
 // (Apply → account → each form page → Submit). A step that loads a new document ends this script there; the new
 // page's driver asks the background where the run stands and carries on.
-import { CAPTCHA_SELF_CLEAR_MS, CAPTCHA_WAIT_MS, topLevelUrl } from "../../shared/constants";
+import { CAPTCHA_SELF_CLEAR_MS, CAPTCHA_WAIT_MS, RE_APPLIED, topLevelUrl } from "../../shared/constants";
 import { isErr, send, type Err, type PageFacts, type StepKind, type YoloResult } from "../../shared/messages";
 import { nextMidnightPacific } from "../../shared/time";
 import type { NavReply } from "../../background/gemini/schemas";
@@ -123,6 +123,23 @@ const snapshot = () =>
 async function changed(before: string, ms: number): Promise<boolean> {
   return !!(await waitFor(() => snapshot() !== before || validationErrors().length > 0 || captchaShown(), ms));
 }
+
+/**
+ * After a final Submit: the site's answer, not the page's first stir ("Submitting…"). Read as the form again meanwhile,
+ * it was filled once more under its confirmation, which Comeet's page (Clarius) left 7 s later, unseen.
+ */
+const answered = (submit: HTMLElement, path = location.pathname) =>
+  waitFor(
+    () =>
+      leaving ||
+      location.pathname !== path ||
+      RE_APPLIED.test(pageText()) ||
+      validationErrors().length > 0 ||
+      captchaShown() ||
+      !submit.isConnected ||
+      !isVisible(submit),
+    15_000,
+  );
 
 /**
  * The result card around a link: its nearest ancestor with text beyond the link's own. A long title is never its own
@@ -533,6 +550,7 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
             continue;
           }
           idle = 0;
+          if (!next) await answered(b);
           const errors = validationErrors();
           if (errors.length) {
             if (refills++ >= 2) return needs(`Form rejected: ${collapse(errors[0].innerText).slice(0, 80)}`);
