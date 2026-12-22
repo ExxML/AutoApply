@@ -82,11 +82,13 @@ export function optionElements(c: Element): HTMLElement[] {
 export interface Snapshot {
   boxes: Set<Element>;
   options: Set<Element>;
+  combos?: Set<Element>;
 }
 
 export const snapshot = (): Snapshot => ({
   boxes: new Set(deepQueryAll("[role=listbox]").filter(isVisible)),
   options: new Set(deepQueryAll(OPTION_SELECTORS).filter(isVisible)),
+  combos: new Set(deepQueryAll("input[role=combobox]")),
 });
 
 function linkedElement(el: Element, id: string): HTMLElement | null {
@@ -134,12 +136,14 @@ export function findOptionsContainer(h: FieldHandle, before: Snapshot): HTMLElem
   for (const c of controlledBy(mine)) if (isVisible(c) && optionElements(c).length) return c;
   // A list another field's box names as its own: SuccessFactors re-renders the last picklist's list as the next is
   // typed in, and Speaking Proficiency was offered Language's "English · French". Never the box being typed in (a
-  // select2 search in its own popup).
+  // select2 search in its own popup), nor one that came with the popup (HiBob's, unfocused in a background tab).
   let owned: HTMLElement[] | undefined;
   const theirs = (list: Element) =>
     (owned ??= controlledBy(
       // Its container can hold the other boxes (SuccessFactors' table: Reading Proficiency took Speaking's list).
-      deepQueryAll("input[role=combobox]").filter((e) => !mine.includes(e) && e !== deepActive()),
+      deepQueryAll("input[role=combobox]").filter(
+        (e) => !mine.includes(e) && e !== deepActive() && (before.combos?.has(e) ?? true),
+      ),
     )).some((o) => o === list || o.contains(list));
   for (const lb of deepQueryAll("[role=listbox]"))
     if (lb !== h.listbox && !before.boxes.has(lb) && isVisible(lb) && optionElements(lb).length && !theirs(lb))
@@ -375,8 +379,9 @@ function searchBoxOf(h: FieldHandle, c: HTMLElement): HTMLInputElement | undefin
     !!i && isTextInput(i) && !i.readOnly && controlledBy([i]).includes(c);
   if (h.searchInput) return h.searchInput;
   if (searches(a)) return a;
-  // Not focused in a page without focus (YOLO's hidden frame): iCIMS's box sits near the results it controls.
-  for (let p = c.parentElement, i = 0; p && i < 3; p = p.parentElement, i++) {
+  // Not focused in a page without focus (YOLO's hidden frame): iCIMS's box sits near the results it controls, HiBob's
+  // past its list's scrolling wrappers.
+  for (let p = c.parentElement, i = 0; p && i < 6; p = p.parentElement, i++) {
     const box = [...p.querySelectorAll("input")].find((x) => searches(x) && isVisible(x));
     if (box) return box;
   }

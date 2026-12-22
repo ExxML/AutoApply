@@ -90,7 +90,7 @@ describe("remote dropdowns (Select2 AJAX)", () => {
     const h = scan(newScanState()).handles[0];
     h.el.addEventListener("click", () => {
       document.getElementById("overlay")!.innerHTML =
-        `<div role="tree">${["Brazil", "Canada"].map((c) => `<div role="treeitem" aria-selected="false">${c}</div>`).join("")}</div>`;
+        `<input type="search" role="combobox" aria-controls="tree"><div role="tree" id="tree">${["Brazil", "Canada"].map((c) => `<div role="treeitem" aria-selected="false">${c}</div>`).join("")}</div>`;
       for (const o of document.querySelectorAll("[role=treeitem]"))
         o.addEventListener("click", () => {
           document.getElementById("v")!.textContent = o.textContent;
