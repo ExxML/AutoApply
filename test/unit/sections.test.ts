@@ -49,6 +49,35 @@ function wireAdds() {
 const entries = (title: string) => document.querySelectorAll(`[data-title="${title}"] h5`).length;
 
 describe("addEntries", () => {
+  it("counts and saves entries in forms of their own, each named by its Update (Dayforce)", async () => {
+    setBody(
+      `<div id="s"><div><h2>Employment History</h2></div><button type="button">Add Employment History</button></div>`,
+    );
+    const updated: string[] = [];
+    let adds = 0;
+    document.querySelector("button")!.addEventListener("click", () => {
+      adds++;
+      // New ones go on top; every name says how many there are.
+      document
+        .getElementById("s")!
+        .insertAdjacentHTML("beforeend", `<form><input><button type="submit">Update</button></form>`);
+      const forms = [...document.querySelectorAll("form")];
+      forms.forEach((f, i) =>
+        f
+          .querySelector("button")!
+          .setAttribute("aria-label", `Update Employment History record ${i + 1} of ${forms.length}`),
+      );
+      forms.at(-1)!.addEventListener("submit", (e) => (e.preventDefault(), updated.push("saved")));
+    });
+    const saves = await addEntries({ ...none, experience: 2 }, new AbortController().signal);
+    expect([adds, saves.length]).toEqual([2, 2]);
+    // The next pass adds no more: Acme Labs went in three times.
+    expect(await addEntries({ ...none, experience: 2 }, new AbortController().signal)).toEqual([]);
+    expect(adds).toBe(2);
+    await saveEntries(saves);
+    expect(updated).toEqual(["saved", "saved"]);
+  });
+
   it("opens only the entries the profile has", async () => {
     setBody(
       `<h3>My Experience</h3>${workdaySection("Work Experience")}${workdaySection("Education", 1)}` +

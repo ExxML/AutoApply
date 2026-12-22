@@ -25,6 +25,9 @@ const RE_ADD = /^\+?\s*add\b/i;
 const RE_BARE_ADD = /^\+?\s*add( another| more| new)?( entry| item)?$/i;
 /** An entry editor's own Save. "Save and continue" / "Save & Next" move the application on and never match. */
 const RE_SAVE = /^save$/i;
+/** One naming its entry, in a form of that entry's own: Dayforce's "Update", "Update Employment History record 2 of 4". */
+const RE_RECORD_SAVE = /^(save|update)\b.*\brecord \d+ of \d+$/i;
+const savesRecord = (b: Element) => RE_RECORD_SAVE.test(b.getAttribute("aria-label") ?? "");
 const BUTTONS = "button,[role=button]";
 
 /** Rendered text: SmartRecruiters' buttons and headings show theirs through <slot>s. Icon-font glyphs (Private Use
@@ -67,11 +70,12 @@ function entryCount(section: Element): number {
   const numbered = deepQueryAll(HEADINGS, section).filter((h) => /\s\d+$|^\d+[.)]\s/.test(textOf(h))).length;
   // Its Delete is a link (UI5's ui5-link) as often as a button, or an icon named by aria-labelledby (SuccessFactors'
   // "Delete English": each pass counted one open row and added another).
-  const buttons = deepQueryAll(`${BUTTONS},a,[role=link],[ui5-link]`, section).map(
-    (b) => textOf(b) || computeAccessibleName(b),
-  );
+  const controls = deepQueryAll(`${BUTTONS},a,[role=link],[ui5-link]`, section);
+  const buttons = controls.map((b) => textOf(b) || computeAccessibleName(b));
   // SmartRecruiters names the entry: "Delete experience Software Engineer Intern Acme Labs".
-  const entries = buttons.filter((t) => /^(delete|remove)\b/i.test(t) || RE_SAVE.test(t)).length;
+  const entries = buttons.filter(
+    (t, i) => /^(delete|remove)\b/i.test(t) || RE_SAVE.test(t) || savesRecord(controls[i]),
+  ).length;
   const open = deepQueryAll("input:not([type=hidden]),textarea,select", section).length ? 1 : 0;
   return Math.max(numbered, entries, open);
 }
@@ -87,10 +91,11 @@ function widen(section: Element, head: Element): Element {
 }
 
 /** Would submit a form: an entry Save never does, the application's own button may. */
-const submitsForm = (b: Element) => b instanceof HTMLButtonElement && b.type === "submit" && !!b.form;
+const submitsForm = (b: Element) =>
+  b instanceof HTMLButtonElement && b.type === "submit" && !!b.form && !savesRecord(b);
 
 const saveButtons = () =>
-  deepQueryAll(BUTTONS).filter((b) => RE_SAVE.test(textOf(b)) && !submitsForm(b) && isVisible(b));
+  deepQueryAll(BUTTONS).filter((b) => (RE_SAVE.test(textOf(b)) || savesRecord(b)) && !submitsForm(b) && isVisible(b));
 
 /** The first visible Add button per kind, named by its own text or the nearest heading before it. */
 function findAdders(): Adder[] {
