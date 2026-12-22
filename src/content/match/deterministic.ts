@@ -53,6 +53,9 @@ export function formatPhone(number: string, placeholder?: string): string {
 const RE_BARE_ADDRESS = /^((home|mailing|street|residential|current|permanent) )?address$/i;
 /** A form's own city box, for telling what its bare "Address" asks. */
 export const RE_CITY_FIELD = /^((current|home) )?(city|town)(\/town)?$/i;
+/** An address form's province box by any of its names ("State", "County / State"), and nothing else. A county alone is none. */
+const RE_REGION_LIST =
+  /^(?!county$)(province|state|region|county)( ?(\/|or|,) ?(province|state|region|county|territory))*$/i;
 const PLACES = new Set<DetKey>(["location", "city", "region", "postalCode", "streetAddress", "line1", "line2"]);
 const LINKS = new Set<DetKey>(["linkedin", "github", "portfolio"]);
 /** A link the profile has no field for: the AI decides. */
@@ -115,7 +118,9 @@ export function deterministicValue(
   // for a Vancouver job. The AI fills it from the entry.
   if (PLACES.has(key) && RE_ENTRY_SECTION.test(d.section ?? "")) return null;
   // A city/location typeahead lists places ("Nelson, BC, Canada"): the AI mixed up the résumé's city for it.
-  if (typeahead && key !== "city" && key !== "location") return null;
+  // So does an address's own province list: the AI gave Eaton's "County / State" the job's county ("Halton").
+  const region = d.kind === "typeahead" && RE_REGION_LIST.test(d.label) && !!p.address.region;
+  if (typeahead && key !== "city" && key !== "location" && !region) return null;
   if (d.kind === "email" && key !== "email") return null;
   if (d.kind === "tel" && !key.startsWith("phone")) return null;
   const a = p.address;
@@ -160,6 +165,7 @@ export function deterministicValue(
     dateOfBirth: () => p.dateOfBirth,
   };
   // An empty value still returns: the field is recognized but unset in the profile, so it needs the user, not the AI.
+  if (region) return { value: a.region, path: PATHS.region, query: a.region };
   if (typeahead) return a.city ? { value: values.location(), path: PATHS.location, query: a.city } : null;
   return { value: values[key]().trim(), path: PATHS[key] };
 }

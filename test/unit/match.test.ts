@@ -238,6 +238,9 @@ describe("deterministic matching (§13.2)", () => {
     const search = { kind: "dropdown" as const, optionsKnown: false };
     expect(deterministicValue(f("Location (City)", search), q)).toEqual({ ...loc, query: "Nelson" });
     expect(deterministicValue(f("Location", { kind: "dropdown", options: ["Vancouver"] }), q)).toBeNull();
+    const bc = { value: "British Columbia", path: "personal.address.region", query: "British Columbia" };
+    expect(deterministicValue(f("County / State", { kind: "typeahead" }), q)).toEqual(bc);
+    expect(deterministicValue(f("Which province do you want to work in?", { kind: "typeahead" }), q)).toBeNull();
     expect(deterministicValue(f("Office location", { kind: "typeahead" }), q)).toBeNull();
     expect(deterministicValue(f("School", { kind: "typeahead" }), q)).toBeNull();
     // A job's own location (Analog Devices' Workday "Work Experience 1") is not the home address.
