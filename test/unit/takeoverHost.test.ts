@@ -175,6 +175,8 @@ it.runIf(process.env.AA_TAKEOVER)(
     });
     const seen = () => page.evaluate(() => (window as unknown as { seen: string[] }).seen);
     await page.bringToFront();
+    // A browser just started drops input until it has drawn the page: seconds on a busy machine.
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
     const at = await page.evaluate(() => ({
       box: false,
       x: 220,

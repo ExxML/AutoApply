@@ -63,7 +63,10 @@ beforeEach(() => {
       }),
       sendMessage: vi.fn(async () => POINT),
     },
-    windows: { get: async () => ({ focused }), update: vi.fn(async () => calls.push("focus")) },
+    windows: {
+      get: async () => ({ focused, left: 50, top: 20, width: 1000, height: 800 }),
+      update: vi.fn(async () => calls.push("focus")),
+    },
   });
 });
 
@@ -201,7 +204,8 @@ describe("takeOver", () => {
     });
   });
 
-  it("measures an embedded form's CAPTCHA from its frame's place in the page", async () => {
+  /** Notes each request to the helper in full. */
+  const spyPosts = () => {
     const posted = vi.fn();
     const connect = chrome.runtime.connectNative;
     Object.assign(chrome.runtime, {
@@ -212,6 +216,20 @@ describe("takeOver", () => {
         return p;
       },
     });
+    return posted;
+  };
+
+  it("aims by the browser's account of the window while a hidden tab gives its page's size", async () => {
+    const posted = spyPosts();
+    vi.mocked(chrome.tabs.sendMessage).mockResolvedValueOnce({ ...POINT, outerHeight: 700 } as never);
+    await takeOver(2);
+    expect(posted.mock.calls[1][0]).toEqual(["point", 150, 300, 1500, 1050, 150, 320]);
+    expect(posted.mock.calls[2][0]).toEqual(posted.mock.calls[1][0]);
+    await giveBack(2);
+  });
+
+  it("measures an embedded form's CAPTCHA from its frame's place in the page", async () => {
+    const posted = spyPosts();
     vi.mocked(chrome.tabs.sendMessage).mockImplementation((async (_: number, m: { type: string }) =>
       m.type === "FRAME_ORIGIN" ? { ...POINT, x: 10, y: 20, dpr: 1 } : { ...POINT, x: 1, y: 2 }) as never);
     await takeOver(2, 9, "https://forms.example/");

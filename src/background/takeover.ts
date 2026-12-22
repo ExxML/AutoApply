@@ -155,6 +155,9 @@ export async function takeOver(
       chrome.tabs.getZoom(tabId),
       chrome.runtime.getPlatformInfo(),
     ]);
+    // A tab never shown yet gives its page's size as its window's on Linux: ask the browser.
+    const { left, top, width, height } = await chrome.windows.get(tab.windowId);
+    if (first.p) Object.assign(first.p, { screenX: left, screenY: top, outerWidth: width, outerHeight: height });
     if (h.before === undefined) h.before = (await chrome.tabs.query({ windowId: tab.windowId, active: true }))[0]?.id;
     if (tab.groupId >= 0) await chrome.tabGroups.update(tab.groupId, { collapsed: false });
     // From here the user waits: nothing that can be done before or after belongs in between.
