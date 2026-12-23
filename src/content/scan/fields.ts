@@ -29,6 +29,7 @@ import {
   labelElementFor,
   legendOf,
   precedingText,
+  uploadLabel,
   proxiedSelect,
   sectionFor,
   textOf,
@@ -295,6 +296,7 @@ export function scan(state: ScanState, root: Element | null = document.body): Sc
     }
     const rawLabel =
       (s2for && controlLabel(s2for)) ||
+      (u.kind === "file" && uploadLabel(el)) ||
       (isGroup
         ? groupLabel(u.groupEl ?? null) || precedingText(container, members![0], memberLabels)
         : u.sections

@@ -90,6 +90,21 @@ function wrapperLabel(el: HTMLElement): string {
 }
 
 /**
+ * An upload's question in a <label> naming no control, in the nearest group holding this file box alone: Phenom's
+ * (Mastercard) "Please upload your college/university transcript.*" was read as "Or", between Dropbox and Select file.
+ */
+export function uploadLabel(el: HTMLElement): string {
+  for (let p = el.parentElement; p && p.tagName !== "FORM"; p = p.parentElement) {
+    if ([...p.querySelectorAll("input:not([type=hidden]),select,textarea")].some((c) => c !== el)) return "";
+    const l = [...p.querySelectorAll("label:not([for])")].find(
+      (l) => !l.querySelector("input") && !/^(select|choose|browse|upload|attach|add)( a)? files?$/i.test(textOf(l)),
+    );
+    if (l && textOf(l) && l.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) return textOf(l);
+  }
+  return "";
+}
+
+/**
  * The one native <select> a popup button stands in for, hidden in the button's wrapper: BambooHR's Fabric select,
  * whose <label for> names that select, not the button ("Province", read as its aria-label "Province –Select–").
  */
