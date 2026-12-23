@@ -1678,6 +1678,8 @@ describe("mapFields chunking and splitting (§10.7)", () => {
       ask("plain", ["Recruiter", "Podcast", "Other (please specify)"]),
       ask("odd", ["Employee referral", "Career fair", "Other"]),
       ask("yesno", ["Yes", "No"], "Did you hear about this role from an employee?"),
+      // Nova Scotia's: "Internal" says they work there.
+      ask("internal", ["Internal Career Site", "Newspaper", "External Career Site"]),
     ];
     const run = (heard: string) => {
       const profile = emptyProfile();
@@ -1697,9 +1699,17 @@ describe("mapFields chunking and splitting (§10.7)", () => {
       "Podcast",
       "flag",
       "No",
+      "External Career Site",
     ]);
     expect(asked).toEqual(["odd"]);
-    expect(await answers("")).toEqual(["Company website", "LinkedIn Jobs", "Job board", "Podcast", "flag", "No"]);
+    expect((await answers("")).slice(0, 6)).toEqual([
+      "Company website",
+      "LinkedIn Jobs",
+      "Job board",
+      "Podcast",
+      "flag",
+      "No",
+    ]);
   });
 
   it("answers in-office questions from the profile's work arrangement and relocation", async () => {
