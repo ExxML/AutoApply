@@ -323,6 +323,8 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
     }
     if (hello.posting) await deps.readPosting(hello.posting);
     let refills = 0;
+    /** The step those refusals were on: a single-page application's next one gets its own (Mastercard's third page). */
+    let refused = "";
     let pickedWay = false;
     /** The page at a CAPTCHA has been filled for the user. */
     let prefilled = false;
@@ -632,6 +634,8 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
           if (!next) await answered(b);
           const errors = validationErrors();
           if (errors.length) {
+            const at = `${from}|${facts.headings.replace(/\W*errors? found\W*/gi, "")}`;
+            if (at !== refused) [refused, refills] = [at, 0];
             if (refills++ >= 2) return needs(`Form rejected: ${collapse(errors[0].innerText).slice(0, 80)}`);
             deps.refill(errors);
           }
