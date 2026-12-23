@@ -45,6 +45,7 @@ import {
   gmailToken,
   siteOf,
   siteOfUrl,
+  waitForEmail,
 } from "../../src/background/yolo/gmail";
 import { letterText, LINES_PER_PAGE, textLines, textPdf, wrap } from "../../src/background/yolo/pdf";
 import { ONE_PAGE_WORDS, topLevelUrl } from "../../src/shared/constants";
@@ -873,6 +874,23 @@ describe("verification emails", () => {
     const gap = `</td></tr>\r\n${" ".repeat(40)}<tr><td>\r\n${" ".repeat(40)}`;
     expect(extract(`<p>Use this code to activate your IBMid:${gap}<b>4829135</b></p>`, "code")).toBe("4829135");
     expect(extract("Req 15658. Your one-time password is: Q7ZK2M41", "code")).toBe("Q7ZK2M41");
+  });
+
+  it("never gives a run the code it already typed (IBM's enrollment, then its sign-in)", async () => {
+    const now = Date.now();
+    const mail = (code: string) => ({
+      internalDate: String(now),
+      payload: { mimeType: "text/plain", body: { data: btoa(`Your code is ${code}`) } },
+    });
+    const answers: Record<string, unknown> = { new: mail("111111"), old: mail("222222") };
+    vi.stubGlobal("fetch", async (url: string) => {
+      const id = /messages\/(\w+)\?/.exec(url)?.[1];
+      return new Response(JSON.stringify(id ? answers[id] : { messages: [{ id: "new" }, { id: "old" }] }));
+    });
+    const ask = (used?: string[]) => waitForEmail(async () => "t", "me@x.com", now, "code", [], 5000, undefined, used);
+    expect(await ask()).toBe("111111");
+    expect(await ask(["111111"])).toBe("222222");
+    vi.unstubAllGlobals();
   });
 });
 

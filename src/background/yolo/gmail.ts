@@ -197,7 +197,12 @@ export function feedTexts(xml: string, to: string, since: number): string[] | nu
  * Without a Gmail API client: a code from the unread-mail feed of the Gmail account signed in to this browser. Only
  * codes: the feed holds each message's subject and opening text, not its links.
  */
-export async function waitForFeedCode(to: string, since: number, timeoutMs = EMAIL_WAIT_MS): Promise<string | null> {
+export async function waitForFeedCode(
+  to: string,
+  since: number,
+  timeoutMs = EMAIL_WAIT_MS,
+  used: string[] = [],
+): Promise<string | null> {
   for (let end = Date.now() + timeoutMs; Date.now() < end; end += await nap()) {
     for (let u = 0; u < 5; u++) {
       const r = await fetch(`https://mail.google.com/mail/u/${u}/feed/atom`, { credentials: "include" }).catch(
@@ -206,7 +211,7 @@ export async function waitForFeedCode(to: string, since: number, timeoutMs = EMA
       if (!r?.ok) break;
       const texts = feedTexts(await r.text(), to, since);
       if (!texts) continue;
-      const code = texts.map((t) => extract(t, "code")).find(Boolean);
+      const code = texts.map((t) => extract(t, "code")).find((c) => c && !used.includes(c));
       if (code) return code;
       break;
     }
@@ -248,6 +253,7 @@ export async function waitForEmail(
   sites: string[],
   timeoutMs = EMAIL_WAIT_MS,
   strange = new Set<string>(),
+  used: string[] = [],
 ): Promise<string | null> {
   const api = async <T>(path: string): Promise<T> => {
     const r = await fetch(`${API}/${path}`, { headers: { authorization: `Bearer ${await token()}` } });
@@ -268,7 +274,7 @@ export async function waitForEmail(
       if (Number(m.internalDate) < since - 60_000) continue;
       const body = bodyOf(m.payload);
       const found = extract(body, want, sites);
-      if (found) return found;
+      if (found && !used.includes(found)) return found;
       if (want === "link") for (const s of strangeSites(body, sites)) strange.add(s);
     }
   }

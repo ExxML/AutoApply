@@ -1323,6 +1323,12 @@ export async function coverLetterPdf(
   return { meta };
 }
 
+/**
+ * Emailed codes already typed, of any run: IBM's sign-in code came seconds after its enrollment's, and Honeywell's tab
+ * asked for a new one after the hidden frame's. The earlier email was read again, its code refused.
+ */
+const USED_CODES = "yoloUsedCodes";
+
 export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
   async YOLO_STATUS() {
     const [apps, queue, state, run, alarm, check] = await Promise.all([
@@ -1913,19 +1919,23 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
     const sites = [asking, siteOfUrl(run.atsUrl ?? ""), siteOfUrl(run.item.url)].filter(Boolean);
     const email = await accountEmail();
     const strange = new Set<string>();
+    const used = ((await chrome.storage.session.get(USED_CODES))[USED_CODES] as string[] | undefined) ?? [];
     try {
       // No API client: codes can still come from the Gmail inbox signed in to this browser, links can't.
       if (!yolo.gmailClientId && want === "link") return off("Gmail isn't connected");
       const found = yolo.gmailClientId
-        ? await waitForEmail(() => gmailToken(yolo), email, since, want, sites, EMAIL_WAIT_MS, strange)
-        : await waitForFeedCode(email, since);
+        ? await waitForEmail(() => gmailToken(yolo), email, since, want, sites, EMAIL_WAIT_MS, strange, used)
+        : await waitForFeedCode(email, since, EMAIL_WAIT_MS, used);
       if (!found)
         return off(
           strange.size
             ? `No email linked to ${sites[0]}; one linked to ${[...strange].slice(0, 3).join(", ")}`
             : NO_EMAIL,
         );
-      if (want === "code") return { code: found };
+      if (want === "code") {
+        await chrome.storage.session.set({ [USED_CODES]: [...used, found].slice(-10) });
+        return { code: found };
+      }
       // Read minutes later: the run as it is now.
       const now = await getRun();
       if (now?.id !== run.id) return off("Not running");
