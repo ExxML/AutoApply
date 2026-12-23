@@ -549,6 +549,8 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
           continue;
         }
         case "form": {
+          const from = location.href;
+          const inputs = deepQueryAll("input,select,textarea").filter(isVisible);
           const rep = await fill();
           // Now: a Submit that loads the confirmation page would take this page's guesses with it.
           await send({
@@ -557,6 +559,10 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
             guesses: deps.guesses(),
             hasGuessedAnswers: deps.hasGuessedAnswers?.() ?? false,
           }).catch(() => undefined);
+          // The step before was still shown when this fill began, its Next answered late (Mastercard's, 9 s): the new
+          // one is filled first, not sent on blank.
+          const gone = inputs.length > 0 && !inputs.some((e) => e.isConnected);
+          if (location.href !== from || (gone && headings() !== facts.headings)) continue;
           if (rep.fatal) return needs(rep.fatal);
           if (rep.unfilled.length) return needs(`Couldn't fill: ${rep.unfilled.slice(0, 3).join(", ")}`);
           await acceptNotices();
