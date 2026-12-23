@@ -188,10 +188,11 @@ const ALERTS =
 
 /**
  * An alert that only says to wait. IBM's login "Please wait" read as its answer: the page was filled again as its
- * password page came, and "Log in" pressed there with no password.
+ * password page came, and "Log in" pressed there with no password. Its "Sending verification email" read as the page
+ * to check the inbox from, before its code box came: the run waited for a link, and the code went unread.
  */
 const RE_WAITING =
-  /^(?:(?:active )?(?:loading|uploading|processing|submitting|saving)(?: indicator)?|(?:one moment )?please(?: wait)?|[\s.…,])+$/i;
+  /^(?:(?:active )?(?:loading|uploading|processing|submitting|saving)(?: indicator)?|sending(?: (?:you|your|an?|the))?(?: (?:verification|confirmation|security))? (?:e-?mail|code|link)|(?:one moment )?please(?: wait(?: while we [^.!?]{3,60})?)?|[\s.…,])+$/i;
 
 /** Visible messages the page shows about the last step (errors, banners), as one text. */
 export const alertText = () =>

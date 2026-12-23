@@ -871,6 +871,8 @@ describe("YOLO buttons", () => {
     expect(validationErrors().map((e) => e.tagName)).toEqual(["DIV", "INPUT"]);
     // A loading notice is no answer (IBM's login).
     setBody(`<div role="alert">Active loading indicator Please wait</div><div role="alert">Uploading...</div>
+      <div role="alert">Sending verification email</div>
+      <div role="alert">Please wait while we create your IBMid.</div>
       <div role="alert">Please enter your password</div>`);
     const none = document.createElement("div");
     none.setAttribute("role", "alert");
