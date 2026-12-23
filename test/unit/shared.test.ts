@@ -305,6 +305,23 @@ describe("job context", () => {
     await setJobContext(3, job({ text: "Step 1 description", location: "Dublin" }));
     await setJobContext(3, job({ url: page + "/step2", jobTitle: "Your details" }));
     expect(await getJobContext(3)).toMatchObject({ jobTitle: "Engineer", location: "Dublin" });
+    // A run's posting isn't replaced by its application form's own words (ARC); a user's next page is their next job.
+    const run = { company: "Block", title: "Engineer" };
+    const form = job({ url: page + "/apply", text: "Role Responsibilities, Qualifications", form: true });
+    for (const [tab, r, text] of [
+      [4, run, "The posting"],
+      [5, null, "Role Responsibilities, Qualifications"],
+    ] as const) {
+      await setJobContext(tab, job({ text: "The posting" }), undefined, r);
+      await setJobContext(tab, form, undefined, r);
+      expect((await getJobContext(tab))?.text).toBe(text);
+    }
+    // The hidden page's context is the last run's: none of it is the next one's.
+    await setJobContext(-1, job({ text: "The posting", location: "Dublin" }), undefined, run);
+    const next = { company: "Acme", title: "Analyst" };
+    expect(await getJobContext(-1, next)).toBeNull();
+    await setJobContext(-1, job({ company: "Acme", jobTitle: "Analyst" }), undefined, next);
+    expect(await getJobContext(-1)).toMatchObject({ company: "Acme", text: "" });
   });
 
   it("borrows the posting of the tab that opened an application without a description", async () => {

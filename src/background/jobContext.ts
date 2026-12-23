@@ -5,15 +5,21 @@ import type { JobContext, Pay } from "../shared/types";
 const MAX_AGE = 2 * 3600 * 1000;
 const fresh = (c: JobContext | null): c is JobContext => !!c && Date.now() - c.capturedAt < MAX_AGE;
 
-/** `pageUrl`: the tab's address, for a context sent by a child frame. */
-export async function setJobContext(tabId: number, ctx: JobContext, pageUrl?: string): Promise<void> {
-  const prev = await getJobContext(tabId);
+/** The job a YOLO run is applying to, as its contexts are named. */
+type Run = { company: string; title: string };
+
+/** `pageUrl`: the tab's address, for a context sent by a child frame. `run`: the job a YOLO run is applying to. */
+export async function setJobContext(tabId: number, ctx: JobContext, pageUrl?: string, run?: Run | null): Promise<void> {
+  const prev = await getJobContext(tabId, run);
   // An embedded form's frame adds its description to the page's job: Block's Greenhouse frame replaced the page's
   // company and location with "job-boards" and none, and work authorization went to the model blind.
   if (pageUrl !== undefined) {
     const page = prev?.url === pageUrl;
     return session.setJobContext(tabId, page ? { ...prev, text: ctx.text || prev.text } : { ...ctx, embedded: true });
   }
+  // A run's posting stands over its application's own page: ARC's SuccessFactors form, its text changing as it was
+  // filled, took the posting's place, and the résumé was tailored to it again, four times in all.
+  if (run && ctx.form && prev?.text) ctx = { ...ctx, text: "" };
   // A page without a description (e.g. step 2 of an application) keeps the earlier description.
   if (!ctx.text && prev?.text) {
     if (prev.embedded) await session.setJobContext(tabId, { ...ctx, text: prev.text });
@@ -34,9 +40,12 @@ export async function adoptPosting(tabId: number, posting: JobContext | null): P
     await session.setJobContext(tabId, { ...posting, borrowed: true });
 }
 
-export async function getJobContext(tabId: number): Promise<JobContext | null> {
+/** `run`: only its own job. The hidden page keeps one context for every run, and the last job's is not this one's. */
+export async function getJobContext(tabId: number, run?: Run | null): Promise<JobContext | null> {
   const c = await session.getJobContext(tabId);
-  return fresh(c) ? c : null;
+  if (!fresh(c)) return null;
+  const other = (own: string, was: string) => !!own && own !== was;
+  return run && tabId < 0 && (other(run.company, c.company) || other(run.title, c.jobTitle)) ? null : c;
 }
 
 /** A posting read on `tab`: a page with no pay listed clears the last posting's, not pay a frame of it found. */

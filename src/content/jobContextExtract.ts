@@ -174,7 +174,7 @@ function markedDescription(doc: Document): HTMLElement | null {
   return best;
 }
 
-function largestDescriptionBlock(doc: Document): string {
+function largestDescriptionBlock(doc: Document): { text: string; form?: boolean } {
   let best: HTMLElement | null = null;
   let bestLen = 0;
   for (const el of doc.querySelectorAll<HTMLElement>("main,article,section,div")) {
@@ -186,9 +186,11 @@ function largestDescriptionBlock(doc: Document): string {
     }
   }
   best ??= markedDescription(doc);
-  if (!best) return "";
-  if (best.ownerDocument !== document) return collapse(spacedText(best)).slice(0, 8000);
-  return shownText(best);
+  if (!best) return { text: "" };
+  return {
+    text: best.ownerDocument !== document ? collapse(spacedText(best)).slice(0, 8000) : shownText(best),
+    ...(best.querySelectorAll(CONTROLS).length >= 5 ? { form: true } : {}),
+  };
 }
 
 /** An element's text as people see it, less what's hidden from them (instructions planted for AI). */
@@ -305,7 +307,9 @@ function underTitle(doc: Document): string {
 export function extractJobContext(doc: Document = document, loc: Location = location): JobContext {
   const ld = jsonLdJobPosting(doc);
   const h1 = collapse(doc.querySelector("h1")?.textContent ?? "");
-  const text = ld?.description ? htmlToText(ld.description).slice(0, 8000) : largestDescriptionBlock(doc);
+  const { text, form } = ld?.description
+    ? { text: htmlToText(ld.description).slice(0, 8000) }
+    : largestDescriptionBlock(doc);
   const where = (ld && ldLocation(ld)) || locationText(doc) || underTitle(doc);
   return {
     url: loc.href,
@@ -313,6 +317,7 @@ export function extractJobContext(doc: Document = document, loc: Location = loca
     jobTitle: h1 || meta(doc, "og:title") || doc.title,
     company: meta(doc, "og:site_name") || ldCompany(ld, loc) || companyFromHost(loc),
     text,
+    ...(form ? { form } : {}),
     ...(text ? {} : { header: headerText(doc) }),
     ...(where ? { location: where } : {}),
     capturedAt: Date.now(),
