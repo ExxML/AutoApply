@@ -922,6 +922,21 @@ describe("dates split into Month / Day / Year boxes (Workday)", () => {
   });
 });
 
+describe("a year picker (react-datepicker, Mastercard)", () => {
+  it("is asked by its own label and given only the year", async () => {
+    setBody(`<span role="alert" id="r">Date picker opened. No date currently selected.</span><label for="y">From</label>
+      <input id="y" aria-labelledby="r">`);
+    const input = document.querySelector("input")!;
+    input.addEventListener("blur", () => /^\d{4}$/.test(input.value) || (input.value = ""));
+    const [h] = scan(newScanState()).handles;
+    expect(h.desc.label).toBe("From");
+    expect(await fill(h, { type: "text", value: "September 2024" }, deps())).toMatchObject({
+      outcome: "ok",
+      shown: "2024",
+    });
+  });
+});
+
 describe("slotted options (SmartRecruiters' spl-select)", () => {
   it("reads options slotted into a listbox from the light DOM, their role in their own shadow root", () => {
     setBody(`<x-select><x-option>May 2028</x-option><x-option>May 2029</x-option></x-select>`);

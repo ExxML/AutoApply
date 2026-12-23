@@ -45,16 +45,23 @@ const rootOf = (el: Element) => el.getRootNode() as Document | ShadowRoot;
 const esc = (s: string) => (typeof CSS !== "undefined" && CSS.escape ? CSS.escape(s) : s.replace(/["\\]/g, "\\$&"));
 
 /** `outside`: only elements outside `el`, not its own value (select2's combobox names its selection's container). */
+/**
+ * What a date box holds, given as its name: Workday's "current value is MM/YYYY", react-datepicker's "Date picker
+ * opened. No date currently selected." (Mastercard). Its question is elsewhere.
+ */
+const RE_VALUE_NAME = /^(current value is|date picker (opened|closed))\b/i;
+
 function byIds(el: Element, attr: string, outside = false): string {
   const ids = el.getAttribute(attr)?.split(/\s+/).filter(Boolean) ?? [];
   const root = rootOf(el);
-  return collapse(
+  const text = collapse(
     ids
       .map((id) => root.getElementById?.(id) ?? document.getElementById(id))
       .filter((n): n is HTMLElement => !!n && !(outside && el.contains(n)))
       .map((n) => textOf(n))
       .join(" "),
   );
+  return RE_VALUE_NAME.test(text) ? "" : text;
 }
 
 /** <label for=id> in the same root, else a wrapping <label>. */
@@ -146,8 +153,7 @@ function ownName(el: HTMLElement): string {
 export function groupLabel(groupEl: Element | null): string {
   if (!groupEl) return "";
   const lb = byIds(groupEl, "aria-labelledby");
-  // Workday names a date's boxes by what they hold ("current value is MM/YYYY"); its legend asks the question.
-  if (lb && !/^current value is\b/i.test(lb)) return lb;
+  if (lb) return lb;
   const al = groupEl.getAttribute("aria-label");
   if (al) return collapse(al);
   const legend = legendOf(groupEl);

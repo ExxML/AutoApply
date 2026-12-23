@@ -261,15 +261,16 @@ async function enterText(h: FieldHandle, raw: string): Promise<FillResult> {
   await sleep(0);
   if (sameValue(value, el.value, h.desc.kind === "tel" ? "digits" : "alnum")) return ok(el.value);
   // A date widget that misreads a month's name takes it in numbers (SmartRecruiters: "January 2026" → "08/2027").
-  if (date && parseDate(el.value, dayFirst)) {
+  // Or a year picker, which keeps nothing but the year (Mastercard's education "From").
+  if (date && (!el.value || parseDate(el.value, dayFirst))) {
     const { d, m, y } = date;
     const numeric = d ? (dayFirst ? `${pad(d)}/${pad(m)}/${y}` : `${pad(m)}/${pad(d)}/${y}`) : `${pad(m)}/${y}`;
-    for (const v of [numeric, `${y}-${pad(m)}`]) {
+    for (const v of [numeric, `${y}-${pad(m)}`, String(y)]) {
       focus(el);
       setNativeValue(el, v);
       blur(el);
       await sleep(0);
-      if (sameDate(v, el.value, dayFirst)) return ok(el.value);
+      if (el.value === v || sameDate(v, el.value, dayFirst)) return ok(el.value);
     }
   }
   if (isDateField(el)) return { outcome: "flag", note: `Pick the date manually: ${value}` };
