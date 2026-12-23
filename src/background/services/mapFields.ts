@@ -152,14 +152,19 @@ function isToday(text = ""): boolean {
   return (nums.includes(y) || nums.includes(y % 100)) && nums.includes(m) && nums.includes(d);
 }
 
+/** Pay already earned, which the profile's desired pay doesn't answer: Skyworks' "current or most recent salary?". */
+const RE_PAST_PAY =
+  /^(?!.*\b(expect\w*|desired|target|requir\w*)\b).*\b(current|present|previous|last|prior|recent)\b[^.?]{0,25}\b(compensation|salary|pay|wages?)\b/i;
+
 /**
  * The model answers questions the data never covers ("offer deadlines?" → "No") citing nothing, or only the job
  * posting. Those are guesses: leave them to the user. Consents, uploads and signature dates need no profile source.
  */
 function guessed(d: Decision, f: FieldDescriptor): boolean {
+  const pastPay = RE_PAST_PAY.test(f.label);
   if (
     d.action !== "fill" ||
-    d.sources?.some(citesCandidate) ||
+    d.sources?.some((s) => citesCandidate(s) && !(pastPay && /desiredCompensation/.test(s))) ||
     d.sources?.includes(GUESS) ||
     (d.sources?.includes(SCREENING_SOURCE) && isScreeningQuestion(f)) ||
     isToday(d.text) ||

@@ -203,6 +203,27 @@ describe("response validation (§10.8.1)", () => {
     expect(ask({})).toBeUndefined();
   });
 
+  it("never gives the desired pay as the pay already earned (Skyworks)", () => {
+    const labels = [
+      "What is your current or most recent salary? Please also list other compensation (i.e. bonus, stock)",
+      "Previous compensation",
+      "Current salary and expected salary",
+      "Salary for your current application",
+      "Salary expectations",
+    ];
+    const out = validateDecisions(
+      labels.map((label, i) => field(`p${i}`, { label, kind: "textarea" })),
+      labels.map((_, i) => ({
+        fieldId: `p${i}`,
+        action: "fill",
+        text: "20 CAD per hour",
+        confidence: "high",
+        sources: ["profile.preferences.desiredCompensation"],
+      })),
+    );
+    expect(out.map((d) => d.action)).toEqual(["flag", "flag", "fill", "fill", "fill"]);
+  });
+
   it("low confidence becomes a flag with the suggestion kept", () => {
     const out = validateDecisions(fields, [{ fieldId: "f2", action: "fill", optionIndexes: [0], confidence: "low" }]);
     expect(out[1]).toMatchObject({ action: "flag", suggestion: "Yes" });
