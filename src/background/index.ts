@@ -4,7 +4,7 @@ import { createStorage, migrate, session } from "../shared/storage";
 import { normalize } from "../shared/normalize";
 import { needsNoCanadianPermit } from "../shared/constants";
 import { formatTime } from "../shared/time";
-import type { ApiError, EntryCounts, ModelCaps, Profile, Settings, TabStatus } from "../shared/types";
+import type { ApiError, EntryCounts, ModelCaps, Profile, Settings } from "../shared/types";
 import { defaultSettings, type AiTask, type ClaudeTask } from "../shared/settings";
 import { createClaude } from "./claude/client";
 import { createGemini, listModels, type CallSpec } from "./gemini/client";
@@ -267,34 +267,7 @@ async function refreshModels(force: boolean, onlyKey?: string): Promise<Response
   return { error: { kind: "other", message: lastMsg } };
 }
 
-async function updateTabStatus(tabId: number, fn: (s: TabStatus) => void) {
-  const s = (await session.getTabStatus(tabId)) ?? { frames: {}, updatedAt: 0 };
-  fn(s);
-  s.updatedAt = Date.now();
-  await session.setTabStatus(tabId, s);
-}
-
 const isExcluded = (host: string) => settings.excludedHosts.some((h) => h && (host === h || host.endsWith("." + h)));
-
-/**
- * The tab's status from the page it now shows: frames that reported before that page's navigation began are an
- * earlier page's. Checked when the popup asks, instead of a tabs.onUpdated listener waking the service worker on
- * every tab change.
- */
-async function currentTabStatus(tabId: number): Promise<TabStatus | null> {
-  const s = await session.getTabStatus(tabId);
-  if (!s) return null;
-  const since = await chrome.scripting
-    // Immediately: by default it waits for a loading page to go idle, delaying the popup.
-    .executeScript({ target: { tabId, frameIds: [0] }, injectImmediately: true, func: () => performance.timeOrigin })
-    .then(([r]) => Number(r?.result ?? Infinity))
-    .catch(() => Infinity); // a browser page: nothing of ours runs there
-  const frames = Object.fromEntries(Object.entries(s.frames).filter(([, f]) => (f.at ?? 0) >= since));
-  if (Object.keys(frames).length === Object.keys(s.frames).length) return s;
-  const fresh = { ...s, frames };
-  await session.setTabStatus(tabId, fresh);
-  return fresh;
-}
 
 /**
  * Chromium builds chrome.runtime once per worker, leaving out methods it can't use yet, so a worker started before the
@@ -663,13 +636,11 @@ const handlers: Handlers = {
     return { ok: true };
   },
 
+  // An iframe's counts, for the panel in the tab's top frame.
   async FRAME_STATUS({ status }, sender) {
-    const tabId = sender.tab?.id;
-    if (tabId === undefined) return { ok: true };
-    const frameId = sender.frameId ?? 0;
-    const st = { ...status, frameId, at: Date.now() };
-    await updateTabStatus(tabId, (s) => void (s.frames[String(frameId)] = st));
-    if (frameId !== 0) await sendToTab(tabId, { type: "FRAME_STATUS", status: st }, 0);
+    const { tab, frameId } = sender;
+    if (tab?.id !== undefined && frameId)
+      await sendToTab(tab.id, { type: "FRAME_STATUS", status: { ...status, frameId } }, 0);
     return { ok: true };
   },
 
@@ -712,11 +683,9 @@ const handlers: Handlers = {
     return { ok: true };
   },
 
-  async TAB_STATUS({ tabId }) {
-    const status = await currentTabStatus(tabId);
+  async AI_STATUS() {
     if (settings.aiProvider === "claude")
       return {
-        status,
         provider: "claude",
         ready: await store.get("claudeReady"),
         model: await modelName(null),
@@ -725,7 +694,6 @@ const handlers: Handlers = {
       };
     const selectedModel = await store.get("selectedModel");
     return {
-      status,
       provider: "gemini",
       ready: pool.keys.length > 0 && !!selectedModel,
       model: await modelName(selectedModel),

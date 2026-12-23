@@ -3,32 +3,13 @@ import {
   ensureContentScript,
   isErr,
   send,
+  type AiStatusResponse,
   type MadeDoc,
   type MadeDocKind,
   type Responses,
-  type TabStatusResponse,
 } from "../shared/messages";
 import { formatTime } from "../shared/time";
-import type { StatusCounts } from "../shared/types";
 import type { YoloStatus } from "../shared/yolo";
-
-export function statusText(r: TabStatusResponse | null): string {
-  const frames = Object.values(r?.status?.frames ?? {});
-  if (!frames.length) return "Not a job form";
-  if (frames.some((f) => f.running)) return "Working…";
-  const err = frames.find((f) => f.error)?.error;
-  if (err) return `Error: ${err}`;
-  const c = frames.reduce<StatusCounts>(
-    (a, f) => {
-      for (const k of Object.keys(a) as (keyof StatusCounts)[]) a[k] += f.counts[k];
-      return a;
-    },
-    { total: 0, filled: 0, aiMatched: 0, aiDrafted: 0, needsYou: 0, failed: 0, prefilled: 0, skipped: 0 },
-  );
-  if (!c.total) return "Not a job form";
-  const need = c.needsYou + c.failed;
-  return `Filled ${c.filled}/${c.total}${need ? ` · ${need} need you` : ""}`;
-}
 
 export function yoloText(y: YoloStatus): string {
   if (!y.enabled) return "Applies to new jobs from your searches, in the background.";
@@ -207,7 +188,7 @@ function MakeDocs({ tabId }: { tabId: number }) {
 
 export function Popup() {
   const [tab, setTab] = useState<chrome.tabs.Tab | null>(null);
-  const [info, setInfo] = useState<TabStatusResponse | null>(null);
+  const [info, setInfo] = useState<AiStatusResponse | null>(null);
   const [msg, setMsg] = useState("");
   const [yolo, setYolo] = useState<YoloStatus | null>(null);
   const [startingBatch, setStartingBatch] = useState<"discover" | "queue" | null>(null);
@@ -288,12 +269,11 @@ export function Popup() {
   };
 
   useEffect(() => {
-    if (tab?.id === undefined) return;
-    const load = () => void send({ type: "TAB_STATUS", tabId: tab.id! }).then(setInfo);
+    const load = () => void send({ type: "AI_STATUS" }).then(setInfo);
     load();
     const t = setInterval(load, 1000);
     return () => clearInterval(t);
-  }, [tab?.id]);
+  }, []);
 
   const fill = async () => {
     if (tab?.id === undefined) return;
@@ -313,12 +293,7 @@ export function Popup() {
           <img src="/icons/48.png" alt="" width={24} height={24} /> AutoApply
         </a>
       </h1>
-      <div class="page">
-        <span class="host">{host || "No page"}</span>
-        <span class="status" role="status">
-          {statusText(info)}
-        </span>
-      </div>
+      <div class="host">{host || "No page"}</div>
       <button type="button" class="btn primary" onClick={() => void fill()} disabled={!host}>
         Fill this page
       </button>

@@ -1164,20 +1164,10 @@ main:has(.applications-table-scroll) {
 .popup .btn:not(.small) {
   padding: 5px 12px;
 }
-/* Host and fill status share a line; a long status (an error) wraps below. */
-.popup .page {
-  display: flex;
-  flex-wrap: wrap;
-  column-gap: 12px;
-  margin-bottom: 8px;
-}
 .popup .host {
+  margin-bottom: 8px;
   font-weight: 600;
   word-break: break-all;
-}
-.popup .status {
-  margin-left: auto;
-  color: var(--muted);
 }
 .popup > .btn.primary {
   width: 100%;

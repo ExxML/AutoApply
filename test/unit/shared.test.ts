@@ -379,9 +379,9 @@ describe("job context", () => {
   it("prunes only closed tabs' session keys", async () => {
     const mock = installChromeMock();
     const { session } = await import("../../src/shared/storage");
-    await chrome.storage.session.set({ "jobContext:1": 1, "jobPay:2": 2, "tabStatus:1": 3, other: 4 });
+    await chrome.storage.session.set({ "jobContext:1": 1, "jobPay:2": 2, "madeResume:1": 3, other: 4 });
     await session.pruneTabs(new Set([1]));
-    expect(Object.keys(mock.storage.session.data()).sort()).toEqual(["jobContext:1", "other", "tabStatus:1"]);
+    expect(Object.keys(mock.storage.session.data()).sort()).toEqual(["jobContext:1", "madeResume:1", "other"]);
   });
 });
 

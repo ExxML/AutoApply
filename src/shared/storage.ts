@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { ProfileSchema } from "./profileSchema";
 import { SettingsSchema } from "./settings";
-import type { ClaudeModel, DocumentMeta, JobContext, Pay, TabStatus } from "./types";
+import type { ClaudeModel, DocumentMeta, JobContext, Pay } from "./types";
 import {
   ApplicationSchema,
   migrateYoloReview,
@@ -301,10 +301,6 @@ export const session = {
     return ((await chrome.storage.session.get(`jobPay:${tabId}`))[`jobPay:${tabId}`] as JobPay) ?? null;
   },
   setJobPay: (tabId: number, p: JobPay) => chrome.storage.session.set({ [`jobPay:${tabId}`]: p }),
-  async getTabStatus(tabId: number): Promise<TabStatus | null> {
-    return ((await chrome.storage.session.get(`tabStatus:${tabId}`))[`tabStatus:${tabId}`] as TabStatus) ?? null;
-  },
-  setTabStatus: (tabId: number, s: TabStatus) => chrome.storage.session.set({ [`tabStatus:${tabId}`]: s }),
   /** YOLO's run state, temporary documents and Gmail access token (yolo/*), cleared with the browser session. */
   async get<T>(key: string): Promise<T | null> {
     return ((await chrome.storage.session.get(key))[key] as T) ?? null;
@@ -314,7 +310,7 @@ export const session = {
   /** Removes the per-tab keys of tabs not in `open`. */
   async pruneTabs(open: Set<number | undefined>) {
     const closed = Object.keys(await chrome.storage.session.get(null)).filter((k) => {
-      const id = /^(jobContext|jobPay|tabStatus|fillAnswers|madeResume|madeLetter):(\d+)$/.exec(k)?.[2];
+      const id = /^(jobContext|jobPay|fillAnswers|madeResume|madeLetter):(\d+)$/.exec(k)?.[2];
       return id !== undefined && !open.has(Number(id));
     });
     if (closed.length) await chrome.storage.session.remove(closed);

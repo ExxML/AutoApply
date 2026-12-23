@@ -35,7 +35,7 @@ Choices made where PROMPT.md was silent or where the environment forced a deviat
 ## Storage
 
 - zod 4 removed `.deepPartial()`. Every profile/settings leaf has a `.catch(default)` instead, so parsing a partial or partly invalid object yields a full object with defaults; this replaces `ProfileSchema.deepPartial()` for §10.9 and makes all storage reads tolerant leaf-by-leaf.
-- Content scripts never access `chrome.storage` at all (strongest form of §18.5). Everything they need comes from `GET_RUNTIME_CONFIG`; the few writes they need go through messages (`LEARNED_USED`). `storage.ts` has a per-context allow-list (`background`, `options`, `popup`); the popup cannot read `apiKeys` and gets key health from `TAB_STATUS`.
+- Content scripts never access `chrome.storage` at all (strongest form of §18.5). Everything they need comes from `GET_RUNTIME_CONFIG`; the few writes they need go through messages (`LEARNED_USED`). `storage.ts` has a per-context allow-list (`background`, `options`, `popup`); the popup cannot read `apiKeys` and gets key health from `AI_STATUS`.
 
 ## Messages (additions to §17)
 

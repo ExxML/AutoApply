@@ -17,7 +17,6 @@ import type {
   Profile,
   RuntimeConfig,
   Settings,
-  TabStatus,
 } from "./types";
 import type { FORGETTABLE, Guess, REAL_INPUT, RESUMABLE, YoloStatus } from "./yolo";
 
@@ -234,7 +233,7 @@ export type Message =
   /** Send the background this page's job context now, as a fill does (popup's Generate résumé / cover letter). */
   | { type: "SHARE_JOB_CONTEXT" }
   // popup → B
-  | { type: "TAB_STATUS"; tabId: number }
+  | { type: "AI_STATUS" }
   /** A résumé tailored, or a cover letter written, for the tab's job, for the user to attach themselves. */
   | { type: "MAKE_DOC"; tabId: number; kind: MadeDocKind; fresh?: boolean }
   /** Stop making the tab's document of `kind`, and forget it. */
@@ -274,8 +273,7 @@ export type MadeDocKind = "resume" | "cover_letter";
 /** `pending`: when it started being made, maybe for a popup since closed. */
 export type MadeDoc = { meta: DocumentMeta; note: string } | Err | { pending: number };
 
-export interface TabStatusResponse {
-  status: TabStatus | null;
+export interface AiStatusResponse {
   provider: Settings["aiProvider"];
   /** The AI is set up: keys and a model, or Claude connected. */
   ready: boolean;
@@ -320,7 +318,7 @@ export interface Responses {
   REGEN_DOC: Ok;
   TOGGLE_OVERLAY: Ok;
   PICK_FIELD: Ok;
-  TAB_STATUS: TabStatusResponse;
+  AI_STATUS: AiStatusResponse;
   SHARE_JOB_CONTEXT: Ok;
   /** Null: cancelled, or replaced by a newer press. */
   MAKE_DOC: MadeDoc | null;

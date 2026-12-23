@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { installChromeMock } from "./chromeMock";
 installChromeMock();
 const { completeness, leaves, setPath, getPath, newEntries } = await import("../../src/options/store");
-const { statusText } = await import("../../src/popup/Popup");
 const { emptyProfile } = await import("../../src/shared/profileSchema");
 
 describe("options helpers", () => {
@@ -36,40 +35,6 @@ describe("options helpers", () => {
     expect(newEntries("skills.technical", ["TypeScript"], ["typescript", "Go"])).toEqual(["Go"]);
     const job = { company: "Acme", title: "SWE" };
     expect(newEntries("experience", [job], [job, { ...job, title: "Intern" }])).toEqual([{ ...job, title: "Intern" }]);
-  });
-});
-
-describe("popup status line", () => {
-  const frame = (counts: Partial<Record<string, number>>, extra = {}) => ({
-    frameId: 0,
-    running: false,
-    needsYou: [],
-    counts: {
-      total: 0,
-      filled: 0,
-      aiMatched: 0,
-      aiDrafted: 0,
-      needsYou: 0,
-      failed: 0,
-      prefilled: 0,
-      skipped: 0,
-      ...counts,
-    },
-    ...extra,
-  });
-  const r = (frames: object[]) => ({
-    status: { frames: Object.fromEntries(frames.map((f, i) => [i, f])), updatedAt: 0 },
-    model: "m",
-    keysTotal: 1,
-    keysHealthy: 1,
-  });
-  it("summarizes frames", () => {
-    expect(statusText(null)).toBe("Not a job form");
-    expect(statusText(r([frame({ total: 22, filled: 18, needsYou: 3 })]) as never)).toBe("Filled 18/22 · 3 need you");
-    expect(statusText(r([frame({ total: 2 }, { running: true })]) as never)).toBe("Working…");
-    expect(statusText(r([frame({ total: 2 }, { error: "All keys exhausted" })]) as never)).toBe(
-      "Error: All keys exhausted",
-    );
   });
 });
 

@@ -186,14 +186,6 @@ export interface FrameStatus {
   error?: string;
   /** Résumés and cover letters this frame's fill uploaded, for the overlay to preview. */
   uploads?: UploadedDoc[];
-  detected?: boolean;
-  /** When the background got it (Date.now()). */
-  at?: number;
-}
-
-export interface TabStatus {
-  frames: Record<string, FrameStatus>;
-  updatedAt: number;
 }
 
 export interface ChooseItem {
