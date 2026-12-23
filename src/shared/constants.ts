@@ -179,9 +179,9 @@ export const RE_CONSENT =
 export const RE_JOB_BOARD = /\b(linkedin|indeed|glassdoor|handshake|simplify|ziprecruiter|wellfound|angel ?list)\b/i;
 /** A question asking how they heard of the job. */
 export const RE_HEARD_Q = /\b(hear|heard|learn(ed)?) (about|of)\b|\bbrought you to\b/i;
-// How they heard: options that claim a person, event or tie, or ask for more ("Other", "please specify").
+// How they heard: options that claim a person, event, membership or tie, or ask for more ("Other", "please specify").
 const RE_HEARD_ODD =
-  /^other\b|\b(referr\w*|employees?|colleagues?|friends?|family|recruit\w*|agency|staffing|events?|fairs?|conferences?|meetups?|hackathons?|former|internal|intranet|previous(ly)?|alumn\w*|contacted|specify)\b/i;
+  /^other\b|\b(referr\w*|employees?|colleagues?|friends?|family|recruit\w*|agency|staffing|events?|fairs?|conferences?|meetups?|hackathons?|former|internal|intranet|previous(ly)?|alumn\w*|contacted|specify|diversity|associations?|i know)\b/i;
 const HEARD_SITE = /\b(web ?site|careers? (page|site|portal))\b/i;
 const HEARD_BOARD = /\bjob ?(boards?|sites?|postings?|search)\b|\bonline (job|posting|ad)/i;
 const HEARD_ONLINE = /\b(internet|online|search engine|google)\b/i;

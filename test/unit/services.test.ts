@@ -1662,6 +1662,20 @@ describe("mapFields chunking and splitting (§10.7)", () => {
     expect(r.decisions[0].optionIndexes).toBeUndefined();
     // A native select has no hidden levels: the plain category, unflagged.
     expect(r.decisions[1]).toMatchObject({ action: "fill", intendedAnswer: "Job Board" });
+    // No plain source at all (BMO): never a membership or an acquaintance the candidate doesn't have.
+    const claims = [
+      "Agency: Staffing Firm",
+      "Association: Diversity Association",
+      "Diversity: Networking Event",
+      "Networking: I know someone at this company",
+      "Networking: Professional Group",
+      "Rehire: I am a former employee",
+    ];
+    const bmo = await mapFields(
+      { ai: gemini, settings: defaultSettings(), model: "m", fallback: null },
+      { fields: [{ ...ask("dropdown"), options: claims }], profile, documents: [], job: null },
+    );
+    expect(bmo.decisions[0]).toMatchObject({ action: "fill", intendedAnswer: "Networking: Professional Group" });
   });
 
   it("answers a yes/no referral question No when the profile names no referrer, in YOLO too", async () => {
