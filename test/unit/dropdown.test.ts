@@ -831,6 +831,15 @@ describe("text fills", () => {
     expect(seen).toBe("+1 236-555-0100");
   });
 
+  it("keeps a draft's paragraphs apart in a one-line box, and as they are in a textarea (Dover)", async () => {
+    setBody(`<label>Why us? <input></label><label>Why you? <textarea></textarea></label>`);
+    const [one, area] = scan(newScanState()).handles;
+    await fillText(one, "I enjoy it.\n\nI've built two.");
+    await fillText(area, "I enjoy it.\n\nI've built two.");
+    expect(document.querySelector("input")!.value).toBe("I enjoy it. I've built two.");
+    expect(document.querySelector("textarea")!.value).toBe("I enjoy it.\n\nI've built two.");
+  });
+
   it("accepts a date the widget reformats (SmartRecruiters)", async () => {
     setBody(`<label>To <input id="to"></label>`);
     const input = document.querySelector("input")!;

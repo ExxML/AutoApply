@@ -223,7 +223,8 @@ async function enterText(h: FieldHandle, raw: string): Promise<FillResult> {
   if (h.sections) return fillDateSections(h, raw);
   const el = h.el as HTMLInputElement | HTMLTextAreaElement;
   const dayFirst = el instanceof HTMLInputElement && expectsDayFirst(el);
-  let value = el instanceof HTMLInputElement ? formatDateFor(el, raw) : raw;
+  // A one-line box drops line breaks: a draft's paragraphs ran together there ("enjoy.I've built", Dover).
+  let value = el instanceof HTMLInputElement ? formatDateFor(el, raw.replace(/\s*\n\s*/g, " ")) : raw;
   value = fitLength(value, h.desc.maxLength);
   const mode = h.desc.kind === "tel" ? "digits" : "text";
   const refusedBefore = refused(el); // a page that marks fields only on submit keeps its old mark meanwhile
