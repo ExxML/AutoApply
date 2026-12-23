@@ -56,7 +56,10 @@ function release(tabId: number, s: Session) {
   }, IDLE_MS);
 }
 
-/** A hand's path: eased in and out along a slight arc, a point every 8–20 ms. */
+/**
+ * A hand's path: eased in and out along a slight arc, a point every 8–20 ms. Not awaited one by one: Mastercard's page
+ * took 0.6 s over each, 70 s a press. Chrome joins the ones a page is too slow for; a click still waits its turn.
+ */
 async function moveTo(tabId: number, s: Session, x: number, y: number) {
   const dx = x - s.x;
   const dy = y - s.y;
@@ -66,11 +69,11 @@ async function moveTo(tabId: number, s: Session, x: number, y: number) {
     const p = i / steps;
     const e = p * p * (3 - 2 * p);
     const arc = bend * Math.sin(Math.PI * p);
-    await cdp(tabId, "Input.dispatchMouseEvent", {
+    void cdp(tabId, "Input.dispatchMouseEvent", {
       type: "mouseMoved",
       x: s.x + dx * e - dy * arc,
       y: s.y + dy * e + dx * arc,
-    });
+    }).catch(() => undefined); // a lost debugger shows at the click
     await wait(between(8, 20));
   }
   s.x = x;
