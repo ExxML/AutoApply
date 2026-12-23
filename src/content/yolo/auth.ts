@@ -365,7 +365,8 @@ function emailMethod(): HTMLElement | null {
 
 /** A "check your inbox" page: follows the emailed link, or types the emailed code. */
 export async function handleVerify(since: number, email: string): Promise<AuthOutcome> {
-  const ask = emailInputs().find((e) => !e.value);
+  // Not a sign-in's address, under "An email has been sent to you. Please verify your account." (Hydro Ottawa's Workday).
+  const ask = visiblePasswords().length ? undefined : emailInputs().find((e) => !e.value);
   const method = ask || codeInput() ? null : emailMethod();
   if (method) {
     press(method);

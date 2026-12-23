@@ -755,6 +755,18 @@ describe("YOLO buttons", () => {
     vi.unstubAllGlobals();
   });
 
+  it("follows the emailed link when a sign-in says to verify the new account (Hydro Ottawa)", async () => {
+    vi.stubGlobal("chrome", { runtime: { sendMessage: async () => ({ link: `${location.origin}/#verify-link` }) } });
+    sessionStorage.clear();
+    setBody(`<p role="alert">An email has been sent to you. Please verify your account.</p>
+      <input type="text" data-automation-id="email"><input type="password"><button>Sign In</button>`);
+    expect(classify(2)).toBe("verify");
+    expect(await handleVerify(0, "me@x.com")).toEqual({ ok: true });
+    expect(location.hash).toBe("#verify-link");
+    expect(document.querySelector("input")!.value).toBe("");
+    vi.unstubAllGlobals();
+  });
+
   it("asks for the reset email an 'account already exists' page offers, then follows its link (Celestica)", async () => {
     const sent: string[] = [];
     vi.stubGlobal("chrome", {
