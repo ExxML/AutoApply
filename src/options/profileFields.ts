@@ -1,4 +1,5 @@
 // Declarative layout of the profile editor: one sub-page per top-level §7 group.
+import { LENGTHS, MONTH_NAMES } from "../shared/availability";
 import {
   EducationSchema,
   ExperienceSchema,
@@ -10,6 +11,8 @@ import {
 
 export type FieldSpec = { path: string; label: string; help: string; extra?: FieldSpec; wide?: true | "full" } & (
   | { k: "text" | "email" | "tel" | "url" | "date" | "month" | "textarea" | "yn" | "ynd" | "tags" | "bool" }
+  /** "picks": a grid of on/off buttons this many wide, plus All; each option's own text is its spoken name. */
+  | { k: "picks"; options: [string, string][]; columns: number }
   | { k: "select" | "multi"; options: [string, string][] }
   | { k: "decl" | "tagsdecl" }
 );
@@ -200,13 +203,27 @@ export const PROFILE_GROUPS: GroupSpec[] = [
   {
     id: "coop",
     title: "Co-op / internship",
-    intro: "Answers co-op specific questions such as work-term number and available terms.",
+    intro: "Answers co-op specific questions such as work-term number and when you can intern.",
     items: [
       t("coop.inCoopProgram", "In a co-op program", "Answers “Are you enrolled in a co-op program?”.", "yn"),
       t("coop.programName", "Program name", "e.g. Science Co-op."),
       t("coop.workTermNumber", "Work term number", "e.g. 2nd work term."),
-      t("coop.availableTerms", "Available terms", "e.g. Jan–Apr 2027. Press Enter after each.", "tags"),
-      t("coop.acceptableTermLengths", "Acceptable term lengths", "e.g. 4 months, 8 months.", "tags"),
+      {
+        k: "picks",
+        path: "coop.availableMonths",
+        label: "Available months",
+        help: "Months you can intern in, in any year. An internship suits you when all its months are selected. The exact dates are in Preferences.",
+        options: MONTH_NAMES.map((m) => [m, m.slice(0, 3)]),
+        columns: 6,
+      },
+      {
+        k: "picks",
+        path: "coop.acceptableTermLengths",
+        label: "Acceptable internship lengths",
+        help: "In months. Select every length you would accept, e.g. 4 and 8. All also accepts longer ones.",
+        options: LENGTHS.map((l) => [l, String(parseInt(l))]),
+        columns: 8,
+      },
       t("coop.studentNumber", "Student number", "Filled only where a student number is requested."),
     ],
   },
@@ -342,13 +359,13 @@ export const PROFILE_GROUPS: GroupSpec[] = [
       t(
         "preferences.earliestStartDate",
         "Earliest start date",
-        "Answers start-date and availability questions, e.g. whether you can work the whole internship from May 4 to Aug 31.",
+        "First day you can work. Answers start-date and availability questions, e.g. whether you can work the whole internship from May 4 to Aug 31.",
         "date",
       ),
       t(
         "preferences.availableUntil",
         "Available until",
-        'Last day you can work (e.g. end of term). "Can you work the whole internship / these dates?" is answered Yes only when they fit between your earliest start date and this date.',
+        'Last day you can work (e.g. end of term). "Can you work the whole internship / these dates?" is answered Yes only when they fit between your earliest start date and this date, in your Available months.',
         "date",
       ),
       t(

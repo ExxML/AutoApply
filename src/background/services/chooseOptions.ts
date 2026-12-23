@@ -50,9 +50,7 @@ export async function chooseOptions(
       required: true,
     };
     const d =
-      windowDecision(f, profile.preferences, job) ??
-      screeningDecision(f, profile) ??
-      fullTimeAfterDecision(f, profile, job);
+      windowDecision(f, profile, job) ?? screeningDecision(f, profile) ?? fullTimeAfterDecision(f, profile, job);
     if (d)
       local.set(i.fieldId, { fieldId: i.fieldId, optionIndexes: d.optionIndexes ?? null, confidence: d.confidence });
   }

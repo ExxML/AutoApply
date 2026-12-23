@@ -29,11 +29,14 @@ import { aiUseDecision, matchesProfileConsent, profileConsentDecision } from "..
 import { defang, plainDashes, RE_AI_TELL, trapLabel } from "../../shared/injection";
 import {
   availableMonths,
-  hasExperienceMinimum,
-  isScreeningQuestion,
-  screeningDecision,
-  SCREENING_SOURCE,
-} from "../../shared/screening";
+  longestWindow,
+  monthNumber,
+  monthsAllowed,
+  monthsBetween,
+  monthSet,
+  monthSpans,
+} from "../../shared/availability";
+import { hasExperienceMinimum, isScreeningQuestion, screeningDecision, SCREENING_SOURCE } from "../../shared/screening";
 import { normalize } from "../../shared/normalize";
 import { emptyProfile } from "../../shared/profileSchema";
 import { todayIso } from "../../shared/time";
@@ -1278,13 +1281,21 @@ function pronunciationDecision(f: FieldDescriptor, p: Profile["personal"]): Deci
     : { fieldId: f.id, action: "skip", confidence: "high" };
 }
 
+/** What an availability answer rests on: the dates, and the months when only some are selected. */
+const availabilitySources = (profile: Profile) => [
+  "preferences.earliestStartDate",
+  "preferences.availableUntil",
+  ...(monthSet(profile) ? ["coop.availableMonths"] : []),
+];
+
 const RE_DATE_RANGE = /\b([a-z]{3,9})\.? (\d{1,2}),? ?(\d{4})?\s*[-–—]\s*([a-z]{3,9})\.?,? (\d{1,2}),? ?(\d{4})\b/i;
 
 /**
  * "Indicate all cohort dates you would be able to work": each dated option inside the profile's availability window.
  * Harvey's got two of its five, all of which fell between the earliest start and the available-until date.
  */
-function cohortDecision(f: FieldDescriptor, prefs: Profile["preferences"]): Decision | null {
+function cohortDecision(f: FieldDescriptor, profile: Profile): Decision | null {
+  const prefs = profile.preferences;
   if (!f.options || !isMulti(f) || !prefs.earliestStartDate || !prefs.availableUntil) return null;
   const iso = (mon: string, day: string, year: string) => {
     const m = MONTHS.indexOf(mon.slice(0, 3).toLowerCase()) + 1;
@@ -1294,7 +1305,11 @@ function cohortDecision(f: FieldDescriptor, prefs: Profile["preferences"]): Deci
     const r = RE_DATE_RANGE.exec(o);
     if (!r) return null;
     const [start, end] = [iso(r[1], r[2], r[3] ?? r[6]), iso(r[4], r[5], r[6])];
-    return start && end ? start >= prefs.earliestStartDate && end <= prefs.availableUntil : null;
+    return start && end
+      ? start >= prefs.earliestStartDate &&
+          end <= prefs.availableUntil &&
+          monthsAllowed(profile, monthsBetween(monthNumber(start), monthNumber(end)))
+      : null;
   });
   if (fits.includes(null) || !fits.includes(true)) return null;
   const picks = fits.flatMap((ok, i) => (ok ? [i] : []));
@@ -1304,7 +1319,7 @@ function cohortDecision(f: FieldDescriptor, prefs: Profile["preferences"]): Deci
     optionIndexes: picks,
     intendedAnswer: picks.map((i) => f.options![i]).join(", "),
     confidence: "high",
-    sources: ["preferences.earliestStartDate", "preferences.availableUntil"],
+    sources: availabilitySources(profile),
   };
 }
 
@@ -1316,13 +1331,22 @@ const TERM_MID: [RegExp, number][] = [
   [/\b(fall|autumn)\b/i, 10],
 ];
 
+/**
+ * Whether the selected months hold a term a text names: one of its ranges ("Winter (January - May)"), else a season's
+ * middle month. True when it names neither.
+ */
+function termAllowed(profile: Profile, text: string): boolean {
+  const spans = monthSpans(text);
+  const terms = spans.length ? spans : TERM_MID.filter(([re]) => re.test(text)).map(([, mid]) => [mid - 1]);
+  return !terms.length || terms.some((months) => monthsAllowed(profile, months));
+}
+
 /** Whether a term option ("Summer 2027", "Winter (January - May)") suits the profile; null when it names no season. */
 function termFits(o: string, profile: Profile): boolean | null {
   const { earliestStartDate: from, availableUntil: to } = profile.preferences;
-  const terms = profile.coop.availableTerms;
-  const any = !terms.length || terms.some((t) => /^all$/i.test(t.trim()));
   const season = TERM_MID.find(([re]) => re.test(o));
-  if (!season || (!any && !terms.some((t) => season[0].test(t)))) return season ? false : null;
+  if (!season) return null;
+  if (!termAllowed(profile, o)) return false;
   const year = o.match(/\b20\d\d\b/)?.[0];
   if (!year) return true;
   const mid = `${year}-${String(season[1]).padStart(2, "0")}`;
@@ -1331,7 +1355,7 @@ function termFits(o: string, profile: Profile): boolean | null {
 
 /**
  * "Which term(s) would you like to be considered for?" (checklist of seasons): each term inside the availability
- * window and among the co-op terms the profile lists ("All" for any). Etched's "Winter (January - May)" and "Summer
+ * window and in the months the profile selects ("All" for any). Etched's "Winter (January - May)" and "Summer
  * (May - August)" were left blank. Asked for one ("which term works for you?", "winter or summer internship?"),
  * the term the posting is for ("… Intern - Summer 2027": Amazon's first choice of season got "Winter" beside summer
  * dates), else the first that fits: Vercel's and Verkada's were left blank. Not a second or later choice, which
@@ -1357,7 +1381,7 @@ function termsDecision(f: FieldDescriptor, profile: Profile, job: JobContext | n
     optionIndexes: picks,
     intendedAnswer: picks.map((i) => f.options![i]).join(", "),
     confidence: "high",
-    sources: ["preferences.earliestStartDate", "preferences.availableUntil", "coop.availableTerms"],
+    sources: ["preferences.earliestStartDate", "preferences.availableUntil", "coop.availableMonths"],
   };
 }
 
@@ -1385,11 +1409,14 @@ function termLengthsDecision(f: FieldDescriptor, profile: Profile, job: JobConte
   const months = f.options.map(monthsIn);
   const any = lengths.some((t) => /^(all|any)$/i.test(t));
   const ok = new Set(lengths.map(monthsIn));
-  const fit = months.flatMap((m, i) => (m !== null && (any || ok.has(m)) ? [i] : []));
+  const cap = availableMonths(profile);
+  // Only some months selected: a length must fit in a stretch of them, and an option's own months must be among them.
+  const some = !!monthSet(profile);
+  const inMonths = (m: number, o: string) => !some || (m <= cap && termAllowed(profile, o));
+  const fit = months.flatMap((m, i) => (m !== null && (any || ok.has(m)) && inMonths(m, f.options![i]) ? [i] : []));
   const either = f.options.flatMap((o, i) =>
     /^(either|both|any|no preference|flexible|open to (either|any|both))\b/i.test(o.trim()) ? [i] : [],
   );
-  const cap = availableMonths(profile.preferences);
   const single = (): number[] => {
     if (!months.every((m) => m !== null)) return [];
     const within = fit.filter((i) => months[i]! <= cap);
@@ -1424,7 +1451,7 @@ function termLengthsDecision(f: FieldDescriptor, profile: Profile, job: JobConte
     confidence: "high",
     sources: [
       "coop.acceptableTermLengths",
-      ...(!isMulti(f) && Number.isFinite(cap) ? ["preferences.earliestStartDate", "preferences.availableUntil"] : []),
+      ...(some || (!isMulti(f) && Number.isFinite(cap)) ? availabilitySources(profile) : []),
     ],
   };
 }
@@ -1963,8 +1990,8 @@ const RE_FULL_DATE = /\b([a-z]{3,9})\.? (\d{1,2})(?:st|nd|rd|th)?,? (\d{4})\b/gi
  * "Are you available to start on either Tuesday, May 25th, 2026 or Tuesday, June 8th, 2027?" (plain Yes/No): Yes
  * when one of the dates falls inside the profile's availability. Semgrep's got "No" for a January 2027 start.
  */
-function startOnDecision(f: FieldDescriptor, prefs: Profile["preferences"]): Decision | null {
-  const { earliestStartDate: from, availableUntil: to } = prefs;
+function startOnDecision(f: FieldDescriptor, profile: Profile): Decision | null {
+  const { earliestStartDate: from, availableUntil: to } = profile.preferences;
   if (isMulti(f) || !from || !/\bavailable to (start|begin)\b/i.test(f.label)) return null;
   const dates = [...f.label.matchAll(RE_FULL_DATE)].map(([, mon, day, year]) => {
     const m = MONTHS.indexOf(mon.slice(0, 3).toLowerCase()) + 1;
@@ -1972,8 +1999,8 @@ function startOnDecision(f: FieldDescriptor, prefs: Profile["preferences"]): Dec
   });
   // shortcut: one date or "either … or" only; a "from … to" range stays with the model.
   if (!dates.length || dates.includes("") || (dates.length > 1 && !/\bor\b/i.test(f.label))) return null;
-  const ok = dates.some((d) => d >= from && (!to || d <= to));
-  return yesNoDecision(f, ok, ["preferences.earliestStartDate", "preferences.availableUntil"], true);
+  const ok = dates.some((d) => d >= from && (!to || d <= to) && monthsAllowed(profile, [monthNumber(d)]));
+  return yesNoDecision(f, ok, availabilitySources(profile), true);
 }
 
 const RE_MONTH_YEAR =
@@ -1995,16 +2022,13 @@ const RE_SEASON_YEAR = /\b(winter|spring|summer|fall|autumn)\s+(?:of\s+)?(20\d\d
 /**
  * "Can you work full-time for the whole internship, May 4 to August 31, 2027?", "Are you able to commit to the entire
  * duration of the co-op?", and on an internship's form "available to work full-time starting May 2027?": Yes when its
- * dates fit the earliest start to available-until (by day, else by month), and with no dates at all; No when they
- * don't, or the profile's hours per week fall short of full-time (35) or the hours named. Every year named must be
- * read, else null.
+ * dates fit the earliest start to available-until (by day, else by month) and the selected months, and with no dates
+ * at all; No when they don't, or the profile's hours per week fall short of full-time (35) or the hours named. Every
+ * year named must be read, else null.
  */
-function stintDecision(
-  f: FieldDescriptor,
-  prefs: Profile["preferences"],
-  internship: boolean,
-  sources: string[],
-): Decision | null {
+function stintDecision(f: FieldDescriptor, profile: Profile, internship: boolean): Decision | null {
+  const prefs = profile.preferences;
+  const sources = availabilitySources(profile);
   const q =
     f.label
       .split(/(?<=[.?!])\s+/)
@@ -2018,10 +2042,9 @@ function stintDecision(
   const { earliestStartDate: from, availableUntil: to } = prefs;
   const today = todayIso();
   const earliest = from && from > today ? from : today;
-  const month = (d: string) => Number(d.slice(0, 4)) * 12 + Number(d.slice(5, 7)) - 1;
   // The question's own dates, else a lead-in's ("The internship runs May 4 – Aug 31, 2027.").
   const text = [q, f.label].find((t) => /\b20\d\d\b/.test(t));
-  let fits = true;
+  let fits: boolean;
   const range = text && RE_TERM_DATES.exec(text);
   if (range) {
     // In "May 4 to August 31, 2027" the final year applies to both dates.
@@ -2029,7 +2052,10 @@ function stintDecision(
     const start = dayOfWindow(firstMonth, firstDay, firstYear || lastYear);
     const end = dayOfWindow(lastMonth, lastDay, lastYear);
     if (!start || !end || start > end) return null;
-    fits = start >= earliest && (!to || end <= to);
+    fits =
+      start >= earliest &&
+      (!to || end <= to) &&
+      monthsAllowed(profile, monthsBetween(monthNumber(start), monthNumber(end)));
   } else if (text) {
     const at = (mon: string, year: string) => Number(year) * 12 + MONTHS.indexOf(mon.slice(0, 3).toLowerCase());
     const points: number[] = [];
@@ -2051,15 +2077,23 @@ function stintDecision(
     const [start, ...ends] = points;
     if (ends.some((e) => e < start)) return null;
     // Alternatives ("ending May 2028 (Aug 2028 if 16 months)") count when one fits.
-    fits = start >= month(earliest) && (!to || (ends.length ? ends.some((e) => e <= month(to)) : start < month(to)));
+    fits =
+      start >= monthNumber(earliest) &&
+      (ends.length
+        ? ends.some((e) => (!to || e <= monthNumber(to)) && monthsAllowed(profile, monthsBetween(start, e)))
+        : (!to || start < monthNumber(to)) && monthsAllowed(profile, [start]));
+  } else {
+    // No year: "for the whole summer internship", "the entire January to April co-op term".
+    fits = termAllowed(profile, q);
   }
   // "For the 12-week internship" / "a 4-month term" must fit between the earliest start and available-until.
   const length = /\b(\d+|one|two|three|four|five|six|eight|twelve|sixteen)[- ]?(months?|weeks?)\b/i.exec(q);
-  if (length && to) {
+  const longest = longestWindow(profile);
+  if (length && longest.to) {
     const words: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, eight: 8, twelve: 12 };
     const n = Number(length[1]) || words[length[1].toLowerCase()] || 16;
     const days = /^w/i.test(length[2]) ? n * 7 : n * 30;
-    if ((Date.parse(to) - Date.parse(earliest)) / 864e5 + 3 < days) fits = false;
+    if ((Date.parse(longest.to) - Date.parse(longest.from)) / 864e5 + 3 < days) fits = false;
   }
   const need = Math.max(
     fullTime ? 35 : 0,
@@ -2099,19 +2133,18 @@ function dayOfWindow(mon: string, day: string, year: string): string | null {
 /**
  * "The internship start date will be in May 2027 and will end in May 2028. (Ending in Aug 2028 if 16 months) Are you
  * available for work within this timeframe?": Yes when one of the windows it offers (the first date to each later
- * one) fits the profile's earliest start to available-until, by month. Celestica's got "No", which rejects. A job
- * after the internship is fullTimeAfterDecision's; a start date alone is startOnDecision's.
+ * one) fits the profile's earliest start to available-until and its selected months, by month. Celestica's got "No",
+ * which rejects. A job after the internship is fullTimeAfterDecision's; a start date alone is startOnDecision's.
  */
 export function windowDecision(
   f: FieldDescriptor,
-  prefs: Profile["preferences"],
+  profile: Profile,
   job?: Pick<JobContext, "jobTitle" | "title"> | null,
 ): Decision | null {
-  const { earliestStartDate: from, availableUntil: to } = prefs;
+  const { earliestStartDate: from, availableUntil: to } = profile.preferences;
   if (isMulti(f)) return null;
-  const sources = ["preferences.earliestStartDate", "preferences.availableUntil"];
-  const term = stintDecision(f, prefs, internshipJob(job), sources);
-  if (term || !to) return term;
+  const term = stintDecision(f, profile, internshipJob(job));
+  if (term || (!to && !monthSet(profile))) return term;
   if (!/\bavailab|\bable to (work|commit|complete)\b|\bcommit\b/i.test(f.label)) return null;
   if (/\bavailable to (start|begin)\b|\bstart\w* between\b/i.test(f.label)) return null;
   if (!/\b(end\w*|finish\w*|conclud\w*|until|through|thru|till)\b|\bfrom\b[^?]*\bto\b/i.test(f.label)) return null;
@@ -2131,25 +2164,25 @@ export function windowDecision(
   );
   const [start, ...ends] = months;
   if (!ends.length || ends.some((e) => e <= start)) return null;
-  const month = (d: string) => Number(d.slice(0, 4)) * 12 + Number(d.slice(5, 7)) - 1;
   const today = todayIso();
-  const earliest = month(from && from > today ? from : today);
-  const ok = start >= earliest && ends.some((e) => e <= month(to));
-  return yesNoDecision({ ...f, label: q }, ok, sources);
+  const earliest = monthNumber(from && from > today ? from : today);
+  const ok =
+    start >= earliest &&
+    ends.some((e) => (!to || e <= monthNumber(to)) && monthsAllowed(profile, monthsBetween(start, e)));
+  return yesNoDecision({ ...f, label: q }, ok, availabilitySources(profile));
 }
 
 /**
- * "How many months are you available?" in a text box, from the earliest start to the available-until date. Binance's
- * got "12 months - January to December 2027" for January 2027 to May 2028.
+ * "How many months are you available?" in a text box: the longest stretch the dates and selected months allow.
+ * Binance's got "12 months - January to December 2027" for January 2027 to May 2028.
  */
-function durationDecision(f: FieldDescriptor, prefs: Profile["preferences"]): Decision | null {
-  const { earliestStartDate: from, availableUntil: to } = prefs;
-  if ((f.kind !== "text" && f.kind !== "textarea") || !from || !to) return null;
+function durationDecision(f: FieldDescriptor, profile: Profile): Decision | null {
+  const { earliestStartDate, availableUntil } = profile.preferences;
+  if ((f.kind !== "text" && f.kind !== "textarea") || !earliestStartDate || !availableUntil) return null;
   if (!/\bhow (many months|long)\b[^?]*\bavailab/i.test(f.label)) return null;
-  const [y1, m1] = from.split("-").map(Number);
-  const [y2, m2] = to.split("-").map(Number);
-  const months = y2 * 12 + m2 - (y1 * 12 + m1);
-  if (months <= 0) return null;
+  const { from, to } = longestWindow(profile);
+  const months = availableMonths(profile);
+  if (!months || !to) return null;
   const name = (d: string) =>
     new Date(d).toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
   return {
@@ -2157,7 +2190,7 @@ function durationDecision(f: FieldDescriptor, prefs: Profile["preferences"]): De
     action: "fill",
     text: `${months} months – ${name(from)} to ${name(to)}`,
     confidence: "high",
-    sources: ["preferences.earliestStartDate", "preferences.availableUntil"],
+    sources: availabilitySources(profile),
   };
 }
 
@@ -2976,7 +3009,7 @@ export function localDecisions(input: MapInput): Map<string, Decision> {
       clearanceDecision(f, job, input.profile) ??
       sinDecision(f, input.profile.workAuthorization) ??
       fullTimeAfterDecision(f, input.profile, input.job) ??
-      windowDecision(f, input.profile.preferences, input.job) ??
+      windowDecision(f, input.profile, input.job) ??
       // Not the candidate's own country for an unknown job's: the question it follows up may name one.
       currentStatusDecision(f, workCountry(f.label, home, job), input.profile.workAuthorization.entries) ??
       workAuthDecision(f, countries.get(f.id), input.profile.workAuthorization.entries) ??
@@ -3003,15 +3036,15 @@ export function localDecisions(input: MapInput): Map<string, Decision> {
       internshipsDecision(f, input.profile.experience) ??
       pronunciationDecision(f, input.profile.personal) ??
       attachedDecision(f, input.uploads, input.documents) ??
-      cohortDecision(f, input.profile.preferences) ??
+      cohortDecision(f, input.profile) ??
       termsDecision(f, input.profile, input.job ?? null) ??
       termLengthsDecision(f, input.profile, input.job) ??
       relocateAllDecision(f, input.profile.preferences, input.job) ??
       gpaDecision(f, input.profile.education) ??
       returnOfferDecision(f, input.profile) ??
-      startOnDecision(f, input.profile.preferences) ??
+      startOnDecision(f, input.profile) ??
       startDecision(f, input.profile.preferences.earliestStartDate) ??
-      durationDecision(f, input.profile.preferences) ??
+      durationDecision(f, input.profile) ??
       compensationDecision(f, pay) ??
       ageDecision(f, input.profile.personal.dateOfBirth) ??
       citizenDecision(f, countries.get(f.id), input.profile.workAuthorization) ??

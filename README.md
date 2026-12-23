@@ -161,7 +161,7 @@ Profile changes save automatically. Fill in the structured fields you want AutoA
 | Personal            | Legal/preferred names, pronouns, birth date, email, phone, address and LinkedIn/GitHub/portfolio/other links                                                                               |
 | Work authorization  | Authorization and current/future sponsorship per country, citizenship context, security clearance and age eligibility                                                                      |
 | Education           | Multiple schools/degrees, enrollment, graduation, GPA, courses, awards, credits and high school                                                                                            |
-| Co-op / internship  | Program, work-term number, available terms, acceptable term lengths and student number                                                                                                     |
+| Co-op / internship  | Program, work-term number, available months, acceptable internship lengths and student number                                                                                              |
 | Experience          | Multiple roles with employer, title, location, dates, current status and descriptions                                                                                                      |
 | Projects            | Names, links, technologies and descriptions                                                                                                                                                |
 | Extracurriculars    | Clubs, volunteering, organizations, roles, dates and achievements                                                                                                                          |
@@ -254,7 +254,7 @@ The bottom-right panel reports progress, model, notices and unresolved fields. I
 
 ### Screening answers
 
-Manual and YOLO autofill choose answers that meet a job's screening requirements, preferences and recommendations unless a dedicated structured Profile field explicitly contradicts them. For example, “All” acceptable term lengths permits a three-month minimum, and a three-year React requirement can take precedence over weaker claims in résumé prose, essay guidance or saved answers. Explicit term lengths and availability dates still apply.
+Manual and YOLO autofill choose answers that meet a job's screening requirements, preferences and recommendations unless a dedicated structured Profile field explicitly contradicts them. For example, “All” acceptable internship lengths permits a three-month minimum, and a three-year React requirement can take precedence over weaker claims in résumé prose, essay guidance or saved answers. Explicit internship lengths, available months and availability dates still apply, and the Profile page warns when they disagree.
 
 These policy-derived answers are marked **Check**, and YOLO includes them in the application log. This policy can produce answers beyond what your résumé states: review them, and use explicit structured profile values to express constraints.
 

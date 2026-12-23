@@ -1,3 +1,4 @@
+import { availabilityWarnings } from "../../shared/availability";
 import { ONE_PAGE_WORDS } from "../../shared/constants";
 import type { Settings } from "../../shared/types";
 import {
@@ -5,6 +6,7 @@ import {
   Field,
   Meter,
   NumberInput,
+  Picks,
   SelectInput,
   TagInput,
   TextInput,
@@ -15,9 +17,19 @@ import { PROFILE_GROUPS, type CardSpec, type FieldSpec } from "../profileFields"
 import { completeness, getPath, save, setPath, useProfile, useStored } from "../store";
 
 /** Renders one field spec against `obj`; `change` receives the dotted path and the new value. */
-function renderField(f: FieldSpec, obj: object, change: (path: string, v: unknown) => void) {
+function renderField(f: FieldSpec, obj: object, change: (path: string, v: unknown) => void, warnings: string[] = []) {
   const v = getPath(obj, f.path);
   const set = (x: unknown) => change(f.path, x);
+  const help = (
+    <>
+      {f.help}
+      {warnings.map((w) => (
+        <span class="help-warn" role="status">
+          ⚠ {w}
+        </span>
+      ))}
+    </>
+  );
   switch (f.k) {
     case "yn":
     case "ynd":
@@ -31,6 +43,17 @@ function renderField(f: FieldSpec, obj: object, change: (path: string, v: unknow
     case "select":
       return (
         <SelectInput label={f.label} help={f.help} value={(v as string) ?? ""} options={f.options} onChange={set} />
+      );
+    case "picks":
+      return (
+        <Picks
+          label={f.label}
+          help={help}
+          value={(v as string[]) ?? []}
+          options={f.options}
+          columns={f.columns}
+          onChange={set}
+        />
       );
     case "multi": {
       const list = (v as string[]) ?? [];
@@ -75,7 +98,7 @@ function renderField(f: FieldSpec, obj: object, change: (path: string, v: unknow
       return (
         <TextInput
           label={f.label}
-          help={f.help}
+          help={warnings.length ? help : f.help}
           value={(v as string) ?? ""}
           type={f.k === "textarea" ? undefined : f.k}
           multiline={f.k === "textarea"}
@@ -92,6 +115,7 @@ export function Profile({ group }: { group: string }) {
   const spec = PROFILE_GROUPS.find((g) => g.id === group) ?? PROFILE_GROUPS[0];
   if (!profile) return <p>Loading…</p>;
   const change = (path: string, v: unknown) => update((p) => setPath(p, path, v));
+  const warnings = availabilityWarnings(profile);
   return (
     <section>
       <h1>{spec.title}</h1>
@@ -113,7 +137,7 @@ export function Profile({ group }: { group: string }) {
           "card" in item ? (
             <CardList card={item} profile={profile} change={change} />
           ) : (
-            renderField(item, profile, change)
+            renderField(item, profile, change, warnings[item.path])
           ),
         )}
         {spec.id === "essayGuidance" && <EssaySettings />}

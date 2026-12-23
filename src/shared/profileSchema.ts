@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { readLengths, readMonths } from "./availability";
 
 // Every leaf falls back to its empty default on invalid input, so a partially
 // corrupt profile keeps all of its valid values instead of being reset.
@@ -108,6 +109,17 @@ export const ExtracurricularSchema = o({
   description: s(),
 });
 
+/** Profiles and exports from before the month and length pickers: `availableTerms`, and lengths typed in as text. */
+const readCoop = (v: unknown) => {
+  if (!v || typeof v !== "object") return v;
+  const { availableTerms, ...coop } = v as Record<string, unknown>;
+  return {
+    ...coop,
+    availableMonths: readMonths(coop.availableMonths ?? availableTerms),
+    acceptableTermLengths: readLengths(coop.acceptableTermLengths),
+  };
+};
+
 export const ProfileSchema = o({
   personal: o({
     firstName: s(),
@@ -145,14 +157,18 @@ export const ProfileSchema = o({
   }),
   education: arr(EducationSchema),
   highSchool: o({ name: s(), graduationYear: s() }),
-  coop: o({
-    inCoopProgram: yn(),
-    programName: s(),
-    workTermNumber: s(),
-    availableTerms: strs(),
-    acceptableTermLengths: strs(),
-    studentNumber: s(),
-  }),
+  coop: z.preprocess(
+    readCoop,
+    o({
+      inCoopProgram: yn(),
+      programName: s(),
+      workTermNumber: s(),
+      // Full month names, or "All"; lengths are "4 months", or "All" (availability.ts).
+      availableMonths: strs(),
+      acceptableTermLengths: strs(),
+      studentNumber: s(),
+    }),
+  ),
   experience: arr(ExperienceSchema),
   projects: arr(ProjectSchema),
   extracurriculars: arr(ExtracurricularSchema),

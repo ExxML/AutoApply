@@ -1,3 +1,4 @@
+import { availableMonths, monthSet } from "./availability";
 import { defang } from "./injection";
 import { todayIso } from "./time";
 import type { Decision, FieldDescriptor, JobContext, Profile } from "./types";
@@ -108,17 +109,6 @@ function dataMonths(label: string, profile: Profile): number {
   return months.size;
 }
 
-/** Months from the earliest start (or today) to the available-until date; Infinity without one, NaN when invalid. */
-export function availableMonths(prefs: Profile["preferences"]): number {
-  const { earliestStartDate, availableUntil: to } = prefs;
-  if (!to) return Infinity;
-  const today = todayIso();
-  const from = earliestStartDate && earliestStartDate > today ? earliestStartDate : today;
-  const [y1, m1, d1 = 1] = from.split("-").map(Number);
-  const [y2, m2, d2 = 1] = to.split("-").map(Number);
-  return Math.max(0, (y2 - y1) * 12 + m2 - m1 - (d2 < d1 ? 1 : 0));
-}
-
 /**
  * Schooling done, not time to work: "completed at least 2 years of study", "2 years of university". Read as a
  * 24-month availability minimum, Celestica's internship window got "No".
@@ -204,11 +194,10 @@ export function screeningDecision(
         if (allowed.length !== lengths.length) return null;
       }
     }
-    if (profile.preferences.availableUntil) {
-      cap = availableMonths(profile.preferences);
-      if (Number.isNaN(cap)) return screeningFlag(f.id, "Profile availability dates are invalid");
-      sources.push("preferences.earliestStartDate", "preferences.availableUntil");
-    }
+    cap = availableMonths(profile);
+    if (Number.isNaN(cap)) return screeningFlag(f.id, "Profile availability dates are invalid");
+    if (monthSet(profile)) sources.push("coop.availableMonths");
+    if (profile.preferences.availableUntil) sources.push("preferences.earliestStartDate", "preferences.availableUntil");
     // The most the profile allows: the longest acceptable length within the dates, else all the time they leave.
     if (allowed) {
       const fit = allowed.filter((n) => n <= cap);

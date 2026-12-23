@@ -45,6 +45,65 @@ test("manual review, YOLO review and YOLO navigation controls save independently
   expect((await navigation.boundingBox())!.y).toBeGreaterThan((await yolo.boundingBox())!.y);
 });
 
+test("available months and internship lengths are picked from buttons and warn when the dates disagree", async ({
+  sw,
+  page,
+}) => {
+  await seed(sw, {
+    profile: {
+      coop: { availableTerms: ["Summer 2027", "Flexible"], acceptableTermLengths: ["4 months"] },
+      preferences: { earliestStartDate: "2090-05-01", availableUntil: "2090-08-31" },
+    },
+  });
+  const stored = () =>
+    sw.evaluate(async () => {
+      const { coop } = (await chrome.storage.local.get("profile")).profile as { coop: Record<string, string[]> };
+      return [coop.availableMonths, coop.acceptableTermLengths];
+    });
+  const options = `chrome-extension://${new URL(sw.url()).host}/src/options/index.html`;
+  await page.goto(`${options}#/profile/coop`);
+  const months = page.getByRole("group", { name: "Available months" });
+  const lengths = page.getByRole("group", { name: "Acceptable internship lengths" });
+  const form = page.locator(".form");
+  const pressed = { pressed: true };
+  // Terms typed in before the picker: months where they could be read, the rest removable.
+  await expect(months.getByRole("button", pressed)).toHaveText(["May", "Jun", "Jul", "Aug", "Flexible ×"]);
+  await expect(form.getByRole("status")).toHaveCount(0);
+  await months.getByRole("button", { name: "Flexible" }).click();
+  await months.getByRole("button", { name: "September", exact: true }).click();
+  await expect(months.getByRole("status")).toContainText("September never falls between");
+  // 1 to 24 months, and All.
+  await expect(lengths.getByRole("button")).toHaveCount(25);
+  await lengths.getByRole("button", { name: "8 months", exact: true }).click();
+  await expect(lengths.getByRole("status")).toContainText("8 months doesn't fit");
+  await expect.poll(stored).toEqual([
+    ["May", "June", "July", "August", "September"],
+    ["4 months", "8 months"],
+  ]);
+  await page.goto(`${options}#/profile/preferences`);
+  const until = page.locator(".field", { has: page.getByLabel("Available until", { exact: true }) });
+  await expect(until.getByRole("status")).toHaveCount(2);
+  await page.getByLabel("Available until", { exact: true }).fill("2091-12-31");
+  await expect(until.getByRole("status")).toHaveCount(1);
+  await expect(until.getByRole("status")).toContainText("allow at most 5 months in a row");
+
+  // All, then all but one, then all again one by one.
+  await page.goto(`${options}#/profile/coop`);
+  const all = months.getByRole("button", { name: "All", exact: true });
+  await all.click();
+  await expect(months.getByRole("button", pressed)).toHaveCount(13);
+  await expect(form.getByRole("status")).toHaveCount(0);
+  const june = months.getByRole("button", { name: "June", exact: true });
+  await june.click();
+  await expect(months.getByRole("button", pressed)).toHaveCount(11);
+  await june.click();
+  await expect(all).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(async () => (await stored())[0]).toEqual(["All"]);
+  await all.click();
+  await expect(months.getByRole("button", pressed)).toHaveCount(0);
+  await expect.poll(async () => (await stored())[0]).toEqual([]);
+});
+
 async function launch(dir: string) {
   const mock = new MockGemini();
   const context = await chromium.launchPersistentContext(dir, {

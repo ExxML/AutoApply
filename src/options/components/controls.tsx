@@ -1,12 +1,13 @@
 import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
+import { ALL } from "../../shared/availability";
 
 let uid = 0;
 const useId = () => useState(() => `c${++uid}`)[0];
 
 export function Field(props: {
   label: string;
-  help?: string;
+  help?: ComponentChildren;
   extra?: ComponentChildren;
   wide?: boolean | "full";
   children: (id: string) => ComponentChildren;
@@ -24,7 +25,7 @@ export function Field(props: {
 
 export function TextInput(props: {
   label: string;
-  help?: string;
+  help?: ComponentChildren;
   value: string;
   onInput: (v: string) => void;
   type?: string;
@@ -88,6 +89,51 @@ export function TriState(props: {
           </button>
         ))}
       </div>
+      {props.help && <p class="help">{props.help}</p>}
+    </div>
+  );
+}
+
+/** Any combination of a few short choices, as a compact grid of on/off buttons, with All (stored as "All") beside the label. */
+export function Picks(props: {
+  label: string;
+  help?: ComponentChildren;
+  value: string[];
+  options: [string, string][];
+  columns: number;
+  onChange: (v: string[]) => void;
+}) {
+  const id = useId();
+  const all = props.value.includes(ALL);
+  const known = props.options.map(([v]) => v);
+  // Kept from before the picker and not one of its choices: shown so it can be removed.
+  const others = props.value.filter((v) => v !== ALL && !known.includes(v));
+  const on = (v: string) => all || props.value.includes(v);
+  const toggle = (v: string) => {
+    const next = [...known, ...others].filter((k) => (k === v ? !on(k) : on(k)));
+    props.onChange(known.every((k) => next.includes(k)) ? [ALL] : next);
+  };
+  const button = (v: string, text: string, pressed: boolean, onClick: () => void) => (
+    <button type="button" aria-label={v} aria-pressed={pressed} class={pressed ? "on" : ""} onClick={onClick}>
+      {text}
+    </button>
+  );
+  return (
+    <div class="field picks" role="group" aria-labelledby={id}>
+      <div class="picks-head">
+        <span class="label" id={id}>
+          {props.label}
+        </span>
+        {button(ALL, ALL, all, () => props.onChange(all ? [] : [ALL]))}
+      </div>
+      <div class="picks-grid" style={{ gridTemplateColumns: `repeat(${props.columns}, 1fr)` }}>
+        {props.options.map(([v, text]) => button(v, text, on(v), () => toggle(v)))}
+      </div>
+      {others.length > 0 && (
+        <div class="picks-others">
+          {others.map((v) => button(v, `${v} ×`, true, () => props.onChange(props.value.filter((x) => x !== v))))}
+        </div>
+      )}
       {props.help && <p class="help">{props.help}</p>}
     </div>
   );

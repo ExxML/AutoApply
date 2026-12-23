@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { validateDecisions, compactProfile, mapFields, payTarget } from "../../src/background/services/mapFields";
 import { chooseOptions, validateChoices } from "../../src/background/services/chooseOptions";
 import { draftEssays } from "../../src/background/services/draftEssays";
@@ -506,15 +506,15 @@ describe("mapFields chunking and splitting (§10.7)", () => {
           },
         )
       ).decisions[0].intendedAnswer ?? "flag";
-    profile.coop.availableTerms = ["All"];
+    profile.coop.availableMonths = ["All"];
     expect(await ask(["Winter (January - May)", "Summer (May - August)"])).toBe(
       "Winter (January - May), Summer (May - August)",
     );
     expect(await ask(["Fall 2026", "Summer 2027", "Fall 2028"])).toBe("Summer 2027");
     expect(await ask(["Summer 2027", "Other"])).toBe("flag");
-    profile.coop.availableTerms = ["Summer"];
+    profile.coop.availableMonths = ["May", "June", "July", "August"];
     expect(await ask(["Winter (January - May)", "Summer (May - August)"])).toBe("Summer (May - August)");
-    profile.coop.availableTerms = ["All"];
+    profile.coop.availableMonths = ["All"];
     const one = await mapFields(
       { ai: gemini, settings: defaultSettings(), model: "m", fallback: null },
       {
@@ -713,7 +713,7 @@ describe("mapFields chunking and splitting (§10.7)", () => {
       earliestStartDate: "2027-01-01",
       availableUntil: "2028-05-01",
     };
-    profile.coop.availableTerms = ["All"];
+    profile.coop.availableMonths = ["All"];
     const sel = (id: string, label: string, options: string[]) => field(id, { label, kind: "select", options });
     const r = await mapFields(
       { ai: gemini, settings: defaultSettings(), model: "m", fallback: null },
@@ -3064,6 +3064,107 @@ describe("mapFields chunking and splitting (§10.7)", () => {
     const months = ["April", "May", "June", "July", "Other"];
     const fullTime = "If you were offered full-time employment with Datadog, when would you be able to start?";
     expect(await ask(fullTime, "select", months)).toBe("June");
+  });
+
+  it("keeps every availability answer inside the selected months", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 11, 22, 12) });
+    onTestFinished(() => void vi.useRealTimers());
+    const gemini = {
+      call: async (s: { payload: { fields?: FieldDescriptor[] } }) => {
+        const decisions = (s.payload.fields ?? []).map((f) => ({ fieldId: f.id, action: "flag", confidence: "low" }));
+        return { data: { decisions, verdicts: [] }, usedModel: "m", keyLabel: "k" };
+      },
+    } as unknown as Gemini;
+    const profile = emptyProfile();
+    profile.preferences.earliestStartDate = "2027-01-01";
+    profile.preferences.availableUntil = "2028-12-31";
+    profile.coop.acceptableTermLengths = ["All"];
+    const ask = async (label: string, kind: FieldKind = "select", options = ["Yes", "No"]) => {
+      const choice = kind !== "text" && kind !== "checkbox";
+      const r = await mapFields(
+        { ai: gemini, settings: defaultSettings(), model: "m", fallback: null },
+        {
+          fields: [field("a", { label, kind, options: choice ? options : undefined })],
+          profile,
+          documents: [],
+          job: null,
+        },
+      );
+      const d = r.decisions[0];
+      return d.checked ?? d.intendedAnswer ?? d.text ?? d.action;
+    };
+    const whole = (dates: string) => `Can you work full-time for the whole internship, ${dates}?`;
+    const terms = "Which term(s) would you like to be considered for?";
+    const lengths = "Which work term lengths are you available for? (select all that apply)";
+    const ranges = ["Jan 11 - Apr 30, 2027", "May 10 - Jul 30, 2027"];
+    // [question, kind, options, any month, May to August]
+    const cases: [string, FieldKind, string[] | undefined, unknown, unknown][] = [
+      [whole("May 4 to August 31, 2027"), "select", undefined, "Yes", "Yes"],
+      [whole("January 4 to April 30, 2027"), "select", undefined, "Yes", "No"],
+      [whole("May 4 to December 17, 2027"), "select", undefined, "Yes", "No"],
+      [whole("January to April 2027"), "text", undefined, "Yes", "No"],
+      [whole("May to August 2027"), "text", undefined, "Yes", "Yes"],
+      [whole("January to April 2027"), "checkbox", undefined, true, false],
+      ["Can you work full-time for the whole 8-month co-op?", "select", undefined, "Yes", "No"],
+      ["Can you work full-time for the whole 12-week internship?", "select", undefined, "Yes", "Yes"],
+      ["Can you commit full-time for the winter internship?", "select", undefined, "Yes", "No"],
+      ["Can you commit full-time for the winter or summer internship?", "select", undefined, "Yes", "Yes"],
+      ["Are you available to start on January 11, 2027?", "select", undefined, "Yes", "No"],
+      ["Are you available to start on May 10, 2027?", "select", undefined, "Yes", "Yes"],
+      [
+        "The term starts in May 2027 and will end in December 2027. Are you available?",
+        "select",
+        undefined,
+        "Yes",
+        "No",
+      ],
+      [
+        terms,
+        "checkbox_group",
+        ["Winter 2027", "Summer 2027", "Fall 2027"],
+        "Winter 2027, Summer 2027, Fall 2027",
+        "Summer 2027",
+      ],
+      [
+        terms,
+        "checkbox_group",
+        ["Summer (May - August)", "Summer (May - September)"],
+        "Summer (May - August), Summer (May - September)",
+        "Summer (May - August)",
+      ],
+      ["Indicate all cohort dates you would be able to work", "checkbox_group", ranges, ranges.join(", "), ranges[1]],
+      [
+        lengths,
+        "checkbox_group",
+        ["3 months", "4 months", "8 months"],
+        "3 months, 4 months, 8 months",
+        "3 months, 4 months",
+      ],
+      [
+        "Which co-op term length do you want?",
+        "radio_group",
+        ["Jan - Apr 2027 (4 months)", "May - Aug 2027 (4 months)"],
+        "Jan - Apr 2027 (4 months)",
+        "May - Aug 2027 (4 months)",
+      ],
+      [
+        "How many months are you available?",
+        "text",
+        undefined,
+        "24 months – January 2027 to December 2028",
+        "4 months – May 2027 to August 2027",
+      ],
+    ];
+    for (const months of [[], ["All"], ["May", "June", "July", "August"]]) {
+      profile.coop.availableMonths = months;
+      for (const [q, kind, options, any, summer] of cases)
+        expect(await ask(q, kind, options), `${months}: ${q}`).toBe(months.length > 1 ? summer : any);
+    }
+    // The months alone, with no end date.
+    profile.preferences.availableUntil = "";
+    expect(await ask(whole("January 4 to April 30, 2027"))).toBe("No");
+    expect(await ask("Can you work full-time for the whole 8-month co-op?")).toBe("No");
+    expect(await ask("The term starts in May 2027 and will end in December 2027. Are you available?")).toBe("No");
   });
 
   it("answers an internship window by the profile's availability dates, by month", async () => {

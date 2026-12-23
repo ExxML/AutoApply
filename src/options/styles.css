@@ -397,6 +397,49 @@ label.inline {
   background: var(--accent);
   color: var(--accent-fg);
 }
+.picks-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+.picks-head .label {
+  margin: 0;
+}
+.picks-grid {
+  display: grid;
+  gap: 4px;
+}
+.picks-others {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+.picks button {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--fg);
+  padding: 5px 0;
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+}
+.picks-head button,
+.picks-others button {
+  padding: 2px 12px;
+}
+.picks button.on {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+.help-warn {
+  display: block;
+  margin-top: 3px;
+  color: var(--warn);
+}
 .tags {
   display: flex;
   flex-wrap: wrap;
