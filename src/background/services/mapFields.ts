@@ -2568,6 +2568,13 @@ const SEASONS: [RegExp, number[]][] = [
   [/\bwinter\b/i, [12, 1, 2]],
 ];
 
+/** The months a range in an option covers: "Spring (January-June)" → 1 to 6. */
+function monthSpan(option: string): number[] | null {
+  const m = /\b([a-z]{3,9})\.?(?:\s+\d{4})?\s*(?:-|–|\bto\b)\s*([a-z]{3,9})\b/i.exec(option);
+  const [a, b] = m ? [m[1], m[2]].map((n) => MONTHS.indexOf(n.slice(0, 3).toLowerCase()) + 1) : [0, 0];
+  return a && b ? Array.from({ length: ((b - a + 12) % 12) + 1 }, (_, i) => ((a - 1 + i) % 12) + 1) : null;
+}
+
 /**
  * A year or month option picked for the profile date the model cites ("education.0.endDate" → "2028-05"), checked
  * against it: the model miscounts numeric lists, and Plaid's end year got "2025". Corrected to the right option, or
@@ -2690,10 +2697,18 @@ function graduationDecision(f: FieldDescriptor, profile: Profile): Decision | nu
     return d;
   }
   if (f.options.some((o) => /^yes\W*$/i.test(o.trim()))) return school ? null : graduatingSoonDecision(f, year, month);
+  // A semester asked for apart from its year ("Graduation Semester:"): options with no year at all.
+  const undated =
+    !!month &&
+    !f.options.some((o) => /\b(19|20)\d\d\b/.test(o)) &&
+    f.options.filter((o) => monthSpan(o) || SEASONS.some(([re]) => re.test(o))).length > 1;
   const hits = f.options.flatMap((o, i) => {
-    if (!new RegExp(`\\b${year}\\b`).test(o)) return [];
+    if (!undated && !new RegExp(`\\b${year}\\b`).test(o)) return [];
+    const span = monthSpan(o);
+    if (month && span) return span.includes(month) ? [i] : [];
     const names = MONTHS.filter((m) => new RegExp(`\\b${m}`, "i").test(o));
     const seasons = SEASONS.filter(([re]) => re.test(o));
+    if (undated && !seasons.length) return [];
     if (!month || (!names.length && !seasons.length)) return [i];
     return names.includes(MONTHS[month - 1]) || seasons.some(([, ms]) => ms.includes(month)) ? [i] : [];
   });

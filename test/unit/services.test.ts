@@ -1474,6 +1474,8 @@ describe("mapFields chunking and splitting (§10.7)", () => {
           ask(["May 2028", "Dec 2028"]),
           ask(["2027", "2028", "2029+"]),
           ask(["Fall 2028", "Winter 2028"]),
+          ask(["Fall (September-December)", "Spring (January-June)", "Summer (July-August)"]),
+          ask(["Fall", "Spring", "Summer"]),
           field("hs", {
             label: "Please confirm the month and year of your high school graduation",
             kind: "select",
@@ -1506,6 +1508,8 @@ describe("mapFields chunking and splitting (§10.7)", () => {
       "May 2028",
       "2028",
       "flag",
+      "Spring (January-June)",
+      "Spring",
       "Spring/Summer 2024",
       "flag",
       "May 2028",
