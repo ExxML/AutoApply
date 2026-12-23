@@ -2842,8 +2842,8 @@ describe("mapFields chunking and splitting (§10.7)", () => {
     profile.personal.address.country = "Canada";
     profile.personal.address.region = "British Columbia";
     const states = ["Alaska", "Alabama", "Arizona", "California", "Colorado", "Texas"];
-    const ask = async (options: string[]) => {
-      const f = field("a", { label: "State", kind: "select", options });
+    const ask = async (options: string[], label = "State") => {
+      const f = field("a", { label, kind: "select", options });
       const r = await mapFields(
         { ai: gemini, settings: defaultSettings(), model: "m", fallback: null },
         { fields: [f], profile, documents: [], job: null },
@@ -2852,7 +2852,11 @@ describe("mapFields chunking and splitting (§10.7)", () => {
     };
     expect(await ask(["Not Applicable", ...states])).toBe("Not Applicable");
     expect(await ask(states)).toBe("flag");
-    expect(await ask(["Not Applicable", "British Columbia", "Ontario", "Alberta", "Quebec", "Manitoba"])).toBe("flag");
+    const provinces = ["Not Applicable", "British Columbia", "Ontario", "Alberta", "Quebec", "Manitoba"];
+    expect(await ask(provinces)).toBe("British Columbia");
+    // UKG's name for its provinces: the model gave the job's (Springwater).
+    expect(await ask(provinces, "County")).toBe("British Columbia");
+    expect(await ask(["Simcoe", "Halton", "British Columbia"], "County")).toBe("flag");
     // A home-address region list that loads as you type gets the profile's, not a guess.
     const home = field("h", {
       label: "State/Province",

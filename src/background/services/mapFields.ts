@@ -2402,6 +2402,24 @@ function regionDecision(f: FieldDescriptor, address: Profile["personal"]["addres
       confidence: "high",
       sources: ["personal.address.region"],
     };
+  // The list holding the home region: UKG calls its provinces "County" (Springwater), and the model gave the job's.
+  const code = regionCode(address.regionCode || address.region);
+  const own = f.options && code ? f.options.flatMap((o, i) => (regionCode(o) === code ? [i] : [])) : [];
+  if (
+    own.length === 1 &&
+    (bare || /^county$/i.test(f.label.trim())) &&
+    f.options!.filter((o) => regionCode(o)).length > f.options!.length / 2 && // not a state's counties ("Washington")
+    !isMulti(f) &&
+    !RE_ENTRY_SECTION.test(f.section ?? "")
+  )
+    return {
+      fieldId: f.id,
+      action: "fill",
+      optionIndexes: own,
+      intendedAnswer: f.options![own[0]],
+      confidence: "high",
+      sources: ["personal.address.region"],
+    };
   const home = canonicalCountry(address.country);
   if (!f.options || isMulti(f) || !home || !bare || RE_ENTRY_SECTION.test(f.section ?? "")) return null;
   const regions = f.options.map(regionCountry).filter(Boolean);
