@@ -768,6 +768,23 @@ describe("YOLO buttons", () => {
       b.addEventListener("click", () => pressed.push(b.textContent!));
     expect(await handleVerify(0, "me@x.com")).toEqual({ ok: true });
     expect([pressed.at(-1), sent.length]).toEqual(["Send code", 1]);
+    // IBM's ways to verify: the emailed code, the one the run can enter.
+    const card = (name: string, what: string) =>
+      `<fieldset style="cursor:pointer"><div style="cursor:pointer"><h4>${name}</h4><p>${what}</p></div></fieldset>`;
+    setBody(`<h1>Multifactor authentication enrollment</h1><p>Choose a verification method.</p>
+      ${card("Authenticator app", "A time-based one-time passcode (TOTP) from an app.")}
+      ${card("Email", "A one-time access code sent to your email address.")}`);
+    expect(classify(0)).toBe("verify");
+    for (const f of document.querySelectorAll("fieldset"))
+      f.addEventListener("click", () => pressed.push(f.querySelector("h4")!.textContent!));
+    expect(await handleVerify(0, "me@x.com")).toEqual({ ok: true });
+    expect([pressed.at(-1), sent.length]).toEqual(["Email", 1]);
+    const enroll = `<h1>Multifactor authentication enrollment for email</h1><input type="email" value="me@x.com">
+      <p>This email address is used for two-step verification. An OTP is sent to your email.</p>`;
+    setBody(`${enroll}<button>Send code</button><button>Use another method</button>`);
+    expect(classify(1)).toBe("verify");
+    setBody(`<h1>Two-Factor Authentication Engineer Intern</h1><a href="/apply">Apply now</a>`);
+    expect(classify(0)).toBe("job");
     vi.unstubAllGlobals();
     sessionStorage.clear();
   });

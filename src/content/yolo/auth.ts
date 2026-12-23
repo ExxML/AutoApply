@@ -4,6 +4,7 @@ import { computeAccessibleName } from "dom-accessibility-api";
 import { NO_EMAIL, RE_CONSENT, RE_OPTIONAL_CONSENT, RE_SF_HOST } from "../../shared/constants";
 import { isErr, send } from "../../shared/messages";
 import { setNativeValue, sleep, typeText, waitFor } from "../fill/events";
+import { collapse } from "../../shared/normalize";
 import { deepQueryAll } from "../scan/traverse";
 import { isVisible } from "../scan/visibility";
 import { codeInput, visiblePasswords } from "./classify";
@@ -347,9 +348,28 @@ function codeBoxes(first: HTMLInputElement, code: string): HTMLInputElement[] {
   return row.length > 1 && row.length === code.length && row.every(box) ? row : [first];
 }
 
+/**
+ * Of a sign-in's ways to verify, the one the run can answer: IBM's "Email: A one-time access code sent to your email
+ * address" card, beside authenticator apps and security keys.
+ */
+function emailMethod(): HTMLElement | null {
+  if (!/\b(verification|authentication) method|multi-?factor|two-?(step|factor)\b/i.test(document.body.innerText))
+    return null;
+  const cards = deepQueryAll("div,li,label,fieldset,button,a").filter((e) => {
+    const t = collapse(e.textContent ?? "");
+    return t.length < 200 && /^e-?mail.*\bcode\b/i.test(t) && isVisible(e) && getComputedStyle(e).cursor === "pointer";
+  });
+  return cards.find((e) => !cards.some((c) => c !== e && e.contains(c))) ?? null;
+}
+
 /** A "check your inbox" page: follows the emailed link, or types the emailed code. */
 export async function handleVerify(since: number, email: string): Promise<AuthOutcome> {
   const ask = emailInputs().find((e) => !e.value);
+  const method = ask || codeInput() ? null : emailMethod();
+  if (method) {
+    press(method);
+    return { ok: true };
+  }
   // The email is one press away, its address known: an "account already exists" page's reset (Celestica), Amazon's
   // "Select an email address to receive a verification code" (one listed, selected).
   const sender = ask || codeInput() ? null : findButton(RE_SEND);

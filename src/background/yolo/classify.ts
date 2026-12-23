@@ -11,6 +11,8 @@ const RE_CLOSED =
   /no longer (accepting|available|open|active)|(job|position|posting|role|requisition|opening) (has been |is )?(closed|filled|expired|removed|unavailable)|(page|job) (you('re| are) looking for )?(can'?t|cannot|could not) be found|(page|job) you('re| are) looking for (doesn'?t|does not|no longer) exists?|\b(page|job) not found\b|this job has expired/i;
 const RE_VERIFY =
   /verify your (email|account|identity)|(verification|confirmation|security) (code|email|link)|check your (email|inbox)|we(['’]ve| have)? (just )?sent (you )?(an? )?(email|code|link|one[- ]time password)|enter the (\d+[- ]digit )?code|one[- ]time (pass)?code/i;
+/** A second step set up at sign-in ("Multifactor authentication enrollment for email": its address, Send code). */
+const RE_SECOND_STEP = /\b(multi-?factor|two-?(step|factor)) (authentication|verification)\b/i;
 const RE_FORGOT = /forgot (your )?password|reset (your )?password/i;
 /** A submission held until the emailed link opens ("Verify your email to complete your application"), not a mere notice. */
 const RE_CONFIRM_FIRST =
@@ -65,6 +67,8 @@ function stepKind(f: PageFacts, hidden: boolean): StepKind {
   // sign-in turning an unverified account away with an alert over its form. A form merely mentioning email is a form.
   if ((RE_VERIFY.test(f.text) && (f.codeInput || (!f.passwords && f.fields < 3))) || RE_VERIFY.test(f.alerts))
     return "verify";
+  // Not a posting for that work, or a form step of one's application.
+  if (RE_SECOND_STEP.test(f.headings) && !f.passwords && f.fields < 3 && !f.requiredFields && !f.apply) return "verify";
   if (
     !f.passwords &&
     (RE_FORGOT.test(f.headings) || (f.fields < 3 && (RE_RESET_ASK.test(f.text) || RE_ACCOUNT_EXISTS.test(f.text))))
