@@ -38,6 +38,13 @@ const BUTTONS = "button,[role=button]";
 const textOf = (el: Element) =>
   collapse(shownText(el).replace(/\p{Co}/gu, "")) || collapse(el.getAttribute("aria-label") ?? "");
 
+/** An entry editor's Save by any name: Workable's is a bare "Update" beside its Cancel, and unsaved, Submit did nothing. */
+const isSave = (b: Element) =>
+  RE_SAVE.test(textOf(b)) ||
+  savesRecord(b) ||
+  (/^update$/i.test(textOf(b)) &&
+    deepQueryAll(BUTTONS, b.parentElement?.parentElement ?? b).some((x) => /^cancel$/i.test(textOf(x))));
+
 /** Elements in document order, through shadow roots (SmartRecruiters' sections live in them). */
 function* deepElements(root: ParentNode): Generator<Element> {
   for (const el of root.children) {
@@ -77,7 +84,7 @@ function entryCount(section: Element): number {
   const buttons = controls.map((b) => textOf(b) || computeAccessibleName(b));
   // SmartRecruiters names the entry: "Delete experience Software Engineer Intern Acme Labs".
   const entries = buttons.filter(
-    (t, i) => /^(delete|remove)\b/i.test(t) || RE_SAVE.test(t) || savesRecord(controls[i]),
+    (t, i) => /^(delete|remove)\b/i.test(t) || RE_SAVE.test(t) || isSave(controls[i]),
   ).length;
   const open = deepQueryAll("input:not([type=hidden]),textarea,select", section).length ? 1 : 0;
   return Math.max(numbered, entries, open);
@@ -97,8 +104,7 @@ function widen(section: Element, head: Element): Element {
 const submitsForm = (b: Element) =>
   b instanceof HTMLButtonElement && b.type === "submit" && !!b.form && !savesRecord(b);
 
-const saveButtons = () =>
-  deepQueryAll(BUTTONS).filter((b) => (RE_SAVE.test(textOf(b)) || savesRecord(b)) && !submitsForm(b) && isVisible(b));
+const saveButtons = () => deepQueryAll(BUTTONS).filter((b) => isSave(b) && !submitsForm(b) && isVisible(b));
 
 /** The first visible Add button per kind, named by its own text or the nearest heading before it. */
 function findAdders(): Adder[] {
@@ -202,7 +208,7 @@ export function filledEditors(ours: (box: Element) => boolean): HTMLElement[] {
   return saveButtons().filter((save) => {
     for (let box = parentOf(save); box && box !== document.body; box = parentOf(box)) {
       const others = deepQueryAll(BUTTONS, box).filter((b) => b !== save && isVisible(b));
-      if (others.some((b) => RE_SAVE.test(textOf(b)) || RE_ADD.test(textOf(b)) || isForbiddenClick(b))) return false;
+      if (others.some((b) => isSave(b) || RE_ADD.test(textOf(b)) || isForbiddenClick(b))) return false;
       if (others.some((b) => /^cancel$/i.test(textOf(b))) && ours(box)) return true;
     }
     return false;

@@ -156,6 +156,13 @@ describe("addEntries", () => {
     expect(filledEditors(ours).map((b) => b.closest("[id]")?.id)).toEqual(["education"]);
   });
 
+  it("takes a bare Update beside Cancel as an entry's Save (Workable), not one alone", () => {
+    const editor = (id: string, cancel: string) =>
+      `<div id="${id}"><input value="x"><div>${cancel}<button type="button">Update</button></div></div>`;
+    setBody(`<form>${editor("job", '<button type="button">Cancel</button>')}</form>${editor("list", "")}`);
+    expect(filledEditors(() => true).map((b) => b.closest("[id]")?.id)).toEqual(["job"]);
+  });
+
   it("counts and saves entries in forms of their own, each named by its Update (Dayforce)", async () => {
     setBody(
       `<div id="s"><div><h2>Employment History</h2></div><button type="button">Add Employment History</button></div>`,
