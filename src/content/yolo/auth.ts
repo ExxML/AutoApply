@@ -15,9 +15,9 @@ import { findButton, labelOf, press, pressable } from "./nav";
 const RE_SIGNIN_BTN = /^(sign ?in|log ?in|continue|next|submit)$/i;
 const RE_SIGNUP_BTN = /^(create (an |a |my |your )?(new )?account|sign ?up|register|continue|next|submit)$/i;
 // Avature (National Bank): "Don't have a profile yet? … Create profile". SuccessFactors' newer sign-in (Atlas Copco):
-// a "Don't have an account yet?" link. IBM: "Create an IBMid".
+// a "Don't have an account yet?" link. IBM: "Create an IBMid". Dayforce: "Don't have an account? Create one now."
 const RE_TO_SIGNUP =
-  /^(create (an |a |my |your )?(new )?(account|profile|[a-z]+ ?id)|sign ?up|register|new user\??|don['’]?t have an account( yet)?\?.*)$/i;
+  /^(create (an |a |my |your )?(new )?(account|profile|[a-z]+ ?id)|create one( now)?\.?|sign ?up|register|new user\??|don['’]?t have an account( yet)?\?.*)$/i;
 // SuccessFactors: "Already a registered user? Please sign in".
 const RE_TO_SIGNIN = /^((please )?(sign|log) ?in|already have an account\?.*)$/i;
 const RE_FORGOT = /forgot (your )?password|reset (your )?password/i;
@@ -282,14 +282,15 @@ const within = (key: string) => {
 };
 const resigning = () => within(RESIGNUP);
 
-/** Sign-ins that keep no account until its last step: UKG's (signin-ca.ultipro.ca, signin-us.ukg.net…), IBM's. */
-const RE_UNKEPT_SIGNIN = /^(signin(-[a-z0-9]+)?\.(ultipro\.(com|ca)|ukg\.net)|login\.ibm\.com)$/i;
+/** Sign-ins that keep no account until its last step: UKG's (signin-ca.ultipro.ca, signin-us.ukg.net…), IBM's, Dayforce's. */
+const RE_UNKEPT_SIGNIN =
+  /^(signin(-[a-z0-9]+)?\.(ultipro\.(com|ca)|ukg\.net)|login\.ibm\.com|dfid\.dayforcehcm\.com)$/i;
 
 /**
  * The site turned down the password held, or the sign-up. SuccessFactors keeps no account whose emailed passcode was
  * never entered: its sign-in refuses the password saved for it and its reset sends nothing (Bombardier, Lincoln
  * Electric), so it signs up again first, once. UKG's likewise until its Register page (with its CAPTCHA) is sent
- * (Hammond, Pason), and IBM's until its emailed code is entered. Elsewhere, and a refused sign-up, reset the password by email.
+ * (Hammond, Pason), IBM's until its emailed code is entered, and Dayforce's reset has a CAPTCHA (AFSC). Elsewhere, and a refused sign-up, reset the password by email.
  */
 export async function refusedAccount(kind: "signin" | "signup" | "reset"): Promise<AuthOutcome> {
   // An account with no password (Eightfold emails a code instead): the address signs in, or signs up.

@@ -675,6 +675,15 @@ describe("YOLO buttons", () => {
     for (const a of document.querySelectorAll("a")) a.addEventListener("click", () => pressed.push(a.textContent!));
     expect(await refusedAccount("signin")).toEqual({ ok: true });
     expect(pressed).toEqual(["Sign up"]);
+    // Dayforce's: a sign-up it turned down left its password behind, and its reset has a CAPTCHA (AFSC).
+    sessionStorage.clear();
+    vi.stubGlobal("location", { href: "https://dfid.dayforcehcm.com/globalidentity/account/login" });
+    setBody(`<h1>Sign In</h1><input type="email"><input type="password"><button>Sign In</button>
+      <a href="#">Forgot Password?</a><p>Don't have an account?<a href="#">Create one now.</a></p>`);
+    pressed = [];
+    for (const a of document.querySelectorAll("a")) a.addEventListener("click", () => pressed.push(a.textContent!));
+    expect(await refusedAccount("signin")).toEqual({ ok: true });
+    expect(pressed).toEqual(["Create one now."]);
     // Other sites: the reset straight away.
     sessionStorage.clear();
     vi.stubGlobal("location", { href: "https://jobs.example.com/login" });

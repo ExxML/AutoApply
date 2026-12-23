@@ -973,8 +973,10 @@ describe("vault", () => {
     // One sign-in host for every employer, and sibling hosts on one site share the key.
     expect(accountKey("signin-ca.ultipro.ca", "McCain Foods Limited")).toBe("ultipro.ca|mccain foods");
     expect(accountKey("recruiting.ultipro.ca", "McCain Foods")).toBe("ultipro.ca|mccain foods");
-    expect(accountKey("dfid.dayforcehcm.com", "Acme, Inc.")).toBe("dayforcehcm.com|acme");
-    expect(accountKey("dfid.dayforcehcm.com", "Other Co")).toBe("dayforcehcm.com|other");
+    expect(accountKey("jobs.dayforcehcm.com", "Acme, Inc.")).toBe("dayforcehcm.com|acme");
+    expect(accountKey("jobs.dayforcehcm.com", "Other Co")).toBe("dayforcehcm.com|other");
+    // Dayforce's own account is one for every employer.
+    expect(accountKey("dfid.dayforcehcm.com", "Acme, Inc.")).toBe("dfid.dayforcehcm.com");
     expect(accountKey("login.icims.com", "Kinaxis")).toBe(accountKey("careers-kinaxis.icims.com", "Kinaxis Inc."));
     expect(accountKey("jobs.example.co.uk", "Acme")).toBe("example.co.uk|acme");
     // The address names the company already.

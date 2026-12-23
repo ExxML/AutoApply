@@ -101,15 +101,16 @@ export function accountSite(href: string): string | null {
 /**
  * The key a run's account is saved under, from the page's key (accountSite/siteKey) and the run's company. An address
  * that names the company (a Workday tenant, a SuccessFactors company) keys it; else the company on the page's site:
- * one host can serve many companies' separate accounts (UKG's signin-ca.ultipro.ca, Dayforce's dfid.dayforcehcm.com)
- * and sign up and sign in on sibling hosts. No company: the page's key, as before.
+ * one host can serve many companies' separate accounts (UKG's signin-ca.ultipro.ca) and sign up and sign in on sibling
+ * hosts. Not Dayforce's dfid: its one account applies "with Dayforce's clients using the same credentials". No company:
+ * the page's key, as before.
  */
 export function accountKey(page: string, company: string): string {
   const c = normalize(company)
     .replace(/\b(inc|incorporated|llc|llp|ltd|limited|corp|corporation|co|plc|gmbh|ulc)\b/g, "")
     .replace(/\s+/g, " ")
     .trim();
-  if (!c || page.startsWith("workday:") || /^sf:.+:.+$/.test(page)) return page;
+  if (!c || page.startsWith("workday:") || /^sf:.+:.+$/.test(page) || page === "dfid.dayforcehcm.com") return page;
   return `${siteOf(page.replace(/^sf:|:$/g, ""))}|${c}`;
 }
 
