@@ -1328,6 +1328,8 @@ export async function coverLetterPdf(
  * asked for a new one after the hidden frame's. The earlier email was read again, its code refused.
  */
 const USED_CODES = "yoloUsedCodes";
+/** Counts the inbox waits, and the steps that end them. */
+let emailWait = 0;
 
 export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
   async YOLO_STATUS() {
@@ -1691,6 +1693,7 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
   async YOLO_STEP({ facts, url, guesses }, sender) {
     const run = await getRun();
     if (!fromRun(run, sender)) return { kind: "unknown", stop: "Not running" };
+    emailWait++;
     // Without the tab retry, a bot check in the frame is the user's, like anywhere else.
     let kind = kindOf(facts, run.host === "frame" && yolo.tabFallback);
     // The posting's own link redirected to the site's general job list: the posting is gone (D2L's).
@@ -1919,12 +1922,23 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
     const sites = [asking, siteOfUrl(run.atsUrl ?? ""), siteOfUrl(run.item.url)].filter(Boolean);
     const email = await accountEmail();
     const strange = new Set<string>();
+    const mine = ++emailWait;
     const used = ((await chrome.storage.session.get(USED_CODES))[USED_CODES] as string[] | undefined) ?? [];
     try {
       // No API client: codes can still come from the Gmail inbox signed in to this browser, links can't.
       if (!yolo.gmailClientId && want === "link") return off("Gmail isn't connected");
       const found = yolo.gmailClientId
-        ? await waitForEmail(() => gmailToken(yolo), email, since, want, sites, EMAIL_WAIT_MS, strange, used)
+        ? await waitForEmail(
+            () => gmailToken(yolo),
+            email,
+            since,
+            want,
+            sites,
+            EMAIL_WAIT_MS,
+            strange,
+            used,
+            () => mine === emailWait,
+          )
         : await waitForFeedCode(email, since, EMAIL_WAIT_MS, used);
       if (!found)
         return off(

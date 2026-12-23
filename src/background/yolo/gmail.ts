@@ -254,6 +254,8 @@ export async function waitForEmail(
   timeoutMs = EMAIL_WAIT_MS,
   strange = new Set<string>(),
   used: string[] = [],
+  /** False once its page moved on: a later mail is another wait's. */
+  live = () => true,
 ): Promise<string | null> {
   const api = async <T>(path: string): Promise<T> => {
     const r = await fetch(`${API}/${path}`, { headers: { authorization: `Bearer ${await token()}` } });
@@ -262,7 +264,7 @@ export async function waitForEmail(
     return r.json() as Promise<T>;
   };
   const tried = new Set<string>();
-  for (let end = Date.now() + timeoutMs; Date.now() < end; end += await nap()) {
+  for (let end = Date.now() + timeoutMs; Date.now() < end && live(); end += await nap()) {
     const q = `to:${to} after:${Math.floor(since / 1000) - 120}`;
     const list = await api<{ messages?: { id: string }[] }>(
       `messages?maxResults=10&includeSpamTrash=${want === "link"}&q=${encodeURIComponent(q)}`,

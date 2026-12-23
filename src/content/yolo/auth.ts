@@ -1,7 +1,7 @@
 // Accounts on the employer's site (Workday needs one per company): sign in with stored credentials, else create
 // them, then pass email verification with a link or code from the YOLO inbox.
 import { computeAccessibleName } from "dom-accessibility-api";
-import { NO_EMAIL, RE_CONSENT, RE_OPTIONAL_CONSENT, RE_SF_HOST } from "../../shared/constants";
+import { EMAIL_WAIT_MS, NO_EMAIL, RE_CONSENT, RE_OPTIONAL_CONSENT, RE_SF_HOST } from "../../shared/constants";
 import { isErr, send } from "../../shared/messages";
 import { setNativeValue, sleep, typeText, waitFor } from "../fill/events";
 import { collapse } from "../../shared/normalize";
@@ -400,7 +400,11 @@ export async function handleVerify(since: number, email: string): Promise<AuthOu
   // A code is sent as its page shows: an earlier attempt's (Uber's, 10 minutes before) is no longer valid, and typing
   // it costs one of the site's few tries.
   if (input) since = Math.max(since, Date.now() - 60_000);
-  const r = await send({ type: "YOLO_WAIT_EMAIL", since, want: input ? "code" : "link" });
+  const mail = send({ type: "YOLO_WAIT_EMAIL", since, want: input ? "code" : "link" });
+  // Oracle's takes some seconds over the code just typed, its box still shown (Honeywell): it asks for no other.
+  const gone = waitFor(() => !!input && !codeInput(), EMAIL_WAIT_MS);
+  const r = await Promise.race([mail, gone.then((g) => (g ? null : mail))]);
+  if (!r) return { ok: true };
   if (isErr(r)) return asked ? noReset(r.error.message) : { fail: r.error.message };
   if (r.link) {
     location.href = r.link;

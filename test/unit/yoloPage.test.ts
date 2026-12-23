@@ -789,6 +789,15 @@ describe("YOLO buttons", () => {
     sessionStorage.clear();
   });
 
+  it("stops waiting for a code once the page took the last one (Honeywell's Oracle)", async () => {
+    vi.stubGlobal("chrome", { runtime: { sendMessage: () => new Promise(() => undefined) } });
+    setBody(`<h2>Confirm Your Identity</h2><input autocomplete="one-time-code"><button>Verify</button>`);
+    const done = handleVerify(0, "me@x.com");
+    setBody(`<h2>You already applied for this job.</h2><button>Confirm</button>`);
+    expect(await done).toEqual({ ok: true });
+    vi.unstubAllGlobals();
+  });
+
   it("signs up again, once, when the password reset's email never comes (HUB's Workday)", async () => {
     vi.stubGlobal("chrome", {
       runtime: { sendMessage: async () => ({ error: { kind: "other", message: "No verification email arrived" } }) },
