@@ -259,6 +259,21 @@ describe("apply queued jobs", () => {
     },
   );
 
+  it("never tries a job again in a tab once its Submit was pressed", async () => {
+    await setup();
+    await request();
+    const run = await running("first");
+    await runner.saveRun({ ...run, steps: ["form|/apply|3", "unknown|/apply|0"], sent: { path: "/apply", step: 1 } });
+    await coordinator.yoloHandlers.YOLO_RESULT!(
+      { type: "YOLO_RESULT", runId: run.id, result: { status: "blocked", reason: "Unrecognized page" } },
+      sender(run),
+    );
+    await running("second");
+    expect((await chrome.storage.local.get("applications")).applications).toMatchObject([
+      { key: "first", status: "needs", reason: expect.stringMatching(/^Submit was pressed/) },
+    ]);
+  });
+
   it("retains duplicate protection and submission-review limits", async () => {
     await setup({ submissionReview: { ...defaultYolo().submissionReview, mode: "all", maxPending: 1 } });
     await chrome.storage.local.set({
