@@ -149,6 +149,10 @@ describe("job keys", () => {
     expect(namesPosting("https://career4.successfactors.com/careers?company=acuitybrands")).toBe(false);
     expect(namesPosting("https://career-hcm20.ns2cloud.com/careers?company=L3HHCM20")).toBe(false);
     expect(namesPosting("https://career17.sapsf.com/careers?company=cmhcschl")).toBe(false);
+    // IGM's: a posting's own link on SAP's other hosts was refused as "Not a link to one job posting".
+    expect(
+      jobKey("https://career17.sapsf.com/career?career_ns=job_listing&company=investorsgP&career_job_req_id=14438"),
+    ).toBe("sf:career17.sapsf.com:14438");
     expect(namesPosting("https://careers.acuityinc.com/job/Brossard-Intern/1433678100/?ats=successfactors")).toBe(true);
     expect(namesPosting(qc("1"))).toBe(true);
     // A site's root, locale root or sign-in page is shared by every posting there.

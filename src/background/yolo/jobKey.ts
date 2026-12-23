@@ -50,7 +50,7 @@ export function jobKey(raw: string): string {
     return `glassdoor:${q("jl") ?? q("joblistingid")}`;
   if (host.endsWith("ziprecruiter.com") && q("jid")) return `ziprecruiter:${q("jid")}`;
   if (seg.includes("CandidateExperience") && after("job")) return `oracle:${host}:${after("job")}`;
-  if (q("ats") === "successfactors" || host.endsWith("successfactors.com")) {
+  if (q("ats") === "successfactors" || RE_SF_HOST.test(host)) {
     const id = q("jobid") ?? q("career_job_req_id") ?? seg.find((s) => /^\d{6,}$/.test(s));
     if (id) return `sf:${host}:${id}`;
   }
