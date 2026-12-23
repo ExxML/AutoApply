@@ -145,6 +145,7 @@ describe("deterministic matching (§13.2)", () => {
     expect(deterministicValue(f("Given", { autocomplete: "given-name" }), p)?.value).toBe("Ada");
     // Someone else's.
     expect(deterministicValue(f("Supervisor's Phone Number"), p)).toBeNull();
+    expect(deterministicValue(f("What's their name or email address?"), p)).toBeNull();
     expect(deterministicValue(f("x", { autocomplete: "section-a shipping family-name" }), p)?.value).toBe("Lovelace");
     expect(deterministicValue(f("x", { autocomplete: "address-level1", maxLength: 2 }), p)?.value).toBe("BC");
     expect(deterministicValue(f("x", { autocomplete: "tel", kind: "tel" }), p)?.value).toBe("6045551234");
