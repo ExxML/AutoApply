@@ -150,6 +150,7 @@ describe("job keys", () => {
     expect(namesPosting("https://passport.amazon.jobs/")).toBe(false);
     expect(namesPosting("https://login.icims.com/u/login/password?state=x")).toBe(false);
     expect(namesPosting("https://careers.example.com/candidate/login")).toBe(false);
+    expect(namesPosting("https://www.ibm.com/account/reg/us-en/signup?formid=urx-53364")).toBe(false);
     expect(namesPosting("https://careers.example.com/jobs/login-systems-engineer-intern")).toBe(true);
     expect(namesPosting("https://career5.successfactors.eu/careers?company=SAP")).toBe(false);
     expect(namesPosting("https://careers.zimmerbiomet.com/us/en")).toBe(false);

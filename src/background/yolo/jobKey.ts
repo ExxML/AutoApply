@@ -96,7 +96,8 @@ export function namesPosting(raw: string): boolean {
   // under it, and its next job skipped as applied.
   if (/^(login|signin|sso|auth|identity)\./.test(key)) return false;
   const segs = generic[1].split("/").filter((s) => s && !/^[a-z]{2}([-_][a-z]{2})?$/.test(s));
-  if (segs.some((s) => /^(log-?in|sign-?(in|on)|sso)$/.test(s))) return false;
+  // A sign-up page too: IBM's ("ibm.com/account/reg/us-en/signup") is the same for every job of its.
+  if (segs.some((s) => /^(log-?in|sign-?(in|on|up)|sso)$/.test(s))) return false;
   return segs.length > 0 && !segs.every((s) => /log-?in|sign-?(in|on|up)|auth|sso|identity|account|register/.test(s));
 }
 
