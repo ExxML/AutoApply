@@ -3000,6 +3000,13 @@ describe("mapFields chunking and splitting (§10.7)", () => {
     expect(await ask("Do you hold citizenship in any country other than Canada?")).toBe("No");
     expect(await ask("Do you hold Legal Permanent Resident Status in a country outside the US?")).toBe("Yes");
     expect(await ask("Do you hold citizenship in a country other than the US?")).toBe("Yes");
+    // A group defined whatever its members' citizenship, not a citizenship question.
+    expect(
+      await ask(
+        "Members of visible minorities are persons in Canada, other than Indigenous peoples, who are non-white in colour, regardless of their place of birth, citizenship or religion. Are you a member of a visible minority group?",
+      ),
+    ).toBe("flag");
+    expect(await ask("Regardless of where you live, do you hold citizenship in Canada?")).toBe("Yes");
     expect(await ask("Do you hold permanent resident status in a country outside Canada?")).toBe("flag");
   });
 

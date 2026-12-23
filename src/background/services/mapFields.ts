@@ -714,7 +714,8 @@ function citizenshipPromptDecision(
  * "meet the special requirements …, specifically being a U.S. Citizen?" → "No" for a Canadian citizen. A list
  * ("citizen of Cuba, Iran, North Korea, or Syria?") is "Yes" when it names a country the profile is a citizen of, else
  * "No" only if the profile holds no other citizenship: such lists were left blank. "Permanent resident status in a
- * country outside the US?" asks about every other country, and citizenship there counts: it was flagged.
+ * country outside the US?" asks about every other country, and citizenship there counts: it was flagged. Not a group
+ * defined "regardless of their place of birth, citizenship or religion" (Capital One's visible minority got "No").
  */
 function citizenDecision(
   f: FieldDescriptor,
@@ -722,7 +723,8 @@ function citizenDecision(
   wa: Profile["workAuthorization"],
 ): Decision | null {
   const pr = /\bpermanent resident|\bgreen card\b/i.test(f.label);
-  if (isMulti(f) || !RE_CITIZEN.test(f.label) || /\bnot\b|n['’]t\b/i.test(f.label)) return null;
+  const asked = f.label.replace(/\b(regardless|irrespective|without regard)\b((?!\byou\b)[^.!?])*/gi, "");
+  if (isMulti(f) || !RE_CITIZEN.test(asked) || /\bnot\b|n['’]t\b/i.test(f.label)) return null;
   // Without options (a lone box, a text box, an unread list): the answer in that form.
   const yes = f.options ? f.options.findIndex((o) => /^yes\b/i.test(o)) : 1;
   const no = f.options ? f.options.findIndex((o) => /^no\b/i.test(o)) : 0;
