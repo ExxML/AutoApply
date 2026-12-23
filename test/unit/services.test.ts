@@ -176,6 +176,24 @@ describe("response validation (§10.8.1)", () => {
     expect(out[0].suggestion).toBeUndefined();
   });
 
+  it("counts the work terms before the profile's own as completed (OPG)", () => {
+    const profile = emptyProfile();
+    profile.coop.workTermNumber = "3rd work term";
+    const label =
+      "Since the start of your current academic program, how many work terms have you completed? A work term is any full-time opportunity.";
+    const ask = (over: Partial<FieldDescriptor>) =>
+      localDecisions({ fields: [field("a", { label, ...over })], profile, documents: [], job: null }).get("a");
+    expect(ask({ kind: "select", options: ["0", "1", "2", "3", "4 or more"], optionsKnown: true })).toMatchObject({
+      optionIndexes: [2],
+    });
+    expect(ask({ kind: "select", options: ["0", "1+"], optionsKnown: true })).toMatchObject({ optionIndexes: [1] });
+    expect(ask({ kind: "typeahead" })).toMatchObject({ intendedAnswer: "2" });
+    expect(ask({ kind: "number" })).toMatchObject({ text: "2" });
+    expect(ask({ label: "How many work terms will you have completed by May 2027?" })?.text).not.toBe("2");
+    profile.coop.workTermNumber = "";
+    expect(ask({ kind: "number" })?.text).toBe("0"); // counted from the profile's internships instead
+  });
+
   it("searches Workday's Citizenship Status prompt by status and country (Rio Tinto)", () => {
     const profile = emptyProfile();
     const entry = (country: string, status: string) => ({

@@ -1420,6 +1420,28 @@ function termsDecision(f: FieldDescriptor, profile: Profile, job: JobContext | n
 const monthsIn = (o: string) => Number(o.match(/\b(\d{1,2})[- ]?months?\b/i)?.[1]) || null;
 
 /**
+ * Work terms already completed: one fewer than the profile's number, which is this one's ("3rd work term"). The model
+ * gave OPG "3", with "counted as two work terms" beside it.
+ */
+function workTermsDoneDecision(f: FieldDescriptor, term: string): Decision | null {
+  const done = Number(/\d+/.exec(term)?.[0]) - 1;
+  if (!(done >= 0) || isMulti(f)) return null;
+  if (!/\bhow many\b[^?]*\bwork terms?\b[^?]*\b(completed?|done|finished)\b/i.test(f.label)) return null;
+  // By some later date, more may be.
+  if (/\bwill you have\b/i.test(f.label)) return null;
+  const base = { fieldId: f.id, confidence: "high" as const, sources: ["coop.workTermNumber"] };
+  if (!f.options)
+    return f.kind === "text" || f.kind === "textarea" || f.kind === "number"
+      ? { ...base, action: "fill", text: String(done) }
+      : { ...base, action: "fill", intendedAnswer: String(done) };
+  const i = f.options.findIndex((o) => {
+    const n = (o.match(/\d+/g) ?? []).map(Number);
+    return n.length === 1 && (/\+|\bor more\b/i.test(o) ? done >= n[0] : done === n[0]);
+  });
+  return i < 0 ? null : { ...base, action: "fill", optionIndexes: [i], intendedAnswer: f.options[i] };
+}
+
+/**
  * "Which work term lengths are you available for? (select all that apply)": each length among the profile's
  * acceptable ones ("All" for any). The AI ticked only the posting's own 8 months for a candidate open to all. Asked
  * for one, with two or more that suit, the list's "Either": JazzHR's got "Jan–Aug 2027 (8 months)". Else, of lengths
@@ -3087,6 +3109,7 @@ export function localDecisions(input: MapInput): Map<string, Decision> {
       basicsDecision(f, input.profile) ??
       languagesDecision(f, input.profile) ??
       skillsDecision(f, input.profile) ??
+      workTermsDoneDecision(f, input.profile.coop.workTermNumber) ??
       internshipsDecision(f, input.profile.experience) ??
       pronunciationDecision(f, input.profile.personal) ??
       attachedDecision(f, input.uploads, input.documents) ??
