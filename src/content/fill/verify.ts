@@ -9,11 +9,19 @@ export type VerifyOutcome = "ok" | "mismatch" | "failed";
 const ariaOn = (el: Element) =>
   ["aria-checked", "aria-pressed", "aria-selected"].some((a) => el.getAttribute(a) === "true");
 
-export const isOn = (el: Element): boolean =>
-  (el as HTMLInputElement).checked === true ||
-  ariaOn(el) ||
-  // Workable leaves its hidden radio unchecked and marks the role=radio wrapper around it.
-  (el instanceof HTMLInputElement && ariaOn(el.parentElement?.closest("[role=radio],[role=checkbox]") ?? el));
+/** Dayforce's <evr-checkbox> says its state itself; the box inside it can stay as it was drawn, or flip the other way. */
+const hostState = (el: Element) => (el.getRootNode() as Partial<ShadowRoot>).host?.getAttribute("checkedstate");
+
+export function isOn(el: Element): boolean {
+  const state = hostState(el);
+  if (state) return state === "checked";
+  return (
+    (el as HTMLInputElement).checked === true ||
+    ariaOn(el) ||
+    // Workable leaves its hidden radio unchecked and marks the role=radio wrapper around it.
+    (el instanceof HTMLInputElement && ariaOn(el.parentElement?.closest("[role=radio],[role=checkbox]") ?? el))
+  );
+}
 
 const RE_DASHED_PROMPT = /^[-–—]+\s*(?:(?:please )?(?:select|choose)(?: (?:one|an option))?|no selection)\s*[-–—]+$/i;
 

@@ -713,6 +713,39 @@ describe("YOLO buttons", () => {
     vi.unstubAllGlobals();
   });
 
+  it("clicks an agreement's documents before ticking it, without opening them (Dayforce)", async () => {
+    vi.stubGlobal("chrome", {
+      runtime: { sendMessage: async () => ({ email: "me@x.com", password: "Aa1!aaaaaaaaaaaaaa", created: true }) },
+    });
+    sessionStorage.clear();
+    setBody(`<h2>Create Your Account</h2><input type="email"><input type="password"><input type="password">
+      <a href="https://x.com/privacy" target="_blank">Global Privacy Statement</a><a href="https://x.com/terms" target="_blank">Terms of Use</a>
+      <input type="checkbox" aria-label="I agree to the Terms of Use, I clicked the links above and reviewed these documents.">
+      <button>Create Account</button>`);
+    const read = new Set<string>();
+    const clicks: Event[] = [];
+    for (const a of document.querySelectorAll("a"))
+      a.addEventListener("click", (e) => (read.add(a.textContent!), clicks.push(e)));
+    let ticked: boolean | undefined;
+    document.querySelector("[type=checkbox]")!.addEventListener("click", () => (ticked = read.size === 2));
+    expect(await handleAuth("signup", async () => undefined)).toEqual({ ok: true });
+    expect(ticked).toBe(true);
+    expect(clicks.map((e) => e.defaultPrevented)).toEqual([true, true]);
+    // Ticked by the fill before them, as its component says and the box drawn inside it doesn't.
+    clicks.length = 0;
+    const box = document.querySelector<HTMLInputElement>("[type=checkbox]")!;
+    const host = document.createElement("evr-checkbox");
+    box.replaceWith(host);
+    host.setAttribute("checkedstate", "checked");
+    host.attachShadow({ mode: "open" }).append(box);
+    box.checked = false;
+    const toggled = vi.fn();
+    box.addEventListener("click", toggled);
+    expect(await handleAuth("signup", async () => undefined)).toEqual({ ok: true });
+    expect([clicks.length, toggled.mock.calls.length]).toEqual([2, 0]);
+    vi.unstubAllGlobals();
+  });
+
   it("sends a reset email, never the Sign In beside it, and follows its link from the sign-in after", async () => {
     const sent: { type: string; since?: number; want?: string }[] = [];
     vi.stubGlobal("chrome", {

@@ -5,6 +5,7 @@ import { EMAIL_WAIT_MS, NO_EMAIL, RE_CONSENT, RE_OPTIONAL_CONSENT, RE_SF_HOST } 
 import { isErr, send } from "../../shared/messages";
 import { workdayTenant } from "../../shared/workday";
 import { setNativeValue, sleep, typeText, waitFor } from "../fill/events";
+import { isOn } from "../fill/verify";
 import { collapse } from "../../shared/normalize";
 import { deepQueryAll } from "../scan/traverse";
 import { isVisible } from "../scan/visibility";
@@ -74,12 +75,31 @@ async function fillCredentials(email: string, password: string) {
   for (const p of visiblePasswords()) await type(p, password);
 }
 
+const consentLabel = (c: HTMLInputElement) =>
+  c.labels?.[0]?.innerText ?? c.closest("label")?.innerText ?? c.getAttribute("aria-label") ?? "";
+
+/**
+ * Clicks the documents an agreement says were clicked: Dayforce's ("I clicked the links above and reviewed these
+ * documents") counts only then, ticked before or after, and its sign-up went round until the run stopped (AFSC).
+ * Opened, each would be a tab in front of the user.
+ */
+export function clickDocuments() {
+  const boxes = deepQueryAll("input[type=checkbox]") as HTMLInputElement[];
+  if (!boxes.some((c) => /\bclick(ed)? (on )?the links?\b/i.test(consentLabel(c)))) return;
+  const stay = (e: Event) => e.preventDefault();
+  addEventListener("click", stay);
+  for (const a of deepQueryAll("a[href][target=_blank]")) if (isVisible(a) && RE_NOTICE.test(labelOf(a))) a.click();
+  removeEventListener("click", stay);
+}
+
 /** The account form's required agreements ("I agree to the terms"), never its marketing opt-ins. */
 function tickConsents() {
+  clickDocuments();
   for (const c of deepQueryAll("input[type=checkbox]") as HTMLInputElement[]) {
-    const label = c.labels?.[0]?.innerText ?? c.closest("label")?.innerText ?? c.getAttribute("aria-label") ?? "";
+    const label = consentLabel(c);
     const shown = isVisible(c) || isVisible(c.closest("label") ?? c);
-    if (!c.checked && shown && (c.required || RE_CONSENT.test(label)) && !RE_OPTIONAL_CONSENT.test(label)) c.click();
+    if (!shown || !(c.required || RE_CONSENT.test(label)) || RE_OPTIONAL_CONSENT.test(label)) continue;
+    if (!isOn(c)) c.click();
   }
 }
 

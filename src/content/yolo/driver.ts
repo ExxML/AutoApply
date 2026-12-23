@@ -14,6 +14,7 @@ import {
   acceptNotices,
   acceptOpenNotice,
   awaitReset,
+  clickDocuments,
   emailSignIn,
   findSignup,
   handleAuth,
@@ -595,6 +596,7 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
           if (rep.fatal) return needs(rep.fatal);
           if (rep.unfilled.length) return needs(`Couldn't fill: ${rep.unfilled.slice(0, 3).join(", ")}`);
           await acceptNotices();
+          clickDocuments();
           // A button the page enables once its form validates can lag the last answer (iCIMS's email step "Next").
           // Its own "Create Account" moves a sign-up form on (SuccessFactors' asks for name, phone and country too).
           const onward = () => findNext() ?? (signupForm ? findSignup() : null);
