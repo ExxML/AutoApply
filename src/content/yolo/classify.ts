@@ -115,7 +115,7 @@ export function embeddedForm(): string | null {
   return f?.src ?? null;
 }
 
-const headings = () =>
+export const headings = () =>
   collapse(
     deepQueryAll("h1,h2,h3,[role=heading],[data-automation-id=progressBarActiveStep]")
       .filter(isVisible)

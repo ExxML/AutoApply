@@ -24,7 +24,16 @@ import {
   signupInstead,
   siteKey,
 } from "./auth";
-import { botWall, captchaShown, embeddedForm, pageFacts, pageText, scoreCheck, visiblePasswords } from "./classify";
+import {
+  botWall,
+  captchaShown,
+  embeddedForm,
+  headings,
+  pageFacts,
+  pageText,
+  scoreCheck,
+  visiblePasswords,
+} from "./classify";
 import { IN_HOST } from "./frame";
 import { needsClick, takeToCaptcha } from "./takeover";
 import { realFor, realPress, setGraded, setRealMode } from "./real";
@@ -478,6 +487,7 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
               location.href !== href ||
               visiblePasswords().length !== facts.passwords ||
               alertText() !== said ||
+              headings() !== facts.headings ||
               captchaShown(),
             20_000,
           );
