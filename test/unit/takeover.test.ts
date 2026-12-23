@@ -71,6 +71,21 @@ beforeEach(() => {
 });
 
 describe("takeOver", () => {
+  it("waits for the user to let go of a tab they're dragging", async () => {
+    let drags = 2;
+    const get = chrome.tabs.get;
+    chrome.tabs.get = (async (id: number) => ({ ...(await get(id)), groupId: 5 })) as typeof get;
+    Object.assign(chrome, {
+      tabGroups: {
+        update: async () => {
+          if (drags-- > 0) throw new Error("Tabs cannot be edited right now (user may be dragging a tab).");
+        },
+      },
+    });
+    expect(await takeOver(2)).toMatchObject({ pointed: true, clicked: true });
+    expect(drags).toBe(-1);
+    await giveBack(2);
+  });
   it("blocks input, moves the mouse, shows the tab, then clicks, and returns the user after", async () => {
     expect(await takeOver(2)).toMatchObject({ pointed: true, clicked: true });
     expect(calls).toEqual(["hold", "point", "tab 2", "focus", "point", "click"]);

@@ -2,6 +2,7 @@
 import { RE_APPLIED } from "../../shared/constants";
 import { createStorage, session } from "../../shared/storage";
 import type { Application } from "../../shared/yolo";
+import { whenTabsFree } from "../tabStrip";
 import { markApplicationSubmitted, updateApplications } from "./applicationStore";
 import { closeTab } from "./host";
 import { pendingReview } from "./submissionReview";
@@ -88,11 +89,15 @@ export async function retainReview(key: string, tabId: number, documentId?: stri
   const tab = await chrome.tabs.get(tabId);
   // Reuse a single review group per window; don't move a foreground tab out from under the user.
   const groups = await chrome.tabGroups.query({ title: "AutoApply Review", windowId: tab.windowId });
-  const groupId = await chrome.tabs.group({ tabIds: tabId, ...(groups[0] ? { groupId: groups[0].id } : {}) });
-  await chrome.tabGroups.update(groupId, {
-    title: "AutoApply Review",
-    ...(!groups[0] && !tab.active ? { collapsed: true } : {}),
-  });
+  const groupId = await whenTabsFree(() =>
+    chrome.tabs.group({ tabIds: tabId, ...(groups[0] ? { groupId: groups[0].id } : {}) }),
+  );
+  await whenTabsFree(() =>
+    chrome.tabGroups.update(groupId, {
+      title: "AutoApply Review",
+      ...(!groups[0] && !tab.active ? { collapsed: true } : {}),
+    }),
+  );
   held.ready = true;
   await persist();
 }

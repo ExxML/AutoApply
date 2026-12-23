@@ -1,5 +1,6 @@
 // Where YOLO loads job pages: an iframe in an offscreen document (nothing on screen), else a background tab.
 import { compiling, releaseOffscreen, useOffscreen } from "../offscreen";
+import { whenTabsFree } from "../tabStrip";
 
 const RULE = 9001;
 
@@ -41,10 +42,10 @@ export async function closeFrame() {
 export async function openTab(url: string, visible: boolean): Promise<number> {
   const tab = await chrome.tabs.create({ url, active: visible });
   if (!visible && tab.id !== undefined) {
-    const groupId = await chrome.tabs.group({ tabIds: tab.id });
+    const groupId = await whenTabsFree(() => chrome.tabs.group({ tabIds: tab.id! }));
     // Not collapsed: Chrome freezes a collapsed group's tabs within seconds (tab.frozen), stopping the page's own
     // scripts mid-application (Greenhouse's school search never answered).
-    await chrome.tabGroups.update(groupId, { title: "AutoApply", collapsed: false });
+    await whenTabsFree(() => chrome.tabGroups.update(groupId, { title: "AutoApply", collapsed: false }));
   }
   return tab.id!;
 }
@@ -54,4 +55,7 @@ export async function openTab(url: string, visible: boolean): Promise<number> {
  * queue with the job unrecorded (AMD, 2026-11-09).
  */
 export const closeTab = (id: number) =>
-  Promise.race([chrome.tabs.remove(id).catch(() => undefined), new Promise<void>((r) => setTimeout(r, 5000))]);
+  Promise.race([
+    whenTabsFree(() => chrome.tabs.remove(id)).catch(() => undefined),
+    new Promise<void>((r) => setTimeout(r, 5000)),
+  ]);
