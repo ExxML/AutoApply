@@ -90,6 +90,25 @@ describe("Profile consent precedence", () => {
     ).toMatchObject({ optionIndexes: [0] });
   });
 
+  it("takes the with or without half of a two-way choice (Accenture)", () => {
+    const f = field({
+      kind: "dropdown",
+      label:
+        "Accenture may use artificial intelligence to create a match score to assess your profile. You can choose to opt out of this artificial intelligence screening process.",
+      options: [
+        "I understand and I´m ready to continue with my application involving artificial intelligence",
+        "I understand and I´m ready to continue without my application involving artificial intelligence",
+      ],
+    });
+    for (const [answer, i] of [
+      ["yes", 0],
+      ["no", 1],
+    ] as const)
+      expect(profileConsentDecision(f, { ...emptyProfile().background, consentToAiReview: answer })).toMatchObject({
+        optionIndexes: [i],
+      });
+  });
+
   it("leaves unrelated consents and candidate facts alone, and keeps AI-use guards first", () => {
     const profile = emptyProfile();
     for (const [key] of topics) profile.background[key] = "yes";

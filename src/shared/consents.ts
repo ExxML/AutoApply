@@ -55,10 +55,11 @@ export function profileConsentDecision(f: FieldDescriptor, prefs: ProfileConsent
       ? /^(yes\b|(i )?(consent|agree|accept|acknowledge)\b|opt[ -]?in\b)/i
       : /^(no\b|(i )?(do not|don['’]t|decline|disagree|refuse|withhold)\b|opt[ -]?out\b)/i;
   const hits = f.options?.flatMap((o, i) => (re.test(o.trim()) ? [i] : [])) ?? [];
-  // Two-way data-use choices: ANY ROLES / ONLY THE ROLE I AM APPLYING FOR.
+  // Two-way choices: ANY ROLES / ONLY THE ROLE I AM APPLYING FOR; Accenture's "ready to continue with my application
+  // involving artificial intelligence" / "… without my application …".
   if (!hits.length && f.options?.length === 2) {
-    const only = f.options.map((o) => /\bonly\b/i.test(o));
-    if (only[0] !== only[1]) hits.push(only.indexOf(answer === "no"));
+    const less = f.options.map((o) => /\b(only|without)\b/i.test(o));
+    if (less[0] !== less[1]) hits.push(less.indexOf(answer === "no"));
   }
   return hits.length === 1
     ? { ...base, action: "fill", optionIndexes: hits, intendedAnswer: f.options![hits[0]] }
