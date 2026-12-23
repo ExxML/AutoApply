@@ -227,6 +227,9 @@ async function enterText(h: FieldHandle, raw: string): Promise<FillResult> {
   value = fitLength(value, h.desc.maxLength);
   const mode = h.desc.kind === "tel" ? "digits" : "text";
   const refusedBefore = refused(el); // a page that marks fields only on submit keeps its old mark meanwhile
+  // Forms that take no "+" in an email (Mastercard's "Please enter valid email address"): its mailbox without the tag.
+  const untagged = value.replace(/^([^\s@+]+)\+[^\s@]+(@[^\s@]+)$/, "$1$2");
+  if (refusedBefore && el.value === value) value = untagged;
   focus(el);
   // YOLO on a page a bot check grades may type it for real (content/yolo/real.ts).
   if (!(realFor("typing") && (await realType(el, value)))) {
@@ -237,6 +240,15 @@ async function enterText(h: FieldHandle, raw: string): Promise<FillResult> {
   }
   blur(el);
   await sleep(0);
+  if (value !== untagged && (await sleep(150), refused(el))) {
+    focus(el);
+    setNativeValue(el, untagged);
+    blur(el);
+    await sleep(150);
+    if (!refused(el)) return ok(untagged);
+    setNativeValue(el, value);
+    blur(el);
+  }
   // A date the field shows but refuses (Teck's date picker marked "January 2026" invalid, wanting "Jan 1, 2026"),
   // declaring no format: the ways dates are written, until one is taken.
   const date = parseDate(value, dayFirst);

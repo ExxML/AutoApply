@@ -937,6 +937,29 @@ describe("a year picker (react-datepicker, Mastercard)", () => {
   });
 });
 
+describe("an email address with a tag", () => {
+  it("is typed without it where the page takes no plus sign (Mastercard)", async () => {
+    setBody(`<label for="e">Email address</label><input id="e" type="email">`);
+    const input = document.querySelector("input")!;
+    const [h] = scan(newScanState()).handles;
+    const email = () => fill(h, { type: "text", value: "me+jobs@x.com" }, deps());
+    expect((await email()).outcome).toBe("ok");
+    expect(input.value).toBe("me+jobs@x.com");
+    input.setAttribute("aria-invalid", "true"); // marked while it was still empty
+    input.value = "";
+    const check = () => input.setAttribute("aria-invalid", String(input.value.includes("+")));
+    input.addEventListener("input", check);
+    expect(await email()).toMatchObject({ outcome: "ok", shown: "me@x.com" });
+    expect(input.value).toBe("me@x.com");
+    // One refused only once the form was sent.
+    input.removeEventListener("input", check);
+    input.value = "me+jobs@x.com";
+    input.setAttribute("aria-invalid", "true");
+    await email();
+    expect(input.value).toBe("me@x.com");
+  });
+});
+
 describe("slotted options (SmartRecruiters' spl-select)", () => {
   it("reads options slotted into a listbox from the light DOM, their role in their own shadow root", () => {
     setBody(`<x-select><x-option>May 2028</x-option><x-option>May 2029</x-option></x-select>`);
