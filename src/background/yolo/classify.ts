@@ -124,6 +124,15 @@ export const workdaySent = (url: string, last = "") =>
   last.startsWith("form|") &&
   /^https:\/\/[^/]+\.myworkday(jobs|site)\.com\/[^?#]*\?([^#]*&)?Job_Application_ID=\w/i.test(url);
 
+/**
+ * Whether a run can't have sent anything: no step held a form, nor followed an Apply. Its "submitted" is an earlier
+ * application's: Pason's posting, "You have already applied", was recorded as sent again.
+ */
+export const neverSent = (steps: string[]) =>
+  !/\b(form|signup|captcha|embedded|flagged)\b|\bjob(>(success|unknown))+$/.test(
+    steps.map((s) => s.split("|")[0]).join(">"),
+  );
+
 /** A sign-in turned down in plain text, no alert (Amazon's A to Z: "The login information you provided appears to be incorrect"; IBM's: "Incorrect IBMid or password"). */
 const RE_LOGIN_WRONG =
   /\b(log-?in|sign-?in|user ?name|password|credentials|e-?mail)\b[^.!?\n]{0,60}\b(incorrect|invalid|wrong|(did|do|does)(n['’]t| not) match|not recognized)\b|\b(incorrect|invalid|wrong) (\w+ (or|and) )?(log-?in|user ?name|password|credentials|e-?mail)\b/i;

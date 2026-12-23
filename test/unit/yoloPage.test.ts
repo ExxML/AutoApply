@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { setBody, stubLayout } from "./dom";
 import { botWall, captchaShown, embeddedForm, pageFacts } from "../../src/content/yolo/classify";
-import { cardText } from "../../src/content/yolo/driver";
+import { cardText, RE_ALREADY_APPLIED } from "../../src/content/yolo/driver";
 import { isVisible, isVisibleAnyOpacity } from "../../src/content/scan/visibility";
 import { indeedCardsInPage, parseIndeed } from "../../src/background/yolo/sources";
 import {
@@ -9,6 +9,7 @@ import {
   confirmFirst,
   errorPage,
   kindOf,
+  neverSent,
   refused,
   verifyFailed,
 } from "../../src/background/yolo/classify";
@@ -43,6 +44,16 @@ import { realFor, setGraded, setRealMode } from "../../src/content/yolo/real";
 beforeAll(stubLayout);
 
 describe("YOLO page kinds", () => {
+  it("tells an application sent before from one this run sent", () => {
+    expect(RE_ALREADY_APPLIED.test("Share\n You have already applied\nApplied today")).toBe(true);
+    expect(RE_ALREADY_APPLIED.test("You already applied for this position")).toBe(true);
+    expect(RE_ALREADY_APPLIED.test("If you have already applied, sign in to see its status")).toBe(false);
+    const steps = (s: string) => s.split(">").map((k) => `${k}|/path|Heading|3`);
+    for (const s of ["unknown>unknown", "success", "job", "job>signin>success"]) expect(neverSent(steps(s))).toBe(true);
+    for (const s of ["job>form>success", "signup>success", "job>success", "job>unknown", "captcha>success"])
+      expect(neverSent(steps(s))).toBe(false);
+  });
+
   it("tells sign-in from sign-up by password fields and headings", () => {
     setBody(`<h2>Sign In</h2><input data-automation-id="email" type="email"><input data-automation-id="password" type="password">
       <button data-automation-id="signInSubmitButton">Sign In</button><button data-automation-id="createAccountLink">Create Account</button>`);

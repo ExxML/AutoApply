@@ -205,7 +205,9 @@ let driving = false;
  * page first, and pressing again meanwhile read as a stuck step. The next page's run goes on.
  */
 let leaving = false;
-const RE_ALREADY_APPLIED = /\byou(['’]ve| have)? already applied (for|to) this (job|position|role)\b/i;
+/** UKG's says "You have already applied" and no more, on its own line. */
+export const RE_ALREADY_APPLIED =
+  /\byou(['’]ve| have)? already applied((?=[.!]?\s*(\n|$))| (for|to) this (job|position|role)\b)/i;
 /** Workday's "Something went wrong. Please refresh the page and then try again.", and Phenom's. */
 const RE_RELOAD = /\b(refresh|reload) the page\b/i;
 /** Phenom's "Resume Import is mandatory, Please use any one of the resume upload options.", said in an alert() alone. */

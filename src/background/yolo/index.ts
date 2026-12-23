@@ -77,6 +77,7 @@ import {
   confirmFirst,
   errorPage,
   kindOf,
+  neverSent,
   refused,
   signature,
   signingIn,
@@ -722,6 +723,9 @@ async function finish(run: Run, r: YoloResult, fromPage = false) {
   // with it until the site asks for a CAPTCHA (Dayforce).
   if (r.status === "failed" && run.steps.at(-1)?.startsWith("signup|"))
     for (const key of run.madeAccounts ?? []) await deleteAccount(key);
+  // Not a resumed run: the user may have sent it by hand.
+  if (r.status === "submitted" && run.mode === "apply" && !resumed(run) && !run.reviewKey && neverSent(run.steps))
+    r = { ...r, status: "skipped", reason: "Already applied, the site says" };
   // Sent, for all anyone knows: applying again (in a tab, after a sleep or a usage limit) could send it twice.
   if (unanswered(run) && /^(blocked|failed)$/.test(r.status))
     r = { ...r, status: "needs", reason: SENT_UNSAID, retryAt: undefined };
