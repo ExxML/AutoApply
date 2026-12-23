@@ -380,6 +380,42 @@ describe("remote dropdowns (Select2 AJAX)", () => {
     expect(await fillDropdown(h, ["Computer Science"])).toEqual({ outcome: "ok", shown: "Computer Science" });
   });
 
+  it("picks each of several skills by itself in a Workday prompt that adds what it's typed (BiblioCommons)", async () => {
+    setBody(`<div><label for="sk">Type to Add Skills</label><div data-automation-id="multiSelectContainer" tabindex="-1">
+        <div data-automation-id="multiselectInputContainer"><input id="sk" placeholder="Search" enterkeyhint="search"></div></div></div>`);
+    const h = scan(newScanState()).handles.find((x) => x.desc.label === "Type to Add Skills")!;
+    const input = h.searchInput!;
+    const listed = ["Java", "JavaScript", "Python"];
+    const picks: string[] = [];
+    let popup: HTMLElement | null = null;
+    const show = (rows: string[]) => {
+      popup?.remove();
+      popup = document.createElement("div");
+      popup.setAttribute("role", "listbox");
+      popup.innerHTML = rows
+        .map((t) => `<div role="option"><div data-automation-id="promptOption">${t}</div></div>`)
+        .join("");
+      document.body.append(popup);
+    };
+    input.addEventListener("click", () => show(["No Items."]));
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") popup?.remove();
+      const q = input.value;
+      if (e.key === "Enter")
+        setTimeout(() => show(q.includes("|") ? [q] : [...listed.filter((t) => t.includes(q)), "No Items."]), 50);
+    });
+    document.addEventListener("click", (e) => {
+      const label = (e.target as Element).closest?.('[data-automation-id="promptOption"]');
+      if (!label) return;
+      picks.push(label.textContent!);
+      input.insertAdjacentHTML("afterend", `<div>${label.textContent}</div>`);
+      popup?.remove();
+    });
+    const r = await fill(h, { type: "intended", answer: "JavaScript | Python | Java | COBOL" }, deps());
+    expect(r.outcome).toBe("ok");
+    expect(picks.sort()).toEqual(listed);
+  });
+
   it("picks a Workday prompt's school worded with a leading 'The' (Intel)", async () => {
     setBody(`<div><label for="sch">School or University</label><div data-automation-id="multiSelectContainer" tabindex="-1">
         <div data-automation-id="multiselectInputContainer"><input id="sch" placeholder="Search" enterkeyhint="search"></div></div></div>`);

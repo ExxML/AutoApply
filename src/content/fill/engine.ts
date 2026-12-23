@@ -129,6 +129,20 @@ async function dispatch(h: FieldHandle, op: FillOp, deps: EngineDeps): Promise<F
   }
 }
 
+/**
+ * The review's several picks, joined with " | ", in a list known only by searching it (Workday's Skills): each by
+ * itself, those not listed left out. Typed whole, BiblioCommons' took "JavaScript | TypeScript | …" as one new skill.
+ * Null when none is listed: an option's own text can hold a "|".
+ */
+async function pickSeveral(h: FieldHandle, answer: string): Promise<FillResult | null> {
+  // Shortest first: with "JavaScript" picked, "Java" would read as shown already.
+  const parts = [...new Set(answer.split(" | "))].sort((a, b) => a.length - b.length);
+  if (parts.length < 2) return null;
+  const shown: string[] = [];
+  for (const p of parts) if ((await fillDropdown(h, [p])).outcome === "ok") shown.push(p);
+  return shown.length ? { outcome: "ok", shown: shown.join(", ") } : null;
+}
+
 async function dispatchKind(h: FieldHandle, op: FillOp, deps: EngineDeps): Promise<FillResult> {
   const kind = h.desc.kind;
   if (op.type === "clear") return clearValue(h);
@@ -162,6 +176,8 @@ async function dispatchKind(h: FieldHandle, op: FillOp, deps: EngineDeps): Promi
       if (op.type === "options")
         return fillDropdown(h, op.texts, undefined, (op.exact && h.desc.multiple && options) || undefined);
       if (!options) {
+        const several = await pickSeveral(h, answerOf(op));
+        if (several) return several;
         // Fast path: the intended answer is usually an exact option (scrolls virtualized lists to it).
         const direct = await fillDropdown(h, [answerOf(op)]);
         if (direct.outcome === "ok") return direct;
