@@ -191,7 +191,7 @@ const ALERTS =
  * password page came, and "Log in" pressed there with no password.
  */
 const RE_WAITING =
-  /^(?:(?:active )?(?:loading|uploading|processing|submitting|saving)(?: indicator)?|(?:one moment )?please(?: wait)?|[\s.…,]+)+$/i;
+  /^(?:(?:active )?(?:loading|uploading|processing|submitting|saving)(?: indicator)?|(?:one moment )?please(?: wait)?|[\s.…,])+$/i;
 
 /** Visible messages the page shows about the last step (errors, banners), as one text. */
 export const alertText = () =>
