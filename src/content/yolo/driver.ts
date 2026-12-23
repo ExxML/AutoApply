@@ -512,6 +512,7 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
           if (RE_EASY_APPLY.test(b.innerText) || (board && !toEmployer))
             return result({ status: "skipped", reason: "Easy Apply only (not supported yet)" });
           await deps.posting();
+          const linked = !!b.closest("a[href]");
           press(b);
           // An Apply that opens a menu of ways in (Paccar's SuccessFactors: "Apply Now" beside LinkedIn and the like):
           // its own Apply item, the social ones avoided.
@@ -535,7 +536,12 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
               );
             }
           }
-          if (!(await changed(before, 20_000))) {
+          let moved = await changed(before, 5000);
+          // Pressed before the page's script gave it its address (Phenom's, Mastercard): its link, once there.
+          const late = moved || linked ? null : findApply();
+          if (late?.closest("a[href]")) press(late);
+          moved ||= await changed(before, 15_000);
+          if (!moved) {
             const n = await navigateOn(`Pressing "${labelOf(b)}" on the posting changed nothing`, facts, before);
             if (n === "end") return;
             if (n === "fill") await fill();
