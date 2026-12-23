@@ -3,6 +3,7 @@
 import { RE_SF_HOST } from "../../shared/constants";
 import { normalize } from "../../shared/normalize";
 import { createStorage } from "../../shared/storage";
+import { workdayTenant } from "../../shared/workday";
 import { siteOf } from "./gmail";
 
 const store = createStorage("background");
@@ -91,7 +92,7 @@ export async function addAccount(site: string, email: string, password: string):
 export function accountSite(href: string): string | null {
   const u = new URL(href);
   const h = u.hostname.toLowerCase();
-  if (/\.myworkday(jobs|site)\.com$/.test(h)) return `workday:${h.split(".")[0]}`;
+  if (/\.myworkday(jobs|site)\.com$/.test(h)) return `workday:${workdayTenant(u)}`;
   if (!RE_SF_HOST.test(h)) return h.replace(/^www\./, "");
   const company = [...u.searchParams].find(([k]) => k.toLowerCase() === "company")?.[1]?.toLowerCase();
   return company ? `sf:${h}:${company}` : null;

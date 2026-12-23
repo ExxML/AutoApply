@@ -3,6 +3,7 @@
 // later access tokens need no one, whichever Google account is signed in to the browser, across reloads and restarts.
 import { EMAIL_WAIT_MS, SLEPT_MS } from "../../shared/constants";
 import { createStorage, session } from "../../shared/storage";
+import { workdayTenant } from "../../shared/workday";
 import type { Yolo } from "../../shared/yolo";
 import { decrypt, deviceKey, encrypt } from "./vault";
 
@@ -120,13 +121,10 @@ export function siteOf(host: string): string {
  */
 export const siteOfUrl = (u: string) => {
   try {
-    const { hostname, pathname } = new URL(u);
-    const site = siteOf(hostname);
+    const url = new URL(u);
+    const site = siteOf(url.hostname);
     if (site !== "myworkday.com") return site;
-    // acme.wd5.myworkdayjobs.com, or the tenant in the path: wd5.myworkday.com/acme/, wd1.myworkdaysite.com/en-US/recruiting/acme/
-    const inPath = pathname.split("/").filter((s) => s && !/^([a-z]{2}-[a-z]{2}|recruiting)$/i.test(s))[0] ?? "";
-    const tenant = /^wd\d*\./i.test(hostname) ? inPath : hostname.split(".")[0];
-    return `${site}/${tenant.toLowerCase()}`;
+    return `${site}/${workdayTenant(url)}`;
   } catch {
     return "";
   }

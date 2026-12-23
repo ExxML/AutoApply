@@ -116,6 +116,10 @@ describe("job keys", () => {
     const b = jobKey("https://manulife.wd3.myworkdayjobs.com/MFCJH_AdminJobs/job/Toronto/Summer-Intern_JR26081686-2");
     expect(a).toBe("workday:manulife:jr26081686");
     expect(b).toBe(a);
+    // One host for many companies, whose requisition numbers can match.
+    const shared = (company: string) => jobKey(`https://wd3.myworkdaysite.com/recruiting/${company}/x/job/y/z_R72456`);
+    expect(shared("volarisgroup")).toBe("workday:volarisgroup:r72456");
+    expect(shared("magna")).toBe("workday:magna:r72456");
   });
 
   it("keeps hyphenated requisitions and Eightfold pid links apart", () => {
@@ -601,6 +605,14 @@ describe("employer boards", () => {
       site: "External_Careers",
       host: "cadence.wd1.myworkdayjobs.com",
     });
+    // A host every company shares: the path names the company.
+    expect(boardOf("https://wd3.myworkdaysite.com/en-US/recruiting/magna/Magna")).toEqual({
+      ats: "workday",
+      slug: "magna",
+      site: "Magna",
+      host: "wd3.myworkdaysite.com",
+      base: "recruiting/magna/",
+    });
     expect(boardOf("https://job-boards.greenhouse.io/amperesand")).toEqual({ ats: "greenhouse", slug: "amperesand" });
     expect(boardOf("https://jobs.lever.co/upscale-ai")).toEqual({ ats: "lever", slug: "upscale-ai" });
     expect(boardOf("https://jobs.sap.com/search/?q=intern")).toBeNull();
@@ -946,6 +958,8 @@ describe("cover letter PDF", () => {
 describe("vault", () => {
   it("names a user-added account as the sign-in page will", () => {
     expect(accountSite("https://acme.wd5.myworkdayjobs.com/en-US/careers/login")).toBe("workday:acme");
+    // Magna's sign-in got the password made for another company on the host they share.
+    expect(accountSite("https://wd3.myworkdaysite.com/recruiting/magna/Magna/job/x/y_R1/apply")).toBe("workday:magna");
     expect(accountSite("https://www.careers.example.com/signin")).toBe("careers.example.com");
     expect(accountSite("https://career17.sapsf.com/careers?company=cmhcschl")).toBe("sf:career17.sapsf.com:cmhcschl");
     expect(accountSite("https://career4.successfactors.com/career?company=Teck&x=1")).toBe(

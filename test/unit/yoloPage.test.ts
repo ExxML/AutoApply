@@ -947,5 +947,6 @@ describe("YOLO buttons", () => {
     sessionStorage.clear();
     expect(siteKey("https://career4.successfactors.com/career?_s.crb=x")).toBe("sf:career4.successfactors.com:");
     expect(siteKey("https://jobs.lever.co/x/1?company=y")).toBe("jobs.lever.co");
+    expect(siteKey("https://wd3.myworkdaysite.com/en-US/recruiting/magna/Magna/login")).toBe("workday:magna");
   });
 });

@@ -1,6 +1,7 @@
 // Employers' own job boards. Each ATS has a public JSON API listing every posting, so checking a company costs one
 // small request instead of rendering its career site.
 import { alnum, normalize } from "../../shared/normalize";
+import { workdayTenant } from "../../shared/workday";
 import type { Listing } from "../../shared/yolo";
 import type { Link } from "./sources";
 
@@ -10,9 +11,10 @@ export type Fetcher = (url: string, init?: RequestInit) => Promise<Response>;
 interface Board {
   ats: Ats | "workday";
   slug: string;
-  /** Workday only: the career site's path segment and its host. */
+  /** Workday only: the career site's path segment, its host, and that host's path to it (myworkdaysite.com). */
   site?: string;
   host?: string;
+  base?: string;
 }
 
 const json = async <T>(f: Fetcher, url: string, init?: RequestInit): Promise<T | null> => {
@@ -81,7 +83,12 @@ async function boardJobs(f: Fetcher, b: Board, company: string, query = ""): Pro
       return (
         r &&
         (r.jobPostings ?? []).map((j) =>
-          L(`https://${b.host}/${b.site}${j.externalPath}`, j.title, j.locationsText ?? "", workdayPosted(j.postedOn)),
+          L(
+            `https://${b.host}/${b.base ?? ""}${b.site}${j.externalPath}`,
+            j.title,
+            j.locationsText ?? "",
+            workdayPosted(j.postedOn),
+          ),
         )
       );
     }
@@ -107,8 +114,12 @@ export function boardOf(raw: string): Board | null {
   const host = u.hostname.toLowerCase();
   const seg = u.pathname.split("/").filter(Boolean);
   if (/\.myworkday(jobs|site)\.com$/.test(host)) {
-    const site = seg.find((s) => !/^[a-z]{2}-[A-Z]{2}$/.test(s));
-    return site ? { ats: "workday", slug: host.split(".")[0], site, host } : null;
+    const slug = workdayTenant(u);
+    const path = seg.filter((s) => !/^[a-z]{2}-[A-Z]{2}$/.test(s));
+    // "/recruiting/acme/Careers": the host serves many companies.
+    const base = path[0] === "recruiting" ? `recruiting/${path[1]}/` : undefined;
+    const site = path[base ? 2 : 0];
+    return site ? { ats: "workday", slug, site, host, ...(base ? { base } : {}) } : null;
   }
   if (/(^|\.)greenhouse\.io$/.test(host)) {
     // An embedded board (the iframe on a company's own careers page) names its board in ?for=.

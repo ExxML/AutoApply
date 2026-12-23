@@ -1,6 +1,7 @@
 // One key per posting, whichever board or link it was found through, so a job is never applied to twice.
 import { RE_SF_HOST } from "../../shared/constants";
 import { normalize } from "../../shared/normalize";
+import { workdayTenant } from "../../shared/workday";
 
 const parse = (raw: string) => {
   try {
@@ -20,7 +21,6 @@ export function jobKey(raw: string): string {
   const seg = u.pathname.split("/").filter(Boolean).map(decodeURIComponent);
   const q = (k: string) => [...u.searchParams].find(([p]) => p.toLowerCase() === k)?.[1];
   const after = (s: string) => (seg.includes(s) ? seg[seg.indexOf(s) + 1] : undefined);
-  const tenant = host.split(".")[0];
 
   if (/\.myworkday(jobs|site)\.com$/.test(host)) {
     // …/job/<location>/<title>_<REQ>[-N]: "-N" numbers the same requisition's postings in other locations.
@@ -30,7 +30,7 @@ export function jobKey(raw: string): string {
       ?.split("_")
       .pop()
       ?.replace(/(?<=\d)-\d{1,2}$/, "");
-    if (req) return `workday:${tenant}:${req.toLowerCase()}`;
+    if (req) return `workday:${workdayTenant(u)}:${req.toLowerCase()}`;
   }
   // Greenhouse ids are global: a company page's gh_jid and the board's /jobs/<id> name the same posting.
   const gh = q("gh_jid") ?? (/greenhouse\.io$/.test(host) ? (q("token") ?? after("jobs")) : undefined);

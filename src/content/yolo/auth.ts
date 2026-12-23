@@ -3,6 +3,7 @@
 import { computeAccessibleName } from "dom-accessibility-api";
 import { EMAIL_WAIT_MS, NO_EMAIL, RE_CONSENT, RE_OPTIONAL_CONSENT, RE_SF_HOST } from "../../shared/constants";
 import { isErr, send } from "../../shared/messages";
+import { workdayTenant } from "../../shared/workday";
 import { setNativeValue, sleep, typeText, waitFor } from "../fill/events";
 import { collapse } from "../../shared/normalize";
 import { deepQueryAll } from "../scan/traverse";
@@ -35,7 +36,7 @@ const EMAIL_ASKED = "autoapply-email-asked";
 export function siteKey(href = location.href): string {
   const u = new URL(href);
   const h = u.hostname.toLowerCase();
-  if (/\.myworkday(jobs|site)\.com$/.test(h)) return `workday:${h.split(".")[0]}`;
+  if (/\.myworkday(jobs|site)\.com$/.test(h)) return `workday:${workdayTenant(u)}`;
   // One SuccessFactors host serves many companies, each with its own accounts: Teck's sign-in got another company's
   // password for career4.successfactors.com.
   if (!RE_SF_HOST.test(h)) return h.replace(/^www\./, "");
