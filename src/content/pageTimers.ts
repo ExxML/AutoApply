@@ -326,24 +326,49 @@ if (frames) {
 if (inHost)
   document.addEventListener("DOMContentLoaded", () => document.querySelector("style#antiClickjack")?.remove());
 
+/** When a blank popup's next address was set (performance.now()), or 0 for a blank popup still waiting for one. */
+let popupAt: number | undefined;
+/**
+ * A blank popup gets its address next (Glassdoor's: about:blank, then its link to the employer), and the page may move
+ * itself on a moment later (Glassdoor to a search page, 0.1 s on), which would cancel it: the popup's address stands.
+ */
+function holdPopupAddress() {
+  navigation.addEventListener("navigate", (e) => {
+    if (popupAt === undefined || e.destination.sameDocument || !e.cancelable) return;
+    if (!popupAt) popupAt = performance.now();
+    else if (performance.now() - popupAt < 3000) e.preventDefault();
+  });
+}
+// A run's background tab: its presses are no user gesture, so the browser blocks the popup, and the page (Glassdoor)
+// gives the address to its own tab instead. One opened with its address goes there too.
+document.addEventListener(
+  "autoapply-yolo",
+  () => {
+    if (inHost) return;
+    const open = window.open;
+    patch("open", (url?: string | URL, ...rest: [string?, string?]) => {
+      const popup = open.call(window, url, ...rest);
+      const u = String(url ?? "");
+      if (!popup && u && u !== "about:blank") location.href = u;
+      else if (!popup) popupAt = 0;
+      return popup;
+    });
+    if (filling) swap(true);
+    holdPopupAddress();
+  },
+  { once: true },
+);
+
 // In the hidden host, a page's popup (an "Apply" that opens the ATS in a new window) would be a visible tab: it
 // loads in the same frame instead. The frame's name (src/offscreen/host.ts) tells it from other extensions' frames.
 if (inHost && ao.length === 1 && window.name === "autoapply-yolo") {
-  /** When a blank popup's next address was set (performance.now()), or 0 for a blank popup still waiting for one. */
-  let popupAt: number | undefined;
   window.open = ((url?: string | URL) => {
     const u = String(url ?? "");
     if (u && u !== "about:blank") location.href = u;
     else popupAt = 0;
     return window;
   }) as typeof window.open;
-  // A blank popup gets its address next (Glassdoor's: about:blank, then its link to the employer), and the page may move
-  // itself on a moment later (Glassdoor to a search page, 0.1 s on), which would cancel it: the popup's address stands.
-  navigation.addEventListener("navigate", (e) => {
-    if (popupAt === undefined || e.destination.sameDocument || !e.cancelable) return;
-    if (!popupAt) popupAt = performance.now();
-    else if (performance.now() - popupAt < 3000) e.preventDefault();
-  });
+  holdPopupAddress();
   // So does a form or link aimed at the top window, which the host is (SuccessFactors' Apply posts to its career site
   // with target="_top", and nothing happened).
   const here = (el: HTMLFormElement | HTMLAnchorElement | null) => {
