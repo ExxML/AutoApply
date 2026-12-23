@@ -134,6 +134,17 @@ function uploadedIn(h: FieldHandle, name: string, before?: string): boolean {
   return normalize(text).includes(normalize(name)) || (RE_UPLOADED.test(text) && !RE_UPLOADED.test(before ?? ""));
 }
 
+/**
+ * Empties a hidden input still holding a file its page never took, so that uploading it again reaches the page: Johnson
+ * Electric's Workday step wasn't listening yet, and the same file, "already there", was skipped from then on.
+ */
+export function dropUntaken(h: FieldHandle) {
+  const input = fileInputIn(h.el) ?? fileInputIn(h.container);
+  const name = input?.files?.[0]?.name;
+  if (input && name && !isVisible(input) && !normalize(deepText(h.container)).includes(normalize(name)))
+    input.value = "";
+}
+
 export async function fillFile(h: FieldHandle, meta: DocumentMeta, base64: string): Promise<FillResult> {
   const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
   const current = (fileInputIn(h.el) ?? fileInputIn(h.container))?.files?.[0];

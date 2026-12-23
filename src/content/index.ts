@@ -37,7 +37,7 @@ import { localMatchAll } from "./match/localMatch";
 import { harvestOptions, listCombobox, ui5Host } from "./fill/dropdown";
 import { fill, serial, type FillOp } from "./fill/engine";
 import { dispatching, haltFill, isFilling, sleep, waitFor } from "./fill/events";
-import { findDropzones, resumeAndTranscript } from "./fill/file";
+import { dropUntaken, findDropzones, resumeAndTranscript } from "./fill/file";
 import {
   addEntries,
   clearLeftovers,
@@ -1275,6 +1275,7 @@ function reviewField(h: FieldHandle): ReviewField {
 
 /** A file the review says is missing: the same résumé or cover letter a fill would upload. */
 function reviewUpload(h: FieldHandle, groupId: string, ctrl: AbortController, why: string): Promise<void> | undefined {
+  dropUntaken(h);
   if (isResumeUpload(h) && config.settings.resumeUpload === "tailor") return tailoredUpload(h, groupId, ctrl);
   const doc = primaryDocFor(h);
   if (doc) return doFill(h, { type: "file", documentId: doc }, "filled", why, ctrl);

@@ -15,7 +15,7 @@ import {
 import { abbreviates, fillTypeahead } from "../../src/content/fill/typeahead";
 import { fill } from "../../src/content/fill/engine";
 import { realClick } from "../../src/content/fill/events";
-import { compatibleDoc, documentFits, fillFile, findDropzones } from "../../src/content/fill/file";
+import { compatibleDoc, documentFits, dropUntaken, fillFile, findDropzones } from "../../src/content/fill/file";
 import { fillText } from "../../src/content/fill/native";
 import { dropdownText, readValue } from "../../src/content/fill/verify";
 
@@ -1299,6 +1299,23 @@ describe("file uploads", () => {
     expect(await fillFile(h, meta, btoa("%PDF-same"))).toMatchObject({ outcome: "ok" });
     expect(input.files![0]).toBe(original);
     expect(events).toEqual([]);
+  });
+
+  it("uploads again a file its hidden input kept but the page never took (Johnson Electric's Workday)", async () => {
+    setBody(`<div data-automation-id="formField-resume"><label for="u">Resume</label>
+      <div id="box">Drop files here<input id="u" type="file" style="display:none"></div></div>`);
+    const h = scan(newScanState()).handles.find((x) => x.desc.kind === "file")!;
+    expect(await fillFile(h, meta, btoa("%PDF"))).toMatchObject({ outcome: "ok" }); // before the page listened
+    let took = 0;
+    document.getElementById("u")!.addEventListener("change", () => took++);
+    dropUntaken(h);
+    await fillFile(h, meta, btoa("%PDF"));
+    expect(took).toBe(1);
+    // Shown by the page: taken, and left alone.
+    document.getElementById("box")!.append(meta.fileName);
+    dropUntaken(h);
+    await fillFile(h, meta, btoa("%PDF"));
+    expect(took).toBe(1);
   });
 
   it("replaces an unreadable selected file instead of assuming its contents match", async () => {
