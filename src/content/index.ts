@@ -195,6 +195,8 @@ let unlistedLanguages = 0;
 const unlisted = new Set<string>();
 /** Résumés and cover letters uploaded per field, for the overlay to preview. */
 const uploads = new Map<string, UploadedDoc>();
+/** Fields whose upload took a file, of any kind: many empty their box then. */
+const uploaded = new Set<string>();
 /** The posting an apply page that names no location is for (Phenom), read once. */
 let posting: { url: string; ctx: Promise<ReturnType<typeof ldPosting>> } | null = null;
 /** Documents the AI tailored or wrote for this job: the overlay offers the job details it was given. */
@@ -685,6 +687,7 @@ async function doFill(h: FieldHandle, op: FillOp, okStatus: Status, tooltip: str
   if (doc && (doc.kind === "resume" || doc.kind === "cover_letter"))
     uploads.set(h.id, { id: doc.id, kind: doc.kind, fileName: doc.fileName, ...(aiDocs.has(doc.id) && { ai: true }) });
   else uploads.delete(h.id);
+  uploaded[doc ? "add" : "delete"](h.id);
   if (r.outcome === "ok") {
     setStatus(h, okStatus, r.note, okStatus === "ai" && r.shown ? `${tooltip} → "${r.shown}"` : tooltip);
   } else if (r.outcome === "mismatch") setStatus(h, "check", r.note, tooltip);
@@ -1275,7 +1278,8 @@ function reviewUpload(h: FieldHandle, groupId: string, ctrl: AbortController, wh
   if (isResumeUpload(h) && config.settings.resumeUpload === "tailor") return tailoredUpload(h, groupId, ctrl);
   const doc = primaryDocFor(h);
   if (doc) return doFill(h, { type: "file", documentId: doc }, "filled", why, ctrl);
-  setStatus(h, "needs", why);
+  // YOLO keeps the file that went in, its name doubted.
+  if (!yolo || !uploaded.has(h.id)) setStatus(h, "needs", why);
 }
 
 /**
@@ -1337,8 +1341,9 @@ async function reviewPage(groupId: string, ctrl: AbortController): Promise<"none
       const why = `Review: ${fix.reason || "corrected"}`;
       const suggestion = fix.answer ? `Suggested: ${fix.answer}` : undefined;
       if (fix.verdict === "needs_user") {
-        // YOLO keeps its answer rather than a blank; a fill shows the user what the review doubts.
-        if (yolo && readValue(h)) continue;
+        // YOLO keeps its answer rather than a blank; a fill shows the user what the review doubts. An upload empties
+        // its box: Bruce Power's transcript went in, and its file name was doubted.
+        if (yolo && (readValue(h) || uploaded.has(h.id))) continue;
         setStatus(h, readValue(h) ? "check" : "needs", why, suggestion);
         continue;
       }
@@ -1353,7 +1358,7 @@ async function reviewPage(groupId: string, ctrl: AbortController): Promise<"none
       if (tries > 2) {
         // YOLO keeps what the field holds: the review never ends a run the first pass would have sent.
         const left = `The page didn't take the review's answer (${fix.reason || "corrected"})`;
-        setStatus(h, yolo && readValue(h) ? "check" : "needs", left, suggestion);
+        setStatus(h, yolo && (readValue(h) || uploaded.has(h.id)) ? "check" : "needs", left, suggestion);
         continue;
       }
       changed ||= relabeled;
@@ -1791,7 +1796,12 @@ function unfilledRequired(): FieldHandle[] {
     // An uploader empties its file input once it has taken the file (SmartRecruiters): its status says it's done.
     if (s === "needs" || s === "failed") return true;
     // So does one that held its file when scanned (iCIMS, after parsing the résumé).
-    if (s === "skipped" || (h.desc.kind === "file" && (s === "filled" || h.prefilled)) || readValue(h)) return false;
+    if (
+      s === "skipped" ||
+      (h.desc.kind === "file" && (s === "filled" || h.prefilled || uploaded.has(h.id))) ||
+      readValue(h)
+    )
+      return false;
     // Answered No by leaving it unticked: HiBob marks an experience's "Is current" required. Never an agreement.
     const op = applied.get(h.id)?.[0];
     if (h.desc.kind === "checkbox" && !h.consent && op?.type === "checked" && !op.value) return false;
