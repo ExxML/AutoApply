@@ -343,20 +343,21 @@ export async function collectOptions(
   return null;
 }
 
-/** Harvest options of a closed dropdown (§14.5.1); null if it cannot open or exceeds `budgetMs`. */
 /**
- * A combobox with its own list button beside it, named as it is (SuccessFactors' picklists: "Language" and its
- * "Language" button): a list to pick from, read like a dropdown's, though typing into it filters it.
+ * A combobox with its own list button: named as it is (SuccessFactors' picklists: "Language" and its "Language" button)
+ * or opening the same list (Oracle's "Open the drop-down list for What is your availability…"). A list to pick from,
+ * read like a dropdown's, though typing into it filters it.
  */
 export function listCombobox(h: FieldHandle): boolean {
-  const name = h.el.getAttribute("aria-label");
-  return (
-    h.el.matches("input[role=combobox]") &&
-    !!name &&
-    [...(h.el.parentElement?.querySelectorAll("button") ?? [])].some((b) => b.getAttribute("aria-label") === name)
-  );
+  if (!h.el.matches("input[role=combobox]")) return false;
+  const same = (attr: string, within: ParentNode | null) => {
+    const v = h.el.getAttribute(attr);
+    return !!v && [...(within?.querySelectorAll("button") ?? [])].some((b) => b.getAttribute(attr) === v);
+  };
+  return same("aria-label", h.el.parentElement) || same("aria-controls", h.container);
 }
 
+/** Harvest options of a closed dropdown (§14.5.1); null if it cannot open or exceeds `budgetMs`. */
 export async function harvestOptions(h: FieldHandle, budgetMs = Infinity): Promise<string[] | null> {
   const c = await openDropdown(h);
   if (!c) return null;

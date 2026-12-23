@@ -291,6 +291,11 @@ describe("remote dropdowns (Select2 AJAX)", () => {
       <div><label for="c">City</label><div><input id="c" role="combobox" aria-label="City"><button>Clear</button></div></div>`);
     const [g, c] = scan(newScanState()).handles;
     expect([listCombobox(g), listCombobox(c)]).toEqual([true, false]);
+    // Oracle's: read as a search box, its question was answered blind as "May 2026", none of its choices.
+    setBody(`<label for="o">What is your availability for a term start?</label><div><div><input id="o" role="combobox"
+      aria-controls="ol"></div><div><button type="button" aria-controls="ol"
+      aria-label="Open the drop-down list for What is your availability for a term start?."></button></div></div>`);
+    expect(listCombobox(scan(newScanState()).handles[0])).toBe(true);
   });
 
   it("never reads another picklist's re-rendered list as this one's suggestions (SuccessFactors)", async () => {
