@@ -70,6 +70,10 @@ describe("YOLO page kinds", () => {
   it("knows confirmation, closed and bot-wall pages", () => {
     setBody(`<h1>Thank you for applying!</h1><p>We'll be in touch.</p>`);
     expect(classify(0)).toBe("success");
+    // Oracle's, for one sent before (Honeywell): its Continue went on to the site's job search.
+    setBody(`<h1>Thank you for confirming your job application.</h1><p>You have confirmed your job application.</p>
+      <button>Continue</button>`);
+    expect(classify(0)).toBe("success");
     // A form that merely mentions it is not done.
     setBody(`<p>Once your application has been submitted, we'll review it.</p><input><input><input>`);
     expect(classify(3)).toBe("form");

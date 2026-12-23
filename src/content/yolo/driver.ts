@@ -184,6 +184,7 @@ let driving = false;
  * page first, and pressing again meanwhile read as a stuck step. The next page's run goes on.
  */
 let leaving = false;
+const RE_ALREADY_APPLIED = /\byou(['’]ve| have)? already applied (for|to) this (job|position|role)\b/i;
 addEventListener("beforeunload", () => (leaving = true));
 document.addEventListener("autoapply-leaving", () => (leaving = true)); // pageTimers.ts stops the page's beforeunload
 
@@ -606,6 +607,14 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
         default:
           // A privacy notice over the page hides everything else on it (Scotiabank's sign-up).
           if (await acceptOpenNotice()) continue;
+          if (RE_ALREADY_APPLIED.test(pageText())) {
+            // Oracle's, for one sent before whose emailed code never came back (Honeywell): that one, not a second.
+            const confirm = findButton(/^confirm$/i);
+            if (!confirm) return result({ status: "skipped", reason: "Already applied, the site says" });
+            press(confirm);
+            await answered(confirm);
+            continue;
+          }
           // UKG's page shows itself in its first animation frame, which a background tab never gets: loaded again with
           // frames delivered from its start (pageTimers.ts). Once: its later pages in this tab load so too.
           if (document.hidden && !IN_HOST && pageText().trim().length < 40 && framesFromStart()) {
