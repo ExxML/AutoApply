@@ -872,6 +872,11 @@ describe("YOLO buttons", () => {
     expect(findNext()?.textContent).toBe("Continue");
     setBody(`<button>Next →</button>`);
     expect(findNext()?.textContent).toBe("Next →");
+    // The progress bar's step, not a way on (Mastercard's review page).
+    setBody(`<ul><li role="button"><a><span>Review</span></a></li></ul><button>Submit</button>`);
+    expect(findNext()).toBeNull();
+    setBody(`<button>Review</button>`);
+    expect(findNext()?.textContent).toBe("Review");
     // iCIMS' first step, with the login inside the form.
     setBody(`<input type="submit" value="Submit Profile">`);
     expect(findNext()).not.toBeNull();

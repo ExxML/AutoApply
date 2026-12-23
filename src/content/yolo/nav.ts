@@ -77,12 +77,17 @@ const controls = (re: RegExp, root?: Element) =>
   });
 
 /** The visible, enabled control matching `re` that sits lowest on the page (a form's own buttons come last). */
-export function findButton(re: RegExp, selectors: string[] = [], root?: Element): HTMLElement | null {
+export function findButton(
+  re: RegExp,
+  selectors: string[] = [],
+  root?: Element,
+  skip: (el: HTMLElement) => boolean = () => false,
+): HTMLElement | null {
   for (const sel of selectors) {
     const w = deepQueryAll(sel, root).find(usable);
     if (w) return w;
   }
-  const matches = controls(re, root);
+  const matches = controls(re, root).filter((el) => !skip(el));
   return matches.sort((a, b) => a.getBoundingClientRect().bottom - b.getBoundingClientRect().bottom).pop() ?? null;
 }
 
@@ -115,7 +120,9 @@ function looseApply(): HTMLElement | null {
 }
 
 export const findApply = () => findButton(RE_APPLY, WORKDAY.apply) ?? looseApply();
-export const findNext = () => findButton(RE_NEXT, WORKDAY.next);
+/** The progress bar's own "Review" (Phenom's <li role=button>): on the review page it was pressed in place of Submit. */
+const stepTab = (el: HTMLElement) => /^review$/i.test(labelOf(el)) && !!el.closest("li,[role=tab]");
+export const findNext = () => findButton(RE_NEXT, WORKDAY.next, undefined, stepTab);
 export const findSubmit = () => findButton(RE_SUBMIT);
 
 /**
