@@ -8,6 +8,7 @@ import {
   RE_CONSENT,
   RE_OPTIONAL_CONSENT,
   RE_SF_HOST,
+  RE_SIGNUP_PATH,
 } from "../../shared/constants";
 import { isErr, send } from "../../shared/messages";
 import { workdayTenant } from "../../shared/workday";
@@ -17,7 +18,7 @@ import { collapse } from "../../shared/normalize";
 import { deepQueryAll } from "../scan/traverse";
 import { isVisible } from "../scan/visibility";
 import { codeInput, visiblePasswords } from "./classify";
-import { CLICKABLE, findButton, labelOf, press, pressable } from "./nav";
+import { CLICKABLE, findButton, findSubmit, labelOf, press, pressable } from "./nav";
 
 const RE_SIGNIN_BTN = /^(sign ?in|log ?in|continue|next|submit)$/i;
 const RE_SIGNUP_BTN = /^(create (an |a |my |your )?(new )?account|sign ?up|register|continue|next|submit)$/i;
@@ -286,6 +287,12 @@ export const emailSignIn = () =>
 /** A login asked for inside the application form itself (iCIMS' Candidate Profile): set it; the rest is a form. */
 /** A sign-up form's create-account button. */
 export const findSignup = () => findButton(RE_SIGNUP_BTN, ['[data-automation-id="createAccountSubmitButton"]']);
+/**
+ * The button of a sign-up page asking no password, which reads as a form step: UKG's Register ("Create account" under a
+ * name, a phone number and a CAPTCHA) was filled three times and never sent (Pason).
+ */
+export const findRegister = () =>
+  RE_SIGNUP_PATH.test(location.pathname) && !visiblePasswords().length && !findSubmit() ? findSignup() : null;
 
 export async function setLogin(): Promise<AuthOutcome> {
   const creds = await send({ type: "YOLO_CREDENTIAL", site: siteKey(), create: true });

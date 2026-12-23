@@ -25,6 +25,7 @@ import {
   validationErrors,
 } from "../../src/content/yolo/nav";
 import {
+  findRegister,
   acceptNotices,
   acceptOpenNotice,
   awaitReset,
@@ -492,6 +493,19 @@ describe("YOLO page kinds", () => {
 });
 
 describe("YOLO buttons", () => {
+  it("sends a sign-up page with no password box, only at a sign-up address (Pason's UKG)", () => {
+    const page = `<button>Sign in</button><input type="text"><button type="submit">Create account</button>`;
+    setBody(page);
+    vi.stubGlobal("location", { pathname: "/PAS5000PASON/AuthCode/Register" });
+    expect(findRegister()?.textContent).toBe("Create account");
+    setBody(`${page}<button>Submit application</button>`);
+    expect(findRegister()).toBeNull();
+    setBody(page);
+    vi.stubGlobal("location", { pathname: "/jobs/1/apply" });
+    expect(findRegister()).toBeNull();
+    vi.unstubAllGlobals();
+  });
+
   it("finishes a required privacy notice already opened by filling", async () => {
     setBody(`<form aria-hidden="true">
       <button type="button" aria-haspopup="dialog">Read and accept the data privacy statement.</button>

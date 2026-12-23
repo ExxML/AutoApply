@@ -1,6 +1,6 @@
 // What kind of step a YOLO run's page is, from the facts its driver reads off it (content/yolo/classify.ts). The
 // wording tests live here, out of the content script every page loads.
-import { RE_APPLIED } from "../../shared/constants";
+import { RE_APPLIED, RE_SIGNUP_PATH } from "../../shared/constants";
 import type { PageFacts, StepKind } from "../../shared/messages";
 import { collapse } from "../../shared/normalize";
 
@@ -24,7 +24,6 @@ const RE_VERIFY_FAILED =
 const RE_RESET = /(reset|new|change|create) (your )?password|password (reset|change)/i;
 // Not "Already registered?", over a login (Synopsys's Avature).
 const RE_SIGNUP = /create (an |your )?account|sign ?up|(?<!\balready )register|new (user|candidate)/i;
-const RE_SIGNUP_PATH = /(^|[/_-])(create[-_]?account|sign[-_]?up|register|registration)([/_.-]|$)/i;
 /** "Report suspicious activity here" in a careers site's fraud banner (AMD) is not a flag on us. */
 const RE_FLAGGED =
   /flagged as (possible )?spam|(detected|due to|because of) (some )?(unusual or )?suspicious activity|recaptcha (verification )?failed/i;

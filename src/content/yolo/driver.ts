@@ -17,6 +17,7 @@ import {
   clickDocuments,
   dismissAlerts,
   emailSignIn,
+  findRegister,
   findSignup,
   handleAuth,
   handleVerify,
@@ -600,7 +601,7 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
           clickDocuments();
           // A button the page enables once its form validates can lag the last answer (iCIMS's email step "Next").
           // Its own "Create Account" moves a sign-up form on (SuccessFactors' asks for name, phone and country too).
-          const onward = () => findNext() ?? (signupForm ? findSignup() : null);
+          const onward = () => findNext() ?? (signupForm ? findSignup() : findRegister());
           await waitFor(() => onward() ?? findSubmit(), 5000);
           const next = onward();
           const b = next ?? findSubmit();

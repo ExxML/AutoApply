@@ -745,3 +745,6 @@ export const HUB_REGIONS: Record<string, string> = {
  * block and the AI running over its target.
  */
 export const ONE_PAGE_WORDS = 400;
+
+/** A sign-up page, by its address. */
+export const RE_SIGNUP_PATH = /(^|[/_-])(create[-_]?account|sign[-_]?up|register|registration)([/_.-]|$)/i;
