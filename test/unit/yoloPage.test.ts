@@ -110,6 +110,9 @@ describe("YOLO page kinds", () => {
     // Workday's, for a posting taken down.
     setBody(`<p>Introduce Yourself</p><p>The page you are looking for doesn't exist.</p>`);
     expect(classify(0)).toBe("closed");
+    // Amazon's A to Z.
+    setBody(`<h1>Sorry, the job you're looking for is not available</h1><p>Find other opportunities.</p>`);
+    expect(classify(0)).toBe("closed");
     // A challenge page: the user's to pass in a tab, the tab retry's from the hidden frame. A block page: neither.
     setBody(`<h1>Just a moment...</h1>`);
     expect(classify(0)).toBe("captcha");
