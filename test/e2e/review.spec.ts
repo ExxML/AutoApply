@@ -13,6 +13,23 @@ test("review corrects a wrong value and answers a question the scan missed", asy
   expect(mock.calls_("review").length).toBeGreaterThanOrEqual(2);
 });
 
+test("review is given a field whose wrapper has no box of its own (Workday's website)", async ({ page, sw, mock }) => {
+  await seed(sw, { caps: true });
+  await page.goto(BASE + "review.html");
+  await page.locator("#apply").evaluate((form) =>
+    form.insertAdjacentHTML(
+      "beforeend",
+      `<section style="display:contents"><div style="display:contents"><label for="wb">URL *</label></div>
+          <div style="display:contents"><input id="wb" name="url" required></div></section>`,
+    ),
+  );
+  await fillPage(page, sw);
+  await waitDone(page);
+  const seen = String(mock.calls_("review")[0].payload?.page);
+  expect(seen).toMatch(/URL \*\s+\[c\d+ textbox required field=/);
+  expect(seen).not.toMatch(/URL \*\s+\[c\d+ textbox[^\]]*unscanned/);
+});
+
 test("review recovers an omitted verdict and retries incomplete recovery", async ({ page, sw, mock }) => {
   const review = mock.review.bind(mock);
   let omitted: string | undefined;

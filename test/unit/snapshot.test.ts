@@ -42,6 +42,14 @@ describe("page snapshot", () => {
     expect(s.fieldRefs.get(fn.id)).toHaveLength(1);
   });
 
+  it("doesn't count an account's password as a question the scan missed", () => {
+    setBody(`<form><label for="p">Choose Password *</label><input id="p" type="password" value="secret"></form>`);
+    const s = snapshot(scanned().deps);
+    expect(s.unscanned).toEqual([]);
+    expect(s.text).toContain('excluded="account password"');
+    expect(s.text).not.toContain("secret");
+  });
+
   it("never reads validity on a box whose pattern Chrome can't compile (it logs an error on us)", () => {
     // Lever's email pattern: unescaped {|} in a class is illegal under the `v` flag Chrome uses.
     const bad = String.raw`[a-zA-Z0-9.#$%&'*+\/=?^_\`{|}~][a-zA-Z0-9.!#$%&'*+\/=?^_\`{|}~-]*@[a-zA-Z0-9]`;

@@ -1283,13 +1283,19 @@ function reviewUpload(h: FieldHandle, groupId: string, ctrl: AbortController, wh
 }
 
 /**
+ * Its question or its control shows. Workday's website box sits in a wrapper with no box of its own: the review, not
+ * given it, reported it as missed each round.
+ */
+const onScreen = (h: FieldHandle) => isVisible(h.container ?? h.el) || isVisible(h.el);
+
+/**
  * One review round: the page as text and the fields on it to the AI, then its verdicts applied. "fresh": fields
  * appeared (adopted, revealed or shown by a correction) for a fill pass; "changed": answers were corrected, for
  * another round to check; "none": nothing to do. Ordinary AI errors leave the fills as they are; usage limits stop.
  */
 /** The page as text (./review/snapshot.ts) with the fields shown on it, for the review and YOLO's navigator. */
 function pageSnapshot() {
-  const shown = rescan().filter((h) => h.el.isConnected && (h.desc.kind === "file" || isVisible(h.container ?? h.el)));
+  const shown = rescan().filter((h) => h.el.isConnected && (h.desc.kind === "file" || onScreen(h)));
   const owner = new Map<Element, string>();
   for (const h of shown)
     for (const e of [h.el, ...(h.members ?? []), h.searchInput, ...(h.sections ?? [])]) if (e) owner.set(e, h.id);
@@ -1791,7 +1797,7 @@ async function aiFillOne(
 /** Required fields still without an answer on the page. */
 function unfilledRequired(): FieldHandle[] {
   return [...handles.values()].filter((h) => {
-    if (!h.desc.required || !h.el.isConnected || !isVisible(h.container ?? h.el)) return false;
+    if (!h.desc.required || !h.el.isConnected || !onScreen(h)) return false;
     const s = states.get(h.id)?.status;
     // An uploader empties its file input once it has taken the file (SmartRecruiters): its status says it's done.
     if (s === "needs" || s === "failed") return true;
@@ -1874,7 +1880,7 @@ function refill(errors: HTMLElement[]) {
 function answers(): Record<string, Guess> {
   const out: Record<string, Guess> = {};
   for (const h of handles.values()) {
-    if (!h.el.isConnected || !isVisible(h.container ?? h.el)) continue;
+    if (!h.el.isConnected || !onScreen(h)) continue;
     const v = (h.el as HTMLInputElement).type === "password" ? "••••" : readValue(h);
     out[`${performance.timeOrigin}|${h.id}`] = {
       q: h.desc.label || "(unlabeled field)",
@@ -1923,7 +1929,7 @@ async function startYolo() {
   const parked = await drive({
     fieldStats: () => {
       // Nor the fields of a form still collapsed (JazzHR's, until its Apply): file inputs are scanned hidden too.
-      const fields = rescan().filter((h) => !RE_SIGNUP_BOX.test(h.desc.section ?? "") && isVisible(h.container));
+      const fields = rescan().filter((h) => !RE_SIGNUP_BOX.test(h.desc.section ?? "") && onScreen(h));
       return { fields: fields.length, requiredFields: fields.filter((h) => h.desc.required).length };
     },
     fill: yoloFill,

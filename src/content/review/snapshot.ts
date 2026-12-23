@@ -290,7 +290,8 @@ export function snapshot(deps: SnapshotDeps, maxChars = 60_000, root: Element | 
         if (unknown !== undefined) parts.push(`state=unknown${unknown ? ` (we picked ${q(unknown)})` : ""}`);
       }
     } else {
-      const why = deps.excluded(el);
+      // An account's password is no question of the form: reported as missed, it cost sign-up pages a review of their own.
+      const why = deps.excluded(el) ?? (role === "password" ? "account password" : undefined);
       if (why) parts.push(`excluded=${q(why)}`);
       else if (!/^(button|link|clickable|tab|menuitem)$/.test(role)) {
         parts.push("unscanned");
