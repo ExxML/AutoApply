@@ -308,7 +308,13 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
       setGraded(graded);
       if (graded) await dwell(facts.fields);
     }
+    const path = location.pathname;
     if (!(realFor("clicks") && (await realPress(el)))) press(el);
+    // The site's answer to a Submit: Mastercard's took it, and the run, reading the review page again, ended as stuck.
+    if (final) {
+      await answered(el, path);
+      return "moved";
+    }
     // What it pressed may change nothing the step's signature reads (a dialog closing, a notice accepted:
     // SuccessFactors' privacy notice), so the step is read again either way; MAX_NAV and the loop guard end loops.
     await changed(before, 8_000);
