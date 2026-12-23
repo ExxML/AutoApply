@@ -75,6 +75,7 @@ import {
 import {
   confirmation,
   confirmFirst,
+  errorPage,
   kindOf,
   refused,
   signature,
@@ -1706,6 +1707,9 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
       kind = "closed";
     // The page's own address: sender.url stays the one the page loaded with when it moves on by itself (Jonas Software).
     if (workdaySent(url, run.steps.at(-1))) kind = "success";
+    // Not once an application's form was filled: it may have been sent.
+    const applying = run.steps.some((s) => s.startsWith("form|") && Number(s.split("|").pop()) > 2);
+    if (kind === "unknown" && run.host === "frame" && !applying && errorPage(facts)) kind = "blocked";
     // A check that reloaded the page once passed: the user goes back to what they were doing.
     if (kind !== "captcha") void giveBack(run.tabId);
     let stop: string | undefined;
@@ -1777,8 +1781,7 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
     if (run.steps.slice(run.returned ?? 0).filter((s) => s === sig).length >= 3)
       stop = kind === "flagged" ? "The site kept flagging it as automated" : `Stuck at the same ${kind} step`;
     // A sign-in going round in the hidden frame, which drops cookies the site sets there (Amazon's A to Z): a tab keeps
-    // them. Not once an application's form was filled: it may have been sent.
-    const applying = run.steps.some((s) => s.startsWith("form|") && Number(s.split("|").pop()) > 2);
+    // them.
     const tab =
       !!stop?.startsWith("Stuck") && run.host === "frame" && yolo.tabFallback && !applying && signingIn(kind, facts);
     if (run.steps.length > 40) stop = "Too many steps";

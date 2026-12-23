@@ -129,6 +129,17 @@ const RE_LOGIN_WRONG =
 export const refused = (f: PageFacts, last = "") =>
   RE_REFUSED.test(f.alerts) || (f.passwords === 1 && last.startsWith("signin|") && RE_LOGIN_WRONG.test(f.text));
 
+/**
+ * Only an error to read: OPG's SuccessFactors ("An error occurred while processing your request") in the hidden frame,
+ * which keeps no cookies the page needs. A tab opens it. Not one asking to be loaded again (Workday's), which is.
+ */
+export const errorPage = (f: PageFacts) =>
+  !f.fields &&
+  !f.onward &&
+  f.text.length < 600 &&
+  /\ban? (\w+ )?error (has )?occurred\b/i.test(f.text) &&
+  !/\b(refresh|reload) the page\b/i.test(f.text);
+
 /** A confirmation page that holds the application until its emailed link opens. */
 export const confirmFirst = (f: PageFacts) => f.fields < 3 && !f.onward && RE_CONFIRM_FIRST.test(f.text);
 

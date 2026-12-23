@@ -7,6 +7,7 @@ import { indeedCardsInPage, parseIndeed } from "../../src/background/yolo/source
 import {
   confirmation,
   confirmFirst,
+  errorPage,
   kindOf,
   refused,
   verifyFailed,
@@ -65,6 +66,16 @@ describe("YOLO page kinds", () => {
     setBody(`<h2 data-automation-id="progressBarActiveStep">Create Account/Sign In</h2><p>Create Account</p>`);
     expect(classify(0)).toBe("unknown");
     expect(classify(1)).not.toBe("signin");
+  });
+
+  it("knows a page that is only an error (OPG's SuccessFactors in the hidden frame)", () => {
+    const facts = () => pageFacts({ fields: 0, requiredFields: 0 });
+    setBody(`<h1>SuccessFactors</h1><p>An error occurred while processing your request. Please go back.</p>`);
+    expect(errorPage(facts())).toBe(true);
+    setBody(`<p>An error occurred. Please refresh the page and then try again.</p>`);
+    expect(errorPage(facts())).toBe(false);
+    setBody(`<p>An error occurred while saving.</p><button>Continue</button>`);
+    expect(errorPage(facts())).toBe(false);
   });
 
   it("knows confirmation, closed and bot-wall pages", () => {
