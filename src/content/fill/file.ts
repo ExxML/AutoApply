@@ -255,9 +255,21 @@ export function findDropzones(handles: FieldHandle[], state: ScanState): FieldHa
   const uploadsMore = (z: Element) =>
     RE_MORE_DOCS.test(collapse(z.textContent ?? "")) &&
     deepQueryAll("button,[role=button]", z).some((b) => RE_UPLOAD_BUTTON.test(computeAccessibleName(b)));
+  /**
+   * A bare link naming the document, beside the button that attaches it, is one upload with it: SuccessFactors' profile
+   * page has an "Upload Resume" icon over "Click here to attach your Resume". Alone, nothing in the link could be pressed,
+   * and the file's name never showed in it (IGM).
+   */
+  const besideButton = (box: Element) =>
+    box.matches("a") &&
+    !!box.parentElement &&
+    deepQueryAll("button,[role=button]", box.parentElement).some(
+      (b) => !box.contains(b) && RE_UPLOAD_BUTTON.test(computeAccessibleName(b)),
+    );
   for (const box of boxes) {
     const own = collapse(box.textContent ?? "");
-    const z = RE_RESUME_FILE.test(own) || RE_MORE_DOCS.test(own) || !box.parentElement ? box : box.parentElement;
+    const named = (RE_RESUME_FILE.test(own) || RE_MORE_DOCS.test(own)) && !besideButton(box);
+    const z = named || !box.parentElement ? box : box.parentElement;
     const text = z === box ? own : collapse(z.textContent ?? "");
     // A Browse button is an upload by itself; other boxes must say so.
     if (text.length > 300 || !isVisible(z) || !(RE_RESUME_FILE.test(text) || uploadsMore(z))) continue;
@@ -282,7 +294,7 @@ export function findDropzones(handles: FieldHandle[], state: ScanState): FieldHa
     if (out.some((o) => o.el.contains(z) || z.contains(o.el))) continue;
     let id = state.ids.get(z);
     if (!id) state.ids.set(z, (id = `f${state.next++}`));
-    const required = z.getAttribute("aria-required") === "true" || /\*/.test(text);
+    const required = [z, box].some((e) => e.getAttribute("aria-required") === "true") || /\*/.test(text);
     const desc = { id, kind: "file" as const, label: text.slice(0, 120), required, optionsKnown: true };
     out.push({
       id,

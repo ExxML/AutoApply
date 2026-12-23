@@ -1285,6 +1285,32 @@ describe("file uploads", () => {
     expect(pressed).toEqual(["Upload"]);
   });
 
+  it("attaches through the button beside a bare document link, which opens a dialog (IGM's SuccessFactors)", async () => {
+    const row = (id: string, name: string, required: boolean) =>
+      `<div id="${id}"><a class="link attachment_lg" aria-required="${required}" href="javascript:void(0);" aria-label="Upload ${name}"><span>Upload ${name}</span></a>
+        <div><span>Your ${name} is not on file.</span><div><a class="link" role="button" tabindex="0">Click here to attach your ${name}</a></div></div></div>`;
+    setBody(`<table><tr><td>${row("r", "Resume", true)}${row("c", "Cover Letter", false)}</td></tr></table>`);
+    document.querySelector("#r [role=button]")!.addEventListener("click", () => {
+      const d = document.createElement("div");
+      d.setAttribute("role", "dialog");
+      d.innerHTML = `<h2>Upload Resume</h2><input type="file" aria-label="To choose a file from your computer press Spacebar">
+        <button type="button">Upload</button><button type="button">Cancel</button>`;
+      document.body.append(d);
+      d.querySelector("button")!.addEventListener("click", () => {
+        document.querySelector("#r")!.innerHTML = `<a>${d.querySelector("input")!.files![0].name}</a>`;
+        d.remove();
+      });
+    });
+    const state = newScanState();
+    const drops = findDropzones(scan(state).handles, state);
+    expect(drops.map((h) => [h.el.id, h.desc.required])).toEqual([
+      ["r", true],
+      ["c", false],
+    ]);
+    expect(await fillFile(drops[0], meta, btoa("%PDF"))).toMatchObject({ outcome: "ok" });
+    expect(document.querySelector("#r")!.textContent).toBe(meta.fileName);
+  });
+
   it("keeps an identical file without repeating its upload events", async () => {
     setBody(`<label for="r">Resume</label><input type="file" id="r">`);
     const input = document.querySelector<HTMLInputElement>("input")!;
