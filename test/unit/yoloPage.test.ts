@@ -47,6 +47,10 @@ describe("YOLO page kinds", () => {
   it("tells an application sent before from one this run sent", () => {
     expect(RE_ALREADY_APPLIED.test("Share\n You have already applied\nApplied today")).toBe(true);
     expect(RE_ALREADY_APPLIED.test("You already applied for this position")).toBe(true);
+    expect(RE_ALREADY_APPLIED.test("Thank you\n\n You have already applied for 2027 Software Developer (R-01)")).toBe(
+      true,
+    );
+    expect(RE_ALREADY_APPLIED.test("You have already applied to 3 jobs")).toBe(false);
     expect(RE_ALREADY_APPLIED.test("If you have already applied, sign in to see its status")).toBe(false);
     const steps = (s: string) => s.split(">").map((k) => `${k}|/path|Heading|3`);
     for (const s of ["unknown>unknown", "success", "job", "job>signin>success"]) expect(neverSent(steps(s))).toBe(true);
