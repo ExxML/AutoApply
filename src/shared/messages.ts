@@ -127,6 +127,7 @@ export type Message =
    * document and field.
    */
   | { type: "YOLO_ANSWERS"; answers: Record<string, Guess>; guesses: Guess[]; hasGuessedAnswers?: boolean }
+  | { type: "YOLO_SENDING"; url: string }
   | { type: "YOLO_BEFORE_SUBMIT"; runId: string; ambiguous?: boolean; hasGuessedAnswers: boolean; guesses: Guess[] }
   | { type: "YOLO_REVIEW_CONTEXT"; key: string; ready: boolean }
   | { type: "YOLO_REVIEW_PING"; key: string }
@@ -354,11 +355,21 @@ export interface Responses {
   /** `needs`: a `stop` the user can finish (flagged as automated, or the application was already sent). */
   /** `goto`: the page has lost the application; load this instead. */
   /** `tab`: a `stop` of the hidden frame's own making; start over in a background tab. */
-  YOLO_STEP: { kind: StepKind; stop?: string; refused?: boolean; needs?: boolean; goto?: string; tab?: boolean };
+  /** `sent`: an unknown page where a final Submit was just pressed. */
+  YOLO_STEP: {
+    kind: StepKind;
+    stop?: string;
+    refused?: boolean;
+    needs?: boolean;
+    goto?: string;
+    tab?: boolean;
+    sent?: boolean;
+  };
   YOLO_RESULT: Ok;
   /** `ok` false: not done (no debugger, the user cancelled the debugging bar): the caller uses script input. */
   REAL_INPUT: { ok: boolean };
   YOLO_ANSWERS: Ok;
+  YOLO_SENDING: Ok;
   YOLO_BEFORE_SUBMIT: { action: "submit" | "held" | "stop" };
   YOLO_REVIEW_CONTEXT: Ok;
   YOLO_REVIEW_PING: { ready: boolean };

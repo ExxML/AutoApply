@@ -34,6 +34,8 @@ export interface Run {
   confirmation?: string;
   /** For the application's record (Application.notes). */
   notes?: string[];
+  /** The page a final Submit was last pressed on, and the run's steps by then. */
+  sent?: { path: string; step: number };
   /** Submitted, but held until the emailed link or code: the page after it confirms it, unless it says it failed. */
   confirming?: boolean;
   /** An emailed link was just handed out: the sites its page must land on. */

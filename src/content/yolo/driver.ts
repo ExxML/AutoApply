@@ -1,7 +1,7 @@
 // YOLO's driver: runs in the page a YOLO run loaded and takes it from posting to confirmation, one step at a time
 // (Apply → account → each form page → Submit). A step that loads a new document ends this script there; the new
 // page's driver asks the background where the run stands and carries on.
-import { CAPTCHA_SELF_CLEAR_MS, CAPTCHA_WAIT_MS, RE_APPLIED, topLevelUrl } from "../../shared/constants";
+import { CAPTCHA_SELF_CLEAR_MS, CAPTCHA_WAIT_MS, RE_APPLIED, SENT_UNSAID, topLevelUrl } from "../../shared/constants";
 import { isErr, send, type Err, type PageFacts, type StepKind, type YoloResult } from "../../shared/messages";
 import { nextMidnightPacific } from "../../shared/time";
 import type { NavReply } from "../../background/gemini/schemas";
@@ -256,6 +256,7 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
       result({ status: "needs", reason: "Submission permission could not be verified; nothing was submitted." });
     return false;
   };
+  const sending = () => send({ type: "YOLO_SENDING", url: location.href }).catch(() => undefined);
   const dryStop = (label: string) =>
     result({
       status: "needs",
@@ -328,6 +329,7 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
       if (graded) await dwell(facts.fields);
     }
     const path = location.pathname;
+    if (final) await sending();
     if (!(realFor("clicks") && (await realPress(el)))) press(el);
     // The site's answer to a Submit: Mastercard's took it, and the run, reading the review page again, ended as stuck.
     if (final) {
@@ -637,6 +639,7 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
           // showed already (Mastercard's page, 9 s to its next step, was filled and reviewed once more meanwhile).
           const [pressed, said] = [snapshot(), alertText()];
           alerted = "";
+          if (final) await sending();
           if (!(realFor("clicks") && (await realPress(b)))) press(b);
           await waitFor(
             () =>
@@ -689,7 +692,7 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
           }
           // UKG's page shows itself in its first animation frame, which a background tab never gets: loaded again with
           // frames delivered from its start (pageTimers.ts). Once: its later pages in this tab load so too.
-          if (document.hidden && !IN_HOST && pageText().trim().length < 40 && framesFromStart("1")) {
+          if (!step.sent && document.hidden && !IN_HOST && pageText().trim().length < 40 && framesFromStart("1")) {
             location.reload();
             return;
           }
@@ -702,6 +705,14 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
             const applies = () => !facts.apply && !!findApply();
             const moved = () => snapshot() !== before || validationErrors().length > 0 || captchaShown() || applies();
             if ((await waitFor(() => moved() && !loading(), 15_000)) || moved()) continue;
+          }
+          // It took the place of a form just sent: loaded again, that form would be filled and sent a second time. Nuclear
+          // Promise X's Ashby page, its "Thank you for your submission" unread, got as far as filling it.
+          if (step.sent && !RE_RELOAD.test(pageText())) {
+            const n = await navigateOn("Submit was just pressed here: is this its confirmation?", facts, before);
+            if (n === "end") return;
+            if (n === "moved") continue;
+            return needs(SENT_UNSAID);
           }
           // Drawn only in part without those frames, idle time and observers: Mastercard's (Phenom) showed its menu and
           // no posting. This load alone: its application's Next did nothing with them.

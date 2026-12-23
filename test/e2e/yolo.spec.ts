@@ -77,6 +77,17 @@ test("waits for a page that shows only that it is loading instead of giving up o
   expect(mock.calls_("navigate")).toHaveLength(0);
 });
 
+test("never sends a form again when the page after Submit isn't known as its confirmation", async ({ sw, page }) => {
+  test.setTimeout(90_000);
+  await seed(sw, { caps: true });
+  await queue(sw, `${BASE}yolo-sent-unsaid.html`, { aiNavigation: false });
+  await expect
+    .poll(async () => (await storage<Application[] | undefined>(sw, "applications"))?.[0], { timeout: 60_000 })
+    .toMatchObject({ status: "needs", reason: expect.stringMatching(/^Submit was pressed/) });
+  await page.goto(BASE + "no-form.html");
+  expect(await page.evaluate(() => localStorage.getItem("sends"))).toBe("1");
+});
+
 for (const reviewFills of [false, true]) {
   test(`applies to a queued job with YOLO review ${reviewFills ? "on" : "off"} and manual review ${reviewFills ? "off" : "on"}`, async ({
     context,

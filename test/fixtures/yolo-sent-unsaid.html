@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Software Engineer Intern</title>
+  </head>
+  <body>
+    <!-- Ashby's page (Nuclear Promise X): the form gives way to words YOLO doesn't know as a confirmation, at the same
+         address. Loaded again, it shows the form again. `sends` counts what was sent. -->
+    <main id="app">
+      <h1>Software Engineer Intern</h1>
+      <form onsubmit="return false">
+        <p><label for="fn">First Name *</label> <input id="fn" required /></p>
+        <p><label for="ln">Last Name *</label> <input id="ln" required /></p>
+        <p><label for="em">Email *</label> <input id="em" type="email" required /></p>
+        <button type="button" id="go">Submit Application</button>
+      </form>
+    </main>
+    <script>
+      document.getElementById("go").addEventListener("click", () => {
+        if ([...document.querySelectorAll("[required]")].some((el) => !el.value)) return;
+        localStorage.setItem("sends", String(Number(localStorage.getItem("sends") ?? 0) + 1));
+        document.getElementById("app").innerHTML =
+          "<h1>Software Engineer Intern</h1><p>All done! Our team can't wait to read it. Have a good day.</p>";
+      });
+    </script>
+  </body>
+</html>

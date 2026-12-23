@@ -1,7 +1,7 @@
 // YOLO coordinator: the check timer, the queue, the application log, and every message of a run. With YOLO off no
 // alarm exists, so none of this runs.
 import { ensureContentScript, type Message, type Responses, type YoloResult } from "../../shared/messages";
-import { EMAIL_WAIT_MS, NO_EMAIL, RE_APPLIED, SLEPT_MS } from "../../shared/constants";
+import { EMAIL_WAIT_MS, NO_EMAIL, RE_APPLIED, SENT_UNSAID, SLEPT_MS } from "../../shared/constants";
 import { resumeProblem } from "../../shared/resumeMode";
 import { collapse } from "../../shared/normalize";
 import { createStorage, session } from "../../shared/storage";
@@ -711,12 +711,16 @@ async function finish(run: Run, r: YoloResult, fromPage = false) {
   if (
     run.item.tabId !== undefined &&
     !run.confirming &&
+    !unanswered(run) &&
     r.status !== "submitted" &&
     !(await chrome.tabs.get(run.item.tabId).catch(() => null))
   ) {
     if (await end(run.id)) void pump();
     return;
   }
+  // Sent, for all anyone knows: applying again (in a tab, after a sleep or a usage limit) could send it twice.
+  if (unanswered(run) && /^(blocked|failed)$/.test(r.status))
+    r = { ...r, status: "needs", reason: SENT_UNSAID, retryAt: undefined };
   if (run.reviewTab && run.tabId !== undefined && (r.status === "needs" || r.status === "failed") && !r.retryAt) {
     await holdForReview(run, "needs", r.reason);
     return;
@@ -764,6 +768,9 @@ async function finish(run: Run, r: YoloResult, fromPage = false) {
     notify(`yolo:${a.key}`, "AutoApply needs you", `${a.company} – ${a.title}: ${a.reason}`);
   void pump();
 }
+
+/** A final Submit was pressed and no page known since has answered it. */
+const unanswered = (run: Run) => !!run.sent && run.steps.slice(run.sent.step).every((s) => s.startsWith("unknown|"));
 
 /** A run the user started again (Resume, its notification, Resume all, an opened CAPTCHA tab): they're there to help. */
 const resumed = (run: Run) => run.mode === "apply" && (run.host === "visible" || !!run.resumeKey);
@@ -1787,9 +1794,11 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
     // Oracle's email step after a few codes (Honeywell): each press of its Continue is one more attempt.
     if (!facts.fields && /\btoo many attempts\b/i.test(facts.headings)) stop = "Too many attempts: try again later";
     if (run.steps.length > 40) stop = "Too many steps";
+    const sent = unanswered(run) && new URL(url).pathname === run.sent!.path;
     await saveRun(run);
     return {
       kind,
+      ...(sent ? { sent } : {}),
       refused: /^(signin|signup|reset)$/.test(kind) && refused(facts, run.steps.at(-2)),
       // Turned down as a bot each time (a visible tab, the user's browser, usually passes), or already sent: the
       // user's to finish, never a failure.
@@ -1817,6 +1826,13 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
       (!run.documentId || run.documentId === sender.documentId)
     )
       await finish(run, result, true);
+    return { ok: true };
+  },
+
+  /** About to press a final Submit on the page at `url`. */
+  async YOLO_SENDING({ url }, sender) {
+    const run = await getRun();
+    if (fromRun(run, sender)) await saveRun({ ...run, sent: { path: new URL(url).pathname, step: run.steps.length } });
     return { ok: true };
   },
 

@@ -79,6 +79,9 @@ describe("YOLO page kinds", () => {
   });
 
   it("knows confirmation, closed and bot-wall pages", () => {
+    // Ashby's, worded by the employer (Nuclear Promise X).
+    setBody(`<h2>Application Success</h2><p>Thank you for your submission to NPX. We can't wait to review it!</p>`);
+    expect(classify(0)).toBe("success");
     setBody(`<h1>Thank you for applying!</h1><p>We'll be in touch.</p>`);
     expect(classify(0)).toBe("success");
     // Oracle's, for one sent before (Honeywell): its Continue went on to the site's job search.

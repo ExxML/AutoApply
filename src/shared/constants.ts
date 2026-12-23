@@ -284,6 +284,7 @@ export const CAPTCHA_SELF_CLEAR_MS = 20_000;
 /** How long a YOLO run blocked on a verification email waits for it to arrive. */
 export const EMAIL_WAIT_MS = 5 * 60_000;
 export const NO_EMAIL = "No verification email arrived";
+export const SENT_UNSAID = "Submit was pressed, but the site didn't say it went through. Check before applying again";
 /** A timer firing at least this late means the computer slept meanwhile (YOLO's watchdog ticks every 30 s). */
 export const SLEPT_MS = 60_000;
 /**
@@ -292,7 +293,7 @@ export const SLEPT_MS = 60_000;
  * final page confirming that your application … has been successfully submitted", which ended a run as submitted.
  */
 export const RE_APPLIED =
-  /(?<!\b(until|once(?! again)|after|when|if|before)\b[^.!?\n]*)(thanks?( you)?( so much)? for (applying|your application|submitting)|application (has been |was )?(successfully )?(submitted|received|sent|completed?)\b|we('ve| have) (successfully )?received your application|successfully (applied|submitted)|your application (is|has been) (complete|submitted|received|on its way)|you('ve| have) (successfully )?applied|you('ve| have) confirmed your (job )?application|application submitted)/i;
+  /(?<!\b(until|once(?! again)|after|when|if|before)\b[^.!?\n]*)(thanks?( you)?( so much)? for (applying|your (application|submission)|submitting)|application (has been |was )?(successfully )?(submitted|received|sent|completed?)\b|we('ve| have) (successfully )?received your application|successfully (applied|submitted)|your application (is|has been) (complete|submitted|received|on its way)|you('ve| have) (successfully )?applied|you('ve| have) confirmed your (job )?application|application submitted)/i;
 /**
  * SuccessFactors' hosts, each serving many companies: SAP's own, its government cloud (L3Harris's
  * career-hcm20.ns2cloud.com) and sapsf (CMHC's career17.sapsf.com).
