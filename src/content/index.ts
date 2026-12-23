@@ -76,7 +76,7 @@ import { HOST_TAG } from "./scan/traverse";
 import { botWall, captchaShown, RE_SIGNUP_BOX } from "./yolo/classify";
 import { askUser, captchaPoint, checkboxDrawn, frameOrigin } from "./yolo/takeover";
 import { jobContext, postingContext, shareOnApply, tabJob } from "./posting";
-import { acceptOpenNotice } from "./yolo/auth";
+import { acceptOpenNotice, dismissAlerts } from "./yolo/auth";
 import { drive, type FillReport } from "./yolo/driver";
 import { DRIVER_FRAME, endTransitions, IN_HOST, throttled } from "./yolo/frame";
 import { labelOf } from "./yolo/nav";
@@ -1176,6 +1176,7 @@ async function runPipeline(opts: { rerun?: boolean; depth?: number; round?: numb
     // YOLO starts tailoring before finding an upload box; its usage limit must still stop this page.
     if (tailoring) await tailoring;
     mark("done");
+    if (yolo && !ctrl.signal.aborted) await dismissAlerts();
     // Accepted before the review reads the page: the résumé only uploads now, and its parser rewrites the form.
     if (yolo && !ctrl.signal.aborted && (await acceptOpenNotice())) {
       await sleep(1000);

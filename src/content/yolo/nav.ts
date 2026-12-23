@@ -27,7 +27,7 @@ const WORKDAY = {
   next: ['[data-automation-id="pageFooterNextButton"]', '[data-automation-id="bottom-navigation-next-button"]'],
 };
 
-const CLICKABLE = "button,input[type=submit],input[type=button],a[href],[role=button],[role=link]";
+export const CLICKABLE = "button,input[type=submit],input[type=button],a[href],[role=button],[role=link]";
 
 export const labelOf = (el: HTMLElement): string => {
   const own =

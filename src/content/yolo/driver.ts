@@ -15,6 +15,7 @@ import {
   acceptOpenNotice,
   awaitReset,
   clickDocuments,
+  dismissAlerts,
   emailSignIn,
   findSignup,
   handleAuth,
@@ -683,7 +684,7 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
         }
         default:
           // A privacy notice over the page hides everything else on it (Scotiabank's sign-up).
-          if (await acceptOpenNotice()) continue;
+          if ((await dismissAlerts()) || (await acceptOpenNotice())) continue;
           if (RE_ALREADY_APPLIED.test(pageText())) {
             // Oracle's, for one sent before whose emailed code never came back (Honeywell): that one, not a second.
             const confirm = findButton(/^confirm$/i);

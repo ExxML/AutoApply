@@ -28,6 +28,7 @@ import {
   acceptNotices,
   acceptOpenNotice,
   awaitReset,
+  dismissAlerts,
   handleAuth,
   handleVerify,
   refusedAccount,
@@ -535,6 +536,36 @@ describe("YOLO buttons", () => {
     show(modal("Save these changes to your profile?", "<input>"));
     expect(declineProfileSave()).toBe(false);
     expect(pressed).toEqual(["No"]);
+  });
+
+  it("presses OK on message boxes that only inform, however many are stacked (Nova Scotia's SuccessFactors)", async () => {
+    const pressed: string[] = [];
+    const box = (text: string, buttons: string[], more = "") =>
+      `<div role="dialog"><h2>ALERT</h2><button aria-label="Close"></button><div role="alert">${text}</div>${more}${buttons.map((b) => `<button>${b}</button>`).join("")}</div>`;
+    const show = (html: string) => {
+      setBody(`<input value="6045550142"><button>Save</button>${html}`);
+      for (const b of document.querySelectorAll<HTMLElement>("[role=dialog] button"))
+        b.addEventListener("click", () => {
+          pressed.push(b.textContent!);
+          b.closest("[role=dialog]")!.remove();
+        });
+    };
+    const phone = "Warning: Please ensure the Phone Number is 10 digits with no spaces.";
+    show(box(phone, ["OK"]) + box(phone, ["OK"]));
+    expect(await dismissAlerts()).toBe(true);
+    expect(pressed).toEqual(["OK", "OK"]);
+    // A question, a form, or word that the application was sent stays.
+    for (const html of [
+      box("Withdraw your application?", ["OK", "Cancel"]),
+      box("Confirm your phone", ["OK"], "<input>"),
+      box("Thank you for applying!", ["OK"]),
+      box("You have already applied for this job.", ["OK"]),
+      "",
+    ]) {
+      show(html);
+      expect(await dismissAlerts()).toBe(false);
+    }
+    expect(pressed).toHaveLength(2);
   });
 
   it("declines a job alert offered over the posting, its pre-ticked box unticked first (Glassdoor)", () => {

@@ -1,7 +1,14 @@
 // Accounts on the employer's site (Workday needs one per company): sign in with stored credentials, else create
 // them, then pass email verification with a link or code from the YOLO inbox.
 import { computeAccessibleName } from "dom-accessibility-api";
-import { EMAIL_WAIT_MS, NO_EMAIL, RE_CONSENT, RE_OPTIONAL_CONSENT, RE_SF_HOST } from "../../shared/constants";
+import {
+  EMAIL_WAIT_MS,
+  NO_EMAIL,
+  RE_APPLIED,
+  RE_CONSENT,
+  RE_OPTIONAL_CONSENT,
+  RE_SF_HOST,
+} from "../../shared/constants";
 import { isErr, send } from "../../shared/messages";
 import { workdayTenant } from "../../shared/workday";
 import { setNativeValue, sleep, typeText, waitFor } from "../fill/events";
@@ -10,7 +17,7 @@ import { collapse } from "../../shared/normalize";
 import { deepQueryAll } from "../scan/traverse";
 import { isVisible } from "../scan/visibility";
 import { codeInput, visiblePasswords } from "./classify";
-import { findButton, labelOf, press, pressable } from "./nav";
+import { CLICKABLE, findButton, labelOf, press, pressable } from "./nav";
 
 const RE_SIGNIN_BTN = /^(sign ?in|log ?in|continue|next|submit)$/i;
 const RE_SIGNUP_BTN = /^(create (an |a |my |your )?(new )?account|sign ?up|register|continue|next|submit)$/i;
@@ -150,10 +157,29 @@ export async function acceptOpenNotice(): Promise<boolean> {
 }
 
 /**
+ * Presses OK on every message box over the page that asks nothing: OK is its only button, but for its ✕. Nova Scotia's
+ * SuccessFactors opened one at each phone number typed ("Please ensure the Phone Number is 10 digits…"), and the form
+ * under it read as an unknown page. Not one saying the application was sent, now or before. Whether there was one.
+ */
+export async function dismissAlerts(): Promise<boolean> {
+  const oks = deepQueryAll('dialog[open],[role="dialog"],[role="alertdialog"]').flatMap((d) => {
+    if (!isVisible(d) || RE_APPLIED.test(d.innerText) || /\balready applied\b/i.test(d.innerText)) return [];
+    if (deepQueryAll("input:not([type=hidden]),select,textarea", d).length) return [];
+    const buttons = deepQueryAll(CLICKABLE, d).filter((b) => isVisible(b) && !/^(close|[x×✕])?$/i.test(labelOf(b)));
+    return buttons.every((b) => /^(ok(ay)?|got it)$/i.test(labelOf(b)) && pressable(b)) ? buttons.slice(0, 1) : [];
+  });
+  // The last opened is on top.
+  for (const ok of new Set(oks.reverse())) press(ok);
+  if (oks.length) await waitFor(() => !oks.some((b) => b.isConnected && isVisible(b)), 1500);
+  return oks.length > 0;
+}
+
+/**
  * A required notice the page opens in a dialog to accept, with no box to tick: SuccessFactors' sign-up refused to go
  * on until "Acknowledge that you have read the Applicant Privacy Notice" was opened and accepted.
  */
 export async function acceptNotices() {
+  await dismissAlerts();
   if (await acceptOpenNotice()) return;
   const openers = deepQueryAll('[aria-haspopup="dialog"]').filter((opener) => {
     const label = `${opener.getAttribute("aria-label") ?? ""} ${opener.innerText}`;
