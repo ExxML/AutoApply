@@ -348,6 +348,18 @@ describe("fill formatting (§14.2, §14.3)", () => {
     const h2 = { el: plain, desc: { kind: "text", label: "Start Date" } } as unknown as FieldHandle;
     expect(await fillText(h2, "January 2026")).toMatchObject({ outcome: "ok", shown: "January 2026" });
   });
+  it("shuts the calendar a typed date left open (Workable's react-datepicker)", async () => {
+    document.body.innerHTML = `<input id="d" type="text" placeholder="MM/YYYY"><input id="t" type="text">`;
+    const keys: string[] = [];
+    const fillBox = (id: string, label: string, v: string) => {
+      const el = document.getElementById(id) as HTMLInputElement;
+      el.addEventListener("keydown", (e) => keys.push(`${id} ${e.key}`));
+      return fillText({ el, desc: { kind: "text", label } } as unknown as FieldHandle, v);
+    };
+    await fillBox("d", "Start date", "2026-01");
+    await fillBox("t", "Company", "Acme Labs");
+    expect(keys).toEqual(["d Tab"]);
+  });
   it("truncates to maxLength at a word boundary", () => {
     expect(fitLength("hello wonderful world", 15)).toBe("hello wonderful");
     expect(fitLength("one two three four", 10)).toBe("one two");

@@ -212,6 +212,14 @@ export function fitLength(v: string, max?: number): string {
 
 // ---------- text-like ----------
 export async function fillText(h: FieldHandle, raw: string): Promise<FillResult> {
+  const r = await enterText(h, raw);
+  // The key that leaves a typed date shuts its calendar, which a blur doesn't (react-datepicker): Workable's, all left
+  // open in a background tab, fought over the focus once it had any, and the page hung at Submit.
+  if (h.el instanceof HTMLInputElement && h.el.type === "text" && parseDate(h.el.value)) key(h.el, "Tab", "keydown");
+  return r;
+}
+
+async function enterText(h: FieldHandle, raw: string): Promise<FillResult> {
   if (h.sections) return fillDateSections(h, raw);
   const el = h.el as HTMLInputElement | HTMLTextAreaElement;
   const dayFirst = el instanceof HTMLInputElement && expectsDayFirst(el);

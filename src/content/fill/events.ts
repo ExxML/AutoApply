@@ -251,7 +251,7 @@ export function blur(el: HTMLElement) {
   });
 }
 
-const KEY_CODES: Record<string, number> = { Enter: 13, Escape: 27, ArrowDown: 40 };
+const KEY_CODES: Record<string, number> = { Tab: 9, Enter: 13, Escape: 27, ArrowDown: 40 };
 
 export function key(el: HTMLElement, k: string, type: "keydown" | "keyup" | "both" = "both") {
   // jQuery-era widgets (Select2) read the legacy keyCode/which and ignore keys without them.
