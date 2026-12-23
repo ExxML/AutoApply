@@ -1204,6 +1204,8 @@ async function runPipeline(opts: { rerun?: boolean; depth?: number; round?: numb
     // The AI review (content/review): the page as shown, read once nothing more is queued for this trigger.
     if (!queued && !ctrl.signal.aborted && !lastError && config.settings.reviewFills)
       for (let round = opts.round ?? 0; round < MAX_REVIEW_ROUNDS && !ctrl.signal.aborted; round++) {
+        // Opened again by the answers just put back: the page under it reads as empty, every field as missed.
+        if (yolo) await dismissAlerts();
         const r = await reviewPage(groupId, ctrl);
         mark(`review${round + 1}`);
         // New fields (adopted, revealed, or follow-ups the corrections showed): a pass fills them, then reviews.
