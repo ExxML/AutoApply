@@ -50,6 +50,10 @@ describe("YOLO page kinds", () => {
     expect(classify(1)).toBe("signup");
     setBody(`<h2>Create Account</h2><input type="email"><input type="password">`);
     expect(classify(1)).toBe("signup");
+    // Synopsys's Avature: a login, its own name in a legend, beside the way to register.
+    setBody(`<h2>Application Process</h2><h3>Already registered?</h3><fieldset><legend>Login</legend><input name="username">
+      <input type="password"><button>Log in</button></fieldset><h3>First time applicant</h3><a href="/r">Create profile</a>`);
+    expect(classify(1)).toBe("signin");
     setBody(`<h2>Reset your password</h2><input type="password"><input type="password">`);
     expect(classify(0)).toBe("reset");
     // Eightfold asks for the address first.
