@@ -258,7 +258,12 @@ export function buildUnits(c: Collected): Unit[] {
     boxes.filter((b) => b.name),
     (b) => b.name,
   ).flatMap((g) => groupBy(g, (b) => b.closest("fieldset,[role=group]") ?? scopeOf(b)));
-  for (const g of named.filter((g) => g.length >= 2)) {
+  // One question's boxes differ in wording: Workable names each job entry's "I currently work here" alike.
+  const repeated = (g: HTMLInputElement[]) => {
+    const said = new Set(g.map((b) => collapse(memberText(b))));
+    return said.size === 1 && !said.has("") && !said.has(g[0].value); // no label: its value ("on")
+  };
+  for (const g of named.filter((g) => g.length >= 2 && !repeated(g))) {
     if (g.some(choiceVisible))
       take({ kind: "checkbox_group", el: g[0], members: g, groupEl: g[0].closest("fieldset,[role=group]") });
   }
@@ -267,7 +272,7 @@ export function buildUnits(c: Collected): Unit[] {
     const sameName = new Set(g.map((b) => b.name)).size === 1;
     // Ashby names each box of one question after its own option ("LinkedIn", "Glassdoor"; Harvey's "Open to Anything ").
     const namedByOption = g.every((b) => b.name && collapse(b.name) === collapse(memberText(b)));
-    if (g.length >= 2 && (sameName || namedByOption) && g[0].closest("fieldset,[role=group]")) {
+    if (g.length >= 2 && !repeated(g) && (sameName || namedByOption) && g[0].closest("fieldset,[role=group]")) {
       if (g.some(choiceVisible))
         take({ kind: "checkbox_group", el: g[0], members: g, groupEl: g[0].closest("fieldset,[role=group]") });
     } else for (const b of g) if (choiceVisible(b)) take({ kind: "checkbox", el: b });

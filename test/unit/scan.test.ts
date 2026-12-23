@@ -445,6 +445,23 @@ describe("grouping (§11.5)", () => {
     ]);
   });
 
+  it("names an upload by its group's label, not the 'Or' beside its button (Phenom)", () => {
+    setBody(`<form><div class="form-group"><label>Which year?</label><input name="y"></div>
+      <div class="form-group"><label>Please upload your transcript.<span>*</span></label><div><div>PDF (1MB max)</div>
+        <ul><li><div role="button" title="Dropbox"></div></li><li><div>Or</div></li>
+        <li><label class="file-label"><span>Select file</span><input type="file" style="display:none"></label></li></ul></div></div></form>`);
+    const file = fields().find((h) => h.desc.kind === "file")!;
+    expect(file.desc).toMatchObject({ label: "Please upload your transcript.", required: true });
+  });
+
+  it("keeps each job entry's own box of one name and wording apart (Workable)", () => {
+    const entry = (i: number) => `<div><label>Title <input name="title"></label>
+        <label><input type="checkbox" id="c${i}" name="current"> I currently work here</label></div>`;
+    setBody(`<form>${entry(1)}${entry(2)}</form>`);
+    const boxes = fields().filter((h) => h.desc.kind.startsWith("checkbox"));
+    expect(boxes.map((h) => [h.desc.kind, h.desc.label])).toEqual(Array(2).fill(["checkbox", "I currently work here"]));
+  });
+
   it("consent radio groups (Avature/EA) are consent fields; background-check and Yes/No ones are not", () => {
     setBody(`<fieldset><legend>By selecting "Consent", you consent that EA will process your personal data as described in the Candidate Privacy Notice. *</legend>
         <div role="radiogroup" aria-required="true"><label><input type="radio" name="p"> Consent</label><label><input type="radio" name="p"> Do Not Consent</label></div></fieldset>
