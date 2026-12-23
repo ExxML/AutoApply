@@ -108,6 +108,9 @@ export function isAtsHost(host: string, path: string): boolean {
 }
 
 export const RE_RESUME_FILE = /r[ée]sum[ée]|\bcv\b|cover letter/i;
+/** An upload for whatever else: SuccessFactors' "Additional Document". */
+export const RE_ANY_DOC_BOX =
+  /\b(additional|other|supporting)\b[^?]*\b(documents?|files?|attachments?)\b|^attachments?$/i;
 export const RE_RESUME_ONLY = /r[ée]sum[ée]|\bcv\b/i;
 export const RE_COVER_LETTER = /cover letter/i;
 /** One upload for both ("Resume/Cover Letter"): the résumé's, which an application can't go without. */
@@ -299,7 +302,7 @@ export const RE_FORBIDDEN_CLICK = /submit|next|continue|apply|save|sign ?in|log 
 /** Button texts that are never answer choices (used to reject button-style choice groups). */
 export const RE_NAV_BUTTON =
   /submit|next|continue|apply|save|sign ?in|log ?in|sign ?up|register|finish|review|back|previous|cancel|close|delete|remove|upload|attach|search|\bedit\b|\badd\b/i;
-export const RE_UPLOAD_BUTTON = /upload|attach|browse|choose file|select file|\badd (a )?file/i;
+export const RE_UPLOAD_BUTTON = /upload|attach|browse|choose file|select file|\badd (an? )?(files?|documents?)\b/i;
 /** A control label that only names the upload action ("Attach") or the widget (BambooHR's "file-input"), not the question. */
 export const RE_ACTION_LABEL =
   /^((attach|upload|browse|choose|select)( (a )?files?)?( or (drag and )?drop (it|them|files?) here)?|add (a )?files?|file[-_ ]?input)$/i;

@@ -3,6 +3,7 @@
 // (./yolo), which the user turned on: it fills and submits in a page the background loaded for it.
 import {
   NOT_LISTED,
+  RE_ANY_DOC_BOX,
   canonicalCountry,
   profileConsentAnswer,
   RE_APPLIED,
@@ -426,10 +427,30 @@ function primaryDocFor(h: FieldHandle): string | null | undefined {
   const text = `${h.desc.label} ${h.desc.hint ?? ""}`;
   const docs = config.documentsIndex;
   if (asksCoverLetter(text)) return docs.find((d) => d.kind === "cover_letter")?.id ?? null;
+  // "Additional Document" beside "Have you uploaded your unofficial transcript?": the transcript's.
+  const others = [...handles.values()].filter((x) => x !== h);
+  const transcript = docs.find((d) => d.kind === "transcript");
+  const names = (x: FieldHandle) => /\btranscripts?\b/i.test(x.desc.label);
+  if (
+    transcript &&
+    RE_ANY_DOC_BOX.test(h.desc.label) &&
+    others.some((x) => x.desc.kind !== "file" && names(x)) &&
+    !others.some((x) => x.desc.kind === "file" && names(x))
+  )
+    return transcript.id;
   if (RE_RESUME_ONLY.test(text) || resumeAndTranscript(h))
     return resumeId ?? (docs.find((d) => d.isPrimaryResume) ?? docs.find((d) => d.kind === "resume"))?.id ?? null;
   return undefined; // not a résumé/cover-letter field: ask the AI
 }
+
+/** The page's upload boxes as the mapping hears of them, each saying when it takes the transcript. */
+const uploadLabels = () =>
+  [...handles.values()].flatMap((h) => {
+    if (h.desc.kind !== "file") return [];
+    const id = primaryDocFor(h);
+    const transcript = !!id && config.documentsIndex.find((d) => d.id === id)?.kind === "transcript";
+    return [transcript ? `${h.desc.label} (transcript)` : h.desc.label];
+  });
 
 function opFromDecision(h: FieldHandle, d: Decision): FillOp | null {
   const k = h.desc.kind;
@@ -879,7 +900,8 @@ function localFill(h: FieldHandle, env: LocalEnv): boolean {
   if (h.desc.kind === "file") {
     const doc = primaryDocFor(h);
     if (doc) {
-      const label = doc === resumeId ? config.documentsIndex.find((d) => d.id === doc)?.label : undefined;
+      const own = config.documentsIndex.find((d) => d.id === doc);
+      const label = doc === resumeId || own?.kind === "transcript" ? own?.label : undefined;
       jobs.push(doFill(h, { type: "file", documentId: doc }, "filled", label ?? "Primary résumé", ctrl));
     } else if (
       doc === null &&
@@ -1109,7 +1131,7 @@ async function runPipeline(opts: { rerun?: boolean; depth?: number; round?: numb
       };
       const mapAndApply = async (hs: FieldHandle[], fields: FieldDescriptor[]) => {
         if (!hs.length || ctrl.signal.aborted) return;
-        const uploads = [...handles.values()].flatMap((h) => (h.desc.kind === "file" ? [h.desc.label] : []));
+        const uploads = uploadLabels();
         const res = await send({
           type: "MAP_FIELDS",
           fields,
@@ -1737,7 +1759,7 @@ async function aiFillOne(
     };
     // A consent the user gave no words for follows their consent settings, as in a fill of the page.
     if (!instruction && (isConsent(field) || profileConsent(field))) return handleConsent(h, undefined, ctrl, jobs);
-    const uploads = [...handles.values()].flatMap((o) => (o.desc.kind === "file" ? [o.desc.label] : []));
+    const uploads = uploadLabels();
     const res = await send({
       type: "MAP_FIELDS",
       fields: [field],

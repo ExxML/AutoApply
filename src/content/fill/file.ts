@@ -81,6 +81,9 @@ export function compatibleDoc(meta: DocumentMeta, docs: DocumentMeta[], accept?:
   return docs.find((d) => d.kind === meta.kind && accepts(accept, d)) ?? null;
 }
 
+/** Documents besides the résumé and cover letter: OPG's SuccessFactors takes the transcript in "Additional Document". */
+const RE_MORE_DOCS = /\btranscripts?\b|\b(additional|supporting) (documents?|attachments?|files?)\b/i;
+
 const fileInputIn = (el: Element) =>
   el instanceof HTMLInputElement && el.type === "file" ? el : el.querySelector<HTMLInputElement>("input[type=file]");
 
@@ -229,22 +232,26 @@ export function findDropzones(handles: FieldHandle[], state: ScanState): FieldHa
     return [];
   });
   const boxes = [...deepQueryAll('[class*="drop" i],[class*="upload" i],[class*="attach" i]'), ...browse];
+  const DOCS = [RE_RESUME_ONLY, RE_COVER_LETTER, RE_MORE_DOCS];
   /** A row of a résumé's box and a cover letter's (SuccessFactors' quick apply) is two uploads, not one for both. */
-  const twoUploads = (z: Element) => {
-    const own = boxes.filter((b) => b !== z && z.contains(b)).map((b) => collapse(b.textContent ?? ""));
-    return (
-      own.some((t) => RE_RESUME_ONLY.test(t) && !RE_COVER_LETTER.test(t)) &&
-      own.some((t) => RE_COVER_LETTER.test(t) && !RE_RESUME_ONLY.test(t))
-    );
+  const severalUploads = (z: Element) => {
+    const asked = boxes
+      .filter((b) => b !== z && z.contains(b))
+      .map((b) => DOCS.filter((re) => re.test(collapse(b.textContent ?? ""))));
+    return new Set(asked.filter((d) => d.length === 1).flat()).size > 1;
   };
+  /** An extra document's box counts only with its upload button: a line of text can name one too. */
+  const uploadsMore = (z: Element) =>
+    RE_MORE_DOCS.test(collapse(z.textContent ?? "")) &&
+    deepQueryAll("button,[role=button]", z).some((b) => RE_UPLOAD_BUTTON.test(computeAccessibleName(b)));
   for (const box of boxes) {
     const own = collapse(box.textContent ?? "");
-    const z = RE_RESUME_FILE.test(own) || !box.parentElement ? box : box.parentElement;
+    const z = RE_RESUME_FILE.test(own) || RE_MORE_DOCS.test(own) || !box.parentElement ? box : box.parentElement;
     const text = z === box ? own : collapse(z.textContent ?? "");
     // A Browse button is an upload by itself; other boxes must say so.
-    if (!RE_RESUME_FILE.test(text) || text.length > 300 || !isVisible(z)) continue;
+    if (text.length > 300 || !isVisible(z) || !(RE_RESUME_FILE.test(text) || uploadsMore(z))) continue;
     if (!browse.includes(box) && !RE_DROPZONE.test(text)) continue;
-    if (twoUploads(z)) continue;
+    if (severalUploads(z)) continue;
     // UI5's hidden input is scanned unlabeled, or named by its tooltip ("All files will be replaced on each upload",
     // Teck's cover letter, which the review then took for a transcript upload): the box's words name it.
     const bare =

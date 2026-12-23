@@ -2789,10 +2789,10 @@ describe("mapFields chunking and splitting (§10.7)", () => {
         return { data: { decisions, verdicts: [] }, usedModel: "m", keyLabel: "k" };
       },
     } as unknown as Gemini;
-    const ask = async (f: FieldDescriptor, uploads?: string[]) => {
+    const ask = async (f: FieldDescriptor, uploads?: string[], documents: DocumentMeta[] = []) => {
       const r = await mapFields(
         { ai: gemini, settings: defaultSettings(), model: "m", fallback: null },
-        { fields: [f], profile: emptyProfile(), documents: [], job: null, uploads },
+        { fields: [f], profile: emptyProfile(), documents, job: null, uploads },
       );
       return r.decisions[0].text ?? r.decisions[0].intendedAnswer ?? r.decisions[0].action;
     };
@@ -2809,6 +2809,9 @@ describe("mapFields chunking and splitting (§10.7)", () => {
     expect(await ask(yn, ["Resume", "Transcript"])).toBe("flag");
     expect(await ask(yn, ["Resume", "Additional Documents"])).toBe("flag");
     expect(await ask(yn)).toBe("flag");
+    // OPG: the transcript goes in the page's "Additional Document".
+    const transcript = { id: "t", kind: "transcript", fileName: "t.pdf" } as DocumentMeta;
+    expect(await ask(yn, ["Resume", "Additional Document (transcript)"], [transcript])).toBe("Yes");
   });
 
   it("picks 'Not Applicable' from another country's state list", async () => {

@@ -14,6 +14,7 @@ import {
   HUB_REGIONS,
   HUBS,
   NOT_LISTED,
+  RE_ANY_DOC_BOX,
   RE_CONSENT,
   RE_ENTRY_SECTION,
   RE_JOB_BOARD,
@@ -1236,18 +1237,26 @@ function internshipsDecision(f: FieldDescriptor, experience: Profile["experience
 }
 
 const RE_ATTACH_DOC = /\b(transcript|cover letter|portfolio|writing sample)s?\b/i;
-const RE_ANY_DOC_BOX = /\b(additional|other|supporting)\b[^?]*\b(documents?|files?|attachments?)\b|^attachments?$/i;
 
 /**
  * "Have you attached your unofficial transcript?" on a page whose only upload box is the résumé: nothing else went in.
  * John Deere's got "Yes, my unofficial transcript has been attached". Pages with a box that could hold it are left to
- * the AI; so are pages with no upload box at all (the file may have gone in on an earlier page).
+ * the AI; so are pages with no upload box at all (the file may have gone in on an earlier page). Yes for a transcript
+ * with a box of its own: OPG dropped an application that answered No.
  */
-function attachedDecision(f: FieldDescriptor, uploads: string[] | undefined): Decision | null {
+function attachedDecision(
+  f: FieldDescriptor,
+  uploads: string[] | undefined,
+  documents: DocumentMeta[],
+): Decision | null {
   const doc = RE_ATTACH_DOC.exec(f.label)?.[1].toLowerCase();
   if (!doc || !uploads?.length || !/\b(attach|upload|includ|submitt?)\w*\b/i.test(f.label)) return null;
   if (!/^(have|did|are|is|has)\b/i.test(f.label.trim()) && !/\b(have|did) you\b/i.test(f.label)) return null;
-  if (uploads.some((u) => new RegExp(`\\b${doc}`, "i").test(u) || RE_ANY_DOC_BOX.test(u.trim()))) return null;
+  if (uploads.some((u) => new RegExp(`\\b${doc}`, "i").test(u)))
+    return doc === "transcript" && f.options && !isMulti(f) && documents.some((d) => d.kind === "transcript")
+      ? yesNoDecision(f, true, ["documents"])
+      : null;
+  if (uploads.some((u) => RE_ANY_DOC_BOX.test(u.trim()))) return null;
   const base = { fieldId: f.id, action: "fill" as const, confidence: "high" as const, sources: ["documents"] };
   if (f.kind === "text" || f.kind === "textarea")
     return { ...base, text: `No: this application has no place to upload my ${doc}. I can send it on request.` };
@@ -2988,7 +2997,7 @@ export function localDecisions(input: MapInput): Map<string, Decision> {
       skillsDecision(f, input.profile) ??
       internshipsDecision(f, input.profile.experience) ??
       pronunciationDecision(f, input.profile.personal) ??
-      attachedDecision(f, input.uploads) ??
+      attachedDecision(f, input.uploads, input.documents) ??
       cohortDecision(f, input.profile.preferences) ??
       termsDecision(f, input.profile, input.job ?? null) ??
       termLengthsDecision(f, input.profile, input.job) ??
