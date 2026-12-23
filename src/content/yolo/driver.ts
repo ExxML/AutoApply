@@ -606,8 +606,19 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
           const graded = scoreCheck();
           setGraded(graded);
           if (!next && graded) await dwell(facts.fields);
+          // From here, not from the step's start: what the fill changed is no answer to the press, nor are errors the page
+          // showed already (Mastercard's page, 9 s to its next step, was filled and reviewed once more meanwhile).
+          const [pressed, said] = [snapshot(), alertText()];
           if (!(realFor("clicks") && (await realPress(b)))) press(b);
-          if (!(await changed(before, 20_000))) {
+          await waitFor(
+            () =>
+              leaving ||
+              snapshot() !== pressed ||
+              (validationErrors().length > 0 && alertText() !== said) ||
+              captchaShown(),
+            validationErrors().length ? 10_000 : 20_000,
+          );
+          if (!leaving && snapshot() === pressed && !validationErrors().length && !captchaShown()) {
             // A press the page ignores twice: something the rules don't see is in the way (a dialog, a hidden step).
             if (++idle >= 2) {
               idle = 0;
