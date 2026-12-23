@@ -911,6 +911,10 @@ describe("YOLO buttons", () => {
       setBody(`<h1>Software Developer Co-op</h1><a href="/apply">${label}</a>`);
       expect(findApply()?.textContent, label).toBe(label);
     }
+    // Dayforce's choice after Apply: read as an unknown page, it took half a minute and an AI call.
+    setBody(`<button>Apply without an Account</button><h2>Already Have an Account?</h2><button>Sign In</button>`);
+    expect(findApply()?.textContent).toBe("Apply without an Account");
+    expect(classify(0)).toBe("job");
     setBody(`<button>Apply filters</button>`);
     expect(findApply()).toBeNull();
   });

@@ -7,8 +7,8 @@ import { pointerClick } from "../fill/events";
 import { HOST_TAG, deepQueryAll } from "../scan/traverse";
 import { isVisible } from "../scan/visibility";
 
-/** A job page's way into its application: "Apply for this job online" (iCIMS), "Apply to this job →". */
-const APPLY_OPENING = String.raw`apply( now| today| here| online| manually| (for|to) (this |the )?(job|position|role|opportunity|opening|internship|posting|vacancy)( online| now)?)|i'?m interested|start (my |your )?application|apply on (the )?(company|employer)('s)? (site|website)`;
+/** A job page's way into its application: "Apply for this job online" (iCIMS), "Apply without an Account" (Dayforce). */
+const APPLY_OPENING = String.raw`apply( now| today| here| online| manually| without (an )?account| as (a )?guest| (for|to) (this |the )?(job|position|role|opportunity|opening|internship|posting|vacancy)( online| now)?)|i'?m interested|start (my |your )?application|apply on (the )?(company|employer)('s)? (site|website)`;
 export const RE_APPLY = new RegExp(`^(apply|${APPLY_OPENING})(\\s*[→›»])?$`, "i");
 /** Unlike a bare "Apply", these labels belong to a job detail page rather than a final form submission. */
 export const RE_APPLY_OPENING = new RegExp(`^(${APPLY_OPENING})(\\s*[→›»])?$`, "i");
