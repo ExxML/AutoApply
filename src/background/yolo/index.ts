@@ -1784,6 +1784,8 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
     // them.
     const tab =
       !!stop?.startsWith("Stuck") && run.host === "frame" && yolo.tabFallback && !applying && signingIn(kind, facts);
+    // Oracle's email step after a few codes (Honeywell): each press of its Continue is one more attempt.
+    if (!facts.fields && /\btoo many attempts\b/i.test(facts.headings)) stop = "Too many attempts: try again later";
     if (run.steps.length > 40) stop = "Too many steps";
     await saveRun(run);
     return {
