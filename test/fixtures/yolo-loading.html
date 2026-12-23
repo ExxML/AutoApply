@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Careers</title>
+  </head>
+  <body>
+    <!-- Hydro Ottawa's Workday after its sign-in: blank, then only "Loading", for several seconds before the form. -->
+    <p id="stage"></p>
+    <script>
+      const stage = document.querySelector("#stage");
+      let n = 0;
+      setInterval(() => (stage.textContent = ++n % 2 ? "Loading" : ""), 1200);
+      setTimeout(() => (location.href = "yolo-apply.html"), 10000);
+    </script>
+  </body>
+</html>

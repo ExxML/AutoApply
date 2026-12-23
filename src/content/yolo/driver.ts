@@ -143,6 +143,15 @@ function framesFromStart(mark: "1" | "once"): boolean {
 const snapshot = () =>
   `${location.href}|${pageText().slice(0, 400)}|${deepQueryAll("input,select,textarea").length}|${embeddedForm() ?? ""}`;
 
+/**
+ * Still nothing to read: a blank page, or one saying "Loading". Its stirring is no answer: Hydro Ottawa's Workday, blank
+ * between its sign-in and its form, was read as the same unknown page three times in four seconds.
+ */
+const loading = () => {
+  const text = pageText().trim();
+  return (!text || /^[ \t]*loading[ \t.…]*$/im.test(text)) && !deepQueryAll("input,select").some(isVisible);
+};
+
 async function changed(before: string, ms: number): Promise<boolean> {
   return !!(await waitFor(() => snapshot() !== before || validationErrors().length > 0 || captchaShown(), ms));
 }
@@ -691,13 +700,8 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
           // A posting's Apply can come late too, below the text a change is read from (Mastercard's Phenom page).
           if (!hello.aiNavigation || ++unknowns < 2) {
             const applies = () => !facts.apply && !!findApply();
-            if (
-              await waitFor(
-                () => snapshot() !== before || validationErrors().length > 0 || captchaShown() || applies(),
-                15_000,
-              )
-            )
-              continue;
+            const moved = () => snapshot() !== before || validationErrors().length > 0 || captchaShown() || applies();
+            if ((await waitFor(() => moved() && !loading(), 15_000)) || moved()) continue;
           }
           // Drawn only in part without those frames, idle time and observers: Mastercard's (Phenom) showed its menu and
           // no posting. This load alone: its application's Next did nothing with them.

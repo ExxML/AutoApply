@@ -69,6 +69,14 @@ test("with review and navigation off, waits through multiple rendering stages as
   expect(mock.calls_("navigate")).toHaveLength(0);
 });
 
+test("waits for a page that shows only that it is loading instead of giving up on it", async ({ sw, mock }) => {
+  test.setTimeout(60_000);
+  await seed(sw, { caps: true });
+  await queue(sw, `${BASE}yolo-loading.html`);
+  await outcome(sw).toBe("submitted");
+  expect(mock.calls_("navigate")).toHaveLength(0);
+});
+
 for (const reviewFills of [false, true]) {
   test(`applies to a queued job with YOLO review ${reviewFills ? "on" : "off"} and manual review ${reviewFills ? "off" : "on"}`, async ({
     context,
