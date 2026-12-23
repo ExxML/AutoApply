@@ -129,6 +129,7 @@ export const workdaySent = (url: string, last = "") =>
  * application's: Pason's posting, "You have already applied", was recorded as sent again.
  */
 export const neverSent = (steps: string[]) =>
+  !!steps.length &&
   !/\b(form|signup|captcha|embedded|flagged)\b|\bjob(>(success|unknown))+$/.test(
     steps.map((s) => s.split("|")[0]).join(">"),
   );
