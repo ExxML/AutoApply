@@ -703,9 +703,10 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
           // it stops changing. A second unknown step goes to the navigator even if the page keeps changing (a
           // carousel or clock), before the loop guard ends the run (Microsoft's sign-in choice).
           // With AI navigation off, keep main's full wait at every rendering stage.
-          // A posting's Apply can come late too, below the text a change is read from (Mastercard's Phenom page).
+          // A posting's Apply can come late too, below the text a change is read from (Mastercard's Phenom page), and so
+          // can a choice of sign-ins (Accenture's Workday, under a long cookie notice).
           if (!hello.aiNavigation || ++unknowns < 2) {
-            const applies = () => !facts.apply && !!findApply();
+            const applies = () => (!facts.apply && !!findApply()) || !!emailSignIn();
             const moved = () => snapshot() !== before || validationErrors().length > 0 || captchaShown() || applies();
             if ((await waitFor(() => moved() && !loading(), 15_000)) || moved()) continue;
           }
