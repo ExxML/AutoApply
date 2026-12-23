@@ -5,9 +5,11 @@ import { localMatch } from "../match/localMatch";
 import type { FieldHandle } from "../scan/fields";
 import {
   busy,
+  busyNow,
   closeDropdown,
   controlledBy,
   controlsAncestorList,
+  fetching,
   findOptionsContainer,
   listCombobox,
   openDropdown,
@@ -97,12 +99,18 @@ export async function fillTypeahead(
   let typed = query || intended;
   const suggest = async () => {
     const before = snapshot();
+    const idle = busyNow();
     const shown = new Set(plainLists(h).filter(isVisible));
     focus(input);
     // An input event with nothing to clear already opens some lists (select2 3.x), taking focus before we type.
     if (input.value) setNativeValue(input, "");
     await typeText(input, typed);
-    if (h.searchInput) submitSearch(input);
+    if (h.searchInput) {
+      submitSearch(input);
+      // The list as it was, or emptied for the search, is no answer yet.
+      await sleep(50);
+      await waitFor(() => !fetching(h, idle), PAGE_MAX_MS);
+    }
     // A plain list beside the box that shows up naming what was typed (legacy Greenhouse's place search).
     const word = normalize(typed).split(" ")[0];
     const plain = () =>

@@ -22,10 +22,17 @@ import { dropdownText, readValue } from "../../src/content/fill/verify";
 beforeAll(() => {
   stubLayout();
   // happy-dom rejects the case-insensitive attribute flag ([class*=loading i]) that Chrome supports.
-  const proto = Element.prototype as unknown as Record<"querySelectorAll" | "matches", (s: string) => unknown>;
-  for (const m of ["querySelectorAll", "matches"] as const) {
+  type Queries = Record<string, (s: string) => unknown>;
+  for (const [node, m] of [
+    [document.body, "querySelectorAll"],
+    [document.body, "matches"],
+    [document, "querySelectorAll"],
+    [document.createDocumentFragment(), "querySelectorAll"],
+  ] as const) {
+    let proto = Object.getPrototypeOf(node) as Queries;
+    while (!Object.hasOwn(proto, m)) proto = Object.getPrototypeOf(proto) as Queries;
     const orig = proto[m];
-    proto[m] = function (this: Element, s: string) {
+    proto[m] = function (this: Node, s: string) {
       return orig.call(this, s.replace(/ i\]/g, "]"));
     };
   }
@@ -817,6 +824,56 @@ describe("multi-pick boxes given their whole answer (select2 chips)", () => {
     expect(await fillDropdown(h, ["Embedded Systems"], undefined, all)).toMatchObject({ outcome: "ok" });
     expect(picked).toEqual(["Embedded Systems"]);
     expect(cleared).toBe(false);
+  });
+});
+
+describe("a list slow to load (Accenture's Workday)", () => {
+  /** A prompt whose popup says it is busy for `ms` at each opening and search, its list gone meanwhile. */
+  function prompt(ms: number, opened = false) {
+    setBody(`<form><div><label for="i">Field of Study</label><div role="combobox" aria-haspopup="listbox" id="w">
+      <input id="i" enterkeyhint="search" placeholder="Search"></div></div></form><div id="pop" hidden></div>`);
+    const [pop, input] = [document.querySelector<HTMLElement>("#pop")!, document.querySelector("input")!];
+    const all = ["Accounting", "Biology", "Computer Science", "Dance"];
+    const show = (rows: string[]) => {
+      pop.hidden = false;
+      pop.removeAttribute("aria-busy");
+      pop.innerHTML = `<div role="listbox">${rows.map((r) => `<div role="option">${r}</div>`).join("")}</div>`;
+      for (const o of pop.querySelectorAll<HTMLElement>("[role=option]"))
+        o.addEventListener("click", () => {
+          input.value = o.textContent!;
+          pop.hidden = true;
+        });
+    };
+    const load = (rows: string[]) => {
+      pop.hidden = false;
+      pop.innerHTML = "";
+      pop.setAttribute("aria-busy", "true");
+      setTimeout(() => show(rows), ms);
+    };
+    // Its whole list can still arrive while the search is typed, and stays a moment after Enter.
+    if (opened) input.addEventListener("input", () => pop.hidden && show(all));
+    else input.addEventListener("click", () => pop.hidden && load(all));
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") pop.hidden = true;
+      if (e.key === "Enter") setTimeout(() => load(all.filter((r) => r.includes(input.value))), 30);
+    });
+    return scan(newScanState()).handles[0];
+  }
+
+  it("waits for the list a popup says it is fetching", async () => {
+    const c = await openDropdown(prompt(2200));
+    expect(c && optionElements(c)).toHaveLength(4);
+  });
+
+  it("doesn't take the list a search is about to replace for its answer", async () => {
+    const offered: string[][] = [];
+    const h = prompt(900, true);
+    await fillTypeahead(h, "Computer Science", "Computer Sci. (BSc)", async (o) => {
+      offered.push(o);
+      return null;
+    });
+    expect(offered).toEqual([]); // its one result, taken without the AI
+    expect(h.searchInput!.value).toBe("Computer Science");
   });
 });
 

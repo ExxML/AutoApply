@@ -164,9 +164,23 @@ const triggerOf = (h: FieldHandle) =>
     ? h.el
     : (h.el.querySelector<HTMLElement>("[role=combobox]:not(input),[aria-haspopup]") ?? h.el));
 
+/** What says it is busy now, for `fetching` to leave out. */
+export const busyNow = () => new Set(deepQueryAll(BUSY).filter(isVisible));
+/**
+ * Whether a popup opened or searched since shows it is still fetching its list: Accenture's Workday takes 2 s to open
+ * one, and empties it for half a second at each search. Not another field's spinner in the form (an upload's).
+ */
+export const fetching = (h: FieldHandle, before: Set<Element>) => {
+  const form = h.el.closest("form,main,[role=main]");
+  return deepQueryAll(BUSY).some(
+    (e) => !before.has(e) && (h.container.contains(e) || !form?.contains(e)) && isVisible(e),
+  );
+};
+
 export async function openDropdown(h: FieldHandle): Promise<HTMLElement | null> {
   if (h.listbox) return h.listbox;
   const before = snapshot();
+  const idle = busyNow();
   const t = triggerOf(h);
   realClick(t);
   let c = await waitFor(() => findOptionsContainer(h, before), 300);
@@ -200,6 +214,10 @@ export async function openDropdown(h: FieldHandle): Promise<HTMLElement | null> 
     focus(target);
     key(target, "ArrowDown");
     c = await waitFor(() => findOptionsContainer(h, before), 900);
+  }
+  if (!c && fetching(h, idle)) {
+    await waitFor(() => findOptionsContainer(h, before) || !fetching(h, idle), PAGE_MAX_MS);
+    c = findOptionsContainer(h, before);
   }
   if (c) await settle(c);
   return c;
