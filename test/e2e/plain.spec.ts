@@ -48,6 +48,33 @@ test("no form: a triggered fill on a page without fields shows the overlay with 
   await expect(page.locator("autoapply-root .fab .count")).toHaveText("!");
 });
 
+for (const says of [true, false])
+  test(`plain form: answers the site's résumé parser empties or writes over are put back${says ? "" : ", though it never says it is reading"}`, async ({
+    page,
+    sw,
+  }) => {
+    await seed(sw);
+    await page.goto(BASE + "plain.html");
+    // Lever empties the location, saying "Analyzing resume..."; Ashby writes the email the résumé holds, unannounced.
+    await page.evaluate((says) => {
+      const note = document.body.appendChild(document.createElement("p"));
+      note.textContent = says ? "" : "Autofill from resume";
+      document.querySelector<HTMLInputElement>("#cv")!.addEventListener("change", () => {
+        if (says) note.textContent = "Analyzing resume...";
+        setTimeout(() => {
+          document.querySelector<HTMLInputElement>("#em")!.value = "ada@cut.example";
+          document.querySelector<HTMLInputElement>("#ph")!.value = "";
+          note.textContent = "Autofill completed!";
+        }, 3000);
+      });
+    }, says);
+    await fillPage(page, sw);
+    await expect(page.getByText("Autofill completed!")).toBeAttached();
+    await waitDone(page);
+    await expect(page.locator("#em")).toHaveValue("ada@example.com");
+    await expect(page.locator("#ph")).toHaveValue("6045551234");
+  });
+
 test("plain form: a name in the capitals a résumé parser wrote is corrected, a different one kept", async ({
   page,
   sw,

@@ -126,9 +126,14 @@ const BADGE: Partial<Record<Status, [BadgeColor, string]>> = {
 const TOP = window === window.top || DRIVER_FRAME;
 const HOST = location.hostname;
 
-/** A résumé still on its way in, or being read (Eightfold: "Scanning…", "Upload is in progress"). */
-const RE_UPLOADING = /\b(scanning|uploading|analy[sz]ing|parsing)\b.{0,20}(…|\.\.\.)|\bupload is in progress\b/i;
+/** A résumé on its way in, or being read (Eightfold: "Scanning…"; Ashby: "Parsing your resume. Autofilling key fields..."). */
+const RE_UPLOADING =
+  /\b(scanning|uploading|analy[sz]ing|parsing|autofilling)\b.{0,20}(…|\.\.\.)|\bupload is in progress\b/i;
 const PARSE_MAX_MS = 20_000;
+const uploading = () => RE_UPLOADING.test(document.body.innerText);
+/** A page that fills its form from the résumé, some without saying when (Ashby: "Autofill from resume"). */
+const RE_AUTOFILLS = /\b(auto-?|pre-?)fill\b.{0,60}\br[ée]sum[ée]|\br[ée]sum[ée]\b.{0,60}\b(auto-?|pre-?)fill/i;
+const AUTOFILL_MS = 6000;
 
 let config: RuntimeConfig;
 const scanState = newScanState();
@@ -804,8 +809,11 @@ function handleConsent(h: FieldHandle, d: Decision | undefined, ctrl: AbortContr
   else setStatus(h, "needs", "Needs your confirmation");
 }
 
-/** Filled by us, then emptied by the page itself. Not uploads: re-uploading a résumé re-runs its parser. */
-function emptied(h: FieldHandle): boolean {
+/**
+ * Filled by us, then emptied by the page itself, or `parsed`: also written over by the site's résumé parser. Not
+ * uploads: re-uploading a résumé re-runs its parser.
+ */
+function undone(h: FieldHandle, parsed = false): boolean {
   const s = states.get(h.id);
   return (
     !!s?.value &&
@@ -814,7 +822,7 @@ function emptied(h: FieldHandle): boolean {
     h.desc.kind !== "file" &&
     ["filled", "ai", "draft", "check"].includes(s.status) &&
     h.el.isConnected &&
-    !readValue(h)
+    (parsed ? readValue(h) !== s.value : !readValue(h))
   );
 }
 
@@ -1020,6 +1028,8 @@ async function runPipeline(opts: { rerun?: boolean; depth?: number; round?: numb
       return;
     }
     document.dispatchEvent(new Event("autoapply-fill-start")); // see pageTimers.ts
+    const wasUploading = uploading(); // a page that always says so
+    const uploadsBefore = new Map(uploads);
     setBadgesVisible(config.settings.showBadges);
     report(); // running: the top frame waits for us while we reveal
     if (!TOP && !IN_HOST && rescan().length) await revealFrame();
@@ -1169,15 +1179,25 @@ async function runPipeline(opts: { rerun?: boolean; depth?: number; round?: numb
     // Accepted before the review reads the page: the résumé only uploads now, and its parser rewrites the form.
     if (yolo && !ctrl.signal.aborted && (await acceptOpenNotice())) {
       await sleep(1000);
-      await waitFor(() => !RE_UPLOADING.test(document.body.innerText), PARSE_MAX_MS);
+      await waitFor(() => !uploading(), PARSE_MAX_MS);
     }
     // Résumé parsers (SmartRecruiters) re-render the form, emptying fields filled before: re-apply those answers.
     // Answers can also reveal follow-up questions (Greenhouse: Hispanic/Latino "No" → race): fill them in another pass.
     const depth = opts.depth ?? 0;
     if (!ctrl.signal.aborted && depth < 2) {
       await transitionsEnd();
+      // The site reads the résumé only once it is in, then rewrites the form: Lever emptied "Current location" after
+      // the last look at it, and Ashby cut the profile's email and LinkedIn short.
+      let parsed = !wasUploading && uploading();
+      const sentResume = [...uploads].some(([id, u]) => u.kind === "resume" && uploadsBefore.get(id) !== u);
+      if (!parsed && sentResume && RE_AUTOFILLS.test(document.body.innerText)) {
+        const over = () => [...handles.values()].some((h) => undone(h, true));
+        parsed = !!(await waitFor(() => uploading() || over(), AUTOFILL_MS));
+        if (parsed) await sleep(500); // the rest of what it writes
+      }
+      if (parsed) await waitFor(() => !uploading(), PARSE_MAX_MS);
       const fresh = rescan();
-      await Promise.all(fresh.filter(emptied).map((h) => doFill(h, ...applied.get(h.id)!, ctrl)));
+      await Promise.all(fresh.filter((h) => undone(h, parsed)).map((h) => doFill(h, ...applied.get(h.id)!, ctrl)));
       if (fresh.some((h) => !states.has(h.id))) queued ??= { rerun: false, depth: depth + 1, round: opts.round };
     }
     // The AI review (content/review): the page as shown, read once nothing more is queued for this trigger.
