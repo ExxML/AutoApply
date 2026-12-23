@@ -1394,10 +1394,15 @@ function termLengthsDecision(f: FieldDescriptor, profile: Profile, job: JobConte
     if (!months.every((m) => m !== null)) return [];
     const within = fit.filter((i) => months[i]! <= cap);
     const sentences = defang(job?.text || job?.header || "").split(/[!?;\n]|\.(?:\s|$)/);
+    const lengthsIn = (s: string) => [...s.matchAll(/\b(\d{1,2})[- ]?months?\b/gi)].map((m) => Number(m[1]));
+    // The title's first: BMO's "Software Developer (Co-op/Internship) - 8 Months" got "16 months".
+    const titled = lengthsIn(`${job?.jobTitle ?? ""} ${job?.title ?? ""}`);
     const named = new Set(
-      sentences
-        .filter((s) => /\b(internships?|co-?ops?|terms?|durations?|placements?)\b/i.test(s))
-        .flatMap((s) => [...s.matchAll(/\b(\d{1,2})[- ]?months?\b/gi)].map((m) => Number(m[1]))),
+      titled.length
+        ? titled
+        : sentences
+            .filter((s) => /\b(internships?|co-?ops?|terms?|durations?|placements?)\b/i.test(s))
+            .flatMap(lengthsIn),
     );
     const stated = within.filter((i) => named.has(months[i]!));
     const pool = stated.length ? stated : within;

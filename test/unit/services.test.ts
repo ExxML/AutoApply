@@ -631,6 +631,23 @@ describe("mapFields chunking and splitting (§10.7)", () => {
       },
     );
     expect(named.decisions[0].intendedAnswer).toBe("Jan - Apr 2027 (4 months)");
+    // BMO: only the title names the length.
+    const titled = await mapFields(
+      { ai: gemini, settings: defaultSettings(), model: "m", fallback: null },
+      {
+        fields: [
+          field("p", {
+            label: "Please select the preferred term length you are available for",
+            kind: "dropdown",
+            options: ["4 months", "8 months"],
+          }),
+        ],
+        profile,
+        documents: [],
+        job: { ...posting, title: "Software Developer (Co-op/Internship) - 4 Months", text: "" } as never,
+      },
+    );
+    expect(titled.decisions[0].intendedAnswer).toBe("4 months");
     profile.coop.acceptableTermLengths = ["8 months"];
     expect(await one("Which co-op term are you applying for?", terms)).toBe("flag");
   });
