@@ -718,6 +718,10 @@ async function finish(run: Run, r: YoloResult, fromPage = false) {
     if (await end(run.id)) void pump();
     return;
   }
+  // Turned down at its sign-up, still shown: the password made for it opens no account, and the next run would sign in
+  // with it until the site asks for a CAPTCHA (Dayforce).
+  if (r.status === "failed" && run.steps.at(-1)?.startsWith("signup|"))
+    for (const key of run.madeAccounts ?? []) await deleteAccount(key);
   // Sent, for all anyone knows: applying again (in a tab, after a sleep or a usage limit) could send it twice.
   if (unanswered(run) && /^(blocked|failed)$/.test(r.status))
     r = { ...r, status: "needs", reason: SENT_UNSAID, retryAt: undefined };

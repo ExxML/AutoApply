@@ -259,6 +259,21 @@ describe("apply queued jobs", () => {
     },
   );
 
+  it("forgets the password of a sign-up its site never took (Dayforce)", async () => {
+    await setup();
+    const account = { email: "me@x.com", iv: "", ct: "", createdAt: 1 };
+    await chrome.storage.local.set({ vault: { "a.com": account, "b.com": account } });
+    await request();
+    const run = await running("first");
+    await runner.saveRun({ ...run, madeAccounts: ["a.com"], steps: ["job|/", "signup|/join", "signup|/join"] });
+    await coordinator.yoloHandlers.YOLO_RESULT!(
+      { type: "YOLO_RESULT", runId: run.id, result: { status: "failed", reason: "Stuck at the same signup step" } },
+      sender(run),
+    );
+    expect(Object.keys((await chrome.storage.local.get("vault")).vault as object)).toEqual(["b.com"]);
+    await running("second");
+  });
+
   it("never tries a job again in a tab once its Submit was pressed", async () => {
     await setup();
     await request();
