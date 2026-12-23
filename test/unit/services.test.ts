@@ -1,5 +1,11 @@
 import { describe, expect, it, onTestFinished, vi } from "vitest";
-import { validateDecisions, compactProfile, mapFields, payTarget } from "../../src/background/services/mapFields";
+import {
+  localDecisions,
+  validateDecisions,
+  compactProfile,
+  mapFields,
+  payTarget,
+} from "../../src/background/services/mapFields";
 import { chooseOptions, validateChoices } from "../../src/background/services/chooseOptions";
 import { draftEssays } from "../../src/background/services/draftEssays";
 import { pickResume } from "../../src/background/services/pickResume";
@@ -168,6 +174,33 @@ describe("response validation (§10.8.1)", () => {
     expect(out.map((d) => d.action)).toEqual(["flag", "flag", "fill", "fill", "fill", "fill", "fill", "fill", "fill"]);
     expect(out[0]).toMatchObject({ note: "Not in your profile" });
     expect(out[0].suggestion).toBeUndefined();
+  });
+
+  it("searches Workday's Citizenship Status prompt by status and country (Rio Tinto)", () => {
+    const profile = emptyProfile();
+    const entry = (country: string, status: string) => ({
+      country,
+      status,
+      authorized: "yes" as const,
+      requiresSponsorshipNow: "no" as const,
+      requiresSponsorshipFuture: "no" as const,
+      notes: "",
+    });
+    profile.workAuthorization.entries = [entry("Canada", "Citizen")];
+    const ask = (over: Partial<FieldDescriptor>) =>
+      localDecisions({
+        fields: [field("a", { label: "Citizenship Status", kind: "typeahead", optionsKnown: false, ...over })],
+        profile,
+        documents: [],
+        job: null,
+      }).get("a");
+    const want = { intendedAnswer: "Citizen (Canada)", searchQuery: "Citizen (Canada)" };
+    expect(ask({})).toMatchObject(want);
+    expect(ask({ kind: "dropdown", options: ["Canada", "Chile"], optionsKnown: true })).toMatchObject(want);
+    expect(ask({ kind: "dropdown", options: ["Citizen", "Permanent resident"], optionsKnown: true })).toBeUndefined();
+    expect(ask({ kind: "text" })).toBeUndefined();
+    profile.workAuthorization.entries = [entry("Canada", "Work permit")];
+    expect(ask({})).toBeUndefined();
   });
 
   it("low confidence becomes a flag with the suggestion kept", () => {

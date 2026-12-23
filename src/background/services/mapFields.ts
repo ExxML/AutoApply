@@ -679,6 +679,32 @@ function nationalityDecision(
 }
 
 /**
+ * Workday's "Citizenship Status" prompt lists countries, each holding its own "Citizen (Canada)", "Permanent Resident
+ * (Canada)" …: searched for by that whole name. "Citizen" found every country's, "Canada" only the country (Rio Tinto).
+ */
+function citizenshipPromptDecision(
+  f: FieldDescriptor,
+  country: string | undefined,
+  entries: Profile["workAuthorization"]["entries"],
+): Decision | null {
+  if (!/^citizenship status\W*$/i.test(f.label.trim()) || (f.kind !== "dropdown" && f.kind !== "typeahead"))
+    return null;
+  if (f.options?.some((o) => /citizen|resident/i.test(o))) return null;
+  const citizen = (e?: (typeof entries)[number]) => (e && /^\W*(\w+ )?citizen\W*$/i.test(e.status) ? e : undefined);
+  const e = citizen(country ? entryFor(country, entries) : undefined) ?? entries.find(citizen);
+  if (!e) return null;
+  const name = `Citizen (${e.country})`;
+  return {
+    fieldId: f.id,
+    action: "fill",
+    intendedAnswer: name,
+    searchQuery: name,
+    confidence: "high",
+    sources: ["workAuthorization"],
+  };
+}
+
+/**
  * "Are you a U.S. citizen?" Yes/No from the status the profile gives that country: the audit flagged MongoDB's
  * "meet the special requirements …, specifically being a U.S. Citizen?" → "No" for a Canadian citizen. A list
  * ("citizen of Cuba, Iran, North Korea, or Syria?") is "Yes" when it names a country the profile is a citizen of, else
@@ -3033,6 +3059,7 @@ export function localDecisions(input: MapInput): Map<string, Decision> {
       workAuthDecision(f, countries.get(f.id), input.profile.workAuthorization.entries) ??
       needsSponsorshipDecision(f, countries.get(f.id), input.profile.workAuthorization.entries) ??
       nationalityDecision(f, countries.get(f.id), input.profile.workAuthorization.entries) ??
+      citizenshipPromptDecision(f, countries.get(f.id), input.profile.workAuthorization.entries) ??
       screeningDecision(f, input.profile, input.job) ??
       experienceDecision(f, excluding ? fullTime : months, jobExperienceMinimum) ??
       graduationDecision(f, input.profile) ??
