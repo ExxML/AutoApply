@@ -32,7 +32,14 @@ import type {
   UploadedDoc,
 } from "../shared/types";
 import { extractJobContext, jobUrl, ldPosting, phenomPostingUrl, readPay } from "./jobContextExtract";
-import { deterministicValue, isFreeText, matchLearned, RE_CITY_FIELD, shoutedName } from "./match/deterministic";
+import {
+  deterministicValue,
+  inEntry,
+  isFreeText,
+  matchLearned,
+  RE_CITY_FIELD,
+  shoutedName,
+} from "./match/deterministic";
 import { localMatchAll } from "./match/localMatch";
 import { harvestOptions, listCombobox, ui5Host } from "./fill/dropdown";
 import { fill, serial, type FillOp } from "./fill/engine";
@@ -926,7 +933,8 @@ function localFill(h: FieldHandle, env: LocalEnv): boolean {
     else return false;
     return true;
   }
-  const d = deterministicValue(h.desc, det.personal, cityField);
+  const page = [...handles.values()].map((o) => o.desc);
+  const d = deterministicValue(h.desc, det.personal, cityField, inEntry(h.desc, page));
   if (d) {
     const op: FillOp = d.query
       ? { type: "intended", answer: d.value, query: d.query }

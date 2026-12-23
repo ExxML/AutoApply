@@ -1852,6 +1852,7 @@ describe("YOLO best guesses", () => {
     } as unknown as Gemini;
     const fields = [
       field("deadline", { label: "Do you have any offer deadlines?" }),
+      field("street", { label: "Street and House Number" }), // an invented address (Nova Scotia)
       field("optin", { kind: "checkbox", label: "Send me job alerts", required: false }),
       field("blank", { kind: "radio_group", label: "Are you a citizen of Iran?", options: [" ", ""] }),
       field("heard", {

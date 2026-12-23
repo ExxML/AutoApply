@@ -2895,6 +2895,9 @@ export function validateDecisions(fields: FieldDescriptor[], raw: RawDecision[],
   return fields.map((f) => out.get(f.id) ?? flag(f.id, "No AI decision"));
 }
 
+/** Never guessed: told not to invent addresses, the model still gave Nova Scotia's form the university's. */
+const RE_STREET_OR_ZIP = /^[^?]*\b(postal|zip|street)\b[^?]*$/i;
+
 /**
  * YOLO: every field still flagged gets the answer most likely to win an interview, in one call that sees why each
  * was flagged and any earlier guess. Profile-derived guards still run on the result (mapFields). Uploads stay as
@@ -2919,6 +2922,7 @@ async function guessFlagged(
       !trapLabel(f.label) &&
       !decisions[i].sources?.includes(SCREENING_SOURCE) &&
       decisions[i].note !== NOT_LISTED &&
+      !RE_STREET_OR_ZIP.test(f.label) &&
       (f.required || (guessesOptional(f) && !needsNoSource(f))) &&
       f.kind !== "file" &&
       !(f.options?.length && f.options.every((o) => !o.trim())),

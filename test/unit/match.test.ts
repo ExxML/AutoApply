@@ -1,6 +1,12 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { localMatch, localMatchAll } from "../../src/content/match/localMatch";
-import { deterministicValue, formatPhone, matchLearned, shoutedName } from "../../src/content/match/deterministic";
+import {
+  deterministicValue,
+  formatPhone,
+  inEntry,
+  matchLearned,
+  shoutedName,
+} from "../../src/content/match/deterministic";
 import { byExample, byPattern, fillText, fitLength, formatDateFor } from "../../src/content/fill/native";
 import { sameValue } from "../../src/content/fill/verify";
 import { emptyProfile } from "../../src/shared/profileSchema";
@@ -172,6 +178,15 @@ describe("deterministic matching (§13.2)", () => {
     expect(deterministicValue(f("City"), q)?.value).toBe("Nelson");
     expect(deterministicValue(f("Location", { section: "Work Experience 1" }), q)).toBeNull();
     expect(deterministicValue(f("City", { section: "Education 1" }), q)).toBeNull();
+    // Under a heading only so worded, with no school or job beside it: the candidate's own (Nova Scotia's form).
+    const street = f("Street and House Number", { section: "Education" });
+    const school = f("School", { section: "Education" });
+    expect(inEntry(street, [street, f("Postal/Zip Code", { section: "Education" })])).toBe(false);
+    expect(inEntry(street, [street, school])).toBe(true);
+    expect(inEntry(f("City", { section: "Education 1" }), [])).toBe(true);
+    const home = { ...q, address: { ...q.address, line1: "1 Main Street" } };
+    expect(deterministicValue(street, home, true, false)?.value).toBe("1 Main Street");
+    expect(deterministicValue(street, home, true, true)).toBeNull();
     expect(deterministicValue(f("First Name", { section: "Work Experience 1" }), q)?.value).toBe("Ada");
   });
   it("adds the country code only when the phone box shows one", () => {

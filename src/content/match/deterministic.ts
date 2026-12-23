@@ -50,6 +50,14 @@ export function formatPhone(number: string, placeholder?: string): string {
   return placeholder.replace(/[#\dXx_]/g, () => digits[i++]);
 }
 
+/** What an entry of one's schools or jobs asks beside its place. */
+const RE_ENTRY_FIELD = /\b(school|institution|university|college|degree|company|employer|job title|position title)\b/i;
+/**
+ * Whether a field sits in an entry of one's schools or jobs, not merely under a heading so worded: a street and postal
+ * code asked under one, with no school or job beside them, are the candidate's own.
+ */
+export const inEntry = (d: FieldDescriptor, page: FieldDescriptor[]) =>
+  /\d$/.test(d.section ?? "") || page.some((o) => o.section === d.section && RE_ENTRY_FIELD.test(o.label));
 const RE_BARE_ADDRESS = /^((home|mailing|street|residential|current|permanent) )?address$/i;
 /** A form's own city box, for telling what its bare "Address" asks. */
 export const RE_CITY_FIELD = /^((current|home) )?(city|town)(\/town)?$/i;
@@ -110,12 +118,13 @@ export interface DetResult {
 
 /**
  * `cityField`: the form asks the city in a field of its own, so a bare "Address" is the street: JazzHR's got the whole
- * address beside its City, Province and Postal code boxes. Elsewhere the AI decides.
+ * address beside its City, Province and Postal code boxes. Elsewhere the AI decides. `entry`: see inEntry.
  */
 export function deterministicValue(
   d: FieldDescriptor,
   p: DeterministicProfile["personal"],
   cityField = false,
+  entry = true,
 ): DetResult | null {
   // Typeaheads, and remote-search dropdowns (Greenhouse's "Location (City)"), list places to search.
   const typeahead = d.kind === "typeahead" || (d.kind === "dropdown" && !d.optionsKnown);
@@ -124,7 +133,7 @@ export function deterministicValue(
   if (!key) return null;
   // An entry's own place is the job's or school's, not home: Workday's "Work Experience 1" Location got the home city
   // for a Vancouver job. The AI fills it from the entry.
-  if (PLACES.has(key) && RE_ENTRY_SECTION.test(d.section ?? "")) return null;
+  if (entry && PLACES.has(key) && RE_ENTRY_SECTION.test(d.section ?? "")) return null;
   // A city/location typeahead lists places ("Nelson, BC, Canada"): the AI mixed up the résumé's city for it.
   // So does an address's own province list: the AI gave Eaton's "County / State" the job's county ("Halton").
   const region = d.kind === "typeahead" && RE_REGION_LIST.test(d.label) && !!p.address.region;

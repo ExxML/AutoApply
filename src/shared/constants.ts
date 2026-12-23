@@ -452,7 +452,8 @@ export const LABEL_RULES: [RegExp, DetKey][] = [
   ],
   [/postal|zip/i, "postalCode"],
   [/\bpronouns?\b/i, "pronouns"],
-  [/^address( line)? ?1|street address/i, "line1"],
+  // SuccessFactors' "Street and House Number".
+  [/^address( line)? ?1|street address|^street (and|&) (house )?number/i, "line1"],
   [/address( line)? ?2|\bapt\b|\bsuite\b|\bunit\b/i, "line2"],
   // Not the verb: "Please state your full legal name" (or salary, reason…) is no question about the province.
   [/\b(province|region)\b|\bstate\b(?! (your|the|any|whether|how|why|what|if|briefly)\b)/i, "region"],
