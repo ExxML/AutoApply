@@ -194,6 +194,16 @@ let driving = false;
  */
 let leaving = false;
 const RE_ALREADY_APPLIED = /\byou(['’]ve| have)? already applied (for|to) this (job|position|role)\b/i;
+/** Workday's "Something went wrong. Please refresh the page and then try again.", and Phenom's. */
+const RE_RELOAD = /\b(refresh|reload) the page\b/i;
+/** Phenom's "Resume Import is mandatory, Please use any one of the resume upload options.", said in an alert() alone. */
+const RE_FILE_WANTED =
+  /\b(resume|résumé|cv|file|document|transcript)s?\b.*\b(mandatory|required|missing|must|please)\b/i;
+/** The page's last alert() since a press, kept from showing (pageTimers.ts). */
+let alerted = "";
+document.addEventListener("autoapply-alert", (e) => {
+  alerted = String((e as CustomEvent).detail);
+});
 addEventListener("beforeunload", () => (leaving = true));
 document.addEventListener("autoapply-leaving", () => (leaving = true)); // pageTimers.ts stops the page's beforeunload
 
@@ -617,16 +627,26 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
           // From here, not from the step's start: what the fill changed is no answer to the press, nor are errors the page
           // showed already (Mastercard's page, 9 s to its next step, was filled and reviewed once more meanwhile).
           const [pressed, said] = [snapshot(), alertText()];
+          alerted = "";
           if (!(realFor("clicks") && (await realPress(b)))) press(b);
           await waitFor(
             () =>
               leaving ||
+              RE_RELOAD.test(alerted) ||
+              RE_FILE_WANTED.test(alerted) ||
               snapshot() !== pressed ||
               (validationErrors().length > 0 && alertText() !== said) ||
               captchaShown(),
             validationErrors().length ? 10_000 : 20_000,
           );
-          if (!leaving && snapshot() === pressed && !validationErrors().length && !captchaShown()) {
+          if (RE_RELOAD.test(alerted)) {
+            location.reload();
+            return;
+          }
+          // The box still holds the file, which the page never took in: emptied, it is filled again.
+          const files = RE_FILE_WANTED.test(alerted) ? (deepQueryAll("input[type=file]") as HTMLInputElement[]) : [];
+          for (const f of files) f.value = "";
+          if (!leaving && snapshot() === pressed && !validationErrors().length && !files.length && !captchaShown()) {
             // A press the page ignores twice: something the rules don't see is in the way (a dialog, a hidden step).
             if (++idle >= 2) {
               idle = 0;
@@ -638,11 +658,11 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
           }
           idle = 0;
           if (!next) await answered(b);
-          const errors = validationErrors();
+          const errors = [...validationErrors(), ...files];
           if (errors.length) {
             const at = `${from}|${facts.headings.replace(/\W*errors? found\W*/gi, "")}`;
             if (at !== refused) [refused, refills] = [at, 0];
-            if (refills++ >= 2) return needs(`Form rejected: ${collapse(errors[0].innerText).slice(0, 80)}`);
+            if (refills++ >= 2) return needs(`Form rejected: ${collapse(errors[0].innerText || alerted).slice(0, 80)}`);
             deps.refill(errors);
           }
           continue;
@@ -685,8 +705,8 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
             location.reload();
             return;
           }
-          // Workday's "Something went wrong. Please refresh the page and then try again." (the step loop guard caps it)
-          if (/\b(refresh|reload) the page\b/i.test(pageText())) {
+          // The step loop guard caps it.
+          if (RE_RELOAD.test(pageText())) {
             location.reload();
             return;
           }
