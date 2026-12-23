@@ -1707,7 +1707,7 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
     if (!fromRun(run, sender)) return { kind: "unknown", stop: "Not running" };
     emailWait++;
     // Without the tab retry, a bot check in the frame is the user's, like anywhere else.
-    let kind = kindOf(facts, run.host === "frame" && yolo.tabFallback);
+    let kind = kindOf(facts, run.host === "frame" && yolo.tabFallback, !!run.sent);
     // The posting's own link redirected to the site's general job list: the posting is gone (D2L's).
     if (
       !run.steps.length &&

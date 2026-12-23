@@ -124,6 +124,9 @@ export const findApply = () => findButton(RE_APPLY, WORKDAY.apply) ?? looseApply
 const stepTab = (el: HTMLElement) => /^review$/i.test(labelOf(el)) && !!el.closest("li,[role=tab]");
 export const findNext = () => findButton(RE_NEXT, WORKDAY.next, undefined, stepTab);
 export const findSubmit = () => findButton(RE_SUBMIT);
+const RE_SEND_APPLICATION =
+  /^(submit( (my |your |the )?application)?|send (my )?application|complete (my )?application|submit and finish|confirm (and|&) submit)$/i;
+export const findSend = () => findButton(RE_SEND_APPLICATION);
 
 /**
  * Presses a control the way a pointer would: at its center, on what is topmost there (Workday lays a click-catching

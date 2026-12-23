@@ -44,17 +44,20 @@ const RE_ACCOUNT_EXISTS = /\balready an account with\b[^]{0,200}\bpassword reset
  * the frame is a cross-site one (the site's own cookies set by script are dropped, and Cloudflare's checks can't run)
  * in a document with no window or screen. Its bot checks are "blocked", for the tab retry. So is a step the run would
  * send while an invisible score check grades it: the frame's low score can file the application as spam unseen.
+ * `sent`: the run pressed a Submit. Before that, a page still offering one confirms nothing, whatever it says: Accenture's
+ * review step, all the application's own words, was recorded as submitted.
  */
-export function kindOf(f: PageFacts, hidden: boolean): StepKind {
-  const kind = stepKind(f, hidden);
+export function kindOf(f: PageFacts, hidden: boolean, sent = true): StepKind {
+  const kind = stepKind(f, hidden, sent);
   return hidden && f.scored && /^(job|form|signin|signup|reset)$/.test(kind) ? "blocked" : kind;
 }
 
-function stepKind(f: PageFacts, hidden: boolean): StepKind {
+function stepKind(f: PageFacts, hidden: boolean, sent: boolean): StepKind {
   if (f.captcha) return hidden ? "blocked" : "captcha";
   if (confirmFirst(f)) return "verify";
   if (
     f.fields < 3 &&
+    (sent || !f.submits) &&
     (RE_APPLIED.test(f.text) || /\/(thanks|thank-you|confirmation|success|submitted)\b/i.test(f.path))
   )
     return "success";

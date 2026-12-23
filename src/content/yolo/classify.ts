@@ -4,7 +4,7 @@ import { collapse } from "../../shared/normalize";
 import { deepQueryAll } from "../scan/traverse";
 import { isVisible } from "../scan/visibility";
 import { throttled } from "./frame";
-import { alertText, applyInfo, findApply, findNext, findSubmit } from "./nav";
+import { alertText, applyInfo, findApply, findNext, findSend, findSubmit } from "./nav";
 
 /** ATS forms embedded in a company page: the run loads them on their own. Query text is never a frame's origin. */
 function isEmbeddedFormUrl(raw: string): boolean {
@@ -144,5 +144,6 @@ export function pageFacts({ fields, requiredFields }: Pick<PageFacts, "fields" |
     applyInForm: applyDetails.inForm,
     requiredFields,
     onward: !!(findNext() || findSubmit()),
+    submits: !!findSend(),
   };
 }

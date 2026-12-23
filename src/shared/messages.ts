@@ -52,6 +52,8 @@ export interface PageFacts {
   requiredFields: number;
   /** A Next / Continue / Submit control. */
   onward: boolean;
+  /** A button worded as sending the application ("Submit application"), not one an answered page may keep ("Apply"). */
+  submits?: boolean;
 }
 
 /** A pointer moved to (or clicked at) a point, or text typed into the focused box. */

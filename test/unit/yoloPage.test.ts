@@ -103,6 +103,13 @@ describe("YOLO page kinds", () => {
     expect(classify(1)).not.toBe("success");
     setBody(`<h2>Once you have successfully applied, we'll email you.</h2>`);
     expect(classify(0)).not.toBe("success");
+    // Nor a review step repeating the application's own words, its Submit not pressed yet (Accenture's Workday).
+    const review = `<h2>Review</h2><p>Thank you for applying. Your application has been received by our tools.</p>`;
+    setBody(`${review}<button>Back</button><button>Submit</button>`);
+    expect(kindOf(pageFacts({ fields: 0, requiredFields: 0 }), false, false)).toBe("form");
+    expect(kindOf(pageFacts({ fields: 0, requiredFields: 0 }), false, true)).toBe("success");
+    setBody(`${review}<a href="/jobs">Apply</a>`);
+    expect(kindOf(pageFacts({ fields: 0, requiredFields: 0 }), false, false)).toBe("success");
     // A confirmation still is, however it goes on.
     setBody(
       `<h1>Application submitted</h1><p>Once again, thank you for applying! If you have questions, write us.</p>`,
