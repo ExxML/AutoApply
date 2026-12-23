@@ -128,11 +128,11 @@ async function settle(maxMs = 8000) {
   mo.disconnect();
 }
 
-/** Marks the tab for pageTimers.ts; false when it was already, or the page has no storage. */
-function framesFromStart(): boolean {
+/** Marks the tab for pageTimers.ts, "1" for all its pages; false when it was already, or the page has no storage. */
+function framesFromStart(mark: "1" | "once"): boolean {
   try {
     if (sessionStorage.getItem("autoapply-frames")) return false;
-    sessionStorage.setItem("autoapply-frames", "1");
+    sessionStorage.setItem("autoapply-frames", mark);
     return true;
   } catch {
     return false;
@@ -654,7 +654,7 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
           }
           // UKG's page shows itself in its first animation frame, which a background tab never gets: loaded again with
           // frames delivered from its start (pageTimers.ts). Once: its later pages in this tab load so too.
-          if (document.hidden && !IN_HOST && pageText().trim().length < 40 && framesFromStart()) {
+          if (document.hidden && !IN_HOST && pageText().trim().length < 40 && framesFromStart("1")) {
             location.reload();
             return;
           }
@@ -662,7 +662,23 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
           // it stops changing. A second unknown step goes to the navigator even if the page keeps changing (a
           // carousel or clock), before the loop guard ends the run (Microsoft's sign-in choice).
           // With AI navigation off, keep main's full wait at every rendering stage.
-          if ((!hello.aiNavigation || ++unknowns < 2) && (await changed(before, 15_000))) continue;
+          // A posting's Apply can come late too, below the text a change is read from (Mastercard's Phenom page).
+          if (!hello.aiNavigation || ++unknowns < 2) {
+            const applies = () => !facts.apply && !!findApply();
+            if (
+              await waitFor(
+                () => snapshot() !== before || validationErrors().length > 0 || captchaShown() || applies(),
+                15_000,
+              )
+            )
+              continue;
+          }
+          // Drawn only in part without those frames, idle time and observers: Mastercard's (Phenom) showed its menu and
+          // no posting. This load alone: its application's Next did nothing with them.
+          if (document.hidden && !IN_HOST && framesFromStart("once")) {
+            location.reload();
+            return;
+          }
           // Workday's "Something went wrong. Please refresh the page and then try again." (the step loop guard caps it)
           if (/\b(refresh|reload) the page\b/i.test(pageText())) {
             location.reload();

@@ -145,17 +145,23 @@ if (inHost) swap(true);
 // Animation frames never come either, and resize and intersection observers, which report from the rendering steps,
 // never call back: a virtualized list (Workday's "How did you hear about us?") keeps two rows in a 1 px box forever.
 // Stand-ins: a timer for frames, and observers that measure when observing starts and after the DOM changes.
-if (inHost) {
+// A YOLO tab loaded again to draw its page (below) gets the idle time and observers too: Phenom draws a posting
+// (Mastercard's) in them, and a hidden tab has neither.
+const frames = inHost ? undefined : framesFromStart();
+if (inHost || frames === "once") {
   window.requestIdleCallback = ((cb: IdleRequestCallback) =>
     window.setTimeout(
       () => cb({ didTimeout: false, timeRemaining: () => 50 }),
       1,
     )) as typeof window.requestIdleCallback;
   window.cancelIdleCallback = (id: number) => window.clearTimeout(id);
+}
+if (inHost) {
   window.requestAnimationFrame = (cb: FrameRequestCallback) => window.setTimeout(() => cb(performance.now()), 16);
   window.cancelAnimationFrame = (id: number) => window.clearTimeout(id);
-
-  type Watch = { el: Element; last: string; key: (r: DOMRect) => string; report: (r: DOMRect) => void };
+}
+if (inHost || frames === "once") {
+  type Watch = { el: Element; last: string; key: (r: DOMRect, el: Element) => string; report: (r: DOMRect) => void };
   const watches = new Set<Watch>();
   let checking = false;
   const check = () => {
@@ -165,7 +171,7 @@ if (inHost) {
       checking = false;
       for (const w of watches) {
         const r = w.el.getBoundingClientRect();
-        const k = w.key(r);
+        const k = w.key(r, w.el);
         if (k !== w.last) {
           w.last = k;
           w.report(r);
@@ -204,10 +210,12 @@ if (inHost) {
         return [];
       }
     };
-  const shown = (r: DOMRect) => {
+  /** How much of it is in view; an empty one there counts whole, as the browser's does (Phenom's widgets, undrawn). */
+  const shown = (r: DOMRect, el: Element) => {
     const w = Math.min(r.right, innerWidth) - Math.max(r.left, 0);
     const h = Math.min(r.bottom, innerHeight) - Math.max(r.top, 0);
-    return w > 0 && h > 0 ? (w * h) / (r.width * r.height || 1) : 0;
+    if (w < 0 || h < 0 || !el.getClientRects().length) return 0;
+    return r.width * r.height ? (w * h) / (r.width * r.height) : 1;
   };
   window.ResizeObserver = observer(
     (r) => `${r.width}x${r.height}`,
@@ -217,9 +225,9 @@ if (inHost) {
     },
   ) as unknown as typeof ResizeObserver;
   window.IntersectionObserver = observer(
-    (r) => String(shown(r) > 0),
+    (r, el) => String(shown(r, el) > 0),
     (target, r) => {
-      const ratio = shown(r);
+      const ratio = shown(r, target);
       const rootBounds = new DOMRect(0, 0, innerWidth, innerHeight);
       return {
         target,
@@ -282,14 +290,17 @@ if (inHost && location.protocol === "https:") {
  * A YOLO run's background tab whose page stayed blank without its first animation frame (UKG's web components show
  * themselves in one): the run marked the tab and loaded it again (content/yolo/driver.ts), patched from its start.
  */
-function framesFromStart(): boolean {
+function framesFromStart(): "1" | "once" | undefined {
   try {
-    return document.hidden && !!sessionStorage.getItem("autoapply-frames");
+    const mark = sessionStorage.getItem("autoapply-frames");
+    if (!document.hidden || (mark !== "1" && mark !== "once")) return;
+    if (mark === "once") sessionStorage.setItem("autoapply-frames", "used");
+    return mark;
   } catch {
-    return false; // no storage for this page
+    // no storage for this page
   }
 }
-if (!inHost && framesFromStart()) {
+if (frames) {
   filling = true;
   swap(true);
 }
