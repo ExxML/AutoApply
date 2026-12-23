@@ -164,7 +164,14 @@ if (inHost) {
   window.cancelAnimationFrame = (id: number) => window.clearTimeout(id);
 }
 if (inHost || frames === "once") {
-  type Watch = { el: Element; last: string; key: (r: DOMRect, el: Element) => string; report: (r: DOMRect) => void };
+  type Watch = {
+    el: Element;
+    last: string;
+    key: (r: DOMRect, el: Element) => string;
+    entry: (el: Element, r: DOMRect) => object;
+    /** Its observer's callback. */
+    report: (entries: object[]) => void;
+  };
   const watches = new Set<Watch>();
   let checking = false;
   const check = () => {
@@ -172,14 +179,17 @@ if (inHost || frames === "once") {
     checking = true;
     window.setTimeout(() => {
       checking = false;
+      // One call for all of an observer's changes, as the browser's: Qualcomm's step bar looks for the first step in view
+      // among them, and told of each step alone it drew itself again without end, freezing the page.
+      const due = new Map<Watch["report"], object[]>();
       for (const w of watches) {
         const r = w.el.getBoundingClientRect();
         const k = w.key(r, w.el);
-        if (k !== w.last) {
-          w.last = k;
-          w.report(r);
-        }
+        if (k === w.last) continue;
+        w.last = k;
+        due.set(w.report, [...(due.get(w.report) ?? []), w.entry(w.el, r)]);
       }
+      for (const [report, entries] of due) report(entries);
     }, 30);
   };
   new MutationObserver(check).observe(document, { childList: true, subtree: true, attributes: true });
@@ -192,10 +202,13 @@ if (inHost || frames === "once") {
       readonly rootMargin = "0px";
       readonly thresholds = [0];
       private mine = new Map<Element, Watch>();
-      constructor(private cb: (entries: object[], o: unknown) => void) {}
+      private report: Watch["report"];
+      constructor(cb: (entries: object[], o: unknown) => void) {
+        this.report = (entries) => cb(entries, this);
+      }
       observe(el: Element) {
         if (this.mine.has(el)) return;
-        const w: Watch = { el, last: "", key, report: (r) => this.cb([entry(el, r)], this) };
+        const w: Watch = { el, last: "", key, entry, report: this.report };
         this.mine.set(el, w);
         watches.add(w);
         check();

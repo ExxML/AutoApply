@@ -51,3 +51,14 @@ test("a hidden run's page never asks to confirm leaving, and the driver still he
   expect(ran).toEqual(["driver"]);
   expect(e.defaultPrevented).toBe(false);
 });
+
+test("an observer stand-in reports all its targets in one call, as the browser's does", async () => {
+  // Qualcomm's step bar finds the first step in view among them: told of each alone, it redrew itself without end.
+  const calls: Element[][] = [];
+  const io = new IntersectionObserver((e) => calls.push(e.map((x) => x.target)));
+  const steps = [0, 1, 2].map(() => document.body.appendChild(document.createElement("li")));
+  for (const s of steps) io.observe(s);
+  await new Promise((r) => setTimeout(r, 80));
+  expect(calls).toEqual([steps]);
+  io.disconnect();
+});
