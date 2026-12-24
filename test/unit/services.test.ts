@@ -2598,6 +2598,20 @@ describe("mapFields chunking and splitting (§10.7)", () => {
     expect(await ask("3.2", "4.33")).toEqual(["flag", "flag", "3.0 - 3.49", "flag", "3.7", "2.96"]);
   });
 
+  it("gives a GPA as a percentage from the résumé, not scaled from grade points", async () => {
+    const profile = emptyProfile();
+    profile.education = [{ ...profile.education[0], gpa: "4.33", gpaScale: "4.33" }];
+    const ask = (label: string, resumeText: string) => {
+      profile.resumeText = resumeText;
+      return localDecisions({ fields: [field("g", { label })], profile, documents: [], job: null }).get("g")?.text;
+    };
+    const resume = "3rd year B.Sc. Computer Science (GPA: 88% / 4.33)";
+    expect(ask("Please provide your undergraduate GPA (out of 100)", resume)).toBe("88");
+    expect(ask("What is your Grade Point Average (GPA) as a percentage (%)?", resume)).toBe("88");
+    expect(ask("Cumulative GPA (5.0 scale)", resume)).toBe("5");
+    expect(ask("Undergraduate GPA (out of 100)", "GPA: 4.33")).toBe("100");
+  });
+
   it("checks a picked year or month against the profile date the model cites", async () => {
     const picks: Record<string, [number, string]> = {
       y1: [2, "education.0.endDate"],
