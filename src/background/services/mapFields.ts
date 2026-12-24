@@ -725,24 +725,29 @@ function nationalityDecision(
 /**
  * Workday's "Citizenship Status" prompt lists countries, each holding its own "Citizen (Canada)", "Permanent Resident
  * (Canada)" …: searched for by that whole name. "Citizen" found every country's, "Canada" only the country (Rio Tinto).
+ * A plain "Citizenship" list may name countries or their people: "Canad" finds "Canada" and "Canadian". Oracle's,
+ * searched for "Citizen", offered and got "Vatican Citizen" (Saskatchewan Crop Insurance).
  */
 function citizenshipPromptDecision(
   f: FieldDescriptor,
   country: string | undefined,
   entries: Profile["workAuthorization"]["entries"],
 ): Decision | null {
-  if (!/^citizenship status\W*$/i.test(f.label.trim()) || (f.kind !== "dropdown" && f.kind !== "typeahead"))
+  const label = f.label.trim();
+  const which = /^(country of )?(citizenship|nationality)( country)?\W*$/i.test(label);
+  if ((!which && !/^citizenship status\W*$/i.test(label)) || (f.kind !== "dropdown" && f.kind !== "typeahead"))
     return null;
-  if (f.options?.some((o) => /citizen|resident/i.test(o))) return null;
+  if (which ? f.options : f.options?.some((o) => /citizen|resident/i.test(o))) return null;
   const citizen = (e?: (typeof entries)[number]) => (e && /^\W*(\w+ )?citizen\W*$/i.test(e.status) ? e : undefined);
   const e = citizen(country ? entryFor(country, entries) : undefined) ?? entries.find(citizen);
-  if (!e) return null;
-  const name = `Citizen (${e.country})`;
+  // A country whose people's name starts as it does; the model knows "French" from "France".
+  if (!e || (which && !/^\w{3,}(a|[^aeiou\W]y)$/i.test(e.country))) return null;
+  const name = which ? e.country : `Citizen (${e.country})`;
   return {
     fieldId: f.id,
     action: "fill",
     intendedAnswer: name,
-    searchQuery: name,
+    searchQuery: which ? name.slice(0, -1) : name,
     confidence: "high",
     sources: ["workAuthorization"],
   };

@@ -217,8 +217,16 @@ describe("response validation (§10.8.1)", () => {
     expect(ask({ kind: "dropdown", options: ["Canada", "Chile"], optionsKnown: true })).toMatchObject(want);
     expect(ask({ kind: "dropdown", options: ["Citizen", "Permanent resident"], optionsKnown: true })).toBeUndefined();
     expect(ask({ kind: "text" })).toBeUndefined();
+    // A plain "Citizenship" list, unread: finds the country or its people, not every "… Citizen" (Oracle).
+    const plain = { intendedAnswer: "Canada", searchQuery: "Canad" };
+    expect(ask({ label: "Citizenship" })).toMatchObject(plain);
+    expect(ask({ label: "Country of Citizenship", kind: "dropdown" })).toMatchObject(plain);
+    expect(ask({ label: "Citizenship", options: ["Canadian", "Vatican Citizen"] })).toBeUndefined();
+    profile.workAuthorization.entries = [entry("France", "Citizen")];
+    expect(ask({ label: "Citizenship" })).toBeUndefined();
     profile.workAuthorization.entries = [entry("Canada", "Work permit")];
     expect(ask({})).toBeUndefined();
+    expect(ask({ label: "Citizenship" })).toBeUndefined();
   });
 
   it("never gives the desired pay as the pay already earned (Skyworks)", () => {
