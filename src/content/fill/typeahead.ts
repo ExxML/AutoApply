@@ -23,7 +23,7 @@ import {
 } from "./dropdown";
 import { blur, focus, key, realClick, setNativeValue, sleep, typeText, waitFor } from "./events";
 import { dateForms, parseDate, type FillResult } from "./native";
-import { dropdownText, sameValue } from "./verify";
+import { dropdownText, sameValue, shadowTags } from "./verify";
 import { isVisible } from "../scan/visibility";
 
 /** The pick a combobox shows beside its emptied search box: react-select's single value (Epic Games). */
@@ -40,7 +40,7 @@ export function shownBeside(input: HTMLElement): string {
     const t = collapse(clone.textContent ?? "");
     if (t) return t;
   }
-  return "";
+  return shadowTags(input);
 }
 
 /** "BC" for British Columbia, "QC" for Quebec: a 2–3 letter code whose letters run in order from the name's first. */
@@ -91,6 +91,9 @@ export async function fillTypeahead(
   const refused = input.getAttribute("aria-invalid") === "true";
   if (!refused && normalize(input.value) && normalize(input.value) === normalize(intended))
     return { outcome: "ok", shown: input.value };
+  // Picked already: another click takes it off (SmartRecruiters' "Anglais / English", picked again by each review).
+  if (!refused && normalize(intended) && ` ${normalize(shadowTags(input))} `.includes(` ${normalize(intended)} `))
+    return { outcome: "ok", shown: intended };
   // The site's own code for the name, set by another pick: Oracle's city sets Province "BC", which lists no "British
   // Columbia" to type.
   if (abbreviates(input.value, intended)) return { outcome: "ok", shown: input.value };

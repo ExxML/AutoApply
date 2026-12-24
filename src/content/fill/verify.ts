@@ -1,6 +1,8 @@
 // §14.9 read-back and verification.
 import { alnum, collapse, digitsOnly, normalize } from "../../shared/normalize";
 import { shownText } from "../scan/labels";
+import { deepQueryAll } from "../scan/traverse";
+import { isVisible } from "../scan/visibility";
 import { isPlaceholderOption } from "../scan/widgets";
 import type { FieldHandle } from "../scan/fields";
 
@@ -68,6 +70,14 @@ export function dropdownText(h: FieldHandle): string {
   return picked.length === 1 ? collapse(picked[0].textContent ?? "") : "";
 }
 
+/** A multi-pick's tags in its component's own shadow roots, by their labels (SmartRecruiters). */
+export const shadowTags = (input: HTMLElement): string => {
+  const root = input.getRootNode();
+  if (!(root instanceof ShadowRoot)) return "";
+  const tags = deepQueryAll('[class*="tag"][aria-label],[class*="chip"][aria-label]', root).filter(isVisible);
+  return tags.map((t) => collapse(t.getAttribute("aria-label")!)).join(" | ");
+};
+
 export function readValue(h: FieldHandle): string {
   const el = h.el;
   if (h.sections) {
@@ -97,6 +107,8 @@ export function readValue(h: FieldHandle): string {
       return collapse(el.innerText ?? el.textContent ?? "");
     case "file":
       return (el as HTMLInputElement).files?.[0]?.name ?? "";
+    case "typeahead":
+      return (el as HTMLInputElement).value || shadowTags(el);
     default:
       return (el as HTMLInputElement).value ?? "";
   }

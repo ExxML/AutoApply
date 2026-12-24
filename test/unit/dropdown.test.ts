@@ -308,6 +308,32 @@ describe("remote dropdowns (Select2 AJAX)", () => {
     expect(choose).toHaveBeenCalledExactlyOnceWith(options);
   });
 
+  it("sees a multi-pick's tag inside its component, and never picks it off again (SmartRecruiters)", async () => {
+    setBody(`<x-multi aria-label="Preferred language"></x-multi>`);
+    const root = document.querySelector("x-multi")!.attachShadow({ mode: "open" });
+    root.innerHTML = `<div class="tags"></div><input role="combobox" aria-label="Preferred language" aria-controls="m"
+      aria-expanded="false"><div id="m" role="listbox" hidden><div role="option">Anglais / English</div></div>`;
+    const [tags, input, menu] = [root.querySelector(".tags")!, root.querySelector("input")!, root.getElementById("m")!];
+    input.addEventListener("input", () => {
+      menu.hidden = !input.value;
+      input.setAttribute("aria-expanded", String(!!input.value));
+    });
+    let clicks = 0;
+    menu.addEventListener("click", () => {
+      tags.innerHTML =
+        ++clicks % 2 ? `<div class="c-spl-tag" aria-label="Anglais / English">Anglais / English ✕</div>` : "";
+      input.value = "";
+      menu.hidden = true;
+    });
+    const h = scan(newScanState()).handles.find((x) => x.el === input)!;
+    for (let round = 0; round < 2; round++)
+      expect(await fillTypeahead(h, "English", "Anglais / English", async () => 0)).toMatchObject({ outcome: "ok" });
+    expect(clicks).toBe(1);
+    expect(readValue(h)).toBe("Anglais / English");
+    // A part of a pick's word is another answer ("Java" beside "JavaScript").
+    expect(await fillTypeahead(h, "Eng", "Eng", async () => null)).toMatchObject({ outcome: "flag" });
+  });
+
   it.each([
     ["There were no results", "SuccessFactors' proficiency"],
     ["Aucun résultat trouvé", "SmartRecruiters in French"],
