@@ -446,8 +446,8 @@ export const LABEL_RULES: [RegExp, DetKey][] = [
   [/^last\s*name|legal last|^(?!.*\b(signature|full name)\b).*(surname|family name)/i, "lastName"],
   // Sentry's "First and Last Name" went to the AI, which added the middle name.
   [/^(full\s*)?name$|^(legal )?first (and|&) last name$/i, "fullName"],
-  [/\blegal name\b/i, "legalName"],
-  [/preferred (first )?name/i, "preferredName"],
+  [/\blegal (full )?name\b/i, "legalName"],
+  [/preferred (first |full )?name/i, "preferredName"],
   // Not a school address (Jane Street's "university email" got the personal one): the AI decides. Nor someone else's,
   // or a second one (Duolingo's "Alternate Email" got the same address again).
   [

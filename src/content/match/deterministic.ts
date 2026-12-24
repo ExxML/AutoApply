@@ -171,7 +171,10 @@ export function deterministicValue(
     firstName: () => p.firstName,
     middleName: () => p.middleName,
     lastName: () => p.lastName,
-    preferredName: () => p.preferredName || p.firstName,
+    preferredName: () =>
+      /\bfull name\b/i.test(d.label)
+        ? join(p.preferredName || p.firstName, p.lastName)
+        : p.preferredName || p.firstName,
     pronouns: () => p.pronouns,
     email: () => p.email,
     phone: () => {

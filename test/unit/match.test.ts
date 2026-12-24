@@ -233,6 +233,12 @@ describe("deterministic matching (§13.2)", () => {
     expect(deterministicValue(f("Legal First and Last Name"), { ...p, middleName: "King" })?.value).toBe(
       "Ada Lovelace",
     );
+    // Asked whole: with the middle name, and the preferred one with the last name.
+    expect(deterministicValue(f("Legal Full Name"), { ...p, middleName: "King" })?.value).toBe("Ada King Lovelace");
+    expect(deterministicValue(f("Preferred Full Name"), { ...p, preferredName: "Addie" })?.value).toBe(
+      "Addie Lovelace",
+    );
+    expect(deterministicValue(f("Preferred Name"), { ...p, preferredName: "Addie" })?.value).toBe("Addie");
     expect(deterministicValue(f("Legal First Name"), p)?.value).toBe("Ada");
     expect(deterministicValue(f("Legal Last Name"), p)?.value).toBe("Lovelace");
     expect(deterministicValue(f("Email address", { kind: "email" }), p)?.value).toBe("ada@example.com");
