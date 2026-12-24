@@ -3719,7 +3719,14 @@ describe("mapFields chunking and splitting (§10.7)", () => {
       // A Yes the box asks more about, and a pay list that isn't an amount: the model's.
       f("Are you currently enrolled as a student? If so, where?", "text"),
       f("Pay frequency", "dropdown"),
+      // A past job's own: never the desired pay, the home address or a made-up one (Paylocity).
+      { ...f("Ending Salary", "text"), section: "Work Experience 1", required: true },
+      { ...f("Address Line 1", "text"), section: "Work Experience 1", required: true },
+      { ...f("Postal Code", "text"), section: "Work Experience 1", required: true },
+      { ...f("Postal Code", "text"), section: "Work Experience 1", required: false },
+      f("Country", "dropdown"), // read only as it is typed in: the home country, not the job's
     ];
+    profile.personal.address.country = "Canada";
     const r = await mapFields(
       { ai: gemini, settings: defaultSettings(), model: "m", fallback: null },
       { fields, profile, documents: [], job: null },
@@ -3748,6 +3755,11 @@ describe("mapFields chunking and splitting (§10.7)", () => {
       "N/A",
       "flag",
       "flag",
+      "N/A",
+      "N/A",
+      "flag",
+      "skip",
+      "Canada",
     ]);
     expect(r.decisions[14].searchQuery).toBe("Bachelor");
   });

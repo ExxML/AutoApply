@@ -155,16 +155,19 @@ function isToday(text = ""): boolean {
 /** Pay already earned, which the profile's desired pay doesn't answer: Skyworks' "current or most recent salary?". */
 const RE_PAST_PAY =
   /^(?!.*\b(expect\w*|desired|target|requir\w*)\b).*\b(current|present|previous|last|prior|recent)\b[^.?]{0,25}\b(compensation|salary|pay|wages?)\b/i;
+/** Or asked of a past job: Paylocity's "Starting Salary" and "Ending Salary" of each got the desired pay. */
+const pastPay = (f: FieldDescriptor) =>
+  RE_PAST_PAY.test(f.label) || (RE_PAY_Q.test(f.label) && RE_ENTRY_SECTION.test(f.section ?? ""));
 
 /**
  * The model answers questions the data never covers ("offer deadlines?" → "No") citing nothing, or only the job
  * posting. Those are guesses: leave them to the user. Consents, uploads and signature dates need no profile source.
  */
 function guessed(d: Decision, f: FieldDescriptor): boolean {
-  const pastPay = RE_PAST_PAY.test(f.label);
+  const past = pastPay(f);
   if (
     d.action !== "fill" ||
-    d.sources?.some((s) => citesCandidate(s) && !(pastPay && /desiredCompensation/.test(s))) ||
+    d.sources?.some((s) => citesCandidate(s) && !(past && /desiredCompensation/.test(s))) ||
     d.sources?.includes(GUESS) ||
     (d.sources?.includes(SCREENING_SOURCE) && isScreeningQuestion(f)) ||
     isToday(d.text) ||
@@ -2413,7 +2416,7 @@ function payRangeDecision(f: FieldDescriptor, pay: PayTarget, asked: Pay["period
  * or digits for a number box or a bare-number example.
  */
 function compensationDecision(f: FieldDescriptor, pay: PayTarget | null): Decision | null {
-  if (!pay || !RE_PAY_Q.test(f.label) || RE_NOT_DESIRED.test(f.label)) return null;
+  if (!pay || !RE_PAY_Q.test(f.label) || RE_NOT_DESIRED.test(f.label) || pastPay(f)) return null;
   const asked = `${f.label} ${f.hint ?? ""} ${f.placeholder ?? ""}`;
   const period = /\bhour(ly)?\b|\/\s?hr\b/i.test(asked)
     ? "hour"
@@ -2487,8 +2490,18 @@ function ageDecision(f: FieldDescriptor, dob: string): Decision | null {
  */
 function countryDecision(f: FieldDescriptor, home: string): Decision | null {
   const want = canonicalCountry(home);
-  if (!f.options || isMulti(f) || !want || !/^country$/i.test(f.label.trim()) || RE_ENTRY_SECTION.test(f.section ?? ""))
-    return null;
+  if (isMulti(f) || !want || !/^country$/i.test(f.label.trim()) || RE_ENTRY_SECTION.test(f.section ?? "")) return null;
+  // A list read only as it is typed in: Paylocity's got the job's country.
+  if (!f.options && (f.kind === "dropdown" || f.kind === "typeahead"))
+    return {
+      fieldId: f.id,
+      action: "fill",
+      intendedAnswer: home,
+      searchQuery: home,
+      confidence: "high",
+      sources: ["personal.address.country"],
+    };
+  if (!f.options) return null;
   const hits = f.options.flatMap((o, i) =>
     canonicalCountry(o.replace(/\s*\(?\+[\d\s-]+\)?$/, "")) === want ? [i] : [],
   );
@@ -2729,6 +2742,21 @@ function entryLocationDecision(f: FieldDescriptor, experience: Profile["experien
   const where = experience[(Number(sec[2]) || 1) - 1]?.location;
   if (!where || (f.kind !== "text" && f.kind !== "textarea")) return null;
   return { fieldId: f.id, action: "fill", text: where, confidence: "high", sources: ["experience"] };
+}
+
+/**
+ * What a job's or school's section asks that the profile never holds: its street, postal code and pay. The model gave
+ * the candidate's own street and postal code for an employer's, and made up streets and "20.00" (Paylocity).
+ */
+function entryUnknownDecision(f: FieldDescriptor): Decision | null {
+  if (!RE_ENTRY_SECTION.test(f.section ?? "") || !["text", "textarea", "typeahead", "number"].includes(f.kind))
+    return null;
+  const label = f.label.trim();
+  const zip = /^(zip|postal)( ?(\/|or) ?(zip|postal))?( code)?$/i.test(label);
+  if (!zip && !/^(street( address)?|(street )?address line ?1)$/i.test(label) && !pastPay(f)) return null;
+  if (!f.required) return { fieldId: f.id, action: "skip", confidence: "high" };
+  if (zip || f.kind !== "text") return flag(f.id, `${NOT_IN_PROFILE}: "${f.section}"`);
+  return { fieldId: f.id, action: "fill", text: NOT_APPLICABLE, confidence: "high", sources: ["experience"] };
 }
 
 // "When do you expect to complete your degree program?" asks for the graduation date too.
@@ -3031,6 +3059,7 @@ async function guessFlagged(
       !decisions[i].sources?.includes(SCREENING_SOURCE) &&
       decisions[i].note !== NOT_LISTED &&
       !RE_STREET_OR_ZIP.test(f.label) &&
+      !entryUnknownDecision(f) &&
       (f.required || (guessesOptional(f) && !needsNoSource(f))) &&
       f.kind !== "file" &&
       !(f.options?.length && f.options.every((o) => !o.trim())),
@@ -3211,6 +3240,7 @@ export function localDecisions(input: MapInput): Map<string, Decision> {
       gpaDecision(f, input.profile.education) ??
       returnOfferDecision(f, input.profile) ??
       startOnDecision(f, input.profile) ??
+      entryUnknownDecision(f) ??
       startDecision(f, input.profile.preferences.earliestStartDate) ??
       durationDecision(f, input.profile) ??
       compensationDecision(f, pay) ??
