@@ -1017,9 +1017,13 @@ function localToDecision(f: FieldDescriptor, address: Profile["personal"]["addre
   const words = ` ${normalize(f.label)} `;
   const city = normalize(address.city);
   const hub = Object.keys(HUB_REGIONS).find((c) => words.includes(` ${c} `));
+  // "local to New Jersey and able to …" (SportsMed).
+  const named =
+    /\blocal to (?:the )?([\w .'’-]+?)(?= (?:and|with|for|area|region)\b|[,?(]|$)/i.exec(f.label)?.[1] ?? "";
+  const there = regionCode(named) ?? (hub && HUB_REGIONS[hub]);
   const region = regionCode(address.regionCode || address.region);
-  const here = !!city && words.includes(` ${city} `);
-  if (!here && !(hub && region && HUB_REGIONS[hub] !== region)) return null;
+  const here = (!!city && words.includes(` ${city} `)) || (!!region && regionCode(named) === region);
+  if (!here && !(there && region && there !== region)) return null;
   return yesNoDecision(f, here, ["personal.address"]);
 }
 

@@ -2666,6 +2666,8 @@ describe("mapFields chunking and splitting (§10.7)", () => {
     expect(ask("Are you local to Kitchener and willing to work onsite?")).toBe("No");
     expect(ask("Are you local to Nelson and willing to work onsite?")).toBe("Yes");
     expect(ask("Are you local to Vancouver and able to come into the office?")).toBeUndefined();
+    expect(ask("Are you local to New Jersey and able to work on-site in Glen Rock, NJ? (Required)")).toBe("No");
+    expect(ask("Are you local to British Columbia?")).toBe("Yes");
   });
 
   it("checks a picked year or month against the profile date the model cites", async () => {
