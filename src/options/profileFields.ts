@@ -393,7 +393,7 @@ export const PROFILE_GROUPS: GroupSpec[] = [
       t(
         "skills.levels",
         "Skill levels",
-        "Answers “Skill level” and “Rate your Python”, e.g. Python: advanced; Rust: beginner; the rest: intermediate.",
+        "Answers “Skill level” and “Rate your Python”, e.g. Python: advanced; Rust: beginner; the rest: intermediate. If left blank, the AI picks the strongest level your Profile and résumé don't contradict.",
       ),
       t("skills.soft", "Soft skills", "e.g. Communication, Leadership.", "tags"),
       {
