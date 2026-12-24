@@ -2670,6 +2670,22 @@ describe("mapFields chunking and splitting (§10.7)", () => {
     expect(ask("Are you local to British Columbia?")).toBe("Yes");
   });
 
+  it("isn't a student of another school the question names", () => {
+    const profile = emptyProfile();
+    const ask = (label: string, school = "University of British Columbia") => {
+      profile.education = [{ ...profile.education[0], school, currentlyEnrolled: "yes" }];
+      const f = field("s", { label, kind: "radio_group", options: ["Yes", "No"] });
+      return localDecisions({ fields: [f], profile, documents: [], job: null }).get("s")?.intendedAnswer;
+    };
+    const waterloo = "Are you currently enrolled at the University of Waterloo and eligible for its co-op work term?";
+    expect(ask(waterloo)).toBe("No");
+    expect(ask(waterloo, "University of Waterloo")).toBe("Yes");
+    expect(ask("Are you currently enrolled at the University of British Columbia?")).toBe("Yes");
+    expect(ask("Are you currently enrolled at the University of British Columbia?", "UBC")).toBe("Yes");
+    expect(ask("Are you currently enrolled at the University of Waterloo or another Canadian university?")).toBe("Yes");
+    expect(ask("Are you currently enrolled in a University Co-op program?")).toBe("Yes");
+  });
+
   it("checks a picked year or month against the profile date the model cites", async () => {
     const picks: Record<string, [number, string]> = {
       y1: [2, "education.0.endDate"],

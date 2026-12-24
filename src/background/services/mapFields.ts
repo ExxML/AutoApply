@@ -1798,6 +1798,25 @@ function languageYearsDecision(f: FieldDescriptor, languages: Profile["skills"][
 const RE_STUDENT_OTHER =
   /\bstud(?:y|ying|ies) abroad\b|\b(?:student|study|academic) exchange\b|\bexchange (?:program(?:me)?|student|term|semester)\b|\bstudent (?:visa|permit|loans?|debt)\b/i;
 
+/**
+ * One other school the question is about: Inferact's "currently enrolled at the University of Waterloo and eligible …
+ * for this internship?" got "Yes" for a student elsewhere. A question naming the candidate's own, or taking others, isn't.
+ */
+function otherSchoolNamed(label: string, education: Profile["education"]): boolean {
+  const named = /\bUniversity of (?:[A-Z][\w'’-]+ ?)+/.exec(label)?.[0];
+  if (!named || /\b(or|other|another|any)\b/i.test(label)) return false;
+  const words = ` ${normalize(label)} `;
+  const initials = named
+    .replace(/\bof\b/, "")
+    .match(/\b[A-Z]/g)!
+    .join("")
+    .toLowerCase();
+  return !education.some((e) => {
+    const school = normalize(e.school).replace(/^the /, "");
+    return !school || words.includes(` ${school} `) || initials.startsWith(school);
+  });
+}
+
 function currentStudentDecision(f: FieldDescriptor, education: Profile["education"]): Decision | null {
   if (!RE_CURRENT_STUDENT.test(f.label) || RE_NEGATED_CURRENT_STUDENT.test(f.label)) return null;
   if (RE_STUDENT_OTHER.test(f.label)) return null;
@@ -1813,9 +1832,10 @@ function currentStudentDecision(f: FieldDescriptor, education: Profile["educatio
     e.degreeLevel === "doctorate" ||
     /\b(master|ph\.?d|doctor\w*|m\.?sc|mba|m\.?eng|m\.?a\.?s?c?)\b/i.test(e.degree);
   if (graduate && education.some(inGraduate)) return null;
-  const enrolled = graduate
-    ? "no"
-    : (scoped?.currentlyEnrolled ?? (education.some((e) => e.currentlyEnrolled === "yes") ? "yes" : ""));
+  const enrolled =
+    graduate || otherSchoolNamed(f.label, education)
+      ? "no"
+      : (scoped?.currentlyEnrolled ?? (education.some((e) => e.currentlyEnrolled === "yes") ? "yes" : ""));
   const answer = enrolled || (education.length && education.every((e) => e.currentlyEnrolled === "no") ? "no" : "");
   if (!answer) return null;
   const base = { fieldId: f.id, action: "fill" as const, confidence: "high" as const, sources: ["education"] };
