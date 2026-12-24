@@ -205,6 +205,10 @@ export async function acceptNotices() {
     accepted.add(opener);
     press(opener);
     await confirmNotice(() => findButton(RE_ACCEPT_BTN));
+    // Only to be read (the terms of Corsair's chatbot): left open, it hid the form and its Submit.
+    const unread = openNotice();
+    const close = unread && findButton(/^(close|dismiss|[x×✕])$/i, [], unread);
+    if (close) press(close);
   }
 }
 
