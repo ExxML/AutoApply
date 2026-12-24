@@ -60,6 +60,7 @@ describe("screening thresholds", () => {
           startDate: "2026-01",
           endDate: "2026-08",
           current: false,
+          reasonForLeaving: "",
           description: "2 years of React",
         },
       ];
@@ -440,6 +441,7 @@ describe("screening across manual and YOLO pipelines", () => {
         startDate: "2026-01",
         endDate: "2026-08",
         current: false,
+        reasonForLeaving: "",
         description: "",
       },
     ];

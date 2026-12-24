@@ -105,6 +105,7 @@ export const ExperienceSchema = o({
   startDate: s(),
   endDate: s(),
   current: z.boolean().catch(false),
+  reasonForLeaving: s(),
   description: s(),
 });
 export const ProjectSchema = o({ name: s(), url: s(), description: s(), tech: strs() });
@@ -154,6 +155,7 @@ export const ProfileSchema = o({
     preferredName: s(),
     namePronunciation: s(),
     pronouns: s(),
+    title: s(),
     email: s(),
     schoolEmail: s(),
     phone: o({ countryCode: s(), number: s(), type: z.enum(["mobile", "home", ""]).catch("") }),
@@ -196,6 +198,9 @@ export const ProfileSchema = o({
       workTermNumber: s(),
       workTermsCompleted: s(),
       internshipsCompleted: s(),
+      advisorName: s(),
+      advisorEmail: s(),
+      rankMatch: yn(),
       // Full month names, or "All"; lengths are "4 months", or "All" (availability.ts).
       availableMonths: strs(),
       acceptableTermLengths: strs(),
@@ -208,6 +213,7 @@ export const ProfileSchema = o({
   skills: o({
     technical: strs(),
     soft: strs(),
+    levels: s(),
     preferredProgrammingLanguage: z.enum(["", ...PROGRAMMING_LANGUAGES]).catch(""),
     languages: arr(o({ language: s(), proficiency: s() })),
     certifications: arr(o({ name: s(), issuer: s(), date: s() })),

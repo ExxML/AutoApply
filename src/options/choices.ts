@@ -82,6 +82,7 @@ export const PROFICIENCIES = same([
   "Basic",
 ]);
 
+export const TITLES = same(["Mr.", "Ms.", "Mrs.", "Miss", "Mx.", "Dr."]);
 export const PRONOUNS = same(["she/her", "he/him", "they/them", "she/they", "he/they"]);
 export const GENDERS: Options = [
   ["Female", "Woman / female"],

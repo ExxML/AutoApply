@@ -16,7 +16,7 @@ import { BadOutputError } from "../../src/background/gemini/errors";
 import type { Gemini } from "../../src/background/gemini/client";
 import type { DocumentMeta, FieldDescriptor, FieldKind, JobContext } from "../../src/shared/types";
 import { defaultSettings } from "../../src/shared/settings";
-import { emptyProfile } from "../../src/shared/profileSchema";
+import { emptyProfile, ExperienceSchema } from "../../src/shared/profileSchema";
 import { todayIso } from "../../src/shared/time";
 import { sinAnswer } from "../../src/shared/constants";
 
@@ -1460,6 +1460,7 @@ describe("mapFields chunking and splitting (§10.7)", () => {
         startDate: "2026-01",
         endDate: "2026-08",
         current: false,
+        reasonForLeaving: "",
         description: "",
       },
       {
@@ -1470,6 +1471,7 @@ describe("mapFields chunking and splitting (§10.7)", () => {
         startDate: "2023-06",
         endDate: "2023-08",
         current: false,
+        reasonForLeaving: "",
         description: "",
       },
     ];
@@ -2818,7 +2820,15 @@ describe("mapFields chunking and splitting (§10.7)", () => {
       },
     } as unknown as Gemini;
     const profile = emptyProfile();
-    const job = { title: "", company: "A", location: "", employmentType: "", description: "", current: false };
+    const job = {
+      title: "",
+      company: "A",
+      location: "",
+      employmentType: "",
+      description: "",
+      current: false,
+      reasonForLeaving: "",
+    };
     profile.experience = [
       { ...job, startDate: "2026-01", endDate: "2026-08" },
       { ...job, startDate: "2023-06", endDate: "2023-08", location: "Vancouver, BC" },
@@ -4040,6 +4050,34 @@ describe("mapFields chunking and splitting (§10.7)", () => {
     expect(decide("Do you identify as a person with a disability (including neurodivergence)?")).toBeUndefined();
     profile.demographics.neurodivergent = "no";
     expect(decide(label)).toBeUndefined();
+  });
+
+  it("asks the Profile for facts its other answers don't state", () => {
+    const profile = emptyProfile();
+    profile.demographics.gender = "Female";
+    profile.experience = [ExperienceSchema.parse({ title: "Developer Intern", company: "Acme Labs" })];
+    const ask = (label: string, options?: string[]) =>
+      localDecisions({
+        fields: [field("a", { label, kind: options ? "select" : "text", ...(options && { options }) })],
+        profile,
+        documents: [],
+        job: null,
+      }).get("a")?.action;
+    const all = () => [
+      ask("Title", ["Mr.", "Ms.", "Mx."]),
+      ask("Please indicate the name & email of your co-op advisor"),
+      ask("Does your co-op program follow a rank/match process?", ["Yes", "No"]),
+      ask("Reason for Leaving"),
+    ];
+    expect(all()).toEqual(["flag", "flag", "flag", "flag"]);
+    // A job's title, and an advisor who isn't the program's.
+    expect(ask("Title")).not.toBe("flag");
+    expect(ask("Name of your financial advisor")).toBeUndefined();
+    profile.personal.title = "Ms.";
+    profile.coop.advisorName = "Grace Hopper";
+    profile.coop.rankMatch = "no";
+    profile.experience[0].reasonForLeaving = "My contract ended";
+    expect(all()).not.toContain("flag");
   });
 
   it("asks the Profile about AI tools in the candidate's own work, apart from AI use in the application", async () => {

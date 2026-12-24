@@ -2714,11 +2714,39 @@ function schoolEmailDecision(f: FieldDescriptor, email: string): Decision | null
   return flag(f.id, "Add your school email to your Profile");
 }
 
-/** "Do you identify as neurodivergent?": the Profile's own answer, never one drawn from its Disability. */
-const neurodivergentDecision = (f: FieldDescriptor, said: string): Decision | null =>
-  !said && /\b(identify|consider|are you)\b[^?]*\bneuro-?(diver|atypical)/i.test(f.label) && !/\bdisab/i.test(f.label)
-    ? flag(f.id, "Set Neurodivergent in your Profile's self-identification")
-    : null;
+/**
+ * Facts only the Profile states, with what to set when it doesn't: never drawn from its other answers (Mr. from the
+ * gender, neurodivergent from the disability answer, an advisor's address from the school's name).
+ */
+function unsetFactDecision(f: FieldDescriptor, p: Profile): Decision | null {
+  const l = f.label;
+  const title = /^(title|prefix|salutation|(name|courtesy) (title|prefix))$/i.test(l.trim());
+  const facts: [asked: boolean, said: string, note: string][] = [
+    [title && !!f.options?.some((o) => /^(mr|ms|mrs|mx)\b/i.test(o.trim())), p.personal.title, "Title in Personal"],
+    [
+      /\b(identify|consider|are you)\b[^?]*\bneuro-?(diver|atypical)/i.test(l) && !/\bdisab/i.test(l),
+      p.demographics.neurodivergent,
+      "Neurodivergent in Self-identification",
+    ],
+    [
+      /\bco-?op\b[^?]*\b(advis[eo]r|co-?ordinator)\b/i.test(l),
+      p.coop.advisorName || p.coop.advisorEmail,
+      "Advisor in Co-op / internship",
+    ],
+    [
+      /\b(co-?op|program(me)?)\b[^?]*\brank\w*\W{1,3}(and |& )?match/i.test(l),
+      p.coop.rankMatch,
+      "Rank and match in Co-op / internship",
+    ],
+    [
+      /\breasons? (for|of) leaving\b/i.test(l),
+      p.experience.map((e) => e.reasonForLeaving).join(""),
+      "Reason for leaving in Experience",
+    ],
+  ];
+  const unset = facts.find(([asked, said]) => asked && !said);
+  return unset ? flag(f.id, `Set ${unset[2]} in your Profile`) : null;
+}
 
 /** "Have you used AI tools for coding?": only the Profile's own words say, which the model then writes from. */
 const aiAtWorkDecision = (f: FieldDescriptor, said: string): Decision | null =>
@@ -3292,6 +3320,7 @@ export function localDecisions(input: MapInput): Map<string, Decision> {
     const d =
       aiUseDecision(f) ??
       aiAtWorkDecision(f, input.profile.essayGuidance.aiToolUse) ??
+      unsetFactDecision(f, input.profile) ??
       profileConsentDecision(f, input.profile.background) ??
       schoolEmailDecision(f, input.profile.personal.schoolEmail) ??
       exerciseDecision(f) ??
@@ -3350,7 +3379,6 @@ export function localDecisions(input: MapInput): Map<string, Decision> {
       countryDecision(f, home) ??
       regionDecision(f, input.profile.personal.address) ??
       raceDecision(f, input.profile.demographics.raceEthnicity) ??
-      neurodivergentDecision(f, input.profile.demographics.neurodivergent) ??
       genderDecision(f, input.profile.demographics.gender) ??
       currentCompanyDecision(f, input.profile.experience) ??
       otherSchoolDecision(f, input.profile.education) ??

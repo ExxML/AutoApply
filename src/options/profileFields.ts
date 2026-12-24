@@ -82,6 +82,7 @@ export const PROFILE_GROUPS: GroupSpec[] = [
         "Filled into “Preferred name” fields; falls back to your first name.",
       ),
       t("personal.namePronunciation", "Name pronunciation", "How your name is said, e.g. shi-VAWN."),
+      pick("personal.title", "Title", "Filled only where a form asks for one; never taken from your gender.", c.TITLES),
       pick("personal.pronouns", "Pronouns", "Filled only where pronouns are asked.", c.PRONOUNS),
       t("personal.email", "Email", "The address employers should contact.", "email"),
       t("personal.schoolEmail", "School email", "Filled only where a school or university email is asked.", "email"),
@@ -298,6 +299,14 @@ export const PROFILE_GROUPS: GroupSpec[] = [
         options: LENGTHS.map((l) => [l, String(parseInt(l))]),
         columns: 8,
       },
+      t("coop.advisorName", "Advisor's name", "Your co-op advisor or coordinator, e.g. Grace Hopper."),
+      t("coop.advisorEmail", "Advisor's email", "Filled only where your co-op advisor's contact is asked.", "email"),
+      t(
+        "coop.rankMatch",
+        "Rank and match",
+        "Answers “Does your co-op program follow a rank/match process?”: students and employers rank each other.",
+        "yn",
+      ),
       t("coop.studentNumber", "Student number", "Filled only where a student number is requested."),
     ],
   },
@@ -321,6 +330,7 @@ export const PROFILE_GROUPS: GroupSpec[] = [
             ...t("endDate", "End", "End month (leave empty if current).", "month"),
             extra: t("current", "I currently work here", "", "bool"),
           },
+          t("reasonForLeaving", "Reason for leaving", "Filled only where a form asks, e.g. My contract ended."),
           {
             ...t("description", "Description", "What you did and achieved; essays draw from this.", "textarea"),
             wide: true,
@@ -380,6 +390,11 @@ export const PROFILE_GROUPS: GroupSpec[] = [
     intro: "Used for skill checklists and essays.",
     items: [
       t("skills.technical", "Technical skills", "e.g. Python, React. Press Enter after each.", "tags"),
+      t(
+        "skills.levels",
+        "Skill levels",
+        "Answers “Skill level” and “Rate your Python”, e.g. Python: advanced; Rust: beginner; the rest: intermediate.",
+      ),
       t("skills.soft", "Soft skills", "e.g. Communication, Leadership.", "tags"),
       {
         k: "select",
