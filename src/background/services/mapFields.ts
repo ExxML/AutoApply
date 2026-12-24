@@ -1812,9 +1812,26 @@ function otherSchoolNamed(label: string, education: Profile["education"]): boole
   });
 }
 
+/**
+ * Another school by its own name ("Northeastern University"), which can be the candidate's under a former one: the model
+ * decides. Asked whether enrolled there, a student elsewhere got "Yes". Not "a Canadian University".
+ */
+function maybeOtherSchool(label: string, education: Profile["education"]): boolean {
+  const m =
+    /\b(?:(an?|any|your)\s+)?((?:[A-Z][\w'’.&-]*\s+){1,4}(?:University|College|Polytechnic|Institute(?: of [A-Z]\w+)?))\b(\s+(?:co-?op )?students?\b)?/.exec(
+      label,
+    );
+  if (!m || (m[1] && !m[3]) || /\b(other|another|any)\b/i.test(label)) return false;
+  // "Are You Enrolled In An Accredited University?"
+  if (/\b(A|An|Your|The|In|At|Accredited|Recogni[sz]ed|Canadian|American|Post-?[Ss]econdary)\s+\S+$/.test(m[2]))
+    return false;
+  const words = ` ${normalize(label)} `;
+  return !education.some((e) => e.school && words.includes(` ${normalize(e.school).replace(/^the /, "")} `));
+}
+
 function currentStudentDecision(f: FieldDescriptor, education: Profile["education"]): Decision | null {
   if (!RE_CURRENT_STUDENT.test(f.label) || RE_NEGATED_CURRENT_STUDENT.test(f.label)) return null;
-  if (RE_STUDENT_OTHER.test(f.label)) return null;
+  if (RE_STUDENT_OTHER.test(f.label) || maybeOtherSchool(f.label, education)) return null;
   const section = RE_ENTRY_SECTION.exec(f.section ?? "");
   const scoped = section && /education/i.test(section[1]) ? education[(Number(section[2]) || 1) - 1] : undefined;
   // Asked only about graduate programs (Profluent: "enrolled in a PhD or master's program, or have you graduated from

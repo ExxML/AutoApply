@@ -2715,6 +2715,14 @@ describe("mapFields chunking and splitting (§10.7)", () => {
     expect(ask("Are you currently enrolled at the University of British Columbia?", "UBC")).toBe("Yes");
     expect(ask("Are you currently enrolled at the University of Waterloo or another Canadian university?")).toBe("Yes");
     expect(ask("Are you currently enrolled in a University Co-op program?")).toBe("Yes");
+    // Named the other way round, it could be the candidate's under a former name: left to the model, never "Yes".
+    const northeastern = "Are you currently enrolled at Northeastern University?";
+    expect(ask(northeastern)).toBeUndefined();
+    expect(ask(northeastern, "Northeastern University")).toBe("Yes");
+    expect(ask("Are you currently enrolled at Dalhousie University or NSCC?")).toBeUndefined();
+    expect(ask("Are you currently a Dalhousie University student?")).toBeUndefined();
+    expect(ask("Are you currently enrolled at a Canadian University or College?")).toBe("Yes");
+    expect(ask("Are You Currently Enrolled In An Accredited University?")).toBe("Yes");
   });
 
   it("checks a picked year or month against the profile date the model cites", async () => {
