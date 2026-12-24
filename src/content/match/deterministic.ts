@@ -70,6 +70,10 @@ const LINKS = new Set<DetKey>(["linkedin", "github", "portfolio"]);
 const RE_OTHER_LINK =
   /\b(twitter|facebook|instagram|youtube|medium|dribbble|behance|kaggle|leetcode|stack ?overflow|devpost|google scholar)\b/i;
 
+/** A further or someone else's contact, whatever its autocomplete says: UKG's "Secondary telephone" is a "tel" too. */
+const RE_OTHER_CONTACT =
+  /\b(alternat(e|ive)|secondary|second|backup|emergency|referr(er|al)|reference|parent|guardian)\b/i;
+
 function keyFor(d: FieldDescriptor): DetKey | null {
   const tokens = (d.autocomplete ?? "").toLowerCase().split(/\s+/).filter(Boolean);
   const ac = AUTOCOMPLETE_MAP[tokens[tokens.length - 1] ?? ""];
@@ -77,6 +81,7 @@ function keyFor(d: FieldDescriptor): DetKey | null {
   const links = ac === "url" ? LABEL_RULES.filter(([re, k]) => LINKS.has(k) && re.test(d.label)) : [];
   if (links.length === 1) return links[0][1];
   if (ac === "url" && RE_OTHER_LINK.test(d.label)) return null;
+  if (ac && /^(phone|email)/.test(ac) && RE_OTHER_CONTACT.test(d.label)) return null;
   if (ac) return ac === "dateOfBirth" && !/birth/i.test(d.label) ? null : ac;
   // Someone else's: "Supervisor's Phone Number" got the candidate's (Precision Drilling), and so did the "What's their
   // name or email address?" Workday asks about who sent you (Magna).
@@ -154,6 +159,9 @@ export function deterministicValue(
   if (typeahead && key !== "city" && key !== "location" && !region) return null;
   if (d.kind === "email" && key !== "email") return null;
   if (d.kind === "tel" && !key.startsWith("phone")) return null;
+  // An optional "Home phone number", beside the one for a mobile: not the mobile's.
+  const otherLine = /\b(home|work|business|office)\b/i.test(d.label) && !/\b(mobile|cell)/i.test(d.label);
+  if (key.startsWith("phone") && !d.required && otherLine && p.phone.type === "mobile") return null;
   const a = p.address;
   const l = p.links;
   const join = (...xs: string[]) => xs.filter(Boolean).join(" ");

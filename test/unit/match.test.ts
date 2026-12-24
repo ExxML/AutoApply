@@ -240,6 +240,14 @@ describe("deterministic matching (§13.2)", () => {
     // Duolingo: an "Alternate Email" got the same address again; nor is a contact's email or phone the applicant's.
     for (const label of ["Alternate Email", "Secondary phone number", "Emergency contact phone", "Referrer's email"])
       expect(deterministicValue(f(label), p)).toBeNull();
+    // Nor when the box's autocomplete says "tel" (UKG); an optional home line isn't the mobile's (Intuit).
+    const tel = (label: string, extra = {}) => f(label, { kind: "tel", autocomplete: "tel", ...extra });
+    const mobile = { ...p, phone: { ...p.phone, type: "mobile" as const } };
+    expect(deterministicValue(tel("Primary telephone"), mobile)).not.toBeNull();
+    expect(deterministicValue(tel("Secondary telephone"), mobile)).toBeNull();
+    expect(deterministicValue(tel("Home phone number"), mobile)).toBeNull();
+    expect(deterministicValue(tel("Home phone number", { required: true }), mobile)).not.toBeNull();
+    expect(deterministicValue(tel("Home or mobile phone"), mobile)).not.toBeNull();
     expect(deterministicValue(f("Email Address (Primary)"), p)?.value).toBe("ada@example.com");
     expect(deterministicValue(f("LinkedIn profile"), p)?.value).toBe("https://linkedin.com/in/ada");
     expect(deterministicValue(f("Province / State"), p)?.value).toBe("British Columbia");
