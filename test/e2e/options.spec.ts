@@ -184,6 +184,16 @@ test("profile answers are picked from lists, keep what was typed before them, an
   const pay = page.getByLabel("Lowest pay");
   await pay.pressSequentially("$27a.5.0");
   await expect(pay).toHaveValue("27.50");
+  const start = page.getByLabel("Full-time start", { exact: true });
+  const day = page.getByLabel("Full-time start: your answer");
+  await expect(day).toHaveCount(0);
+  await start.selectOption("Immediately after graduation");
+  await expect.poll(() => stored("preferences.fullTimeStart")).toBe("graduation");
+  await start.selectOption("On a date…");
+  await day.fill("2028-09-04");
+  await expect.poll(() => stored("preferences.fullTimeStart")).toBe("2028-09-04");
+  await page.reload();
+  await expect(day).toHaveValue("2028-09-04");
   const types = page.getByRole("group", { name: "Employment types" });
   await expect(types.getByRole("checkbox", { name: "Co-op" })).toBeChecked();
   await expect(types.getByText("Seasonal")).toBeVisible();

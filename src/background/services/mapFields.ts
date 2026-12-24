@@ -859,43 +859,47 @@ function notWorkingDecision(f: FieldDescriptor, experience: Profile["experience"
   return yesNoDecision(f, false, ["experience"]);
 }
 
+const RE_CONTACT_EMPLOYER = /\b(?:may|can|could) we contact\b[^?]*\b(?:employer|supervisor|manager|company)s?\b/i;
 /**
- * "May we contact your current employer?" with no current role: "Not applicable" when offered, else "Yes", since
- * there is no one to contact. Lyft's required one was left blank.
+ * "May we contact your current / previous employer?", and a job entry's "May we contact this employer?": the Profile's
+ * answer for each it asks about. With no current role, "Not applicable" when offered (Lyft's required one was blank).
  */
-function contactEmployerDecision(f: FieldDescriptor, experience: Profile["experience"]): Decision | null {
-  if (isMulti(f) || !/\b(may|can) we contact your (current|present) employer\b/i.test(f.label)) return null;
-  const today = todayIso().slice(0, 7);
-  if (experience.some((e) => e.current || (e.startDate && (!e.endDate || e.endDate >= today)))) return null;
-  // An unread list may hold "Not applicable", which beats "Yes": its options decide.
-  if (!f.options)
-    return f.kind === "text" || f.kind === "textarea"
-      ? { fieldId: f.id, action: "fill", text: NOT_APPLICABLE, confidence: "high", sources: ["experience"] }
-      : f.kind === "checkbox"
-        ? yesNoDecision(f, true, ["experience"])
-        : null;
-  const na = f.options.findIndex((o) => /\bnot (applicable|currently employed)\b|^n\/?a\b/i.test(o));
-  const i = na >= 0 ? na : f.options.findIndex((o) => /^yes\W*$/i.test(o.trim()));
-  if (i < 0) return null;
-  return {
-    fieldId: f.id,
-    action: "fill",
-    optionIndexes: [i],
-    intendedAnswer: f.options[i],
-    confidence: "high",
-    sources: ["experience"],
-  };
+function contactEmployerDecision(f: FieldDescriptor, profile: Profile): Decision | null {
+  if (isMulti(f) || !RE_CONTACT_EMPLOYER.test(f.label)) return null;
+  const { experience, background } = profile;
+  const working = !!currentJob(experience);
+  const entry = RE_ENTRY_SECTION.exec(f.section ?? "");
+  const past = /\b(previous|past|former|prior)\b/i.test(f.label);
+  const current =
+    /\b(current|present)\b/i.test(f.label) ||
+    (!past && (entry ? !!experience[(Number(entry[2]) || 1) - 1]?.current : working));
+  if (current && !past && !working) {
+    const base = { fieldId: f.id, action: "fill" as const, confidence: "high" as const, sources: ["experience"] };
+    if (f.kind === "text" || f.kind === "textarea") return { ...base, text: NOT_APPLICABLE };
+    // An unread list may hold "Not applicable": its options decide.
+    if (!f.options && f.kind !== "checkbox") return null;
+    const na = f.options?.findIndex((o) => /\bnot (applicable|currently employed)\b|^n\/?a\b/i.test(o)) ?? -1;
+    if (na >= 0) return { ...base, optionIndexes: [na], intendedAnswer: f.options![na] };
+  }
+  const answers = [
+    ...(current && (working || !past) ? [background.contactCurrentEmployer] : []),
+    ...(past || !current ? [background.contactPastEmployers] : []),
+  ];
+  if (answers.includes("")) return flag(f.id, "Set whether your employers may be contacted in your Profile");
+  return yesNoDecision(f, !answers.includes("no"), ["background"]);
 }
 
 /**
  * "Do you hold / are you eligible for a (U.S.) security clearance?" for a U.S. job or one the label names, when the
- * profile gives no clearance and no U.S. citizenship, which U.S. clearances require: "No". Palantir's were flagged.
+ * profile says none is held and no U.S. citizenship, which U.S. clearances require: "No". Palantir's were flagged.
  */
 function clearanceDecision(f: FieldDescriptor, job: string | undefined, profile: Profile): Decision | null {
   const l = f.label;
   if (isMulti(f) || !/\bsecurity clearance\b/i.test(l) || /\bnot\b|n['’]t\b|\bunable\b/i.test(l)) return null;
-  if (profile.workAuthorization.securityClearance.trim() || (countryIn(l) ?? job) !== US) return null;
+  const held = profile.workAuthorization.securityClearance.trim();
+  if ((held && held !== "None") || (countryIn(l) ?? job) !== US) return null;
   if (/citizen/i.test(entryFor(US, profile.workAuthorization.entries)?.status ?? "")) return null;
+  if (!held) return flag(f.id, "Set your security clearance in your Profile");
   return yesNoDecision(f, false, ["workAuthorization"]);
 }
 
@@ -1234,7 +1238,7 @@ function pursuedEducationDecision(f: FieldDescriptor, profile: Profile): Decisio
 
 /**
  * "Yes" to remote-work basics (consistent internet, power, a phone, a place to work) and to English fluency when the
- * profile lists English as fluent or better, or its résumé is in English. JumpCloud's were all rejected by the audit.
+ * profile lists English as fluent or better. JumpCloud's were all rejected by the audit.
  */
 function basicsDecision(f: FieldDescriptor, profile: Profile): Decision | null {
   if (isMulti(f) || /\bnot\b|n['’]t\b/i.test(f.label)) return null;
@@ -1246,21 +1250,22 @@ function basicsDecision(f: FieldDescriptor, profile: Profile): Decision | null {
   if (!setup && !english) return null;
   if (english) {
     const listed = profile.skills.languages.find((l) => /^english$/i.test(l.language.trim()));
-    const words = (profile.resumeText.match(/\b(the|and|with|for|of)\b/gi) ?? []).length;
-    if (listed ? !/native|fluent|bilingual|professional|advanced/i.test(listed.proficiency) : words < 20) return null;
+    if (!listed?.proficiency) return flag(f.id, "Add English to the languages in your Profile");
+    if (!/native|fluent|bilingual|professional|advanced/i.test(listed.proficiency)) return null;
   }
   return yesNoDecision(f, true, [english ? "skills.languages" : "preferences"]);
 }
 
 /**
- * "Language skills (check all that apply)": the profile's languages, and English for an English résumé. Palantir's
+ * "Language skills (check all that apply)": the profile's languages. Palantir's
  * got only "English (ENG)", leaving out another the profile lists.
  */
 function languagesDecision(f: FieldDescriptor, profile: Profile): Decision | null {
   if (!f.options || !isMulti(f) || !/\blanguages?\b/i.test(f.label)) return null;
   const names = profile.skills.languages.map((l) => normalize(l.language)).filter(Boolean);
-  const english = (profile.resumeText.match(/\b(the|and|with|for|of)\b/gi) ?? []).length >= 20;
-  if (english && !names.includes("english")) names.push("english");
+  // Left out, it would say the candidate speaks none.
+  if (!names.includes("english") && f.options.some((o) => /\benglish\b/i.test(o)))
+    return flag(f.id, "Add English to the languages in your Profile");
   const opts = f.options.map((o) => normalize(o).split(" "));
   const picks = names.map((n) => {
     const hits = opts.flatMap((words, i) => (words.join(" ").startsWith(n) || words.includes(n) ? [i] : []));
@@ -1325,20 +1330,21 @@ function skillsDecision(f: FieldDescriptor, profile: Profile): Decision | null {
 }
 
 /**
- * "How many prior internships have you had?" counted from the profile's internship and co-op roles: Harvey and Notion
- * got "1" for two, and Manulife's "How many previous work-term experiences have you had?" a guessed "1".
+ * "How many prior internships have you had?" and "How many work terms have you completed?": the Profile's own counts.
+ * Counted from its roles, an 8-month co-op was one term or two, as the form had it.
  */
-function internshipsDecision(f: FieldDescriptor, experience: Profile["experience"]): Decision | null {
-  // Not a stretch of time: "How many months are you available to participate in an internship?" got "2" (Waabi).
-  if (/\bhow many\s+(\w+\s+)?(hours|days|weeks|months|years)\b/i.test(f.label)) return null;
+function termsDoneDecision(f: FieldDescriptor, coop: Profile["coop"]): Decision | null {
+  // Not a stretch of time ("How many months … in an internship?" got "2", Waabi), nor terms still to come.
+  if (/\bhow many\s+(\w+\s+)?(hours|days|weeks|months|years)\b|\b(will you|available|remaining)\b/i.test(f.label))
+    return null;
   if (!/\bhow many\b[^?]*\b(internships?|co-?ops?|work[- ]terms?)\b/i.test(f.label) || isMulti(f)) return null;
-  const roles = experience.filter((e) => /\b(intern(ship)?|co-?op)\b/i.test(`${e.employmentType} ${e.title}`));
-  // A work term is four months: Manulife's ("Four (4) months … equals one work-term") got "1" for an 8-month co-op.
-  const n = /\bwork[- ]terms?\b/i.test(f.label)
-    ? roles.reduce((sum, e) => sum + Math.max(1, Math.round(experienceMonths([e]) / 4)), 0)
-    : roles.length;
-  const base = { fieldId: f.id, action: "fill" as const, confidence: "high" as const, sources: ["experience"] };
-  if (!f.options) return f.kind === "text" || f.kind === "number" ? { ...base, text: String(n) } : null;
+  const terms = /\bwork[- ]terms?\b/i.test(f.label);
+  const done = terms ? coop.workTermsCompleted : coop.internshipsCompleted;
+  if (!done) return flag(f.id, `Add your completed ${terms ? "work terms" : "internships"} to your Profile`);
+  const n = Number(done);
+  const base = { fieldId: f.id, action: "fill" as const, confidence: "high" as const, sources: ["coop"] };
+  if (!f.options)
+    return /^(text|textarea|number)$/.test(f.kind) ? { ...base, text: done } : { ...base, intendedAnswer: done };
   const hits = f.options.flatMap((o, i) => {
     const m = (o.match(/\d+/g) ?? []).map(Number);
     const ok =
@@ -1376,18 +1382,18 @@ function attachedDecision(
 }
 
 /**
- * "How do you pronounce your name?": the profile doesn't say. Sierra's "Name pronounciation" got the pronouns, and
+ * "How do you pronounce your name?": the Profile's own words, never made up. Sierra's "Name pronounciation" got the pronouns, and
  * Akuna's "how your name is pronounced phonetically" a made-up one. Solink's "Preferred name and
- * pronunciation" also asks the preferred name: that part is filled.
+ * pronunciation" also asks the preferred name: that part is filled alone when the pronunciation is unset.
  */
 function pronunciationDecision(f: FieldDescriptor, p: Profile["personal"]): Decision | null {
   if (!/\bpronoun(ce|ced|ci?ation)\b|\bpronunciation\b/i.test(f.label)) return null;
-  const name = p.preferredName || p.firstName;
-  if (name && /\bpreferred (first )?name\b/i.test(f.label) && (f.kind === "text" || f.kind === "textarea"))
-    return { fieldId: f.id, action: "fill", text: name, confidence: "high", sources: ["personal.preferredName"] };
-  return f.required
-    ? flag(f.id, "Add how your name is pronounced")
-    : { fieldId: f.id, action: "skip", confidence: "high" };
+  const said = p.namePronunciation.trim();
+  const name = /\bpreferred (first )?name\b/i.test(f.label) ? p.preferredName || p.firstName : "";
+  const text = name && said ? `${name} (${said})` : name || said;
+  return text && (f.kind === "text" || f.kind === "textarea")
+    ? { fieldId: f.id, action: "fill", text, confidence: "high", sources: ["personal.namePronunciation"] }
+    : flag(f.id, "Add how your name is pronounced to your Profile");
 }
 
 /** What an availability answer rests on: the dates, and the months when only some are selected. */
@@ -1499,28 +1505,6 @@ function termsDecision(f: FieldDescriptor, profile: Profile, job: JobContext | n
 
 /** An option's length in months: "4 months", "8-month term", "12 months (3 terms)". */
 const monthsIn = (o: string) => Number(o.match(/\b(\d{1,2})[- ]?months?\b/i)?.[1]) || null;
-
-/**
- * Work terms already completed: one fewer than the profile's number, which is this one's ("3rd work term"). The model
- * gave OPG "3", with "counted as two work terms" beside it.
- */
-function workTermsDoneDecision(f: FieldDescriptor, term: string): Decision | null {
-  const done = Number(/\d+/.exec(term)?.[0]) - 1;
-  if (!(done >= 0) || isMulti(f)) return null;
-  if (!/\bhow many\b[^?]*\bwork terms?\b[^?]*\b(completed?|done|finished)\b/i.test(f.label)) return null;
-  // By some later date, more may be.
-  if (/\bwill you have\b/i.test(f.label)) return null;
-  const base = { fieldId: f.id, confidence: "high" as const, sources: ["coop.workTermNumber"] };
-  if (!f.options)
-    return f.kind === "text" || f.kind === "textarea" || f.kind === "number"
-      ? { ...base, action: "fill", text: String(done) }
-      : { ...base, action: "fill", intendedAnswer: String(done) };
-  const i = f.options.findIndex((o) => {
-    const n = (o.match(/\d+/g) ?? []).map(Number);
-    return n.length === 1 && (/\+|\bor more\b/i.test(o) ? done >= n[0] : done === n[0]);
-  });
-  return i < 0 ? null : { ...base, action: "fill", optionIndexes: [i], intendedAnswer: f.options[i] };
-}
 
 /**
  * "Which work term lengths are you available for? (select all that apply)": each length among the profile's
@@ -1981,29 +1965,40 @@ function startDecision(f: FieldDescriptor, earliest: string): Decision | null {
 
 const RE_RETURN_OFFER = /\breturn offer\b|\bfull[- ]time\b/i;
 
+/** The day a full-time job could start: the Profile's date, or the month after graduating. */
+function fullTimeStart(profile: Profile): string {
+  const set = profile.preferences.fullTimeStart;
+  if (set !== "graduation") return set;
+  const school = profile.education.find((e) => e.expectedGraduation || e.endDate);
+  const [y, m] = (school?.expectedGraduation || school?.endDate || "").split("-").map(Number);
+  return y && m ? new Date(Date.UTC(y, m)).toISOString().slice(0, 10) : "";
+}
+
 /**
- * "If given a return offer, what year would you be able to start?": the graduation year. Semgrep's got "From
- * January 1, 2027", the internship's earliest start. Among months, the one after graduating: Datadog's "If you were
- * offered full-time employment, when would you be able to start?" got "June", which the audit rejected.
+ * "If given a return offer, what year would you be able to start?", "If you were offered full-time employment, when
+ * …?" (Datadog's list of months): the Profile's full-time start. Semgrep's got the internship's earliest start.
  */
 function returnOfferDecision(f: FieldDescriptor, profile: Profile): Decision | null {
   const offer = /\breturn offer\b|\boffered full[- ]time\b|\bfull[- ]time (employment|role|position|offer)\b/i;
   if (!offer.test(f.label) || !/\b(what year|when)\b[^?]*\b(start|begin)\b/i.test(f.label) || isMulti(f)) return null;
-  const when = profile.education.find((e) => e.expectedGraduation || e.endDate);
-  const grad = when?.expectedGraduation || when?.endDate;
-  if (!grad) return null;
-  const year = grad.slice(0, 4);
-  const base = { fieldId: f.id, action: "fill" as const, confidence: "high" as const, sources: ["education"] };
-  if (!f.options)
-    return (f.kind === "text" || f.kind === "textarea") && /\bwhat year\b/i.test(f.label)
-      ? { ...base, text: year }
-      : null;
-  let i = f.options.findIndex((o) => o.trim() === year);
-  const month = Number(grad.slice(5, 7));
-  if (i < 0 && month) {
-    const next = MONTHS[month % 12];
-    i = f.options.findIndex((o) => new RegExp(`^${next}[a-z]*\\.?$`, "i").test(o.trim()));
+  const start = fullTimeStart(profile);
+  if (!start) return flag(f.id, "Set your full-time start in your Profile");
+  const year = start.slice(0, 4);
+  const base = {
+    fieldId: f.id,
+    action: "fill" as const,
+    confidence: "high" as const,
+    sources: ["preferences.fullTimeStart"],
+  };
+  if (f.kind === "date") return { ...base, text: start };
+  if (f.kind === "text" || f.kind === "textarea") {
+    const day = new Date(start).toLocaleDateString("en-US", { dateStyle: "long", timeZone: "UTC" });
+    return { ...base, text: /\bwhat year\b/i.test(f.label) ? year : day };
   }
+  if (!f.options) return null;
+  let i = f.options.findIndex((o) => o.trim() === year);
+  const month = MONTHS[Number(start.slice(5, 7)) - 1];
+  if (i < 0) i = f.options.findIndex((o) => new RegExp(`^${month}[a-z]*\\.?$`, "i").test(o.trim()));
   return i < 0 ? null : { ...base, optionIndexes: [i], intendedAnswer: f.options[i] };
 }
 
@@ -2055,10 +2050,10 @@ const RE_TERM_DATES = new RegExp(
  * Whether a statement about starting full-time holds for a student graduating in `grad` (negation not read):
  * "begin working full-time immediately following your internship (August 2027)" is false while the degree runs past
  * it. Yes says the candidate won't go back to school, and an internship needs a term left, so it rules them out. A
- * named start ("full-time in Summer 2028") holds from a month before graduating, a start they can negotiate.
+ * named start ("full-time in Summer 2028") holds from `from`, a month's number.
  * "Return to school after your internship" holds. Null when it is another statement.
  */
-function fullTimeTruth(text: string, grad: string, internship = false): boolean | null {
+function fullTimeTruth(text: string, grad: string, from: number, internship: boolean): boolean | null {
   if (/\bauthori[sz]|\bsponsor|\bvisa\b|\brelocat|\bpermanent residen/i.test(text)) return null;
   // "Can you work full-time for the whole internship (starting May 2027)?" asks about the internship (windowDecision).
   if (RE_STINT_PERIOD.test(text) && !jobAfter(text)) return null;
@@ -2093,7 +2088,7 @@ function fullTimeTruth(text: string, grad: string, internship = false): boolean 
   if (at !== null) {
     // "Full-time from January to April 2027" is an internship's term; a job has no end.
     if (!after && (RE_BOUNDED.test(text) || RE_TERM_DATES.test(text))) return null;
-    return RE_LASTING.test(text) ? at >= gy * 12 + gm - 1 : null;
+    return RE_LASTING.test(text) ? at >= from : null;
   }
   // Undated, only right after the internship: "after your internship and graduation" stays with the model.
   return after && !/\b(graduat|degree|studies|school)/i.test(text) ? false : null;
@@ -2120,6 +2115,9 @@ export function fullTimeAfterDecision(
     .sort()
     .pop();
   if (!grad) return null;
+  // The date the candidate chose, else a month before graduating: a start they can negotiate.
+  const chosen = /^\d/.test(profile.preferences.fullTimeStart) ? profile.preferences.fullTimeStart : "";
+  const from = chosen ? monthNumber(chosen) + 1 : monthNumber(grad);
   // The asking sentence: a preamble ("Internships can lead to full-time roles following the internship.") is not it.
   const q =
     f.label
@@ -2127,7 +2125,8 @@ export function fullTimeAfterDecision(
       .filter((s) => s.includes("?"))
       .pop() ?? f.label;
   // A "when" or "which" question isn't answered Yes or No (returnOfferDecision has "when could you start?").
-  const yes = RE_NEGATED.test(q) || /\b(when|what|which|how)\b/i.test(q) ? null : fullTimeTruth(q, grad, internship);
+  const yes =
+    RE_NEGATED.test(q) || /\b(when|what|which|how)\b/i.test(q) ? null : fullTimeTruth(q, grad, from, internship);
   // A statement's own truth; else, on a question this answers, its polarity ("I can" / "I cannot").
   const truth = (o: string) => {
     const t = o.trim();
@@ -2136,7 +2135,7 @@ export function fullTimeAfterDecision(
     const neg = RE_NEGATED.test(t);
     // "I cannot start full-time until I graduate": the negation doesn't flip the statement.
     if (neg && /\b(until|unless|before|only|except)\b/i.test(t)) return null;
-    const own = fullTimeTruth(t, grad, internship);
+    const own = fullTimeTruth(t, grad, from, internship);
     if (own !== null) return own !== neg;
     return yes === null ? null : neg !== yes;
   };
@@ -2153,7 +2152,7 @@ export function fullTimeAfterDecision(
     const [gy, gm] = grad.split("-").map(Number);
     const on = monthYear(gy, gm);
     const text = !yes
-      ? `No, I graduate in ${on} and could start full-time then.`
+      ? `No, I graduate in ${on} and could start full-time ${chosen ? `in ${monthYear(+chosen.slice(0, 4), +chosen.slice(5, 7))}` : "then"}.`
       : RE_BACK_TO_SCHOOL.test(q)
         ? `Yes, I'll be returning to school to finish my degree, graduating in ${on}.`
         : `Yes, I graduate in ${on}.`;
@@ -2693,13 +2692,21 @@ function genderDecision(f: FieldDescriptor, gender: string): Decision | null {
 }
 
 /**
- * A school email, or "I don't have a school email": the profile holds neither. Jane Street's "Your primary
- * college/university/school email" got the personal address, with "I don't have a school email" ticked too.
+ * A school email, or "I don't have a school email". Jane Street's "Your primary college/university/school email" got
+ * the personal address, with "I don't have a school email" ticked too.
  */
-const schoolEmailDecision = (f: FieldDescriptor): Decision | null =>
-  /\b(school|university|college|student|\.?edu)\b[^?]*\be-?mail\b/i.test(f.label)
-    ? flag(f.id, "Your school email isn't in your profile")
-    : null;
+function schoolEmailDecision(f: FieldDescriptor, email: string): Decision | null {
+  if (!/\b(school|university|college|student|\.?edu)\b[^?]*\be-?mail\b/i.test(f.label)) return null;
+  const base = {
+    fieldId: f.id,
+    action: "fill" as const,
+    confidence: "high" as const,
+    sources: ["personal.schoolEmail"],
+  };
+  if (email && (f.kind === "text" || f.kind === "email")) return { ...base, text: email };
+  if (email && f.kind === "checkbox" && /\bnot\b|n['’]t\b|\bno\b/i.test(f.label)) return { ...base, checked: false };
+  return flag(f.id, "Add your school email to your Profile");
+}
 
 /**
  * A take-home exercise's submission: only the candidate has it. Perplexity's required "Exercise Submission (Shared
@@ -3263,7 +3270,7 @@ export function localDecisions(input: MapInput): Map<string, Decision> {
     const d =
       aiUseDecision(f) ??
       profileConsentDecision(f, input.profile.background) ??
-      schoolEmailDecision(f) ??
+      schoolEmailDecision(f, input.profile.personal.schoolEmail) ??
       exerciseDecision(f) ??
       clearanceDecision(f, job, input.profile) ??
       sinDecision(f, input.profile.workAuthorization) ??
@@ -3298,8 +3305,7 @@ export function localDecisions(input: MapInput): Map<string, Decision> {
       basicsDecision(f, input.profile) ??
       languagesDecision(f, input.profile) ??
       skillsDecision(f, input.profile) ??
-      workTermsDoneDecision(f, input.profile.coop.workTermNumber) ??
-      internshipsDecision(f, input.profile.experience) ??
+      termsDoneDecision(f, input.profile.coop) ??
       pronunciationDecision(f, input.profile.personal) ??
       attachedDecision(f, input.uploads, input.documents) ??
       cohortDecision(f, input.profile) ??
@@ -3324,7 +3330,7 @@ export function localDecisions(input: MapInput): Map<string, Decision> {
       currentCompanyDecision(f, input.profile.experience) ??
       otherSchoolDecision(f, input.profile.education) ??
       notWorkingDecision(f, input.profile.experience) ??
-      contactEmployerDecision(f, input.profile.experience) ??
+      contactEmployerDecision(f, input.profile) ??
       statusDecision(f, input.profile.workAuthorization.entries) ??
       otherStatusDecision(f, input.fields, local, countries, input.profile.workAuthorization.entries) ??
       degreeStatusDecision(f, input.profile.education) ??

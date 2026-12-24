@@ -274,7 +274,7 @@ export function SelectInput(props: {
   options: Options;
   same?: Same;
   other?: string;
-  format?: Format;
+  format?: Format | "date";
   onChange: (v: string) => void;
 }) {
   const [typing, setTyping] = useState(false);
@@ -307,9 +307,9 @@ export function SelectInput(props: {
               placeholder="Type your answer"
               value={props.value}
               onBlur={() => setTyping(false)}
-              {...(props.format
+              {...(props.format && props.format !== "date"
                 ? formatted(props.format, props.onChange)
-                : { onInput: (e) => props.onChange(e.currentTarget.value) })}
+                : { type: props.format, onInput: (e) => props.onChange(e.currentTarget.value) })}
             />
           )}
         </>

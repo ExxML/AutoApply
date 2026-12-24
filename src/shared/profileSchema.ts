@@ -152,8 +152,10 @@ export const ProfileSchema = o({
     middleName: s(),
     lastName: s(),
     preferredName: s(),
+    namePronunciation: s(),
     pronouns: s(),
     email: s(),
+    schoolEmail: s(),
     phone: o({ countryCode: s(), number: s(), type: z.enum(["mobile", "home", ""]).catch("") }),
     dateOfBirth: s(),
     address: z.preprocess(
@@ -192,6 +194,8 @@ export const ProfileSchema = o({
       inCoopProgram: yn(),
       programName: s(),
       workTermNumber: s(),
+      workTermsCompleted: s(),
+      internshipsCompleted: s(),
       // Full month names, or "All"; lengths are "4 months", or "All" (availability.ts).
       availableMonths: strs(),
       acceptableTermLengths: strs(),
@@ -215,6 +219,8 @@ export const ProfileSchema = o({
     workArrangement: z.array(z.enum(["onsite", "hybrid", "remote"])).catch([]),
     earliestStartDate: s(),
     availableUntil: s(),
+    // "graduation": right after it; else a date.
+    fullTimeStart: s(),
     desiredCompensation: o({
       amount: s(),
       currency: s(),
@@ -238,6 +244,8 @@ export const ProfileSchema = o({
     criminalRecord: ynd(),
     previouslyEmployedHereDefault: yn(),
     relativesEmployedHereDefault: yn(),
+    contactCurrentEmployer: yn(),
+    contactPastEmployers: yn(),
     nonCompeteOrRestrictions: s(),
     offerDeadlines: s(),
     outsideActivities: s(),

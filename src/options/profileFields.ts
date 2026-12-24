@@ -25,7 +25,7 @@ export type FieldSpec = {
   /** "picks": a grid of on/off buttons this many wide, plus All; each option's own text is its spoken name. */
   | { k: "picks"; options: [string, string][]; columns: number }
   /** `other`: the text of the option that opens a box for an answer not listed, held to `format`. */
-  | { k: "select"; options: c.Options; same?: c.Same; other?: string; format?: Format }
+  | { k: "select"; options: c.Options; same?: c.Same; other?: string; format?: Format | "date" }
   /** A long list, searched by typing. Options may depend on the profile; with none, it is typed in. */
   | { k: "search"; options: c.Options | ((p: Profile) => c.Options); same?: c.Same; other?: boolean }
   | { k: "multi"; options: c.Options; other?: boolean; decline?: boolean }
@@ -57,7 +57,7 @@ const pick = (
   label: string,
   help: string,
   options: c.Options,
-  more: { same?: c.Same; other?: string; format?: Format } = { other: OTHER },
+  more: { same?: c.Same; other?: string; format?: Format | "date" } = { other: OTHER },
 ): FieldSpec => ({ path, label, help, k: "select", options: [...c.UNSET, ...options], ...more });
 const search = (
   path: string,
@@ -81,8 +81,10 @@ export const PROFILE_GROUPS: GroupSpec[] = [
         "Preferred name",
         "Filled into “Preferred name” fields; falls back to your first name.",
       ),
+      t("personal.namePronunciation", "Name pronunciation", "How your name is said, e.g. shi-VAWN."),
       pick("personal.pronouns", "Pronouns", "Filled only where pronouns are asked.", c.PRONOUNS),
       t("personal.email", "Email", "The address employers should contact.", "email"),
+      t("personal.schoolEmail", "School email", "Filled only where a school or university email is asked.", "email"),
       search(
         "personal.phone.countryCode",
         "Phone country code",
@@ -181,14 +183,10 @@ export const PROFILE_GROUPS: GroupSpec[] = [
           t("notes", "Notes", "Extra context the AI may use, e.g. permit expiry."),
         ],
       },
-      {
-        k: "select",
-        path: "workAuthorization.securityClearance",
-        label: "Security clearance",
-        help: "Only one you hold now.",
-        options: [["", "None"], ...c.CLEARANCES],
-        other: OTHER,
-      },
+      pick("workAuthorization.securityClearance", "Security clearance", "Only one you hold now.", [
+        ["None", "None"],
+        ...c.CLEARANCES,
+      ]),
       t("workAuthorization.over18", "18 or older", "Answers “Are you at least 18 years old?”.", "yn"),
       t(
         "workAuthorization.hasSin",
@@ -271,6 +269,18 @@ export const PROFILE_GROUPS: GroupSpec[] = [
         "Work term number",
         "The work term you are applying for: your 2nd if you have finished one.",
         c.WORK_TERMS,
+      ),
+      t(
+        "coop.workTermsCompleted",
+        "Work terms completed",
+        "Answers “How many work terms have you completed?”.",
+        "digits",
+      ),
+      t(
+        "coop.internshipsCompleted",
+        "Internships completed",
+        "Answers “How many internships have you had?”.",
+        "digits",
       ),
       {
         k: "picks",
@@ -432,6 +442,13 @@ export const PROFILE_GROUPS: GroupSpec[] = [
         'Last day you can work (e.g. end of term). "Can you work the whole internship / these dates?" is answered Yes only when they fit between your earliest start date and this date, in your Available months.',
         "date",
       ),
+      pick(
+        "preferences.fullTimeStart",
+        "Full-time start",
+        "When you could start a permanent job, e.g. after a return offer. “Immediately after graduation” uses your Expected graduation.",
+        [["graduation", "Immediately after graduation"]],
+        { other: "On a date…", format: "date" },
+      ),
       t(
         "preferences.desiredCompensation.amount",
         "Lowest pay",
@@ -517,6 +534,18 @@ export const PROFILE_GROUPS: GroupSpec[] = [
         "background.relativesEmployedHereDefault",
         "Relatives work at the company",
         "Default for “Do you know anyone who works here?”.",
+        "yn",
+      ),
+      t(
+        "background.contactCurrentEmployer",
+        "May contact current employer",
+        "Answers “May we contact your current employer?”.",
+        "yn",
+      ),
+      t(
+        "background.contactPastEmployers",
+        "May contact past employers",
+        "Answers “May we contact your previous employers?”.",
         "yn",
       ),
       pick(

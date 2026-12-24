@@ -176,9 +176,10 @@ describe("response validation (§10.8.1)", () => {
     expect(out[0].suggestion).toBeUndefined();
   });
 
-  it("counts the work terms before the profile's own as completed (OPG)", () => {
+  it("gives the Profile's completed work terms (OPG)", () => {
     const profile = emptyProfile();
     profile.coop.workTermNumber = "3rd work term";
+    profile.coop.workTermsCompleted = "2";
     const label =
       "Since the start of your current academic program, how many work terms have you completed? A work term is any full-time opportunity.";
     const ask = (over: Partial<FieldDescriptor>) =>
@@ -190,8 +191,8 @@ describe("response validation (§10.8.1)", () => {
     expect(ask({ kind: "typeahead" })).toMatchObject({ intendedAnswer: "2" });
     expect(ask({ kind: "number" })).toMatchObject({ text: "2" });
     expect(ask({ label: "How many work terms will you have completed by May 2027?" })?.text).not.toBe("2");
-    profile.coop.workTermNumber = "";
-    expect(ask({ kind: "number" })?.text).toBe("0"); // counted from the profile's internships instead
+    profile.coop.workTermsCompleted = "";
+    expect(ask({ kind: "number" })?.action).toBe("flag");
   });
 
   it("searches Workday's Citizenship Status prompt by status and country (Rio Tinto)", () => {
@@ -407,6 +408,8 @@ describe("mapFields chunking and splitting (§10.7)", () => {
     } as unknown as Gemini;
     const asked = "May we contact your current employer?";
     const hint = `Follow-up to the previous question: "${asked}"`;
+    const profile = emptyProfile();
+    profile.background.contactCurrentEmployer = "yes";
     await mapFields(
       { ai: gemini, settings: defaultSettings(), model: "m", fallback: null },
       {
@@ -414,7 +417,7 @@ describe("mapFields chunking and splitting (§10.7)", () => {
           field("a", { label: asked, kind: "select", options: ["Yes", "No"] }),
           field("b", { label: "If yes, who should we contact?", hint }),
         ],
-        profile: emptyProfile(),
+        profile,
         documents: [],
         job: null,
       },
@@ -2368,13 +2371,16 @@ describe("mapFields chunking and splitting (§10.7)", () => {
         )
       ).decisions.map((d) => d.intendedAnswer ?? d.action);
     expect(await ask()).toEqual(["Yes", "Yes", "flag", "flag"]);
+    // An English résumé doesn't say it.
     profile.resumeText = "Built the app and the API with tests for the team of five. ".repeat(5);
+    expect((await ask())[2]).toBe("flag");
+    profile.skills.languages = [{ language: "English", proficiency: "Fluent" }];
     expect((await ask())[2]).toBe("Yes");
     profile.skills.languages = [{ language: "English", proficiency: "Basic" }];
     expect((await ask())[2]).toBe("flag");
   });
 
-  it("ticks the profile's languages, and English for an English résumé", async () => {
+  it("ticks the profile's languages, once English is among them", async () => {
     const gemini = {
       call: async (s: { payload: { fields?: FieldDescriptor[] } }) => {
         const decisions = (s.payload.fields ?? []).map((f) => ({ fieldId: f.id, action: "flag", confidence: "low" }));
@@ -2399,12 +2405,15 @@ describe("mapFields chunking and splitting (§10.7)", () => {
           },
         )
       ).decisions.map((d) => d.intendedAnswer ?? d.action);
+    expect(await ask()).toEqual(["flag"]);
+    const english = { language: "English", proficiency: "Native" };
+    profile.skills.languages.push(english);
     expect(await ask()).toEqual(["Mandarin (MAN), English (ENG)"]);
-    profile.skills.languages = [{ language: "Chinese", proficiency: "Native" }];
+    profile.skills.languages = [{ language: "Chinese", proficiency: "Native" }, english];
     expect(await ask()).toEqual(["flag"]);
   });
 
-  it("counts prior internships and leaves name pronunciation to the user", async () => {
+  it("gives the Profile's prior internships, work terms and name pronunciation", async () => {
     const gemini = {
       call: async (s: { payload: { fields?: FieldDescriptor[] } }) => {
         const decisions = (s.payload.fields ?? []).map((f) => ({ fieldId: f.id, action: "fill", text: "x" }));
@@ -2412,50 +2421,40 @@ describe("mapFields chunking and splitting (§10.7)", () => {
       },
     } as unknown as Gemini;
     const profile = emptyProfile();
-    const job = (title: string, employmentType: string) => ({ ...emptyProfile().experience[0], title, employmentType });
-    profile.experience = [
-      job("Software Engineer Intern", "Co-op"),
-      job("Lab Assistant", "Internship"),
-      job("Cashier", ""),
-    ];
-    // Eight months: two four-month work terms.
-    Object.assign(profile.experience[0], { startDate: "2026-01", endDate: "2026-08" });
-    const r = await mapFields(
-      { ai: gemini, settings: defaultSettings(), model: "m", fallback: null },
-      {
-        fields: [
-          field("a", { label: "How many prior internships have you had?" }),
-          field("b", {
-            label: "How many internships have you completed?",
-            kind: "select",
-            options: ["0", "1", "2-3", "4+"],
-          }),
-          field("w", {
-            label: "How many previous work-term experiences have you had? [Co-op / Internships only]",
-            kind: "select",
-            options: ["0", "1", "2", "3", "4+"],
-          }),
-          field("m", { label: "How many months are you available to participate in an internship?" }),
-          field("c", { label: "Name pronounciation", required: true }),
-          field("d", { label: "How do you pronounce your name?" }),
-          field("e", { label: "Please write out how your name is pronounced phonetically." }),
-          field("p", { label: "Preferred name and pronunciation", kind: "textarea" }),
-        ],
-        profile: { ...profile, personal: { ...profile.personal, firstName: "Augusta", preferredName: "Ada" } },
-        documents: [],
-        job: null,
-      },
-    );
-    expect(r.decisions.map((d) => d.intendedAnswer ?? d.text ?? d.action)).toEqual([
-      "2",
-      "2-3",
-      "3",
-      "flag",
-      "flag",
-      "skip",
-      "skip",
-      "Ada",
-    ]);
+    Object.assign(profile.personal, { firstName: "Augusta", preferredName: "Ada" });
+    const ask = async () => {
+      const r = await mapFields(
+        { ai: gemini, settings: defaultSettings(), model: "m", fallback: null },
+        {
+          fields: [
+            field("a", { label: "How many prior internships have you had?" }),
+            field("b", {
+              label: "How many internships have you completed?",
+              kind: "select",
+              options: ["0", "1", "2-3", "4+"],
+            }),
+            field("w", {
+              label: "How many previous work-term experiences have you had? [Co-op / Internships only]",
+              kind: "select",
+              options: ["0", "1", "2", "3", "4+"],
+            }),
+            field("m", { label: "How many months are you available to participate in an internship?" }),
+            field("c", { label: "Name pronounciation", required: true }),
+            field("d", { label: "How do you pronounce your name?" }),
+            field("e", { label: "Please write out how your name is pronounced phonetically." }),
+            field("p", { label: "Preferred name and pronunciation", kind: "textarea" }),
+          ],
+          profile,
+          documents: [],
+          job: null,
+        },
+      );
+      return r.decisions.map((d) => d.intendedAnswer ?? d.text ?? d.action);
+    };
+    expect(await ask()).toEqual([...Array(7).fill("flag"), "Ada"]);
+    Object.assign(profile.coop, { internshipsCompleted: "2", workTermsCompleted: "3" });
+    profile.personal.namePronunciation = "AY-duh";
+    expect(await ask()).toEqual(["2", "2-3", "3", "flag", "AY-duh", "AY-duh", "AY-duh", "Ada (AY-duh)"]);
   });
 
   it("ticks the cohorts inside the availability window and every relocation option for anywhere", async () => {
@@ -2961,7 +2960,7 @@ describe("mapFields chunking and splitting (§10.7)", () => {
     expect(await ask()).toBe("flag");
   });
 
-  it("answers 'may we contact your current employer?' without a current role", async () => {
+  it("answers 'may we contact your employer?' from the Profile", async () => {
     const gemini = {
       call: async (s: { payload: { fields?: FieldDescriptor[] } }) => {
         const decisions = (s.payload.fields ?? []).map((f) => ({ fieldId: f.id, action: "flag", confidence: "low" }));
@@ -2975,12 +2974,12 @@ describe("mapFields chunking and splitting (§10.7)", () => {
       startDate: "2020-01",
       endDate,
     });
-    const ask = async (options: string[]) =>
+    const ask = async (options: string[], label = "May we contact your current employer?", section?: string) =>
       (
         await mapFields(
           { ai: gemini, settings: defaultSettings(), model: "m", fallback: null },
           {
-            fields: [field("a", { label: "May we contact your current employer?", kind: "select", options })],
+            fields: [field("a", { label, kind: "select", options, section })],
             profile,
             documents: [],
             job: null,
@@ -2988,10 +2987,16 @@ describe("mapFields chunking and splitting (§10.7)", () => {
         )
       ).decisions[0].intendedAnswer ?? "flag";
     profile.experience = [role("2021-01")];
-    expect(await ask(["Yes", "No"])).toBe("Yes");
-    expect(await ask(["Yes", "No", "Not applicable"])).toBe("Not applicable");
-    profile.experience = [role("")];
     expect(await ask(["Yes", "No"])).toBe("flag");
+    expect(await ask(["Yes", "No", "Not applicable"])).toBe("Not applicable");
+    Object.assign(profile.background, { contactCurrentEmployer: "no", contactPastEmployers: "yes" });
+    expect(await ask(["Yes", "No"])).toBe("No");
+    expect(await ask(["Yes", "No"], "May we contact your previous employers?")).toBe("Yes");
+    expect(await ask(["Yes", "No"], "May we contact this employer?", "Work Experience 1")).toBe("Yes");
+    profile.experience = [{ ...role(""), current: true }, role("2021-01")];
+    expect(await ask(["Yes", "No"], "May we contact this employer?", "Work Experience 1")).toBe("No");
+    expect(await ask(["Yes", "No"], "May we contact this employer?", "Work Experience 2")).toBe("Yes");
+    expect(await ask(["Yes", "No"], "May we contact your current and past employers?")).toBe("No");
   });
 
   it("picks the race option naming the profile's", async () => {
@@ -3337,10 +3342,22 @@ describe("mapFields chunking and splitting (§10.7)", () => {
     expect(await ask("Are you available to start on May 25th, 2026?")).toBe("No");
     expect(await ask("Are you available to start between May 3, 2027 and May 10, 2027?")).toBe("flag");
     const offer = "If given a return offer (not guaranteed), what year would you be able to start?";
-    expect(await ask(offer, "text")).toBe("2028");
     const months = ["April", "May", "June", "July", "Other"];
     const fullTime = "If you were offered full-time employment with Datadog, when would you be able to start?";
+    expect(await ask(offer, "text")).toBe("flag");
+    profile.preferences.fullTimeStart = "graduation";
+    expect(await ask(offer, "text")).toBe("2028");
     expect(await ask(fullTime, "select", months)).toBe("June");
+    profile.preferences.fullTimeStart = "2029-07-02";
+    expect(await ask(offer, "text")).toBe("2029");
+    expect(await ask(fullTime, "select", months)).toBe("July");
+    expect(await ask(fullTime, "text")).toBe("July 2, 2029");
+    // Nor any earlier, though graduated by then.
+    const by = (when: string) => `Would you be able to start working full-time in ${when}?`;
+    expect(await ask(by("July 2028"))).toBe("No");
+    expect(await ask(by("August 2029"))).toBe("Yes");
+    profile.preferences.fullTimeStart = "graduation";
+    expect(await ask(by("July 2028"))).toBe("Yes");
   });
 
   it("keeps every availability answer inside the selected months", async () => {
@@ -3788,6 +3805,7 @@ describe("mapFields chunking and splitting (§10.7)", () => {
     ];
     profile.highSchool.graduationYear = "2024";
     profile.referral.howDidYouHearDefault = "LinkedIn";
+    profile.workAuthorization.securityClearance = "None";
     profile.preferences.earliestStartDate = "2027-01-01";
     profile.preferences.desiredCompensation = {
       amount: "85000",
@@ -4063,7 +4081,27 @@ describe("mapFields chunking and splitting (§10.7)", () => {
     expect(asked).toEqual(["d", "g", "j"]);
   });
 
-  it("leaves school email fields to the user", async () => {
+  it("fills a school email from its own field alone", async () => {
+    const profile = emptyProfile();
+    profile.personal.schoolEmail = "me@student.ubc.ca";
+    const local = localDecisions({
+      fields: [
+        field("a", { label: "University email address", kind: "email" }),
+        field("b", { label: "I don't have a school email", kind: "checkbox" }),
+        field("c", { label: "Email", kind: "email" }),
+      ],
+      profile,
+      documents: [],
+      job: null,
+    });
+    expect([local.get("a")?.text, local.get("b")?.checked, local.get("c")]).toEqual([
+      "me@student.ubc.ca",
+      false,
+      undefined,
+    ]);
+  });
+
+  it("leaves school email fields to the user when it is unset", async () => {
     const asked: string[] = [];
     const gemini = {
       call: async (s: { payload: { fields?: FieldDescriptor[] } }) => {
@@ -4114,6 +4152,8 @@ describe("mapFields chunking and splitting (§10.7)", () => {
           },
         )
       ).decisions.map((d) => d.intendedAnswer ?? d.action);
+    expect(await ask("Washington, DC")).toEqual(["flag", "flag"]);
+    profile.workAuthorization.securityClearance = "None";
     expect(await ask("Washington, DC")).toEqual(["No", "No"]);
     expect(await ask("Toronto, ON")).toEqual(["No", "flag"]);
     profile.workAuthorization.securityClearance = "Secret";
