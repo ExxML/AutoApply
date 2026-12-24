@@ -17,7 +17,7 @@ import { fill } from "../../src/content/fill/engine";
 import { realClick } from "../../src/content/fill/events";
 import { uploadsSettled } from "../../src/content/fill/events";
 import { compatibleDoc, documentFits, dropUntaken, fillFile, findDropzones } from "../../src/content/fill/file";
-import { fillText } from "../../src/content/fill/native";
+import { fillText, wakeSelect } from "../../src/content/fill/native";
 import { dropdownText, readValue } from "../../src/content/fill/verify";
 
 beforeAll(() => {
@@ -1994,5 +1994,33 @@ describe("haltFill (overlay Stop)", () => {
       delete document.body.dataset.done;
     }
     expect(dispatching(() => 1)).toBe(1);
+  });
+});
+
+describe("a dropdown filled from the one before it", () => {
+  const form = `<select id="how"><option value="">Please Select</option><option value="b">Job Board</option></select>
+    <select id="source" required><option value="">Please Select</option></select>`;
+  const at = (id: string) => document.getElementById(id) as HTMLSelectElement;
+
+  it("gets its choices by choosing the one before it again (Trane)", async () => {
+    setBody(form);
+    at("how").value = "b";
+    // Bound late, as the page did, and only to a change of value.
+    let held = "b";
+    at("how").addEventListener("change", () => {
+      if (at("how").value === held) return;
+      held = at("how").value;
+      if (held) at("source").insertAdjacentHTML("beforeend", '<option value="1">LinkedIn</option>');
+    });
+    expect(await wakeSelect(at("source"))).toBe(true);
+    expect(at("how").value).toBe("b");
+  });
+
+  it("leaves one whose neighbour isn't answered alone", async () => {
+    setBody(form);
+    const changed = vi.fn();
+    at("how").addEventListener("change", changed);
+    expect(await wakeSelect(at("source"))).toBe(false);
+    expect(changed).not.toHaveBeenCalled();
   });
 });

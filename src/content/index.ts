@@ -47,6 +47,7 @@ import { harvestOptions, listCombobox, ui5Host } from "./fill/dropdown";
 import { fill, serial, type FillOp } from "./fill/engine";
 import { dispatching, haltFill, isFilling, sleep, waitFor } from "./fill/events";
 import { dropUntaken, findDropzones, resumeAndTranscript } from "./fill/file";
+import { wakeSelect } from "./fill/native";
 import {
   addEntries,
   clearLeftovers,
@@ -1217,6 +1218,16 @@ async function runPipeline(opts: { rerun?: boolean; depth?: number; round?: numb
         if (parsed) await sleep(500); // the rest of what it writes
       }
       if (parsed) await waitFor(() => !uploading(), PARSE_MAX_MS);
+      const empty = [...handles.values()].filter(
+        (h) =>
+          h.desc.required &&
+          h.desc.options?.length === 0 &&
+          h.el instanceof HTMLSelectElement &&
+          h.el.isConnected &&
+          isVisible(h.el) &&
+          states.get(h.id)?.status === "needs",
+      );
+      for (const h of empty) if (await wakeSelect(h.el as HTMLSelectElement)) states.delete(h.id);
       const fresh = rescan();
       parserWrote ||= parsed;
       // Seen first with the parser's value, and kept as prefilled: looked at again.

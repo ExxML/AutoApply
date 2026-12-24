@@ -3,9 +3,10 @@ import { collapse, normalize } from "../../shared/normalize";
 import type { FieldHandle } from "../scan/fields";
 import { datePart } from "../scan/groups";
 import { labelElementFor } from "../scan/labels";
+import { deepQueryAll } from "../scan/traverse";
 import { isVisible } from "../scan/visibility";
 import { isPlaceholderOption, nativeOptions } from "../scan/widgets";
-import { blur, dispatching, focus, key, realClick, setNativeValue, sleep, typeText } from "./events";
+import { blur, dispatching, focus, key, realClick, setNativeValue, sleep, typeText, waitFor } from "./events";
 import { realFor, realType } from "../yolo/real";
 import { isOn, readValue, sameValue } from "./verify";
 
@@ -333,6 +334,32 @@ export async function clearValue(h: FieldHandle): Promise<FillResult> {
 // ---------- choices ----------
 const indexOfText = (h: FieldHandle, text: string) =>
   (h.desc.options ?? []).findIndex((o) => normalize(o) === normalize(text));
+
+const choices = (sel: HTMLSelectElement) => nativeOptions(sel, Infinity)?.els.length ?? 0;
+
+/**
+ * Whether a dropdown the page fills from the one before it has its choices, choosing that one again when they don't
+ * come: Trane's Phenom form missed the first choice of "How did you hear about us?", made while it still loaded, and
+ * its required "Source" stayed empty.
+ */
+export async function wakeSelect(sel: HTMLSelectElement): Promise<boolean> {
+  const ready = () => !sel.isConnected || choices(sel) > 0;
+  if (await waitFor(ready, 1000)) return true;
+  const all = (deepQueryAll("select") as HTMLSelectElement[]).filter(isVisible);
+  const before = all[all.indexOf(sel) - 1];
+  const picked = before?.selectedIndex ?? -1;
+  if (picked < 1 || before.multiple || isPlaceholderOption(before.options[picked], picked)) return false;
+  // Through its prompt: a page that already holds the value sees no change in choosing it again.
+  for (const i of [0, picked]) {
+    dispatching(() => {
+      before.selectedIndex = i;
+      before.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+      before.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await sleep(50);
+  }
+  return !!(await waitFor(ready, 3000));
+}
 
 export async function fillSelect(h: FieldHandle, texts: string[]): Promise<FillResult> {
   const sel = h.el as HTMLSelectElement;
