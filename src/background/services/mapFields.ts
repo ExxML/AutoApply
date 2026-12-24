@@ -1443,7 +1443,10 @@ function termsDecision(f: FieldDescriptor, profile: Profile, job: JobContext | n
   if (!f.options || !asks.test(f.label) || !profile.preferences.earliestStartDate) return null;
   if (/\b(second|2nd|third|3rd|next|alternat\w+|back-?up)\s+(choice|preference|option|pick)\b/i.test(f.label))
     return null;
-  const fits = f.options.map((o) => termFits(o, profile));
+  // "Other" beside the terms names none (Rippling: left to the AI, every term got ticked, two before the start date).
+  const fits = f.options.map((o) =>
+    /^(others?|none( of (the above|these))?|n\/?a)\b/i.test(o) ? false : termFits(o, profile),
+  );
   if (fits.includes(null) || !fits.includes(true)) return null;
   const fit = fits.flatMap((ok, i) => (ok ? [i] : []));
   // The posting's season: its title's, else the one season the top of its page names (an apply page's header).

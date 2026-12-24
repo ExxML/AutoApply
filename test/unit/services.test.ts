@@ -596,7 +596,15 @@ describe("mapFields chunking and splitting (§10.7)", () => {
       "Winter (January - May), Summer (May - August)",
     );
     expect(await ask(["Fall 2026", "Summer 2027", "Fall 2028"])).toBe("Summer 2027");
-    expect(await ask(["Summer 2027", "Other"])).toBe("flag");
+    expect(await ask(["Summer 2027", "Flexible dates"])).toBe("flag");
+    // "Other" is no term (Rippling: the AI ticked all of them); a combined one starts with its first season.
+    expect(await ask(["Fall 2026", "Summer 2027", "Other"])).toBe("Summer 2027");
+    expect(await ask(["Fall 2026", "Other"])).toBe("flag");
+    profile.preferences.earliestStartDate = "2027-09-01";
+    expect(
+      await ask(["Spring 2027", "Summer 2027", "Fall 2027", "Spring/Summer 2027", "Summer/Fall 2027", "Other"]),
+    ).toBe("Fall 2027");
+    profile.preferences.earliestStartDate = "2027-01-01";
     profile.coop.availableMonths = ["May", "June", "July", "August"];
     expect(await ask(["Winter (January - May)", "Summer (May - August)"])).toBe("Summer (May - August)");
     profile.coop.availableMonths = ["All"];
