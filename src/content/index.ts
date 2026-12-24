@@ -54,6 +54,8 @@ import {
   expandSections,
   removeEntryOf,
   resumeEntries,
+  editorEntry,
+  moreEntries,
   saveEntries,
   trimEntries,
   RE_EXPERIENCE,
@@ -151,7 +153,7 @@ const harvested = new Map<string, string[]>();
 let current: { groupId: string; ctrl: AbortController } | null = null;
 let running = false;
 /** `round`: AI review rounds this trigger already ran (each follow-up pass carries the count on). */
-let queued: { rerun: boolean; depth?: number; round?: number } | null = null;
+let queued: { rerun: boolean; depth?: number; round?: number; entries?: number } | null = null;
 /** The AI review is reading the page (overlay: "Reviewing…"). */
 let reviewing = false;
 /** Fields answered by the screening policy (shared/screening.ts): the AI review leaves them as they are. */
@@ -567,6 +569,10 @@ function rescan(): FieldHandle[] {
         : undefined;
     if (old) states.set(h.id, states.get(old.id)!);
     handles.set(h.id, h);
+  }
+  for (const h of all) {
+    const e = editorEntry(h.el);
+    if (e) h.desc.section = `${e.kind === "education" ? "Education" : "Work Experience"} ${e.n}`;
   }
   if (yolo) markEntries(all);
   return all;
@@ -1002,7 +1008,7 @@ function essayItem(h: FieldHandle): EssayItem {
   return { fieldId: h.id, question: h.desc.label, hint: h.desc.hint, ...limits, kind };
 }
 
-async function runPipeline(opts: { rerun?: boolean; depth?: number; round?: number } = {}) {
+async function runPipeline(opts: { rerun?: boolean; depth?: number; round?: number; entries?: number } = {}) {
   if (running) {
     queued = { rerun: !!opts.rerun || !!queued?.rerun };
     return;
@@ -1233,7 +1239,11 @@ async function runPipeline(opts: { rerun?: boolean; depth?: number; round?: numb
         clearLeftovers(new Set(ours.filter((el) => !!el)));
         unsaved.push(...filledEditors(oursIn).filter((b) => !unsaved.includes(b)));
       }
-      if (unsaved.length) await saveEntries(unsaved.splice(0));
+      const saved = unsaved.length ? await saveEntries(unsaved.splice(0)) : null;
+      // Workable opens one editor at a time: the next entry once this one is saved.
+      const entries = (opts.entries ?? 0) + 1;
+      if (saved && !queued && !ctrl.signal.aborted && entries < 10 && moreEntries(want, saved))
+        queued = { rerun: false, depth: 0, entries };
     }
   } catch (e) {
     if (lastError?.kind !== "allKeysExhausted")

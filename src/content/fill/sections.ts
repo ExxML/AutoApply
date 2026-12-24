@@ -8,7 +8,7 @@ import type { EntryCounts } from "../../shared/types";
 import { shownText } from "../scan/labels";
 import { deepQueryAll, shadowOf } from "../scan/traverse";
 import { composedContains, concealed, isVisible, parentOf } from "../scan/visibility";
-import { dispatching, holdScroll, isForbiddenClick, setNativeValue, waitFor } from "./events";
+import { dispatching, holdScroll, isForbiddenClick, setNativeValue, sleep, waitFor } from "./events";
 
 type Kind = keyof EntryCounts;
 /** Past jobs; not those at the employer itself ("Work Experience with Precision Drilling"), beside "Previous Employment". */
@@ -120,12 +120,20 @@ function findAdders(): Adder[] {
     if (!RE_ADD.test(label) || label.length > 40) continue;
     const head = heading;
     heading = null; // a heading names only the first Add button after it
-    const kind = RE_BARE_ADD.test(label) ? head && kindOf(textOf(head)) : kindOf(label);
+    const headed = RE_BARE_ADD.test(label) ? head && kindOf(textOf(head)) : kindOf(label);
+    // Named for screen readers alone, two under one "Profile" heading (Workable's "+ Add", aria-label "Add Education").
+    const name = headed ? "" : collapse(el.getAttribute("aria-label") ?? "");
+    const kind = headed || (RE_ADD.test(name) && kindOf(name));
     if (!kind || out.some((a) => a.kind === kind) || !clickable(el, label) || !isVisible(el)) continue;
-    let section: Element | null = parentOf(head ?? el);
+    let section: Element | null = parentOf((headed && head) || el);
     while (section && !composedContains(section, el)) section = parentOf(section);
     section ??= document.body;
-    if (head) section = widen(section, head);
+    if (headed && head) section = widen(section, head);
+    // Its entries sit beside its own wrapper: up to where another Add is.
+    const others = (box: Element) => deepQueryAll(BUTTONS, box).some((b) => b !== el && RE_ADD.test(textOf(b)));
+    if (!headed)
+      for (let p = parentOf(section); p && p !== document.body && !others(p) && !p.matches("form"); p = parentOf(p))
+        section = p;
     out.push({ kind, button: el, section, count: entryCount(section) });
   }
   return out;
@@ -165,6 +173,27 @@ export async function expandSections(signal: AbortSignal): Promise<void> {
   });
 }
 
+/** The entry each editor our Add opened is for, by its Save button: `n` where saved ones came before it. */
+const opened = new Map<HTMLElement, { kind: Kind; n?: number }>();
+
+/**
+ * The work or education entry a field of such an editor belongs to, when the ones before it are saved and gone from the
+ * form: alone there, it reads as the first (Workable got the same job twice).
+ */
+export function editorEntry(field: Element): { kind: EntryKind; n: number } | null {
+  for (const [save, { kind, n }] of opened) {
+    if (!n || !save.isConnected || (kind !== "experience" && kind !== "education")) continue;
+    let box = parentOf(save);
+    while (box && !deepQueryAll(FIELDS, box).length) box = parentOf(box);
+    if (box && composedContains(box, field)) return { kind, n };
+  }
+  return null;
+}
+
+/** Whether a section whose entry was just saved still holds fewer than the profile. */
+export const moreEntries = (want: EntryCounts, saved: Set<Kind>): boolean =>
+  findAdders().some((a) => saved.has(a.kind) && a.count < want[a.kind]);
+
 /**
  * Clicks Add until each section holds as many entries as the profile; resolves once they are on the page, with the
  * Save buttons of the entry editors those clicks opened (for saveEntries).
@@ -180,14 +209,17 @@ export async function addEntries(want: EntryCounts, signal: AbortSignal): Promis
     // new Save button shows which click it answers.
     for (const kind of adders.map((a) => a.kind)) {
       let adder = adders.find((a) => a.kind === kind);
+      const saved = !!adder?.count && !deepQueryAll(FIELDS, adder.section).length;
       for (let have = adder?.count ?? 0; adder && have < want[kind] && !signal.aborted; have++) {
         const { button, section, count } = adder;
-        const editors = saveButtons().length;
+        const editors = saveButtons();
         dispatching(() => button.click());
         const grew = await waitFor(
-          () => !section.isConnected || entryCount(section) > count || saveButtons().length > editors,
+          () => !section.isConnected || entryCount(section) > count || saveButtons().length > editors.length,
           3000,
         );
+        for (const b of saveButtons())
+          if (!editors.includes(b)) opened.set(b, { kind, ...(saved ? { n: have + 1 } : {}) });
         // A click that added nothing countable (opened a dialog, unknown markup) is never repeated.
         if (!grew) break;
         // Workday re-renders its sections: Add becomes "Add Another".
@@ -445,7 +477,8 @@ export function clearLeftovers(filled: Set<Element>): void {
  * Saves the entries addEntries opened, once their fields are filled. Only those editors' own Save buttons: never the
  * application's Save/Submit/Next, and never a button that would submit a form.
  */
-export async function saveEntries(saves: HTMLElement[]): Promise<void> {
+export async function saveEntries(saves: HTMLElement[]): Promise<Set<Kind>> {
+  const saved = new Set<Kind>();
   await holdScroll(async () => {
     for (const b of saves) {
       if (!b.isConnected || !isVisible(b) || submitsForm(b)) continue;
@@ -458,7 +491,13 @@ export async function saveEntries(saves: HTMLElement[]): Promise<void> {
       }
       dispatching(() => b.click());
       // An editor that fails validation stays open, its fields badged for the user.
-      await waitFor(() => !b.isConnected || !isVisible(b), 2000);
+      const closed = await waitFor(() => !b.isConnected || !isVisible(b), 2000);
+      const kind = opened.get(b)?.kind;
+      if (closed && kind) saved.add(kind);
+      // Workable notes a save 200 ms later, over a copy of its state: the next one sooner put back this one's "unsaved
+      // changes", and the application was refused.
+      await sleep(400);
     }
   });
+  return saved;
 }

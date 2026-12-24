@@ -5,8 +5,10 @@ import {
   clearLeftovers,
   describesEntry,
   editInvalidEntries,
+  editorEntry,
   filledEditors,
   expandSections,
+  moreEntries,
   removeEntryOf,
   resumeEntries,
   saveEntries,
@@ -161,6 +163,42 @@ describe("addEntries", () => {
       `<div id="${id}"><input value="x"><div>${cancel}<button type="button">Update</button></div></div>`;
     setBody(`<form>${editor("job", '<button type="button">Cancel</button>')}</form>${editor("list", "")}`);
     expect(filledEditors(() => true).map((b) => b.closest("[id]")?.id)).toEqual(["job"]);
+  });
+
+  it("opens one editor at a time and says which entry it is for, the ones before it saved as cards (Workable)", async () => {
+    // Both under one "Profile" heading; Add is off while an editor is open; a saved entry keeps a "Delete …" link.
+    setBody(
+      `<h2>Profile</h2>${["education", "experience"]
+        .map((k) => `<div data-ui="${k}"><p>${k}</p><button type="button" aria-label="Add ${k}">+ Add</button></div>`)
+        .join("")}`,
+    );
+    const box = document.querySelector<HTMLElement>("[data-ui=experience]")!;
+    const add = box.querySelector("button")!;
+    let cards = 0;
+    add.addEventListener("click", () => {
+      if (box.querySelector("input")) return;
+      add.insertAdjacentHTML(
+        "afterend",
+        `<div class="ed"><label>Title <input></label><p><button type="button">Update</button><button type="button">Cancel</button></p></div>`,
+      );
+      const ed = box.querySelector(".ed")!;
+      ed.querySelector("button")!.addEventListener("click", () => {
+        ed.outerHTML = `<div class="card">Job ${++cards}<a role="button" aria-label="Delete Job ${cards}"></a></div>`;
+      });
+    });
+    const want = { ...none, experience: 2 };
+    const go = new AbortController().signal;
+    const first = await addEntries(want, go);
+    expect(first).toHaveLength(1);
+    expect(editorEntry(box.querySelector("input")!)).toBeNull(); // the first: read as such already
+    expect(scan(newScanState()).handles[0].desc).toMatchObject({ label: "Title", section: "Work Experience" });
+    const saved = await saveEntries(first);
+    expect(moreEntries(want, saved)).toBe(true);
+    const second = await addEntries(want, go);
+    expect(editorEntry(box.querySelector("input")!)).toEqual({ kind: "experience", n: 2 });
+    expect(moreEntries(want, await saveEntries(second))).toBe(false);
+    expect(await addEntries(want, go)).toEqual([]);
+    expect(cards).toBe(2);
   });
 
   it("takes a link as an editor's Save beside a Cancel link (Taleo), not a job's Save link", () => {
