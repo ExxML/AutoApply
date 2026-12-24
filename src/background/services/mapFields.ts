@@ -25,7 +25,7 @@ import {
   regionCountry,
   sinAnswer,
 } from "../../shared/constants";
-import { aiUseDecision, asksAiAtWork, matchesProfileConsent, profileConsentDecision } from "../../shared/consents";
+import { aiUseDecision, matchesProfileConsent, profileConsentDecision } from "../../shared/consents";
 import { defang, plainDashes, RE_AI_TELL, trapLabel } from "../../shared/injection";
 import {
   availableMonths,
@@ -2765,10 +2765,6 @@ function unsetFactDecision(f: FieldDescriptor, p: Profile): Decision | null {
   return unset ? flag(f.id, `Set ${unset[2]} in your Profile`) : null;
 }
 
-/** "Have you used AI tools for coding?": no Profile field says. YOLO still guesses it, unlike AI use in the application. */
-const aiAtWorkDecision = (f: FieldDescriptor): Decision | null =>
-  asksAiAtWork(f.label) ? flag(f.id, "Asks how you use AI tools in your work: answer it yourself") : null;
-
 /**
  * A take-home exercise's submission: only the candidate has it. Perplexity's required "Exercise Submission (Shared
  * URL)" got a résumé project's link, and the audit passed it.
@@ -3330,7 +3326,6 @@ export function localDecisions(input: MapInput): Map<string, Decision> {
     const excluding = /\b(excluding|not including|other than|besides)\b[^?]*\b(internships?|co-?ops?)\b/i.test(f.label);
     const d =
       aiUseDecision(f) ??
-      aiAtWorkDecision(f) ??
       unsetFactDecision(f, input.profile) ??
       profileConsentDecision(f, input.profile.background) ??
       schoolEmailDecision(f, input.profile.personal.schoolEmail) ??

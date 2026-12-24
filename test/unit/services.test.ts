@@ -4088,7 +4088,7 @@ describe("mapFields chunking and splitting (§10.7)", () => {
     expect(all()).not.toContain("flag");
   });
 
-  it("lets YOLO guess about AI tools in the candidate's own work, but not AI use in the application", async () => {
+  it("lets the AI answer about AI tools in the candidate's own work, but not AI use in the application", () => {
     const work =
       "Have you used AI tools to help with coding, debugging or testing? If so, give an example and explain how you checked the output.";
     expect(aiUseDecision(field("a", { label: work, kind: "textarea" }))).toBeNull();
@@ -4129,34 +4129,9 @@ describe("mapFields chunking and splitting (§10.7)", () => {
       "I acknowledge the Privacy Policy and AI Notice",
     ])
       expect(aiUseDecision(field("a", { label })), label).toBeNull();
-    // Flagged for the user, and guessed by YOLO.
-    const ask = async (yolo: boolean) => {
-      const call = async (r: { payload: { fields: FieldDescriptor[] } }) => ({
-        data: {
-          decisions: r.payload.fields.map((f) => ({
-            fieldId: f.id,
-            action: "fill",
-            text: "I review every suggestion and run the tests.",
-            confidence: "high",
-          })),
-        },
-        usedModel: "m",
-        keyLabel: "k",
-      });
-      const r = await mapFields(
-        { ai: { call } as unknown as Gemini, settings: defaultSettings(), model: "m", fallback: null },
-        {
-          fields: [field("a", { label: work, kind: "textarea", required: true })],
-          profile: emptyProfile(),
-          documents: [],
-          job: null,
-          yolo,
-        },
-      );
-      return r.decisions[0];
-    };
-    expect(await ask(false)).toMatchObject({ action: "flag" });
-    expect(await ask(true)).toMatchObject({ action: "fill", sources: ["guess"] });
+    // Nothing decides it here: the AI answers it like any other question.
+    const fields = [field("a", { label: work, kind: "textarea" })];
+    expect(localDecisions({ fields, profile: emptyProfile(), documents: [], job: null }).get("a")).toBeUndefined();
   });
 
   it("leaves questions about AI use in the application to the user", async () => {

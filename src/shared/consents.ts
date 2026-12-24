@@ -94,7 +94,7 @@ const RE_AI_AT_WORK = new RegExp(
  * coding, debugging or testing? If so, give an example…" stopped its run. Anything also naming the application, or
  * "this" test or project, stays guarded.
  */
-export const asksAiAtWork = (label: string): boolean =>
+const asksAiAtWork = (label: string): boolean =>
   RE_AI_AT_WORK.test(label) &&
   !/\b(this|these|application|apply|answers|responses?|r[eé]sum[eé]|cv|cover letter|assessment|interview|challenge|exercise|submission|questionnaire|form)\b/i.test(
     label,
