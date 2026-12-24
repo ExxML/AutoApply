@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Apply – Software Engineer Intern</title>
+  </head>
+  <body>
+    <!-- Oracle: the email step's Next shows "all set", then the form's own address, blank for seconds (Ralliant). Its
+         chatbot's terms open in a dialog that can only be closed, and that hides the form meanwhile (Corsair). -->
+    <div id="app">
+      <h1>Job application form</h1>
+      <form id="email" onsubmit="next(event)">
+        <p><label for="e">Email *</label> <input id="e" type="email" required /></p>
+        <button type="submit">Next</button>
+      </form>
+      <div id="section"></div>
+    </div>
+    <div id="terms" role="dialog" aria-label="Terms and Conditions" style="display: none">
+      <button type="button" aria-label="Close" onclick="terms(false)" style="width: 20px; height: 20px"></button>
+      <h2>Terms and Conditions</h2>
+      <p>The chatbot's answers are for information only.</p>
+    </div>
+    <script>
+      const at = (path) => history.replaceState(null, "", location.pathname.replace(/yolo-late-section.*/, "") + path);
+      const terms = (open) => {
+        document.getElementById("terms").style.display = open ? "" : "none";
+        document.getElementById("app").setAttribute("aria-hidden", open);
+      };
+      const next = (e) => {
+        e.preventDefault();
+        document.getElementById("email").remove();
+        document.querySelector("h1").textContent = "You're all set!";
+        setTimeout(() => {
+          at("yolo-late-section.html/section/1");
+          document.querySelector("h1").textContent = "Job application form";
+          setTimeout(() => {
+            document.getElementById("section").innerHTML =
+              `<form onsubmit="event.preventDefault(); location.href = '/yolo-thanks.html'">
+                <p><label for="fn">First name *</label> <input id="fn" required /></p>
+                <button type="submit">Submit application</button>
+              </form>
+              <p>By messaging you agree to
+                <a href="javascript:void(0)" aria-haspopup="dialog" onclick="terms(true)">terms and conditions</a></p>`;
+          }, 6000);
+        }, 3000);
+      };
+    </script>
+  </body>
+</html>

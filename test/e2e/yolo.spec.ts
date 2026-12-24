@@ -521,6 +521,14 @@ test("fills again a field the page rejected, though it holds what we typed", asy
   await outcome(sw).toBe("submitted");
 });
 
+test("waits for a form's late section, and closes terms that were only to be read", async ({ sw, page }) => {
+  test.setTimeout(120_000);
+  await seed(sw, { caps: true });
+  void page;
+  await queue(sw, `${BASE}yolo-late-section.html`);
+  await outcome(sw).toBe("submitted");
+});
+
 test("replaces the work entries a site's résumé parser wrote with the profile's", async ({ sw, page }) => {
   test.setTimeout(120_000);
   await seed(sw, { caps: true, profile: { ...PROFILE, experience: EXPERIENCE } });

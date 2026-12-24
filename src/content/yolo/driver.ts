@@ -391,8 +391,9 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
     let prefilled = false;
     /** Presses of Next/Submit in a row that changed nothing. */
     let idle = 0;
-    /** Unknown steps in a row on this page load. */
+    /** Unknown steps in a row at one address on this page load. */
     let unknowns = 0;
+    let unknownAt = "";
     for (let i = 0; i < 30; i++) {
       await settle();
       // After the settle: a form's POST starts unloading the page a moment after its press, and UKG's sign-up read
@@ -466,7 +467,9 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
       }
       // Unknown steps in a row: a single-page app re-rendering between known steps (Workday's next section) is waited
       // on afresh each time, not handed to the navigator for the rest of the page load.
-      if (kind !== "unknown") unknowns = 0;
+      // Another address is another page: Oracle's form, blank as it loaded after its email step, was read as empty (Ralliant).
+      if (kind !== "unknown" || unknownAt !== location.pathname) unknowns = 0;
+      unknownAt = location.pathname;
       switch (kind) {
         case "success":
           return result({ status: "submitted", doneUrl: location.href, guesses: deps.guesses() });
