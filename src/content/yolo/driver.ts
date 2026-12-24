@@ -421,6 +421,9 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
       // A step's Next can show before its questions load (RBC's Workday): pressed then, required ones came back as
       // errors, and optional ones would have been skipped unread. A step with none waits this once.
       if (!stats.fields && findNext()) await waitFor(() => (stats = deps.fieldStats()).fields, 4000);
+      // Its language menu alone, before the posting (Cornerstone): read as a form, it was filled and reviewed.
+      const ways = () => findNext() ?? findSubmit() ?? findApply();
+      if (stats.fields && !stats.requiredFields && !ways()) if (await waitFor(ways, 4000)) stats = deps.fieldStats();
       const facts = pageFacts(stats);
       setGraded(facts.scored);
       const step = await send({
