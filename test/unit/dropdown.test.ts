@@ -263,7 +263,10 @@ describe("remote dropdowns (Select2 AJAX)", () => {
     expect(choose).toHaveBeenCalledExactlyOnceWith(options);
   });
 
-  it("reads the whole list when the typed answer finds 'There were no results' (SuccessFactors' proficiency)", async () => {
+  it.each([
+    ["There were no results", "SuccessFactors' proficiency"],
+    ["Aucun résultat trouvé", "SmartRecruiters in French"],
+  ])("reads the whole list when the typed answer finds '%s' (%s)", async (none) => {
     // Its list opens in an overlay its box doesn't name; a status region beside the box says what the search found.
     setBody(`<div><label for="p">Speaking Proficiency</label><div class="sr-only" role="status" id="st"></div>
       <input id="p" role="combobox" aria-controls="p_list" aria-expanded="false" autocomplete="off"></div>
@@ -276,10 +279,10 @@ describe("remote dropdowns (Select2 AJAX)", () => {
     const show = (texts: string[]) => {
       menu.hidden = false;
       input.setAttribute("aria-expanded", "true");
-      status.textContent = texts.length ? `${texts.length} results` : "There were no results";
+      status.textContent = texts.length ? `${texts.length} results` : none;
       menu.innerHTML = texts.length
         ? texts.map((t) => `<a role="menuitem" class="globalMenuItem">${t}</a>`).join("")
-        : `<div role="alert" class="no-results globalMenuItem">There were no results</div>`;
+        : `<div role="alert" class="no-results globalMenuItem">${none}</div>`;
       for (const a of menu.querySelectorAll("a"))
         a.addEventListener("click", () => ((input.value = picked = a.textContent!), (menu.hidden = true)));
     };

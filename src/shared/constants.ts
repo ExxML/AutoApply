@@ -315,9 +315,11 @@ export const RE_AUTOFILL_UPLOAD = /\bauto-?(fill|complete)/i;
 export const RE_TYPEAHEAD_HINT =
   /location|city|school|university|college|company|employer|search|autocomplete|typeahead/i;
 // SuccessFactors' selects open on "No Selection".
-export const RE_PLACEHOLDER_OPTION = /^(select|choose|please select|no selection|--|—|-)(\b|\s|$)/i;
-// SuccessFactors' typeahead: "There were no results".
-export const RE_NO_OPTIONS = /^((there (were|are|is) )?no (options|results|matches)|nothing found|loading|searching)/i;
+export const RE_PLACEHOLDER_OPTION =
+  /^(select|choose|please select|no selection|(veuillez )?(sélectionne[rz]|choisi(r|ssez))|aucune sélection|--|—|-)(\b|\s|$)/i;
+// SuccessFactors' typeahead: "There were no results". SmartRecruiters' in French: "Aucun résultat trouvé".
+export const RE_NO_OPTIONS =
+  /^((there (were|are|is) )?no (options|results|matches)|nothing found|loading|searching|aucune? (résultat|option|correspondance|élément)|chargement|recherche en cours)/i;
 
 /** Appendix C.3 */
 export const DROPDOWN_TRIGGER_SELECTORS = [

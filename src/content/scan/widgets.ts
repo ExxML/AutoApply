@@ -58,7 +58,7 @@ function keepsPick(input: HTMLInputElement): boolean {
 
 /** The prompt alone: "Choose not to disclose" and "Select Medical" are answers. */
 const RE_BARE_PROMPT =
-  /^\W*(please )?(select|choose)( (one|an? (option|answer|value|item)|from( the)? list))?( below)?\W*$|^no selection$/i;
+  /^\W*(please )?(select|choose)( (one|an? (option|answer|value|item)|from( the)? list))?( below)?\W*$|^\W*(veuillez )?(sélectionne[rz]|choisi(r|ssez))( une (option|réponse|valeur))?\W*$|^no selection$|^aucune sélection$/i;
 
 export function isPlaceholderOption(o: HTMLOptionElement, index: number): boolean {
   const text = collapse(o.text);

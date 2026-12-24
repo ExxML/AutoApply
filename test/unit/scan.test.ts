@@ -767,6 +767,8 @@ describe("skipping and visibility (§11.3, §11.6)", () => {
       `<label>Source <select><option value="-1">${first}</option><option value="1">Other</option></select></label>`;
     setBody(select("Please select") + select("Choose not to disclose"));
     const [prompt, answer] = fields();
+    setBody(select("Veuillez sélectionner"));
+    expect(fields()[0].prefilled).toBe(false);
     expect([prompt.prefilled, prompt.desc.options]).toEqual([false, ["Other"]]);
     expect([answer.prefilled, answer.desc.options]).toEqual([true, ["Choose not to disclose", "Other"]]);
   });
