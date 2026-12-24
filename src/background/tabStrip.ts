@@ -5,7 +5,7 @@ export const GROUPS = {
   /** The job being applied for. */
   running: "AutoApply",
   /** Tabs stopped until the user does something there: a CAPTCHA, or a step YOLO couldn't finish. */
-  waiting: "AutoApply Needs You",
+  waiting: "AutoApply Blocked",
   /** Filled applications for the user to submit. */
   review: "AutoApply Review",
 } as const;

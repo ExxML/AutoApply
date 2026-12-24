@@ -186,7 +186,9 @@ for (const purpose of ["final_submit", "next_step"] as const) {
         : { action: "stop", state: "other", reason: "Missing test button" };
     };
     await start(sw, { mode: "all" }, ["yolo-review-form.html?nav=1"], { aiNavigation: true });
-    await expect.poll(async () => (await apps(sw))?.[0]?.status).toBe(purpose === "final_submit" ? "review" : "needs");
+    await expect
+      .poll(async () => (await apps(sw))?.[0]?.status)
+      .toBe(purpose === "final_submit" ? "review" : "blocked");
     expect((await apps(sw))![0].doneUrl).toBe("");
     expect(mock.calls_("navigate")).toHaveLength(1);
   });

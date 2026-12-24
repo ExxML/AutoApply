@@ -360,7 +360,7 @@ YOLO opens Apply, handles supported account/sign-in steps, fills and reviews eac
 - Automatic applications normally use one hidden page at a time. **Retry in a background tab** (on by default) retries sites that cannot work hidden in an inactive tab, and remembers those hosts for later jobs.
 - **Review YOLO fills with AI** and **Use AI navigation when stuck** are both on by default and independent. They use the review model configured under AI.
 - **YOLO email** overrides the profile email for YOLO applications/accounts; empty uses your profile email.
-- Required documents use your YOLO résumé and cover letter settings. Missing protected information or unresolved challenges can leave the application under **Needs you**, with a desktop notification.
+- Required documents use your YOLO résumé and cover letter settings. Missing protected information or unresolved challenges can leave the application under **Blocked**, with a desktop notification.
 - **Real input on bot-checked pages** is off by default. Choose Clicks, Typing or Both to send supported input through Chrome's debugger in application tabs. Chrome displays a debugging bar while attached; cancelling it disables real input for that job and falls back to script input. It is not used in hidden frames and does not solve CAPTCHAs. The bar also shrinks the page in every other tab while it shows, which can make some pages jump (YouTube Shorts skips back a short or two); no input reaches those tabs.
 
 ### Accounts and email verification
@@ -397,21 +397,21 @@ Preparing a review consumes one batch slot; submitting it yourself does not cons
 **Applications** combines YOLO outcomes, submissions detected after your manual fills and applications you record yourself. It shows:
 
 - **Batch**, **Today** and **All time** totals for submitted/attempted applications, failures and pending work; skipped postings are excluded from attempt totals.
-- Search and status filters: **Submitted**, **Needs you**, **Failed**, **Skipped** and **Ready for your review**.
+- Search and status filters: **Submitted**, **Blocked**, **Failed**, **Skipped** and **Ready for your review**.
 - Reasons, guessed/screening-policy answers, review reasons, and notes such as résumé-tailoring results.
 - **Last source check**, with per-source found/new/matched/queued counts, filtering reasons and sign-in/fetch problems.
 
 **Add application** records a job you submitted outside AutoApply; those records always prevent YOLO from applying again. Duplicate detection also uses posting identities, employer links and company/title matching across sources. **Re-apply to jobs I submitted myself** is off by default for submissions detected after manual autofill. **Warn me on jobs already applied to** is on by default.
 
-| Recovery action                            | Effect                                                                                                                                         |
-| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Resume**                                 | Open an unfinished/failed application in a tab and continue                                                                                    |
-| **Resume all**                             | Queue all Needs you or Ready for your review applications of the selected status, including rows hidden by filters; process them one at a time |
-| **Stop** (Resume all)                      | Stop resuming the rest; while one runs, choose to stop after it finishes or stop it now (it keeps its status)                                  |
-| **Review application / Refill for review** | Return to a live held form, or explicitly rebuild it for manual submission                                                                     |
-| **Mark submitted**                         | Record that you already submitted on the job site                                                                                              |
-| **Forget**                                 | Remove a history entry so the job may become eligible again                                                                                    |
-| **Forget all**                             | After confirmation, remove all Failed, Needs you or Skipped entries of the selected status, including filtered-out rows                        |
+| Recovery action                            | Effect                                                                                                                                       |
+| ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Resume**                                 | Open an unfinished/failed application in a tab and continue                                                                                  |
+| **Resume all**                             | Queue all Blocked or Ready for your review applications of the selected status, including rows hidden by filters; process them one at a time |
+| **Stop** (Resume all)                      | Stop resuming the rest; while one runs, choose to stop after it finishes or stop it now (it keeps its status)                                |
+| **Review application / Refill for review** | Return to a live held form, or explicitly rebuild it for manual submission                                                                   |
+| **Mark submitted**                         | Record that you already submitted on the job site                                                                                            |
+| **Forget**                                 | Remove a history entry so the job may become eligible again                                                                                  |
+| **Forget all**                             | After confirmation, remove all Failed, Blocked or Skipped entries of the selected status, including filtered-out rows                        |
 
 Every application AutoApply fills, in YOLO or by hand (once you submit it), keeps its answers and the résumé and cover letter it went with: open **Saved responses and documents** under its row to read the answers or download the tailored résumé and generated cover letter. They are kept until you delete them: the page shows how much storage they use, and **Delete saved data** removes the selected applications' saved data while keeping the applications themselves. Forgetting an application deletes its saved data too. Saved data stays on this device and is not part of JSON exports.
 

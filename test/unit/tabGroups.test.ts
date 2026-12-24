@@ -90,10 +90,10 @@ describe("YOLO's tab groups", () => {
     await expect(joinGroup(99, GROUPS.running)).resolves.toBeUndefined();
   });
 
-  it("moves a parked tab to Needs You, and out again once it is no longer held", async () => {
+  it("moves a parked tab to Blocked, and out again once it is no longer held", async () => {
     await joinGroup(1, GROUPS.running);
     await park("job", run(1), "solve the CAPTCHA");
-    expect(groups.map((g) => [g.title, g.collapsed])).toEqual([["AutoApply Needs You", false]]);
+    expect(groups.map((g) => [g.title, g.collapsed])).toEqual([["AutoApply Blocked", false]]);
     await takeParked("job");
     expect(groups).toEqual([]);
   });

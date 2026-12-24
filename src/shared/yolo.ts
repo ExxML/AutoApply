@@ -176,7 +176,11 @@ export const ApplicationSchema = QueueItemSchema.omit({
   doneUrl: z.string().catch(""),
   /** "manual": submitted by the user after an AutoApply fill. "added": entered by hand on the Applications page. */
   mode: z.enum(["yolo", "manual", "added"]).catch("yolo"),
-  status: z.enum(["submitted", "needs", "failed", "skipped", "review"]).catch("failed"),
+  /** "needs": what "blocked" was saved as before its rename, in storage and old exports. */
+  status: z.preprocess(
+    (s) => (s === "needs" ? "blocked" : s),
+    z.enum(["submitted", "blocked", "failed", "skipped", "review"]).catch("failed"),
+  ),
   review: z
     .object({
       reasons: strs(),
@@ -197,13 +201,13 @@ export type Application = z.infer<typeof ApplicationSchema>;
 export type Guess = Application["guesses"][number];
 
 /** The unfinished outcomes counted as pending on the Applications page. */
-export const isPendingApplication = (a: Application) => a.status === "needs" || a.status === "review";
+export const isPendingApplication = (a: Application) => a.status === "blocked" || a.status === "review";
 
 /** The outcomes the Applications page can forget all of at once. */
-export const FORGETTABLE = ["failed", "needs", "skipped"] as const satisfies readonly Application["status"][];
+export const FORGETTABLE = ["failed", "blocked", "skipped"] as const satisfies readonly Application["status"][];
 
 /** The outcomes the Applications page can resume all of at once. */
-export const RESUMABLE = ["needs", "review", "failed"] as const satisfies readonly Application["status"][];
+export const RESUMABLE = ["blocked", "review", "failed"] as const satisfies readonly Application["status"][];
 export const isResumable = (a: Application) => (RESUMABLE as readonly string[]).includes(a.status);
 
 /** How a source fared in a check, worst last. */
@@ -296,7 +300,7 @@ export interface YoloStatus {
   tabsReading?: boolean;
   tabsRead?: TabsRead | null;
   queueOnlyBatch?: boolean;
-  needsYou: number;
+  blocked: number;
   pendingReviews?: number;
   preparedBatch?: number;
   nextCheckAt: number | null;

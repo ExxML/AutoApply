@@ -48,7 +48,7 @@ test("each non-submitted row can be marked submitted while preserving its applic
   page,
 }) => {
   await applicationsPage(sw, page, 0, 0);
-  const applications = (["submitted", "needs", "failed", "skipped", "review"] as const).map((status) =>
+  const applications = (["submitted", "blocked", "failed", "skipped", "review"] as const).map((status) =>
     ApplicationSchema.parse({
       key: status,
       status,
@@ -85,7 +85,7 @@ test("each non-submitted row can be marked submitted while preserving its applic
     expect(stored.at).toBeGreaterThan(original.at);
   }
   await expect(page.locator("section").getByRole("status")).toHaveCount(0);
-  await expect(resumeAllButton(page, "Needs you")).toBeDisabled();
+  await expect(resumeAllButton(page, "Blocked")).toBeDisabled();
   await expect(forgetAllButton(page, "Failed")).toBeDisabled();
   const totals = page
     .getByRole("definition")
@@ -104,7 +104,7 @@ test("each unfinished row can be marked skipped in one click while preserving it
   page,
 }) => {
   await applicationsPage(sw, page, 0, 0);
-  const applications = (["submitted", "needs", "failed", "skipped", "review"] as const).map((status) =>
+  const applications = (["submitted", "blocked", "failed", "skipped", "review"] as const).map((status) =>
     ApplicationSchema.parse({
       key: status,
       status,
@@ -124,7 +124,7 @@ test("each unfinished row can be marked skipped in one click while preserving it
     page.getByRole("row").filter({
       has: page.getByRole("link", { name: `Company ${key} – Engineer`, exact: true }),
     });
-  for (const original of applications.filter((a) => ["needs", "failed", "review"].includes(a.status))) {
+  for (const original of applications.filter((a) => ["blocked", "failed", "review"].includes(a.status))) {
     await row(original.key).getByRole("button", { name: "Mark skipped", exact: true }).click();
     await expect(row(original.key)).toContainText("Marked skipped by you");
     // A skipped row can still be marked submitted, as before.
@@ -173,13 +173,13 @@ test("forgetting all failed applications requires confirmation and includes filt
     { key: "failed", status: "failed" },
     { key: "failed-review", status: "failed", review: { reasons: ["Review requested"], preparedAt: 1 } },
     { key: "review", status: "review" },
-    { key: "needs", status: "needs" },
+    { key: "blocked", status: "blocked" },
     { key: "skipped", status: "skipped" },
   ].map((app) => ApplicationSchema.parse({ ...app, url: `https://example.com/${app.key}`, company: app.key }));
   await sw.evaluate((applications) => chrome.storage.local.set({ applications }), applications);
   const button = forgetAllButton(page, "Failed");
   await expect(button).toHaveText("Failed (2)");
-  await expect(forgetAllButton(page, "Needs you")).toHaveText("Needs you (1)");
+  await expect(forgetAllButton(page, "Blocked")).toHaveText("Blocked (1)");
   await expect(forgetAllButton(page, "Skipped")).toHaveText("Skipped (1)");
   await page.getByRole("searchbox", { name: "Search applications", exact: true }).fill("submitted");
   await page.getByRole("combobox", { name: "Status", exact: true }).selectOption("submitted");
@@ -210,7 +210,7 @@ test("forgetting all failed applications requires confirmation and includes filt
   expect(await storage(sw, "applications")).toEqual(remaining);
 
   for (const [label, status] of [
-    ["Needs you", "needs"],
+    ["Blocked", "blocked"],
     ["Skipped", "skipped"],
   ]) {
     page.once("dialog", async (dialog) => {
@@ -232,14 +232,14 @@ test("forgetting all failed applications requires confirmation and includes filt
 test("forget all failed applications is disabled for empty history", async ({ sw, page }) => {
   await applicationsPage(sw, page, 0, 0);
   await expect(forgetAllButton(page, "Failed")).toBeDisabled();
-  await expect(forgetAllButton(page, "Needs you")).toBeDisabled();
+  await expect(forgetAllButton(page, "Blocked")).toBeDisabled();
   await expect(forgetAllButton(page, "Skipped")).toBeDisabled();
-  await expect(resumeAllButton(page, "Needs you")).toBeDisabled();
+  await expect(resumeAllButton(page, "Blocked")).toBeDisabled();
   await expect(resumeAllButton(page, "Ready for your review")).toBeDisabled();
   await expect(resumeAllButton(page, "Failed")).toBeDisabled();
 });
 
-test("bulk resume includes hidden Needs you jobs and leaves Ready for your review untouched", async ({
+test("bulk resume includes hidden Blocked jobs and leaves Ready for your review untouched", async ({
   sw,
   page,
   context,
@@ -247,8 +247,8 @@ test("bulk resume includes hidden Needs you jobs and leaves Ready for your revie
   await applicationsPage(sw, page, 0, 0);
   await seed(sw, { caps: true, settings: { reviewFills: false } });
   const applications = [
-    { key: "first", status: "needs" },
-    { key: "second", status: "needs" },
+    { key: "first", status: "blocked" },
+    { key: "second", status: "blocked" },
     { key: "review", status: "review", review: { reasons: ["Review requested"], preparedAt: 1 } },
     { key: "submitted", status: "submitted" },
     { key: "failed", status: "failed" },
@@ -269,7 +269,7 @@ test("bulk resume includes hidden Needs you jobs and leaves Ready for your revie
   }, applications);
   await page.getByRole("searchbox", { name: "Search applications", exact: true }).fill("submitted");
   await page.getByRole("combobox", { name: "Status", exact: true }).selectOption("submitted");
-  const button = resumeAllButton(page, "Needs you");
+  const button = resumeAllButton(page, "Blocked");
   await expect(button).toBeEnabled();
   await button.click();
   await expect
@@ -298,7 +298,7 @@ test("bulk resume of Ready for your review refills review tabs and preserves fil
   await applicationsPage(sw, page, 0, 0);
   await seed(sw, { caps: true, settings: { reviewFills: false } });
   const applications = [
-    { key: "needs", status: "needs" },
+    { key: "blocked", status: "blocked" },
     { key: "review", status: "review", review: { reasons: ["Review requested"], preparedAt: 1 } },
   ].map((app) =>
     ApplicationSchema.parse({
@@ -326,7 +326,7 @@ test("bulk resume of Ready for your review refills review tabs and preserves fil
     })
     .toBe(true);
   const stored = await storage<Application[]>(sw, "applications");
-  expect(stored.find((a) => a.key === "needs")).toEqual(applications[0]);
+  expect(stored.find((a) => a.key === "blocked")).toEqual(applications[0]);
   expect(stored.find((a) => a.key === "review")?.status).toBe("review");
   expect(context.pages().some((p) => p.url().includes("job=needs"))).toBe(false);
   const review = context.pages().find((p) => p.url().includes("job=review"))!;
@@ -344,10 +344,10 @@ test("resume all can be stopped while an application runs: cancel, then stop now
   await applicationsPage(sw, page, 0, 0);
   // A page no driver runs on: the first resume stays running until it is stopped.
   const applications = ["first", "second"].map((key) =>
-    ApplicationSchema.parse({ key, url: `${BASE}missing-${key}.html`, company: key, status: "needs" }),
+    ApplicationSchema.parse({ key, url: `${BASE}missing-${key}.html`, company: key, status: "blocked" }),
   );
   await sw.evaluate((applications) => chrome.storage.local.set({ applications }), applications);
-  await resumeAllButton(page, "Needs you").click();
+  await resumeAllButton(page, "Blocked").click();
   const stop = page.getByRole("group", { name: "Resume all", exact: true }).getByRole("button", { name: "Stop" });
   const running = () =>
     sw.evaluate(
@@ -371,10 +371,10 @@ test("resume all can be stopped while an application runs: cancel, then stop now
 test("resume all's Stop hides once its run ends without the history changing", async ({ sw, page }) => {
   await applicationsPage(sw, page, 0, 0);
   const applications = [
-    ApplicationSchema.parse({ key: "only", url: `${BASE}missing-only.html`, company: "only", status: "needs" }),
+    ApplicationSchema.parse({ key: "only", url: `${BASE}missing-only.html`, company: "only", status: "blocked" }),
   ];
   await sw.evaluate((applications) => chrome.storage.local.set({ applications }), applications);
-  await resumeAllButton(page, "Needs you").click();
+  await resumeAllButton(page, "Blocked").click();
   const stop = page.getByRole("group", { name: "Resume all", exact: true }).getByRole("button", { name: "Stop" });
   await expect(stop).toBeVisible();
   // Its page's first step saved: removed any sooner, that save would write the run back.
@@ -395,7 +395,7 @@ test("resume all's Stop hides once its run ends without the history changing", a
 test("a failed bulk resume keeps pending records and allows retrying", async ({ sw, page }) => {
   await applicationsPage(sw, page, 0, 0);
   const applications = [
-    ApplicationSchema.parse({ key: "pending", url: "https://example.com/pending", status: "needs" }),
+    ApplicationSchema.parse({ key: "pending", url: "https://example.com/pending", status: "blocked" }),
   ];
   await sw.evaluate((applications) => chrome.storage.local.set({ applications }), applications);
   await page.evaluate(() => {
@@ -405,7 +405,7 @@ test("a failed bulk resume keeps pending records and allows retrying", async ({ 
         ? Promise.resolve({ error: { kind: "other", message: "Couldn't queue the pending applications." } })
         : send(message)) as typeof chrome.runtime.sendMessage;
   });
-  const button = resumeAllButton(page, "Needs you");
+  const button = resumeAllButton(page, "Blocked");
   await button.click();
   await expect(button).toBeEnabled();
   await expect(page.locator("section").getByRole("status")).toHaveCount(0);
@@ -445,7 +445,7 @@ test("application totals separate outcomes, ignore filters, and refresh at local
     { key: "manual", status: "submitted", at: day + 1, mode: "manual" },
     { key: "failed", status: "failed", at: day + 2 },
     { key: "review", status: "review", at: day + 3 },
-    { key: "needs", status: "needs", at: day + 4 },
+    { key: "blocked", status: "blocked", at: day + 4 },
     { key: "skipped", status: "skipped", at: day + 5 },
     { key: "yesterday-submitted", status: "submitted", at: day - 1 },
     { key: "yesterday-failed", status: "failed", at: day - 2 },

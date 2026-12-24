@@ -17,7 +17,7 @@ const application = (key: string, status: Application["status"], review = false)
     at: 1,
   });
 
-const forgetAll = (status: "failed" | "needs" | "skipped") =>
+const forgetAll = (status: "failed" | "blocked" | "skipped") =>
   yoloHandlers.YOLO_FORGET_ALL!({ type: "YOLO_FORGET_ALL", status }, {});
 const forgetFailed = () => forgetAll("failed");
 
@@ -41,13 +41,18 @@ beforeEach(async () => {
 });
 
 describe("forget all failed applications", () => {
+  it('reads applications saved as "needs", before the rename, as blocked', async () => {
+    await chrome.storage.local.set({ applications: [{ ...application("old", "failed"), status: "needs" }] });
+    expect(await forgetAll("blocked")).toEqual({ ok: true, forgotten: 1 });
+  });
+
   it("preserves other statuses and the queue, and releases only forgotten review tabs", async () => {
     const failed = [application("failed", "failed"), application("failed-review", "failed", true)];
     const remaining = [
       application("submitted", "submitted"),
       { ...application("manual", "submitted"), mode: "manual" },
       application("review", "review", true),
-      application("needs", "needs"),
+      application("blocked", "blocked"),
       application("skipped", "skipped"),
     ];
     const yoloQueue = [QueueItemSchema.parse({ key: "queued", url: "https://example.com/queued" })];
@@ -65,18 +70,18 @@ describe("forget all failed applications", () => {
     expect(await forgetFailed()).toEqual({ ok: true, forgotten: 0 });
   });
 
-  it("forgets Needs you and Skipped applications the same way, and never submissions", async () => {
-    const needs = [application("needs", "needs"), application("needs-review", "needs", true)];
+  it("forgets Blocked and Skipped applications the same way, and never submissions", async () => {
+    const blocked = [application("blocked", "blocked"), application("blocked-review", "blocked", true)];
     const skipped = application("skipped", "skipped");
     const others = [
       application("submitted", "submitted"),
       application("failed", "failed"),
       application("review", "review"),
     ];
-    await chrome.storage.local.set({ applications: [...needs, skipped, ...others] });
-    await retainReview("lever:needs-review", 7);
+    await chrome.storage.local.set({ applications: [...blocked, skipped, ...others] });
+    await retainReview("lever:blocked-review", 7);
 
-    expect(await forgetAll("needs")).toEqual({ ok: true, forgotten: 2 });
+    expect(await forgetAll("blocked")).toEqual({ ok: true, forgotten: 2 });
     expect((await reviewList()).live).toEqual([]);
     expect(chrome.tabs.ungroup).toHaveBeenCalledWith(7);
     expect(await forgetAll("skipped")).toEqual({ ok: true, forgotten: 1 });

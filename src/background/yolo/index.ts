@@ -176,7 +176,7 @@ function notify(id: string, title: string, message: string) {
 /** Later answers to the same question replace earlier ones (a page re-filled after a validation error). */
 const mergeGuesses = (a: Guess[], b: Guess[] = []) => [...a.filter((g) => !b.some((x) => x.q === g.q)), ...b];
 
-/** One record per posting: a later outcome (the user resuming a "needs you") replaces the earlier one. */
+/** One record per posting: a later outcome (the user resuming a blocked one) replaces the earlier one. */
 async function record(a: Application) {
   await recordApplication(a);
 }
@@ -200,7 +200,7 @@ async function schedule() {
       // Past Submit it may have gone through: left for the user to check rather than applied to twice.
       if (run.confirming)
         await record(
-          await outcome(run, { status: "needs", reason: "YOLO was turned off before the emailed confirmation" }),
+          await outcome(run, { status: "blocked", reason: "YOLO was turned off before the emailed confirmation" }),
         );
       else await requeue(run.item);
     }
@@ -690,7 +690,7 @@ export async function recoverLost() {
       url: applyUrl(item.url),
       doneUrl: "",
       mode: "yolo",
-      status: submitted ? "needs" : "failed",
+      status: submitted ? "blocked" : "failed",
       reason: submitted
         ? "The browser restarted before the emailed confirmation"
         : "The browser restarted during this application twice",
@@ -729,10 +729,10 @@ async function finish(run: Run, r: YoloResult, fromPage = false) {
   if (r.status === "submitted" && run.mode === "apply" && !resumed(run) && !run.reviewKey && neverSent(run.steps))
     r = { ...r, status: "skipped", reason: "Already applied, the site says" };
   // Sent, for all anyone knows: applying again (in a tab, after a sleep or a usage limit) could send it twice.
-  if (unanswered(run) && /^(blocked|failed)$/.test(r.status))
-    r = { ...r, status: "needs", reason: SENT_UNSAID, retryAt: undefined };
-  if (run.reviewTab && run.tabId !== undefined && (r.status === "needs" || r.status === "failed") && !r.retryAt) {
-    await holdForReview(run, "needs", r.reason);
+  if (unanswered(run) && /^(hostBlocked|failed)$/.test(r.status))
+    r = { ...r, status: "blocked", reason: SENT_UNSAID, retryAt: undefined };
+  if (run.reviewTab && run.tabId !== undefined && (r.status === "blocked" || r.status === "failed") && !r.retryAt) {
+    await holdForReview(run, "blocked", r.reason);
     return;
   }
   if (await sleptThrough(run, r)) {
@@ -743,7 +743,7 @@ async function finish(run: Run, r: YoloResult, fromPage = false) {
   if (fromPage && (await waitForUser(run, r))) return;
   if (!(await end(run.id))) return;
   if (run.mode === "scrape") return resolveScrape(run, r);
-  if (r.status === "blocked" && run.host === "frame" && yolo.tabFallback) {
+  if (r.status === "hostBlocked" && run.host === "frame" && yolo.tabFallback) {
     // However it was found out: HiBob's pages, never rendered there, cost each job a minute before its tab.
     await learnTabHost(applyUrl(run.item.url));
     // From the embedded form itself: Lyft's CareerPuck page, which framed its Greenhouse form, renders nothing in a
@@ -774,7 +774,7 @@ async function finish(run: Run, r: YoloResult, fromPage = false) {
   await keepResponses(a.key, run);
   // A parked tab the user opened: they solved its CAPTCHA and left it to finish.
   if (run.adopted && a.status === "submitted" && !ownTab(run)) await closeTab(run.tabId!);
-  if (a.status === "needs" && (run.host !== "visible" || run.adopted))
+  if (a.status === "blocked" && (run.host !== "visible" || run.adopted))
     notify(`yolo:${a.key}`, "AutoApply needs you", `${a.company} – ${a.title}: ${a.reason}`);
   void pump();
 }
@@ -790,9 +790,9 @@ const resumed = (run: Run) => run.mode === "apply" && (run.host === "visible" ||
  * from there once they finish the step and press Continue YOLO (pump). False when it can't wait: as before.
  */
 async function waitForUser(run: Run, r: YoloResult): Promise<boolean> {
-  if (!resumed(run) || run.tabId === undefined || !/^(needs|failed|blocked)$/.test(r.status)) return false;
+  if (!resumed(run) || run.tabId === undefined || !/^(blocked|failed|hostBlocked)$/.test(r.status)) return false;
   if ("retryAt" in r && r.retryAt) return false;
-  const a: Application = { ...(await outcome(run, r)), status: "needs" };
+  const a: Application = { ...(await outcome(run, r)), status: "blocked" };
   const text = `${a.company} – ${a.title}: ${a.reason}`;
   if (!(await park(a.key, run, text))) return false;
   await record(a);
@@ -833,7 +833,7 @@ async function outcome(run: Run, r: YoloResult): Promise<Application> {
     ...(previous?.review && r.status === "submitted" ? { submittedBy: "user" as const } : {}),
     doneUrl: r.status === "submitted" ? r.doneUrl : "",
     mode: "yolo",
-    status: r.status === "blocked" || r.status === "scraped" ? "failed" : r.status,
+    status: r.status === "hostBlocked" || r.status === "scraped" ? "failed" : r.status,
     reason: "reason" in r ? r.reason : "",
     guesses: mergeGuesses(mergeGuesses(previous?.guesses ?? [], run.guesses), "guesses" in r ? r.guesses : []),
     notes: [...new Set([...(previous?.notes ?? []), ...(run.notes ?? [])])],
@@ -842,7 +842,7 @@ async function outcome(run: Run, r: YoloResult): Promise<Application> {
 }
 
 /** Save first, then stop driving, retaining the actual document and its uploads. */
-async function holdForReview(run: Run, status: "review" | "needs", reason = "") {
+async function holdForReview(run: Run, status: "review" | "blocked", reason = "") {
   if (run.tabId === undefined || (await getRun())?.id !== run.id) return;
   const old = (await store.get("applications")).find((a) => a.key === (run.reviewKey ?? run.resumeKey));
   const key = old?.key ?? (run.atsUrl ? jobKey(run.atsUrl) : run.item.key);
@@ -914,7 +914,7 @@ async function watchdog(due: number) {
   }
   const late = overdue(run, now, yolo.reviewFills || yolo.aiNavigation ? REVIEW_RUN_MS : undefined);
   // The frame never loaded or went quiet: the site's next jobs start in a tab instead of losing this wait again.
-  if (late?.status === "blocked" && run.mode === "apply") await learnTabHost(applyUrl(run.item.url));
+  if (late?.status === "hostBlocked" && run.mode === "apply") await learnTabHost(applyUrl(run.item.url));
   if (late) await finish(run, late);
   // After a worker restart the tab listener is gone: listen again.
   else if (run.host !== "frame") watchTab(run);
@@ -1381,7 +1381,7 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
       tabsReading: tabsReading(),
       tabsRead: await tabsRead(),
       queueOnlyBatch: state.queueOnlyBatch,
-      needsYou: apps.filter((a) => a.status === "needs").length,
+      blocked: apps.filter((a) => a.status === "blocked").length,
       pendingReviews: apps.filter(pendingReview).length,
       preparedBatch: apps.filter((a) => a.review?.preparedAt && a.review.preparedAt >= state.batchAt).length,
       nextCheckAt: alarm?.scheduledTime ?? null,
@@ -1490,7 +1490,7 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
       // Past Submit it may have gone through: left for the user to check rather than applied to twice. Otherwise its
       // application keeps the outcome it had before resuming.
       if (run.confirming)
-        await record(await outcome(run, { status: "needs", reason: "Stopped before the emailed confirmation" }));
+        await record(await outcome(run, { status: "blocked", reason: "Stopped before the emailed confirmation" }));
     }
     void pump();
     return { ok: true };
@@ -1607,7 +1607,7 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
       await releaseRealInput(run.item.tabId);
       // Past Submit it may have gone through: left for the user to check rather than applied to twice.
       if (run.confirming)
-        await record(await outcome(run, { status: "needs", reason: "Stopped before the emailed confirmation" }));
+        await record(await outcome(run, { status: "blocked", reason: "Stopped before the emailed confirmation" }));
       // Unrecorded, as for a tab closed before its turn. Loading the tab's posting again ends its page's driver
       // mid-step, before it can press anything more.
       else await chrome.tabs.update(run.item.tabId, { url: run.item.url }).catch(() => undefined);
@@ -1790,7 +1790,7 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
     ) {
       if (
         applied(
-          // Never the run's own record: a resumed Needs-you job (Teck, from Indeed) matched itself.
+          // Never the run's own record: a resumed Blocked job (Teck, from Indeed) matched itself.
           (await store.get("applications")).filter(
             (a) => a.key !== (run.reviewKey ?? run.resumeKey) && a.key !== run.item.key,
           ),
@@ -1824,7 +1824,11 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
       // Turned down as a bot each time (a visible tab, the user's browser, usually passes), or already sent: the
       // user's to finish, never a failure.
       ...(tab ? { tab } : {}),
-      ...(stop ? { stop, needs: kind === "flagged" || kind === "captcha" || !!run.confirming } : goto ? { goto } : {}),
+      ...(stop
+        ? { stop, blocked: kind === "flagged" || kind === "captcha" || !!run.confirming }
+        : goto
+          ? { goto }
+          : {}),
     };
   },
 
@@ -1878,7 +1882,7 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
     if (run.tabId === undefined) return { action: "stop" };
     await holdForReview(
       run,
-      ambiguous ? "needs" : "review",
+      ambiguous ? "blocked" : "review",
       ambiguous ? "Check this action before continuing: it may submit the application." : "",
     );
     return { action: "held" };
@@ -1923,8 +1927,8 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
       return { parked: false };
     const reason = "Solve the CAPTCHA in its tab, then press Continue YOLO there";
     // The user is there to help: the tab waits for their Continue YOLO, as for any other stop.
-    if (resumed(run)) return { parked: await waitForUser(run, { status: "needs", reason, guesses: run.guesses }) };
-    const a = await outcome(run, { status: "needs", reason, guesses: run.guesses });
+    if (resumed(run)) return { parked: await waitForUser(run, { status: "blocked", reason, guesses: run.guesses }) };
+    const a = await outcome(run, { status: "blocked", reason, guesses: run.guesses });
     const text = `${a.company} – ${a.title}: solve the CAPTCHA`;
     if (!(await park(a.key, run, undefined, text))) return { parked: false };
     await record(a);

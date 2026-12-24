@@ -261,13 +261,13 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
     setRealMode("off");
     deps.handoff?.();
     if (permission?.action !== "held")
-      result({ status: "needs", reason: "Submission permission could not be verified; nothing was submitted." });
+      result({ status: "blocked", reason: "Submission permission could not be verified; nothing was submitted." });
     return false;
   };
   const sending = () => send({ type: "YOLO_SENDING", url: location.href }).catch(() => undefined);
   const dryStop = (label: string) =>
     result({
-      status: "needs",
+      status: "blocked",
       reason: `Dry run before "${label}":\n${Object.values(deps.answers())
         .map((g) => `${g.q} = ${g.a}`)
         .join("\n")}`,
@@ -301,7 +301,8 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
     }
     if (reply.action === "stop") {
       // A bot check in the hidden frame is retried in a tab; an unresolved check in a tab pauses the run.
-      const status = reply.state === "closed" ? "skipped" : reply.state === "blocked" && IN_HOST ? "blocked" : "needs";
+      const status =
+        reply.state === "closed" ? "skipped" : reply.state === "blocked" && IN_HOST ? "hostBlocked" : "blocked";
       result({ status, reason: reply.reason || why, guesses: deps.guesses() });
       return "end";
     }
@@ -310,7 +311,7 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
       if (await changed(before, 15_000)) return "moved";
       // A page that stays blank in the hidden frame (Taleo's login) never renders there: a tab may show it.
       if (IN_HOST && pageText().length < 40) {
-        result({ status: "blocked", reason: "The page stays empty in the hidden page" });
+        result({ status: "hostBlocked", reason: "The page stays empty in the hidden page" });
         return "end";
       }
       return null;
@@ -409,13 +410,19 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
       }
       if (step.stop)
         return result({
-          status: step.tab ? "blocked" : /already/i.test(step.stop) ? "skipped" : step.needs ? "needs" : "failed",
+          status: step.tab
+            ? "hostBlocked"
+            : /already/i.test(step.stop)
+              ? "skipped"
+              : step.blocked
+                ? "blocked"
+                : "failed",
           // What the page says about it ("Verify your email first") is the likely why.
           reason: [step.stop, alertText().slice(0, 200)].filter(Boolean).join(": "),
           guesses: deps.guesses(),
         });
       const before = snapshot();
-      const needs = (reason: string) => result({ status: "needs", reason, guesses: deps.guesses() });
+      const blocked = (reason: string) => result({ status: "blocked", reason, guesses: deps.guesses() });
       // A sign-in that opens on a choice of providers, before any field shows (Workday's, again after signing up).
       const viaEmail = !facts.passwords && facts.fields < 3 ? emailSignIn() : null;
       if (viaEmail) {
@@ -428,7 +435,7 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
       const signupForm = kind === "signup" && facts.requiredFields > 3 && !(await signinInstead());
       if (signupForm) {
         const r = await setLogin();
-        if ("fail" in r) return needs(r.fail);
+        if ("fail" in r) return blocked(r.fail);
         kind = "form";
       }
       // Unknown steps in a row: a single-page app re-rendering between known steps (Workday's next section) is waited
@@ -464,7 +471,7 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
           if (taken === "off") {
             // A check that passes by itself (Cloudflare's "Verifying…") gets a moment first.
             if (await waitFor(cleared, CAPTCHA_SELF_CLEAR_MS)) continue;
-            if (IN_HOST) return needs("CAPTCHA");
+            if (IN_HOST) return blocked("CAPTCHA");
             taken = await takeToCaptcha(cleared);
           }
           if (taken === "cleared") continue;
@@ -473,10 +480,10 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
           // Parked: the tab stays as it is for the user and the queue goes on; opening the application drives this
           // page on from here (background/yolo/parked.ts).
           if ((await send({ type: "YOLO_CAPTCHA" }).catch(() => null))?.parked) return "parked";
-          return needs("CAPTCHA");
+          return blocked("CAPTCHA");
         }
         case "blocked":
-          return result({ status: "blocked", reason: "The site's bot check stopped it" });
+          return result({ status: "hostBlocked", reason: "The site's bot check stopped it" });
         case "closed":
           return result({ status: "skipped", reason: "Posting is closed" });
         case "flagged":
@@ -501,7 +508,7 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
         }
         case "verify": {
           const r = await handleVerify(Date.now() - 15 * 60_000, deps.email());
-          if ("fail" in r) return needs(r.fail);
+          if ("fail" in r) return blocked(r.fail);
           break;
         }
         case "signin":
@@ -519,7 +526,7 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
             if (n === "end") return;
             if (n === "fill") await fill();
             if (n) continue;
-            return needs(r.fail);
+            return blocked(r.fail);
           }
           // The site's answer, as after a final Submit: HUB's Workday, read again with its sign-up on the way, had it
           // pressed once more and the run stopped as stuck, signed in all the same.
@@ -606,8 +613,8 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
           // one is filled first, not sent on blank.
           const gone = inputs.length > 0 && !inputs.some((e) => e.isConnected);
           if (location.href !== from || (gone && headings() !== facts.headings)) continue;
-          if (rep.fatal) return needs(rep.fatal);
-          if (rep.unfilled.length) return needs(`Couldn't fill: ${rep.unfilled.slice(0, 3).join(", ")}`);
+          if (rep.fatal) return blocked(rep.fatal);
+          if (rep.unfilled.length) return blocked(`Couldn't fill: ${rep.unfilled.slice(0, 3).join(", ")}`);
           await acceptNotices();
           clickDocuments();
           // A button the page enables once its form validates can lag the last answer (iCIMS's email step "Next").
@@ -632,7 +639,7 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
             return result({ status: "failed", reason: "No Next or Submit button", guesses: deps.guesses() });
           }
           if (DRY && (!next || /submit/i.test(labelOf(b))))
-            return needs(
+            return blocked(
               `Dry run before "${labelOf(b)}":\n${Object.values(deps.answers())
                 .map((g) => `${g.q} = ${g.a}`)
                 .join("\n")}`,
@@ -689,7 +696,8 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
           if (errors.length) {
             const at = `${from}|${facts.headings.replace(/\W*errors? found\W*/gi, "")}`;
             if (at !== refused) [refused, refills] = [at, 0];
-            if (refills++ >= 2) return needs(`Form rejected: ${collapse(errors[0].innerText || alerted).slice(0, 80)}`);
+            if (refills++ >= 2)
+              return blocked(`Form rejected: ${collapse(errors[0].innerText || alerted).slice(0, 80)}`);
             deps.refill(errors);
           }
           continue;
@@ -728,7 +736,7 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
             const n = await navigateOn("Submit was just pressed here: is this its confirmation?", facts, before);
             if (n === "end") return;
             if (n === "moved") continue;
-            return needs(SENT_UNSAID);
+            return blocked(SENT_UNSAID);
           }
           // Drawn only in part without those frames, idle time and observers: Mastercard's (Phenom) showed its menu and
           // no posting. This load alone: its application's Next did nothing with them.
@@ -753,7 +761,7 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
           }
           // The hidden frame breaks pages that refuse to be framed (Taleo's "Prevent Frame usage"): a tab may not.
           return result({
-            status: IN_HOST ? "blocked" : "failed",
+            status: IN_HOST ? "hostBlocked" : "failed",
             reason: "Unrecognized page",
             guesses: deps.guesses(),
           });

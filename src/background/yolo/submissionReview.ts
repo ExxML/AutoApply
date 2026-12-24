@@ -42,7 +42,7 @@ export const needsReviewTab = (r: SubmissionReview, item: QueueItem) =>
   r.mode !== "off" && (r.guessedAnswers || reviewReasons(r, item).length > 0);
 
 export const pendingReview = (a: Application) =>
-  !!a.review && (a.status === "review" || a.status === "needs" || a.status === "failed");
+  !!a.review && (a.status === "review" || a.status === "blocked" || a.status === "failed");
 
 /** Manual submission/dismissal cannot spend the preparation's batch slot a second time. */
 export function completedSince(apps: Application[], since: number): number {

@@ -172,8 +172,8 @@ export function resolveScrape(run: Run, r: YoloResult) {
 
 /** The run's failure when it is overdue; null while it is on time. */
 export function overdue(run: Run, now = Date.now(), limitMs = RUN_MS): YoloResult | null {
-  const blocked = run.host === "frame" ? "blocked" : "failed";
-  if (!run.helloAt && now - run.startedAt > HELLO_MS) return { status: blocked, reason: "The page didn't load" };
+  const status = run.host === "frame" ? "hostBlocked" : "failed";
+  if (!run.helloAt && now - run.startedAt > HELLO_MS) return { status, reason: "The page didn't load" };
   // A tab waits on the user: a CAPTCHA step gets the driver's whole wait (and its moment to pass by itself), and the
   // run no time limit meanwhile. A visible tab has none at all.
   const visible = run.host === "visible";
@@ -188,7 +188,7 @@ export function overdue(run: Run, now = Date.now(), limitMs = RUN_MS): YoloResul
     // The hidden frame went quiet before any form (Qualcomm's apply page never loaded there; a tab's did): nothing
     // was filled or sent yet, so a tab retry can't apply twice.
     if (run.host === "frame" && !run.steps.some((s) => s.startsWith("form|")))
-      return { status: "blocked", reason: "The page stopped responding" };
+      return { status: "hostBlocked", reason: "The page stopped responding" };
     return { status: "failed", reason: captcha ? "The CAPTCHA wasn't solved" : "No progress for 3 minutes" };
   }
   if (!visible && !captcha && now - run.startedAt > limitMs)

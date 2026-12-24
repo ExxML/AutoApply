@@ -13,7 +13,7 @@ import { formatBytes, SavedResponses } from "../components/SavedResponses";
 
 const STATUS: Record<Application["status"], string> = {
   submitted: "Submitted",
-  needs: "Needs you",
+  blocked: "Blocked",
   failed: "Failed",
   skipped: "Skipped",
   review: "Ready for your review",
@@ -192,7 +192,7 @@ export function Applications() {
     else next.delete(key);
     setSelected(next);
   };
-  const pending = apps.filter((a) => a.review && ["review", "needs", "failed"].includes(a.status)).length;
+  const pending = apps.filter((a) => a.review && ["review", "blocked", "failed"].includes(a.status)).length;
   return (
     <section>
       <div class="applications-heading">
@@ -462,7 +462,7 @@ export function Applications() {
                       target="_blank"
                       rel="noreferrer"
                       onClick={(e) => {
-                        if (a.review && ["review", "needs", "failed"].includes(a.status)) {
+                        if (a.review && ["review", "blocked", "failed"].includes(a.status)) {
                           e.preventDefault();
                           void applicationAction("YOLO_REVIEW_OPEN", a.key);
                         }
@@ -500,7 +500,7 @@ export function Applications() {
                       role="group"
                       aria-label={`Actions for ${a.company} – ${a.title || "(untitled)"}`}
                     >
-                      {a.review && ["review", "needs", "failed"].includes(a.status) ? (
+                      {a.review && ["review", "blocked", "failed"].includes(a.status) ? (
                         <div class="review-actions">
                           <button
                             type="button"
@@ -537,7 +537,7 @@ export function Applications() {
                           </details>
                         </div>
                       ) : (
-                        (a.status === "needs" || a.status === "failed") && (
+                        (a.status === "blocked" || a.status === "failed") && (
                           <button
                             type="button"
                             class="btn small primary"
@@ -587,7 +587,7 @@ export function Applications() {
                           </div>
                         )
                       )}
-                      {!(a.review && ["review", "needs", "failed"].includes(a.status)) && (
+                      {!(a.review && ["review", "blocked", "failed"].includes(a.status)) && (
                         <button
                           type="button"
                           class="btn small danger forget"

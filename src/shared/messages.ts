@@ -74,11 +74,14 @@ export type StepKind =
   | "job"
   | "unknown";
 
-/** How a YOLO run ended in its frame. "blocked": the page refused to work hidden, so the tab host may retry it. */
+/**
+ * How a YOLO run ended in its frame. "blocked": left for the user to finish. "hostBlocked": the page refused to work
+ * hidden, so the tab host may retry it.
+ */
 export type YoloResult =
   | { status: "submitted"; doneUrl: string; guesses?: Guess[] }
   /** `retryAt`: the AI's quota or usage limit ran out; the job goes back in the queue until then. */
-  | { status: "needs" | "failed" | "skipped" | "blocked"; reason: string; guesses?: Guess[]; retryAt?: number }
+  | { status: "blocked" | "failed" | "skipped" | "hostBlocked"; reason: string; guesses?: Guess[]; retryAt?: number }
   /** `walled`: the page was a bot check (Cloudflare's "Just a moment…"), not the one asked for. */
   | { status: "scraped"; links: { href: string; text: string }[]; walled?: boolean };
 
@@ -356,7 +359,7 @@ export interface Responses {
     posting?: string;
   } | null;
   /** `refused`: the site turned down our sign-in or sign-up (an account we hold no password for). */
-  /** `needs`: a `stop` the user can finish (flagged as automated, or the application was already sent). */
+  /** `blocked`: a `stop` the user can finish (flagged as automated, or the application was already sent). */
   /** `goto`: the page has lost the application; load this instead. */
   /** `tab`: a `stop` of the hidden frame's own making; start over in a background tab. */
   /** `sent`: an unknown page where a final Submit was just pressed. */
@@ -364,7 +367,7 @@ export interface Responses {
     kind: StepKind;
     stop?: string;
     refused?: boolean;
-    needs?: boolean;
+    blocked?: boolean;
     goto?: string;
     tab?: boolean;
     sent?: boolean;

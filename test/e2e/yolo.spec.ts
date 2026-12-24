@@ -101,7 +101,7 @@ test("never sends a form again when the page after Submit isn't known as its con
   await queue(sw, `${BASE}yolo-sent-unsaid.html`, { aiNavigation: false });
   await expect
     .poll(async () => (await storage<Application[] | undefined>(sw, "applications"))?.[0], { timeout: 60_000 })
-    .toMatchObject({ status: "needs", reason: expect.stringMatching(/^Submit was pressed/) });
+    .toMatchObject({ status: "blocked", reason: expect.stringMatching(/^Submit was pressed/) });
   await page.goto(BASE + "no-form.html");
   expect(await page.evaluate(() => localStorage.getItem("sends"))).toBe("1");
 });
@@ -438,10 +438,10 @@ test("parks a background tab at its CAPTCHA, then finishes it in place once the 
   await expect
     .poll(() => sw.evaluate(async () => Object.keys(await chrome.notifications.getAll())), { timeout: 60_000 })
     .toContain(`yolo:${url}`);
-  await outcome(sw).toBe("needs");
+  await outcome(sw).toBe("blocked");
   expect(await sw.evaluate(async () => (await chrome.storage.session.get("yoloRun")).yoloRun)).toBeUndefined();
   expect(tab.isClosed()).toBe(false);
-  expect(await tabGroups(sw)).toEqual(["AutoApply Needs You"]);
+  expect(await tabGroups(sw)).toEqual(["AutoApply Blocked"]);
   await collapseGroup(sw);
   const filled = await tab.locator("#fn").inputValue();
   // Opening it (the notification, or Open in Applications) drives the same page on: nothing starts over.
@@ -509,7 +509,7 @@ test("a resumed run stuck on a page waits in its tab, then carries on there once
   await expect
     .poll(() => sw.evaluate(async () => Object.keys(await chrome.notifications.getAll())))
     .toContain(`yolo:${url}`);
-  await outcome(sw).toBe("needs");
+  await outcome(sw).toBe("blocked");
   expect(await sw.evaluate(async () => (await chrome.storage.session.get("yoloRun")).yoloRun)).toBeUndefined();
   await expect(tab.locator("#fn")).not.toHaveValue("");
   // The user does the part YOLO couldn't, then hands it back: the run goes on from this page, nothing starts over.
@@ -536,7 +536,7 @@ test("hands a DataDome CAPTCHA to the user instead of failing the hidden run", a
     .poll(() => sw.evaluate(async () => Object.keys(await chrome.notifications.getAll())), { timeout: 90_000 })
     .toContain(`yolo:${BASE}yolo-datadome-captcha.html`);
   // Parked for the user, not failed.
-  await outcome(sw).toBe("needs");
+  await outcome(sw).toBe("blocked");
 });
 
 test("stops at the batch size", async ({ sw, page }) => {

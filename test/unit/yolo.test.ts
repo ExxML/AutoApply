@@ -1783,7 +1783,7 @@ describe("queue order", () => {
     const app = (status: Application["status"], at: number, key = "geo") =>
       ({ key, alt: "geo|dev", status, at, mode: "yolo" }) as Application;
     // Stopped mid-way (needs, failed, or no record yet): it runs.
-    expect(runnable([app("needs", 200)], item, false)).toBe(true);
+    expect(runnable([app("blocked", 200)], item, false)).toBe(true);
     expect(runnable([], item, false)).toBe(true);
     // Submitted meanwhile, under its key or another copy's (GeoSpectrum): applying again would apply twice.
     expect(runnable([app("submitted", 200)], item, false)).toBe(false);
@@ -1891,7 +1891,7 @@ describe("run watchdog", () => {
   it("gives a background tab the CAPTCHA wait too, but not the hidden frame", () => {
     expect(overdue(run("tab", "captcha"), 20 * min)).toBeNull();
     expect(overdue(run("tab", "captcha"), 25 * min)).toMatchObject({ reason: "The CAPTCHA wasn't solved" });
-    expect(overdue(run("frame", "captcha"), 15 * min)).toMatchObject({ status: "blocked" });
+    expect(overdue(run("frame", "captcha"), 15 * min)).toMatchObject({ status: "hostBlocked" });
   });
 
   it("still ends stalled or overlong runs", () => {
@@ -1901,8 +1901,8 @@ describe("run watchdog", () => {
   });
 
   it("retries a hidden frame that went quiet before any form in a tab", () => {
-    expect(overdue(run("frame", "job"), 15 * min)).toMatchObject({ status: "blocked" });
-    expect(overdue(run("frame", "captcha"), 15 * min)).toMatchObject({ status: "blocked" });
+    expect(overdue(run("frame", "job"), 15 * min)).toMatchObject({ status: "hostBlocked" });
+    expect(overdue(run("frame", "captcha"), 15 * min)).toMatchObject({ status: "hostBlocked" });
     expect(overdue(run("tab", "job"), 15 * min)).toMatchObject({ status: "failed" });
     // A form was filled: its submission may have gone through, so no retry.
     const filled = run("frame", "unknown");

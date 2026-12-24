@@ -96,7 +96,7 @@ test("an unclicked CAPTCHA is set aside after 10 s and the user put back", async
   await queue(sw);
   const tab = await taken(context, sw);
   const t0 = Date.now();
-  await outcome(sw).toBe("needs");
+  await outcome(sw).toBe("blocked");
   expect(Date.now() - t0).toBeGreaterThan(8000);
   expect(Date.now() - t0).toBeLessThan(16_000);
   await activeUrl(sw).toContain("plain.html");
@@ -121,7 +121,7 @@ test("a clicked CAPTCHA gets longer than 10 s, and a user who leaves is not move
     const func = () => void Object.defineProperty(document, "hidden", { get: () => true });
     await chrome.scripting.executeScript({ target: { tabId: tab.id! }, func });
   }, URL_);
-  await outcome(sw).toBe("needs");
+  await outcome(sw).toBe("blocked");
   await activeUrl(sw).toContain("job-form.html");
   expect(await names(sw)).not.toContain("back");
 });
@@ -186,7 +186,7 @@ test("off: a CAPTCHA never reaches the helper", async ({ sw, page }) => {
   await stub(sw);
   await page.goto(`${BASE}plain.html`);
   await queue(sw);
-  await outcome(sw).toBe("needs");
+  await outcome(sw).toBe("blocked");
   expect(await asked(sw)).toEqual([]);
   await activeUrl(sw).toContain("plain.html");
 });

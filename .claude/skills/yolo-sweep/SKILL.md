@@ -28,7 +28,7 @@ State is in `.yolo-sweep/` at the main checkout (gitignored). Your profile comes
 1. `<out>.report.txt`: RESULT, STEPS, AI ANSWERS, then each page's fields. Row marks:
    `! BLANK*` required and empty · `? empty` optional and empty · `! SUS` disagrees with the profile · `! ERROR` page error text · `profile-ok N` rows matching the profile, collapsed · plain rows: `kind | label = value`.
    `REVIEW` lists each AI review call's non-ok verdicts and missed questions, and each navigator call (why → step); `NOTES` the application's notes (what the review corrected or found).
-   RESULT: `DRY-OK` (dry run reached the final Submit), `SUBMITTED`, `NEEDS`/`FAILED`/`BLOCKED`/`SKIPPED` (with reason), `TIMEOUT`, `ERROR`/`CRASH`.
+   RESULT: `DRY-OK` (dry run reached the final Submit), `SUBMITTED`, `BLOCKED`/`FAILED`/`SKIPPED` (with reason), `TIMEOUT`, `ERROR`/`CRASH`.
    Manual reports (fill.mjs) instead have RESULT `FILLED` / `NO-FORM` (no form reached) / `TIMEOUT` (overlay never said Done) / `ERROR` / `SUBMITTED` / `SUBMIT-UNCONFIRMED`, plus `OVERLAY` (its Done line), `NAV` (what the harness clicked) and `BADGES not filled` (the extension's own Needs you / Check / Failed badges, `~ color Field: Label. tooltip`).
 2. Grep, never read whole: `<out>.html` (final DOM), `<out>.snaps.txt` (one JSON dump per page/step), `<out>.log` (SW log, `YOLO FACTS` per step), `<out>.ai.json` (AI requests/responses).
 3. Live DOM facts: write a small `EARLY`/`EXP` script that returns a short summary (never raw HTML).

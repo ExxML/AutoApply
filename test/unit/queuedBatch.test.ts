@@ -280,12 +280,12 @@ describe("apply queued jobs", () => {
     const run = await running("first");
     await runner.saveRun({ ...run, steps: ["form|/apply|3", "unknown|/apply|0"], sent: { path: "/apply", step: 1 } });
     await coordinator.yoloHandlers.YOLO_RESULT!(
-      { type: "YOLO_RESULT", runId: run.id, result: { status: "blocked", reason: "Unrecognized page" } },
+      { type: "YOLO_RESULT", runId: run.id, result: { status: "hostBlocked", reason: "Unrecognized page" } },
       sender(run),
     );
     await running("second");
     expect((await chrome.storage.local.get("applications")).applications).toMatchObject([
-      { key: "first", status: "needs", reason: expect.stringMatching(/^Submit was pressed/) },
+      { key: "first", status: "blocked", reason: expect.stringMatching(/^Submit was pressed/) },
     ]);
   });
 

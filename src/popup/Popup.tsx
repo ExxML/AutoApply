@@ -26,7 +26,7 @@ export function yoloText(y: YoloStatus): string {
       y.pendingReviews ? `${y.pendingReviews} awaiting your review` : "",
       y.queueOnlyBatch ? "Queued jobs only this batch" : "",
       y.queued ? `${y.queued} queued` : "",
-      y.needsYou ? `${y.needsYou} need you` : "",
+      y.blocked ? `${y.blocked} blocked` : "",
       y.paused,
     ]),
   ]

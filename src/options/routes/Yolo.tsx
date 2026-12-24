@@ -555,7 +555,7 @@ export function Yolo() {
         />
         <Toggle
           label="Retry in a background tab"
-          help="Sites that refuse to work hidden or show a CAPTCHA there are retried in an inactive tab (in an “AutoApply” tab group), closed when done. Their later jobs start in one. Tabs waiting for you, such as at a CAPTCHA, move to an “AutoApply Needs You” group. Both groups stay expanded: the browser freezes the pages in a collapsed one."
+          help="Sites that refuse to work hidden or show a CAPTCHA there are retried in an inactive tab (in an “AutoApply” tab group), closed when done. Their later jobs start in one. Tabs waiting for you, such as at a CAPTCHA, move to an “AutoApply Blocked” group. Both groups stay expanded: the browser freezes the pages in a collapsed one."
           checked={y.tabFallback}
           onChange={(tabFallback) => set({ tabFallback })}
         />
