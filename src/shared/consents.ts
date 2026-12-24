@@ -100,6 +100,17 @@ export const asksAiAtWork = (label: string): boolean =>
     label,
   );
 
+// Someone (or something) of a kind: not a job with one ("AI agent developer", "human resources").
+const KIND = String.raw`(LLM|(large )?language model|AI (agent|assistant|bot|model|program|system|tool)|agentic (AI|system|tool)|automated (agent|program|script|system|tool)|(chat)?bot|robot|human( being)?|real person)\b(?!\s+(resources|factors|rights|services|capital|cent|\w*(develop|engineer|research|design|build|train|operat|us)er?\b))`;
+/** "Are you an LLM, AI agent, or other associated agentic tool?" (Found Energy), "Are you a human?". */
+const RE_ARE_YOU_AI = new RegExp(
+  String.raw`\b(are you|you are|you['’]re|I am|I['’]m) (not )?(an? |the )?((real|actual|autonomous|web|cloud|based)\W+){0,3}${KIND}`,
+  "i",
+);
+const RE_AI_OPTION = /^(yes\W+)?(I am|I['’]m)\b.{0,30}\b(AI|LLM|bot|robot|agent|automated)\b/i;
+const RE_HUMAN_OPTION =
+  /^(no\W+)?((I am|I['’]m) )?(a )?(real )?human\b(?! \w)|^(no\W+)?(I am|I['’]m) (a )?human being\b/i;
+
 /**
  * Questions about AI use or automation in the application itself are the user's to answer, never ours: Peloton's
  * "I have not, and I will not, use AI tools during the application" got "Yes"; Grafana asks "I am an AI or automated
@@ -108,8 +119,8 @@ export const asksAiAtWork = (label: string): boolean =>
 export function aiUseDecision(f: FieldDescriptor): Decision | null {
   // "I am an AI or automated program" / "I am a human being"; not StackAdapt's "I am an advanced AI user".
   const bot =
-    f.options?.some((o) => /^(I am|I'm) (an? )?(AI|bot|automated)\b/i.test(o)) &&
-    f.options.some((o) => /^(I am|I'm) (a )?human\b/i.test(o));
+    RE_ARE_YOU_AI.test(f.label) ||
+    (!!f.options?.some((o) => RE_HUMAN_OPTION.test(o.trim())) && f.options.some((o) => RE_AI_OPTION.test(o.trim())));
   return bot || (RE_AI_USE.test(f.label) && !asksAiAtWork(f.label))
     ? {
         fieldId: f.id,

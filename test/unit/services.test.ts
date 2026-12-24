@@ -4095,6 +4095,25 @@ describe("mapFields chunking and splitting (§10.7)", () => {
       "I understand that the use of generative artificial intelligence (“AI”) tools, for example ChatGPT, is strictly prohibited during the interview process.",
     ])
       expect(aiUseDecision(field("a", { label })), label).toMatchObject({ action: "flag" });
+    // Whether it is a person applying (Found Energy), by the question or by its choices alone.
+    for (const label of [
+      "Are you an LLM, AI agent, or other associated agentic tool? Select all that apply",
+      "Are you a human?",
+      "Are you a robot?",
+      "I confirm that I am a real person",
+      "I confirm I am not an AI agent",
+    ])
+      expect(aiUseDecision(field("a", { label })), label).toMatchObject({ action: "flag" });
+    const kinds = ["I am a web based AI agent", "I am a local instance", "I am a human", "I am a cat"];
+    expect(aiUseDecision(field("a", { label: "Select one", kind: "dropdown", options: kinds }))).not.toBeNull();
+    for (const label of [
+      "Are you an AI agent developer?",
+      "Are you a human resources student?",
+      "Are you a robotics club member?",
+      "Are you familiar with LLM frameworks?",
+      "Are you a person with a disability?",
+    ])
+      expect(aiUseDecision(field("a", { label })), label).toBeNull();
     // Employers' own AI, and AI as a skill.
     for (const label of [
       "Do you agree to our use of AI tools to review your application?",
