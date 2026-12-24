@@ -2714,6 +2714,12 @@ function schoolEmailDecision(f: FieldDescriptor, email: string): Decision | null
   return flag(f.id, "Add your school email to your Profile");
 }
 
+/** "Do you identify as neurodivergent?": the Profile's own answer, never one drawn from its Disability. */
+const neurodivergentDecision = (f: FieldDescriptor, said: string): Decision | null =>
+  !said && /\b(identify|consider|are you)\b[^?]*\bneuro-?(diver|atypical)/i.test(f.label) && !/\bdisab/i.test(f.label)
+    ? flag(f.id, "Set Neurodivergent in your Profile's self-identification")
+    : null;
+
 /** "Have you used AI tools for coding?": only the Profile's own words say, which the model then writes from. */
 const aiAtWorkDecision = (f: FieldDescriptor, said: string): Decision | null =>
   asksAiAtWork(f.label) && !said.trim()
@@ -3344,6 +3350,7 @@ export function localDecisions(input: MapInput): Map<string, Decision> {
       countryDecision(f, home) ??
       regionDecision(f, input.profile.personal.address) ??
       raceDecision(f, input.profile.demographics.raceEthnicity) ??
+      neurodivergentDecision(f, input.profile.demographics.neurodivergent) ??
       genderDecision(f, input.profile.demographics.gender) ??
       currentCompanyDecision(f, input.profile.experience) ??
       otherSchoolDecision(f, input.profile.education) ??

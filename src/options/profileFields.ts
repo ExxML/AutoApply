@@ -650,6 +650,12 @@ export const PROFILE_GROUPS: GroupSpec[] = [
       t("demographics.hispanicLatino", "Hispanic or Latino", "US EEO question.", "ynd"),
       pick("demographics.veteranStatus", "Veteran status", "US EEO question.", [...c.VETERAN, ...c.DECLINE]),
       t("demographics.disability", "Disability", "Answers disability self-identification.", "ynd"),
+      t(
+        "demographics.neurodivergent",
+        "Neurodivergent",
+        "Answers “Do you identify as neurodivergent?”. Unset flags the question; it isn't taken from Disability.",
+        "ynd",
+      ),
       t("demographics.indigenous", "Indigenous", "Canadian self-identification question.", "ynd"),
       t("demographics.visibleMinority", "Visible minority", "Canadian self-identification question.", "ynd"),
       t(

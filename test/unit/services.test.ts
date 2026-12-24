@@ -4025,6 +4025,23 @@ describe("mapFields chunking and splitting (§10.7)", () => {
     expect(forJob[0]).not.toContain("strategy");
   });
 
+  it("asks the Profile whether the candidate is neurodivergent, whatever its Disability says", () => {
+    const profile = emptyProfile();
+    profile.demographics.disability = "no";
+    const decide = (label: string) =>
+      localDecisions({
+        fields: [field("a", { label, kind: "select", options: ["Yes", "No", "Prefer not to respond"] })],
+        profile,
+        documents: [],
+        job: null,
+      }).get("a");
+    const label = "Do you identify yourself as a person who is neurodivergent?";
+    expect(decide(label)).toMatchObject({ action: "flag" });
+    expect(decide("Do you identify as a person with a disability (including neurodivergence)?")).toBeUndefined();
+    profile.demographics.neurodivergent = "no";
+    expect(decide(label)).toBeUndefined();
+  });
+
   it("asks the Profile about AI tools in the candidate's own work, apart from AI use in the application", async () => {
     const work =
       "Have you used AI tools to help with coding, debugging or testing? If so, give an example and explain how you checked the output.";

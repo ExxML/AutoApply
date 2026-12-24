@@ -266,6 +266,7 @@ export const ProfileSchema = o({
     disability: ynd(),
     indigenous: ynd(),
     visibleMinority: ynd(),
+    neurodivergent: ynd(),
     firstGenProfessional: ynd(),
     lgbtq: ynd(),
   }),
