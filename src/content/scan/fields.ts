@@ -10,6 +10,7 @@ import {
   RE_INTERVIEW_RECORDING,
   RE_NEWSLETTER,
   RE_OPTIONAL_CONSENT,
+  RE_ENTRY_SECTION,
   RE_PLACEHOLDER_OPTION,
   RE_SENSITIVE_LABEL,
   RE_SKIP_LABEL,
@@ -524,7 +525,54 @@ export function scan(state: ScanState, root: Element | null = document.body): Sc
     handles.push(h);
   }
   numberEntries(handles);
+  nameEntries(handles);
   return { handles, collected };
+}
+
+const RE_ENTRY_WORDS = /\b(work|employment|job|history|experience|education)s?\b/g;
+const RE_ENTRY_NAMES: [RegExp, string][] = [
+  [
+    /\b(?:(?:work|employment|job) (?:history|experience)|experience|employment)s?\b\D*?\b(\d{1,2})\b/,
+    "Work Experience",
+  ],
+  [/\beducations?\b\D*?\b(\d{1,2})\b/, "Education"],
+];
+
+/**
+ * Entries under no heading that says so, by what the form calls their fields: Paylocity titles each with a plain div, its
+ * boxes "workHistory.companyName.0", "txt-workHistory-startDate-1". Unnamed, a job got the school's dates and the home
+ * postal code. A few fields sharing a number, a company or school among them, make an entry; one question doesn't.
+ */
+function nameEntries(handles: FieldHandle[]) {
+  const entries = new Map<string, Map<number, FieldHandle[]>>();
+  for (const h of handles) {
+    if (RE_ENTRY_SECTION.test(h.desc.section ?? "")) continue;
+    const el = h.searchInput ?? h.el;
+    const called = [el.id, el.getAttribute("name") ?? "", el.getAttribute("data-automation-id") ?? ""].map((s) =>
+      s
+        .replace(/([a-z])([A-Z])/g, "$1 $2")
+        .replace(/[^a-z\d]+/gi, " ")
+        .toLowerCase(),
+    );
+    for (const [re, kind] of RE_ENTRY_NAMES) {
+      // "experience_1" says no part of an entry: a question about experience.
+      const n = called
+        .map((s) => (/[a-z]{2}/.test(s.replace(re, (m) => m.replace(RE_ENTRY_WORDS, ""))) ? re.exec(s)?.[1] : ""))
+        .find(Boolean);
+      if (!n) continue;
+      const of = entries.get(kind) ?? new Map<number, FieldHandle[]>();
+      entries.set(kind, of.set(Number(n), [...(of.get(Number(n)) ?? []), h]));
+      break;
+    }
+  }
+  for (const [kind, of] of entries)
+    [...of]
+      .sort(([a], [b]) => a - b)
+      .filter(
+        ([, hs]) =>
+          hs.length > 2 && hs.some((h) => /\b(company|employer|school|university|institution)\b/i.test(h.desc.label)),
+      )
+      .forEach(([, hs], i) => hs.forEach((h) => (h.desc.section = `${kind} ${i + 1}`)));
 }
 
 /**

@@ -667,6 +667,22 @@ describe("sections (§11.5)", () => {
       <label>LinkedIn <input name="l"></label>
       <div class="education--container"><label>End date year <input name="y"></label></div>`);
     expect(fields().map((h) => h.desc.section)).toEqual(["Phone", "Apply for this job", "Education"]);
+    // Paylocity: no heading names its entries, only their fields' own names.
+    const job = (n: number) => `<div>Work History ${n + 1}</div>
+      <label>Company Name <input id="workHistory.companyName.${n}"></label>
+      <label>Zip Code <input id="public-candidate-work-history-address-${n}-zip"></label>
+      <label>Start Date <input id="txt-workHistory-startDate-${n}"></label>`;
+    setBody(`<h2>Careers</h2><label>Zip Code <input id="public-site-address-zip"></label>${job(0)}${job(1)}
+      <label>School Name <input id="education.schoolName.0"></label><label>City <input id="education.city.0"></label>
+      <label>Degree <input id="education.degree.0"></label>
+      <label>Years of experience <input id="experience_1"></label>`);
+    expect(fields().map((h) => h.desc.section)).toEqual([
+      "Careers 1",
+      ...Array(3).fill("Work Experience 1"),
+      ...Array(3).fill("Work Experience 2"),
+      ...Array(3).fill("Education 1"),
+      "Careers 1",
+    ]);
     // Workable: both under one "Profile" heading, told apart by data-ui (the first job's dates got the second's).
     setBody(`<h2>Profile</h2><div data-ui="education"><label>Title <input name="a"></label></div>
       <div data-ui="experience"><label>Title <input name="b"></label></div><label>Summary <input name="c"></label>`);
