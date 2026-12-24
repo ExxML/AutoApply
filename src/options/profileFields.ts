@@ -695,12 +695,6 @@ export const PROFILE_GROUPS: GroupSpec[] = [
         "textarea",
       ),
       t("essayGuidance.strengthsToEmphasize", "Strengths to emphasize", "What drafts should highlight.", "textarea"),
-      t(
-        "essayGuidance.aiToolUse",
-        "AI tools in your work",
-        "Answers “Have you used AI tools for coding?”, e.g. I ask Copilot for test cases, then run and review each one. Unset flags the question. Not about AI use in an application: that one is always left to you.",
-        "textarea",
-      ),
       t("essayGuidance.tone", "Tone", "e.g. confident, warm, concise."),
       t("essayGuidance.thingsToAvoid", "Things to avoid", "Topics or phrases drafts must not use.", "textarea"),
       {

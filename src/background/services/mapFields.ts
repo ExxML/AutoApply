@@ -2765,11 +2765,9 @@ function unsetFactDecision(f: FieldDescriptor, p: Profile): Decision | null {
   return unset ? flag(f.id, `Set ${unset[2]} in your Profile`) : null;
 }
 
-/** "Have you used AI tools for coding?": only the Profile's own words say, which the model then writes from. */
-const aiAtWorkDecision = (f: FieldDescriptor, said: string): Decision | null =>
-  asksAiAtWork(f.label) && !said.trim()
-    ? flag(f.id, "Say how you use AI tools in your Profile's essay guidance")
-    : null;
+/** "Have you used AI tools for coding?": no Profile field says. YOLO still guesses it, unlike AI use in the application. */
+const aiAtWorkDecision = (f: FieldDescriptor): Decision | null =>
+  asksAiAtWork(f.label) ? flag(f.id, "Asks how you use AI tools in your work: answer it yourself") : null;
 
 /**
  * A take-home exercise's submission: only the candidate has it. Perplexity's required "Exercise Submission (Shared
@@ -3270,11 +3268,7 @@ export const numbered = (options: string[]) => options.map((o, i) => `${i}: ${o}
 /** The profile without what only essays use: tone, emphasis, things to avoid and the (often long) cover letter template. */
 export const withoutEssayStyle = <P extends Pick<Profile, "essayGuidance">>(p: P) => ({
   ...p,
-  essayGuidance: {
-    aboutMe: p.essayGuidance.aboutMe,
-    careerGoals: p.essayGuidance.careerGoals,
-    aiToolUse: p.essayGuidance.aiToolUse,
-  },
+  essayGuidance: { aboutMe: p.essayGuidance.aboutMe, careerGoals: p.essayGuidance.careerGoals },
 });
 
 export function mappingPayloadBase(input: Omit<MapInput, "fields">, pay: PayTarget | null = null) {
@@ -3336,7 +3330,7 @@ export function localDecisions(input: MapInput): Map<string, Decision> {
     const excluding = /\b(excluding|not including|other than|besides)\b[^?]*\b(internships?|co-?ops?)\b/i.test(f.label);
     const d =
       aiUseDecision(f) ??
-      aiAtWorkDecision(f, input.profile.essayGuidance.aiToolUse) ??
+      aiAtWorkDecision(f) ??
       unsetFactDecision(f, input.profile) ??
       profileConsentDecision(f, input.profile.background) ??
       schoolEmailDecision(f, input.profile.personal.schoolEmail) ??

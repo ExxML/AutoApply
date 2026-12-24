@@ -280,7 +280,6 @@ export const ProfileSchema = o({
     aboutMe: s(),
     careerGoals: s(),
     strengthsToEmphasize: s(),
-    aiToolUse: s(),
     tone: s(),
     thingsToAvoid: s(),
     coverLetterTemplate: s(),
