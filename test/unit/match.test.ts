@@ -5,6 +5,7 @@ import {
   formatPhone,
   inEntry,
   matchLearned,
+  misparsed,
   shoutedName,
 } from "../../src/content/match/deterministic";
 import { byExample, byPattern, fillText, fitLength, formatDateFor } from "../../src/content/fill/native";
@@ -132,6 +133,19 @@ describe("deterministic matching (§13.2)", () => {
   p.address.region = "British Columbia";
   p.address.regionCode = "BC";
   p.links.linkedin = "https://linkedin.com/in/ada";
+
+  it("knows a contact box a résumé parser got wrong (Paylocity), not one worded another way or a job's own", () => {
+    const address = { ...p.address, city: "London" };
+    const wrong = (label: string, currentValue: string, section?: string) =>
+      misparsed(f(label, { currentValue, section }), { ...p, address });
+    expect(wrong("Email Address", `other-${p.email}`)).toBe(true);
+    expect(wrong("Email Address", p.email)).toBe(false);
+    expect(wrong("Locality", "Elsewhere")).toBe(true);
+    expect(wrong("Locality", address.city)).toBe(false);
+    expect(wrong("Administrative Area", address.regionCode)).toBe(false);
+    expect(wrong("City", "Elsewhere", "Work Experience 1")).toBe(false);
+    expect(wrong("First Name", "Someone")).toBe(false);
+  });
 
   it("recognizes the profile's name in the capitals a résumé parser wrote (Workday)", () => {
     const shout = (label: string, currentValue: string) => shoutedName(f(label, { currentValue }), p);

@@ -109,6 +109,20 @@ export function shoutedName(d: FieldDescriptor, p: DeterministicProfile["persona
   return !!value && value !== shown && normalize(value) === normalize(shown);
 }
 
+const CONTACT = new Set<DetKey>(["email", "city", "region", "postalCode", "streetAddress", "line1"]);
+
+/**
+ * A contact box holding other than the Profile's value: what a résumé parser made of it (Paylocity: the last job's city,
+ * the résumé's email). Not an entry's own place, nor one worded another way ("BC").
+ */
+export function misparsed(d: FieldDescriptor, p: DeterministicProfile["personal"]): boolean {
+  const shown = normalize(d.currentValue ?? "");
+  const key = keyFor(d);
+  if (!shown || !key || !CONTACT.has(key) || RE_ENTRY_SECTION.test(d.section ?? "")) return false;
+  const value = normalize(deterministicValue(d, p)?.value ?? "");
+  return !!value && value !== shown && !(key === "region" && shown === normalize(p.address.regionCode));
+}
+
 export interface DetResult {
   value: string;
   path: string;

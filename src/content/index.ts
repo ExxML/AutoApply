@@ -38,6 +38,7 @@ import {
   inEntry,
   isFreeText,
   matchLearned,
+  misparsed,
   RE_CITY_FIELD,
   shoutedName,
 } from "./match/deterministic";
@@ -546,6 +547,9 @@ async function transitionsEnd(maxMs = 800) {
   if (running.length) await Promise.race([Promise.allSettled(running.map((a) => a.finished)), sleep(maxMs)]);
 }
 
+/** The site's résumé parser filled this form (YOLO: no one else types in it). */
+let parserWrote = false;
+
 /** What the page said about fields it rejected, by field: each scan's fresh descriptor gets it again (refill). */
 const rejected = new Map<string, string>();
 
@@ -887,6 +891,7 @@ function localFill(h: FieldHandle, env: LocalEnv): boolean {
     !config.settings.overwritePrefilled &&
     !defaultCountry(h) &&
     !shoutedName(h.desc, det.personal) &&
+    !(yolo && parserWrote && misparsed(h.desc, det.personal)) &&
     !rejected.has(h.id) &&
     // A draft's transcript alone, where the résumé goes too.
     !(resumeAndTranscript(h) && !RE_RESUME_ONLY.test(h.container.textContent ?? ""))
@@ -1042,6 +1047,8 @@ async function runPipeline(opts: { rerun?: boolean; depth?: number; round?: numb
     }
     document.dispatchEvent(new Event("autoapply-fill-start")); // see pageTimers.ts
     const wasUploading = uploading(); // a page that always says so
+    // Read before the upload: Paylocity's offer to fill the form goes once it has the résumé.
+    const autofills = RE_AUTOFILLS.test(document.body.innerText);
     const uploadsBefore = new Map(uploads);
     setBadgesVisible(config.settings.showBadges);
     report(); // running: the top frame waits for us while we reveal
@@ -1204,13 +1211,22 @@ async function runPipeline(opts: { rerun?: boolean; depth?: number; round?: numb
       // the last look at it, and Ashby cut the profile's email and LinkedIn short.
       let parsed = !wasUploading && uploading();
       const sentResume = [...uploads].some(([id, u]) => u.kind === "resume" && uploadsBefore.get(id) !== u);
-      if (!parsed && sentResume && RE_AUTOFILLS.test(document.body.innerText)) {
+      if (!parsed && sentResume && (autofills || RE_AUTOFILLS.test(document.body.innerText))) {
         const over = () => [...handles.values()].some((h) => undone(h, true));
         parsed = !!(await waitFor(() => uploading() || over(), AUTOFILL_MS));
         if (parsed) await sleep(500); // the rest of what it writes
       }
       if (parsed) await waitFor(() => !uploading(), PARSE_MAX_MS);
       const fresh = rescan();
+      parserWrote ||= parsed;
+      // Seen first with the parser's value, and kept as prefilled: looked at again.
+      if (yolo && parsed)
+        for (const h of fresh)
+          if (
+            states.get(h.id)?.status === "prefilled" &&
+            misparsed(h.desc, config.profileSnapshotForDeterministic.personal)
+          )
+            states.delete(h.id);
       await Promise.all(fresh.filter((h) => undone(h, parsed)).map((h) => doFill(h, ...applied.get(h.id)!, ctrl)));
       if (fresh.some((h) => !states.has(h.id))) queued ??= { rerun: false, depth: depth + 1, round: opts.round };
     }

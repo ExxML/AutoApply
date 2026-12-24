@@ -414,6 +414,7 @@ describe("pages that fill their form from the résumé", () => {
     ["Upload your resume to pre-fill the application", true],
     ["The CV will be parsed to fill in the application details", true], // Rippling
     ["Upload a résumé to populate your profile", true],
+    ["Upload your resume and we'll automatically fill out your application", true], // Paylocity
     ["Attach your CV and a cover letter", false],
     ["Resume and transcript are required", false],
   ])("%s → %s", (text, fills) => expect(RE_AUTOFILLS.test(text)).toBe(fills));

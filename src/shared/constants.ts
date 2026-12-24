@@ -317,7 +317,7 @@ export const RE_AUTOFILL_UPLOAD = /\bauto-?(fill|complete)/i;
  * will be parsed to fill in the application details").
  */
 export const RE_AUTOFILLS =
-  /\b((auto-?|pre-?)fill|parse|populate)\b.{0,60}\b(r[ée]sum[ée]|cv\b)|\b(r[ée]sum[ée]|cv\b).{0,60}\b((auto-?|pre-?)fill|parsed|populated?\b)/i;
+  /\b((auto(matically)?[- ]?|pre-?)fill|parse|populate)\b.{0,60}\b(r[ée]sum[ée]|cv\b)|\b(r[ée]sum[ée]|cv\b).{0,60}\b((auto(matically)?[- ]?|pre-?)fill|parsed|populated?\b)/i;
 export const RE_TYPEAHEAD_HINT =
   /location|city|school|university|college|company|employer|search|autocomplete|typeahead/i;
 // SuccessFactors' selects open on "No Selection".
@@ -454,7 +454,7 @@ export const LABEL_RULES: [RegExp, DetKey][] = [
   [/github/i, "github"],
   [/portfolio|personal (web)?site|website/i, "portfolio"],
   // "Your current city, state, and country" also matches region, so it is ambiguous and goes to the AI.
-  [/^city|\btown\b|\bcity\b.*\b(state|province|region|country)\b/i, "city"],
+  [/^city|^locality$|\btown\b|\bcity\b.*\b(state|province|region|country)\b/i, "city"],
   // Sprout Social: "Can you please confirm your current location? Note: … must be based in Poland". Not "Is your …?".
   [
     /^(current )?location( \(city\))?$|^where are you (currently )?(located|based)\b|^(?!(is|are|do|does)\b)[^?]*\byour current location\?/i,
@@ -466,7 +466,10 @@ export const LABEL_RULES: [RegExp, DetKey][] = [
   [/^address( line)? ?1|street address|^street (and|&) (house )?number/i, "line1"],
   [/address( line)? ?2|\bapt\b|\bsuite\b|\bunit\b/i, "line2"],
   // Not the verb: "Please state your full legal name" (or salary, reason…) is no question about the province.
-  [/\b(province|region)\b|\bstate\b(?! (your|the|any|whether|how|why|what|if|briefly)\b)/i, "region"],
+  [
+    /\b(province|region)\b|^administrative area$|\bstate\b(?! (your|the|any|whether|how|why|what|if|briefly)\b)/i,
+    "region",
+  ],
   [/^country$/i, "country"],
 ];
 
