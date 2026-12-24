@@ -2160,6 +2160,15 @@ function startOnDecision(f: FieldDescriptor, profile: Profile): Decision | null 
 const RE_MONTH_YEAR =
   /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?,?\s+(?:\d{1,2}(?:st|nd|rd|th)?,?\s+)?(20\d\d)\b/gi;
 
+/** "late May to early August 2027": the year, said once, on its first month too ("November to April 2028": 2027). */
+const RE_SPAN_ONE_YEAR =
+  /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)([a-z]*\.?(?:\s+\d{1,2}(?:st|nd|rd|th)?)?)(\s*(?:[-–—]|\b(?:to|through|thru|until|till)\b)\s*(?:the )?(?:(?:early|mid|late|beginning of|middle of|end of)[- ])?)(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)([a-z]*\.?,?\s+(?:\d{1,2}(?:st|nd|rd|th)?,?\s+)?)(20\d\d)\b/gi;
+const bothYears = (text: string) =>
+  text.replace(RE_SPAN_ONE_YEAR, (_, a: string, rest: string, to: string, b: string, end: string, year: string) => {
+    const later = MONTHS.indexOf(a.toLowerCase()) > MONTHS.indexOf(b.toLowerCase());
+    return `${a}${rest} ${later ? Number(year) - 1 : year}${to}${b}${end}${year}`;
+  });
+
 const RE_INTERN_TITLE = /\b(?:intern(?:ship)?s?|co-?ops?|work terms?|placements?)\b/i;
 const internshipJob = (job?: Pick<JobContext, "jobTitle" | "title"> | null) =>
   !!job && RE_INTERN_TITLE.test(job.jobTitle || job.title || "");
@@ -2313,7 +2322,7 @@ export function windowDecision(
   ).replace(/^\([^)]*\)\s*/, "");
   if (RE_NEGATED.test(q)) return null;
   // shortcut: named months only ("May 2027"); seasons or "05/2027" stay with the model.
-  const months = [...f.label.matchAll(RE_MONTH_YEAR)].map(
+  const months = [...bothYears(f.label).matchAll(RE_MONTH_YEAR)].map(
     ([, mon, year]) => Number(year) * 12 + MONTHS.indexOf(mon.toLowerCase()),
   );
   const [start, ...ends] = months;

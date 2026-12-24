@@ -2643,6 +2643,18 @@ describe("mapFields chunking and splitting (§10.7)", () => {
     expect(ask("Will you require visa sponsorship to work in the United States or Canada?")).toBe("Yes");
   });
 
+  it("reads a window whose year is said once", () => {
+    const profile = emptyProfile();
+    Object.assign(profile.preferences, { earliestStartDate: "2027-09-01", availableUntil: "2029-01-01" });
+    const ask = (label: string) => {
+      const f = field("q", { label, kind: "radio_group", options: ["Yes", "No"] });
+      return localDecisions({ fields: [f], profile, documents: [], job: null }).get("q")?.intendedAnswer;
+    };
+    expect(ask("It runs from late May to early August 2027. Are you available during this timeframe?")).toBe("No");
+    expect(ask("The program runs from September to December 2027. Are you available for it?")).toBe("Yes");
+    expect(ask("It runs from November 1st to April 30th, 2028. Are you available for this period?")).toBe("Yes");
+  });
+
   it("says honestly whether the candidate is local to a place", () => {
     const profile = emptyProfile();
     Object.assign(profile.personal.address, { city: "Nelson", region: "British Columbia", country: "Canada" });
