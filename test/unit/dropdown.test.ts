@@ -154,6 +154,39 @@ describe("remote dropdowns (Select2 AJAX)", () => {
     expect(document.getElementById("v")!.textContent).toBe("Canada");
   });
 
+  it("changes a select that opens on the down arrow alone, its list's rows plain list items (Paylocity)", async () => {
+    setBody(`<div id="wrap"><label for="c"><span>Country</span><div id="box" class="pcty-input-select-full-container"
+      aria-expanded="false" aria-haspopup="listbox" aria-owns="rows" required><div><div id="shown">United States</div>
+      <div><input aria-autocomplete="list" id="c" required type="text"></div></div></div></label></div>`);
+    const [box, shown, input] = ["box", "shown", "c"].map((id) => document.getElementById(id)!) as [
+      HTMLElement,
+      HTMLElement,
+      HTMLInputElement,
+    ];
+    const close = () => (document.getElementById("rows")?.remove(), box.setAttribute("aria-expanded", "false"));
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") close();
+      if (e.key !== "ArrowDown" || document.getElementById("rows")) return;
+      box.setAttribute("aria-expanded", "true");
+      const list = document.createElement("div");
+      list.id = "rows";
+      list.setAttribute("role", "list");
+      list.innerHTML = ["Brazil", "Canada", "United States"].map((t) => `<div role="listitem">${t}</div>`).join("");
+      for (const row of list.children)
+        row.addEventListener("click", () => {
+          shown.textContent = "";
+          input.value = row.textContent!;
+          close();
+        });
+      box.append(list);
+    });
+    const [h] = scan(newScanState()).handles;
+    expect(h.desc).toMatchObject({ kind: "dropdown", label: "Country", required: true });
+    expect(await harvestOptions(h)).toEqual(["Brazil", "Canada", "United States"]);
+    expect((await fillDropdown(h, ["Canada"])).outcome).toBe("ok");
+    expect(readValue(h)).toBe("Canada");
+  });
+
   it("enters a full date in a combobox that opens a calendar (Eightfold), which empties a month alone", async () => {
     setBody(`<label for="d">Job Start Date</label>
       <input id="d" role="combobox" aria-haspopup="dialog" aria-expanded="false" placeholder="Select date">`);

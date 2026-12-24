@@ -124,12 +124,25 @@ export function proxiedSelect(b: HTMLElement): HTMLSelectElement | null {
   return null;
 }
 
+/**
+ * A label wrapped around a custom select or suggestion box, without what the box shows: Paylocity's read "Country United
+ * States" and "Address Line 1 6 results are available. …", and neither was known for what it asks. "" when not one.
+ */
+function besideWidget(l: HTMLLabelElement, el: HTMLElement): string {
+  const at = [...l.children].findIndex((c) => c.contains(el));
+  const POPUP = "[aria-haspopup=listbox],[role=status],[aria-autocomplete]";
+  if (at < 0 || !(l.children[at].matches(POPUP) || l.children[at].querySelector(POPUP))) return "";
+  const rest = l.cloneNode(true) as Element;
+  rest.children[at].remove();
+  return textOf(rest);
+}
+
 function ownName(el: HTMLElement): string {
   const lb = byIds(el, "aria-labelledby", true);
   if (lb) return lb;
   const select = proxiedSelect(el);
   for (const l of [labelElementFor(el), select && labelElementFor(select)]) {
-    const t = l ? textOf(l) : "";
+    const t = l ? besideWidget(l, el) || textOf(l) : "";
     if (t) return t;
   }
   if (/^(checkbox|switch|radio)$/.test(el.getAttribute("role") ?? "")) {

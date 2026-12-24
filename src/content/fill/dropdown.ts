@@ -74,6 +74,8 @@ export function optionElements(c: Element): HTMLElement[] {
   if (!els.length && c.getAttribute("role") === "listbox") els = [...c.querySelectorAll<HTMLElement>(":scope > *")];
   // A suggestion grid (Oracle's city and postal code lookups): one gridcell per suggestion.
   if (!els.length && c.getAttribute("role") === "grid") els = [...c.querySelectorAll<HTMLElement>("[role=gridcell]")];
+  // A popup its box owns, said to be a plain list (Paylocity: every address kept its "United States").
+  if (!els.length && c.getAttribute("role") === "list") els = [...c.querySelectorAll<HTMLElement>("[role=listitem]")];
   // Plain list rows in a popup its button controls (Jane Street's li.dropdown-row).
   if (!els.length) els = [...c.querySelectorAll<HTMLElement>("li")].filter((o) => !o.querySelector("li"));
   return els.filter((o) => isVisible(o) && isRealOption(o));
