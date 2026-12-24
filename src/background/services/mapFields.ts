@@ -985,7 +985,8 @@ function officeDecision(f: FieldDescriptor, prefs: Profile["preferences"]): Deci
   if (isMulti(f) || !/\b(office|on-?site|in[- ]person)\b/i.test(l)) return null;
   if (!/\b(able|willing|can you|comfortable|commit|open|excited)\b/i.test(l)) return null;
   // Where the candidate is, not where the office is ("office (located at 441 9th Avenue)", Peloton).
-  const where = /\b(are you|you are|you're|currently) (located|based|living)\b|\b(you|currently) (live|reside)\b/i;
+  const where =
+    /\b(are you|you are|you're|currently) (located|based|living|local)\b|\b(you|currently) (live|reside)\b/i;
   if (where.test(l) || /\breside\b|\bnot\b|n['’]t\b/i.test(l) || prefs.willingToRelocate !== "yes") return null;
   const daily = /\b(5|five) days\b|\bevery ?day\b|\bfully on-?site\b/i.test(l);
   if (!prefs.workArrangement.some((w) => w === "onsite" || (!daily && w === "hybrid"))) return null;
@@ -1001,6 +1002,22 @@ function officeDecision(f: FieldDescriptor, prefs: Profile["preferences"]): Deci
     confidence: "high",
     sources: ["preferences"],
   };
+}
+
+/**
+ * "Are you local to Kitchener and willing to work onsite?" for a candidate in another province or state: No, however
+ * willing (Acceldata's got "Yes" for Nelson, BC). Their own city is a Yes; a place nearby stays with the model.
+ */
+function localToDecision(f: FieldDescriptor, address: Profile["personal"]["address"]): Decision | null {
+  if (isMulti(f) || !/\bare you (currently )?local to\b/i.test(f.label)) return null;
+  if (/\brelocat|\bnot\b|\bor\b/i.test(f.label)) return null;
+  const words = ` ${normalize(f.label)} `;
+  const city = normalize(address.city);
+  const hub = Object.keys(HUB_REGIONS).find((c) => words.includes(` ${c} `));
+  const region = regionCode(address.regionCode || address.region);
+  const here = !!city && words.includes(` ${city} `);
+  if (!here && !(hub && region && HUB_REGIONS[hub] !== region)) return null;
+  return yesNoDecision(f, here, ["personal.address"]);
 }
 
 /**
@@ -3228,6 +3245,7 @@ export function localDecisions(input: MapInput): Map<string, Decision> {
       (explainsOther(f) && heard && heardOther(input.fields[i - 1], local.get(input.fields[i - 1]?.id)?.intendedAnswer)
         ? { fieldId: f.id, action: "fill" as const, text: heard, confidence: "high" as const, sources: ["referral"] }
         : null) ??
+      localToDecision(f, input.profile.personal.address) ??
       officeDecision(f, input.profile.preferences) ??
       relocationDecision(f, input.profile.preferences, input.profile.personal.address) ??
       timezoneDecision(f, input.profile.personal.address) ??

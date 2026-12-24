@@ -1893,6 +1893,7 @@ describe("mapFields chunking and splitting (§10.7)", () => {
               ]),
               yn("Are you able to work within the NY office (located at 441 9th Avenue) on Tuesdays?"),
               yn("Are you currently located near our office and able to come in?"),
+              yn("Are you local to Kitchener and willing to work onsite?"),
             ],
             profile,
             documents: [],
@@ -1900,11 +1901,11 @@ describe("mapFields chunking and splitting (§10.7)", () => {
           },
         )
       ).decisions.map((d) => d.intendedAnswer ?? d.action);
-    expect(await ask()).toEqual(["Yes", "flag", "flag", "flag", "flag", "Yes", "flag"]);
+    expect(await ask()).toEqual(["Yes", "flag", "flag", "flag", "flag", "Yes", "flag", "flag"]);
     profile.preferences.workArrangement = ["onsite"];
     expect((await ask())[1]).toBe("Yes");
     profile.preferences.willingToRelocate = "no";
-    expect(await ask()).toEqual(["flag", "flag", "flag", "flag", "flag", "flag", "flag"]);
+    expect(await ask()).toEqual(["flag", "flag", "flag", "flag", "flag", "flag", "flag", "flag"]);
   });
 
   it("answers relocation to another country from the relocation preference", async () => {
@@ -2610,6 +2611,19 @@ describe("mapFields chunking and splitting (§10.7)", () => {
     expect(ask("What is your Grade Point Average (GPA) as a percentage (%)?", resume)).toBe("88");
     expect(ask("Cumulative GPA (5.0 scale)", resume)).toBe("5");
     expect(ask("Undergraduate GPA (out of 100)", "GPA: 4.33")).toBe("100");
+  });
+
+  it("says honestly whether the candidate is local to a place", () => {
+    const profile = emptyProfile();
+    Object.assign(profile.personal.address, { city: "Nelson", region: "British Columbia", country: "Canada" });
+    Object.assign(profile.preferences, { willingToRelocate: "yes", workArrangement: ["onsite"] });
+    const ask = (label: string) => {
+      const f = field("l", { label, kind: "radio_group", options: ["Yes", "No"] });
+      return localDecisions({ fields: [f], profile, documents: [], job: null }).get("l")?.intendedAnswer;
+    };
+    expect(ask("Are you local to Kitchener and willing to work onsite?")).toBe("No");
+    expect(ask("Are you local to Nelson and willing to work onsite?")).toBe("Yes");
+    expect(ask("Are you local to Vancouver and able to come into the office?")).toBeUndefined();
   });
 
   it("checks a picked year or month against the profile date the model cites", async () => {
