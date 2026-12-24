@@ -1223,6 +1223,9 @@ async function runPipeline(opts: { rerun?: boolean; depth?: number; round?: numb
         }
         if (r !== "changed") break;
       }
+    // A question an answer revealed late, after the review read the page: sent on, it went blank or was refused.
+    if (yolo && !queued && !ctrl.signal.aborted && !lastError && depth < 2 && rescan().some((h) => !states.has(h.id)))
+      queued = { rerun: false, depth: depth + 1, round: (opts.round ?? 0) + 1 };
     // Entry editors we opened (SmartRecruiters' Experience) are saved once nothing more will be filled in them.
     if (!queued && !ctrl.signal.aborted) {
       if (yolo) {
