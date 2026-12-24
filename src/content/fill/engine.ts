@@ -107,7 +107,7 @@ function textsFor(op: FillOp, options: string[]): string[] | null {
 
 /**
  * A native select too long to send to the AI (Lever: 3,300 schools): match its options locally, else let the AI
- * choose among the few that contain the search query.
+ * choose among the few that contain the search query. A school on neither (Honda's list is of US ones) is its "Other".
  */
 async function longSelectTexts(h: FieldHandle, op: FillOp, deps: EngineDeps): Promise<string[] | null> {
   const options = nativeOptions(h.el as HTMLSelectElement, Infinity)?.texts ?? [];
@@ -115,9 +115,11 @@ async function longSelectTexts(h: FieldHandle, op: FillOp, deps: EngineDeps): Pr
   if (local) return local;
   const q = normalize((op.type === "intended" && op.query) || answerOf(op));
   const hits = q ? options.filter((o) => normalize(o).includes(q)).slice(0, 50) : [];
-  if (!hits.length) return null;
-  const idx = await deps.choose(h, answerOf(op), hits);
-  return idx?.length ? idx.map((i) => hits[i]) : null;
+  const idx = hits.length ? await deps.choose(h, answerOf(op), hits) : null;
+  if (idx?.length) return idx.map((i) => hits[i]);
+  if (!/\b(school|college|university|institution)\b/i.test(h.desc.label)) return null;
+  const other = options.filter((o) => /^(other|not listed)\b.{0,30}$/i.test(o.trim()));
+  return other.length === 1 ? other : null;
 }
 
 async function dispatch(h: FieldHandle, op: FillOp, deps: EngineDeps): Promise<FillResult> {

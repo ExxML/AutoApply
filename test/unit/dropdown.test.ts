@@ -758,6 +758,20 @@ describe("native selects too long to scan", () => {
     ]);
     expect((h.el as HTMLSelectElement).value).toBe("University of British Columbia - UBC");
   });
+
+  it('a school the list lacks is its "Other" (Honda)', async () => {
+    const list = Array.from({ length: 330 }, (_, i) => `<option>College ${i}</option>`).join("");
+    const pick = async (label: string) => {
+      setBody(`<label>${label} <select><option value="">Please Select</option>${list}
+        <option>The Ohio State University - Other</option><option>Other</option></select></label>`);
+      const h = scan(newScanState()).handles[0];
+      const op = { type: "intended", answer: "University of British Columbia", query: "British Columbia" } as const;
+      const r = await fill(h, op, deps());
+      return [r.outcome, (h.el as HTMLSelectElement).value];
+    };
+    expect(await pick("School/College/University")).toEqual(["ok", "Other"]);
+    expect(await pick("Favourite place")).toEqual(["flag", ""]);
+  });
 });
 
 const deps = () => ({
