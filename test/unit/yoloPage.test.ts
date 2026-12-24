@@ -9,8 +9,10 @@ import {
   confirmFirst,
   errorPage,
   kindOf,
+  lockedOut,
   neverSent,
   refused,
+  taken,
   verifyFailed,
 } from "../../src/background/yolo/classify";
 
@@ -26,6 +28,7 @@ import {
   validationErrors,
 } from "../../src/content/yolo/nav";
 import {
+  accountGate,
   findRegister,
   acceptNotices,
   acceptOpenNotice,
@@ -534,6 +537,36 @@ describe("YOLO page kinds", () => {
   });
 });
 
+describe("locked accounts", () => {
+  it("knows a site locking the account from one guessing at a refused password", () => {
+    setBody("<h1>This Account Is Locked</h1><p>Please check your email for further instructions.</p>");
+    expect(lockedOut("verify", pageFacts({ fields: 0, requiredFields: 0 }))).toBe(true);
+    const signin = (said: string) => {
+      setBody(`<h1>Sign In</h1><div role="alert">${said}</div><input type="email"><input type="password">`);
+      return lockedOut("signin", pageFacts({ fields: 2, requiredFields: 2 }));
+    };
+    expect(signin("Your account has been temporarily locked.")).toBe(true);
+    expect(signin("Too many failed login attempts. Try again later.")).toBe(true);
+    // Workday, for any refused password; UKG, for its network.
+    expect(signin("Wrong email address or password, or your account might be locked.")).toBe(false);
+    expect(signin("Too many attempts were detected from this network.")).toBe(false);
+    // Said in plain text, where a sign-in led; not in a posting, nor in a sign-in's own small print.
+    const plain = "<h1>Sorry</h1><p>Your account has been locked. Try again in 30 minutes.</p>";
+    setBody(plain);
+    const facts = pageFacts({ fields: 0, requiredFields: 0 });
+    expect(lockedOut("unknown", facts, "signin|/login|2")).toBe(true);
+    expect(lockedOut("unknown", facts, "job|/")).toBe(false);
+    expect(lockedOut("job", facts, "signin|/login|2")).toBe(false);
+    setBody(
+      `<h1>Sign In</h1><p>After too many failed login attempts it locks.</p><input type="email"><input type="password">`,
+    );
+    expect(lockedOut("signin", pageFacts({ fields: 2, requiredFields: 2 }), "signin|/login|2")).toBe(false);
+    // A form's own words are no lock.
+    setBody(`<h1>Apply</h1><div role="alert">Your account is locked to this email</div><input><input><input><input>`);
+    expect(lockedOut("form", pageFacts({ fields: 4, requiredFields: 4 }))).toBe(false);
+  });
+});
+
 describe("YOLO buttons", () => {
   it("sends a sign-up page with no password box, only at a sign-up address (Pason's UKG)", () => {
     const page = `<button>Sign in</button><input type="text"><button type="submit">Create account</button>`;
@@ -743,13 +776,18 @@ describe("YOLO buttons", () => {
   it("signs up again once when SuccessFactors refuses the password held, then resets it", async () => {
     // Bombardier: an account saved before its emailed passcode was entered never existed; the reset sent nothing.
     sessionStorage.clear();
-    const sent: { type: string; create?: boolean }[] = [];
+    const sent: { type: string; create?: boolean; event?: string }[] = [];
+    // The worker's record of the account (background/yolo/accounts.ts).
+    let known = { refused: false, exists: false };
     vi.stubGlobal("chrome", {
       runtime: {
-        sendMessage: async (m: (typeof sent)[number]) => (
-          sent.push(m),
-          { email: "me@x.com", password: "Aa1!aaaaaaaaaaaaaa", created: !!m.create }
-        ),
+        sendMessage: async (m: (typeof sent)[number]) => {
+          sent.push(m);
+          if (m.event && m.event !== "reset") known = { refused: true, exists: known.exists || m.event === "taken" };
+          if (m.event) return {};
+          if (m.create) known.refused = false;
+          return { email: "me@x.com", password: "Aa1!aaaaaaaaaaaaaa", created: !!m.create, ...known };
+        },
       },
     });
     vi.stubGlobal("location", { href: "https://career5.successfactors.eu/career?company=Bombardier" });
@@ -792,12 +830,67 @@ describe("YOLO buttons", () => {
     for (const a of document.querySelectorAll("a")) a.addEventListener("click", () => pressed.push(a.textContent!));
     expect(await refusedAccount("signin")).toEqual({ ok: true });
     expect(pressed).toEqual(["Create one now."]);
+    // That sign-up refused too: the address has an account after all, reset from its sign-in, never signed up a third time.
+    setBody(`<h1>Create Your Account</h1><div role="alert">Registration failed. Try again using a different email address and/or password.</div>
+      <input type="email"><input type="password"><input type="password"><button>Create Account</button><a href="#">Sign In</a>`);
+    expect(taken(pageFacts({ fields: 7, requiredFields: 7 }))).toBe(true);
+    pressed = [];
+    document.querySelector("a")!.addEventListener("click", () => pressed.push("Sign In"));
+    expect(await refusedAccount("signup", true)).toEqual({ ok: true });
+    expect(pressed).toEqual(["Sign In"]);
+    expect(sent.at(-1)).toMatchObject({ type: "YOLO_ACCOUNT", event: "taken" });
+    setBody(`<h1>Sign In</h1><input type="email"><input type="password"><button>Sign In</button>
+      <a href="#">Forgot Password?</a><p>Don't have an account?<a href="#">Create one now.</a></p>`);
+    pressed = [];
+    for (const a of document.querySelectorAll("a")) a.addEventListener("click", () => pressed.push(a.textContent!));
+    expect(await handleAuth("signin", async () => undefined)).toEqual({ ok: true });
+    expect(pressed).toEqual(["Forgot Password?"]);
+    expect((document.querySelector("[type=password]") as HTMLInputElement).value).toBe("");
+    // Its application opens on the two ways in, with no field yet; a posting offering the same beside Apply isn't one.
+    setBody(
+      `<h1>Already Have an Account?</h1><button>Sign In</button><p>Don't have an account? <a href="#">Create one now.</a></p>`,
+    );
+    expect(accountGate()?.textContent).toBe("Sign In");
+    setBody(`<h1>Software Intern</h1><button>Apply</button><p>Already have an account?</p><button>Sign In</button>`);
+    expect(accountGate()).toBeNull();
+    // Refused on some earlier job, no account known there: signed up again, that password never tried.
+    sessionStorage.clear();
+    known = { refused: true, exists: false };
+    setBody(`<h1>Sign In</h1><input type="email"><input type="password"><button>Sign In</button>
+      <a href="#">Forgot Password?</a><p>Don't have an account?<a href="#">Create one now.</a></p>`);
+    pressed = [];
+    for (const a of document.querySelectorAll("a,button"))
+      a.addEventListener("click", () => pressed.push(a.textContent!));
+    expect(await handleAuth("signin", async () => undefined)).toEqual({ ok: true });
+    expect(pressed).toEqual(["Create one now."]);
+    expect((document.querySelector("[type=password]") as HTMLInputElement).value).toBe("");
+    // A sign-in that asks for the address first: its reset is on the password's page.
+    sessionStorage.clear();
+    known = { refused: true, exists: true };
+    setBody(`<h1>Sign In</h1><input type="email"><button>Continue</button>`);
+    pressed = [];
+    document.querySelector("button")!.addEventListener("click", () => pressed.push("Continue"));
+    expect(await handleAuth("signin", async () => undefined)).toEqual({ ok: true });
+    expect(pressed).toEqual(["Continue"]);
+    expect(document.querySelector("input")!.value).toBe("me@x.com");
     // Other sites: the reset straight away.
     sessionStorage.clear();
     vi.stubGlobal("location", { href: "https://jobs.example.com/login" });
     pressed = signin();
     expect(await refusedAccount("signin")).toEqual({ ok: true });
     expect(pressed).toEqual(["Forgot your password?"]);
+    // A CAPTCHA turned down says nothing of the password; an account left alone for now is not touched at all.
+    sent.length = 0;
+    setBody(`<h1>Sign In</h1><div role="alert">Incorrect CAPTCHA, try again.</div><input type="email">
+      <input type="password"><button>Sign In</button><a href="#">Forgot your password?</a>`);
+    await refusedAccount("signin");
+    expect(sent.filter((m) => m.event === "refused")).toEqual([]);
+    vi.stubGlobal("chrome", { runtime: { sendMessage: async () => ({ held: "locked" }) } });
+    pressed = signin();
+    expect(await handleAuth("signin", async () => undefined)).toEqual({ held: "locked" });
+    expect(await handleAuth("signup", async () => undefined)).toEqual({ held: "locked" });
+    expect(await refusedAccount("signin")).toEqual({ held: "locked" });
+    expect(pressed).toEqual([]);
     vi.unstubAllGlobals();
     sessionStorage.clear();
   });

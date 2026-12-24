@@ -1,5 +1,5 @@
 // YOLO mode end to end in the built extension: a queued job applied to in the hidden host, with the Gemini mock.
-import type { Worker } from "@playwright/test";
+import type { Page, Worker } from "@playwright/test";
 import type { PageFacts } from "../../src/shared/messages";
 import type { ReviewField } from "../../src/shared/review";
 import type { Application } from "../../src/shared/yolo";
@@ -113,6 +113,150 @@ test("sends a form once when it stays, emptied, over its confirmation", async ({
   await outcome(sw).toBe("submitted");
   await page.goto(BASE + "no-form.html");
   expect(await page.evaluate(() => localStorage.getItem("sends"))).toBe("1");
+});
+
+/** Jobs that share one site account (yolo-account.html), the password saved for it being one the site refuses. */
+async function accountJobs(sw: Worker, page: Page, n: number, site: Record<string, string> = {}) {
+  await seed(sw, { caps: true, settings: { reviewFills: false } });
+  await page.goto(BASE + "no-form.html");
+  await page.evaluate((site) => {
+    localStorage.clear();
+    for (const [k, v] of Object.entries({ pw: "Known-to-the-site-1", ...site })) localStorage.setItem(k, v);
+  }, site);
+  await page.goto(`chrome-extension://${new URL(sw.url()).host}/src/options/index.html`);
+  const added = await page.evaluate(() =>
+    chrome.runtime.sendMessage({
+      type: "YOLO_ADD_ACCOUNT",
+      url: "http://localhost:5501/jobs/yolo-account.html",
+      company: "Acme",
+      email: "ada@example.com",
+      password: "Old-refused-1",
+    }),
+  );
+  expect(added).toEqual({ ok: true });
+  await sw.evaluate(
+    async ({ base, n }) => {
+      await chrome.storage.local.set({
+        yoloQueue: Array.from({ length: n }, (_, i) => ({
+          key: `job-${i + 1}`,
+          url: `${base}yolo-account.html?job=${i + 1}`,
+          company: "Acme",
+          title: `Software Engineer Intern ${i + 1}`,
+          source: "test",
+          postedAt: 100 - i,
+          addedAt: 1,
+        })),
+        yolo: {
+          enabled: true,
+          queries: ["Software Engineer Intern"],
+          feeds: [],
+          boards: [],
+          aiRelevanceCheck: false,
+          reviewFills: false,
+          aiNavigation: false,
+          email: "ada@example.com",
+        },
+      });
+    },
+    { base: BASE, n },
+  );
+}
+
+/** What was tried on the site, in order. */
+const tried = async (page: Page) => {
+  await page.goto(BASE + "no-form.html");
+  return (await page.evaluate(() => localStorage.getItem("log") ?? "")).split(";").filter(Boolean);
+};
+const idle = (sw: Worker, waiting: number) =>
+  expect
+    .poll(
+      () =>
+        sw.evaluate(async () => {
+          const { yoloRun } = await chrome.storage.session.get("yoloRun");
+          const { yoloQueue } = await chrome.storage.local.get("yoloQueue");
+          const q = yoloQueue as { account?: string }[];
+          return { running: !!yoloRun, queued: q.length, waiting: q.filter((i) => i.account).length };
+        }),
+      { timeout: 150_000, intervals: [1000] },
+    )
+    .toEqual({ running: false, queued: waiting, waiting });
+
+test("tries a refused password once for all of a site's jobs, which wait for the user", async ({ sw, page }) => {
+  test.setTimeout(200_000);
+  await accountJobs(sw, page, 4);
+  // No inbox to read the reset from: the first job is the user's, the others go to the sign-in and back to the queue.
+  await idle(sw, 3);
+  expect(await tried(page)).toEqual(["refused", "reset"]);
+  const apps = await storage<Application[]>(sw, "applications");
+  expect(apps.map((a) => [a.key, a.status])).toEqual([["job-1", "blocked"]]);
+  await page.goto(`chrome-extension://${new URL(sw.url()).host}/src/options/index.html`);
+  const status = await page.evaluate(() => chrome.runtime.sendMessage({ type: "YOLO_STATUS" }));
+  expect(status.warnings).toEqual([expect.stringMatching(/^3 jobs waiting for your localhost account: /)]);
+  expect(status.phase).toBe("waiting");
+  // The user adds the right password: the waiting jobs go on by themselves.
+  const added = await page.evaluate(() =>
+    chrome.runtime.sendMessage({
+      type: "YOLO_ADD_ACCOUNT",
+      url: "http://localhost:5501/jobs/yolo-account.html",
+      company: "Acme",
+      email: "ada@example.com",
+      password: "Known-to-the-site-1",
+    }),
+  );
+  expect(added).toEqual({ ok: true });
+  await idle(sw, 0);
+  expect(await tried(page)).toEqual(["refused", "reset", "sent 2", "sent 3", "sent 4"]);
+  expect(await storage(sw, "accountState")).toEqual({});
+});
+
+test("leaves an account its site locked alone, and goes on once the lock is over", async ({ sw, page }) => {
+  test.setTimeout(200_000);
+  await accountJobs(sw, page, 2, { lockAt: "1" });
+  await idle(sw, 2);
+  expect(await tried(page)).toEqual(["refused"]);
+  expect(await storage<Application[] | undefined>(sw, "applications")).toBeFalsy();
+  const [state] = Object.values(await storage<Record<string, { locked: boolean; until: number }>>(sw, "accountState"));
+  expect(state).toMatchObject({ locked: true });
+  const alarm = await sw.evaluate(() => chrome.alarms.get("yolo-accounts"));
+  expect(alarm!.scheduledTime).toBeGreaterThanOrEqual(state.until - 1000);
+  // An hour later the lock is off and, as it happens, the site takes the password.
+  await page.evaluate(() => {
+    localStorage.removeItem("locked");
+    localStorage.setItem("pw", "Old-refused-1");
+  });
+  await sw.evaluate(async () => {
+    const { accountState } = await chrome.storage.local.get("accountState");
+    for (const s of Object.values(accountState as Record<string, { until: number }>)) s.until = Date.now() - 1;
+    await chrome.storage.local.set({ accountState });
+    await chrome.alarms.create("yolo-accounts", { when: Date.now() });
+  });
+  await idle(sw, 0);
+  expect(await tried(page)).toEqual(["refused", "sent 1", "sent 2"]);
+});
+
+test("resets a refused password by its emailed link once, then signs in for every job", async ({ sw, page }) => {
+  test.setTimeout(200_000);
+  await sw.evaluate(async () => {
+    const real = fetch;
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input instanceof Request ? input.url : input);
+      if (!url.startsWith("https://gmail.googleapis.com/")) return real(input, init);
+      const data = btoa(`<a href="http://localhost:5501/jobs/yolo-account.html?reset">Reset password</a>`);
+      const body = /\/messages\?/.test(url)
+        ? { messages: [{ id: "m1" }] }
+        : { internalDate: String(Date.now()), payload: { mimeType: "text/html", body: { data } } };
+      return new Response(JSON.stringify(body), { status: 200 });
+    }) as typeof fetch;
+    await chrome.storage.session.set({ gmailToken: { token: "t", exp: Date.now() + 3600e3 } });
+  });
+  await accountJobs(sw, page, 3);
+  await sw.evaluate(async () => {
+    const { yolo } = await chrome.storage.local.get("yolo");
+    await chrome.storage.local.set({ yolo: { ...(yolo as object), gmailClientId: "c", gmailClientSecret: "s" } });
+  });
+  await idle(sw, 0);
+  expect(await tried(page)).toEqual(["refused", "reset", "set", "sent 1", "sent 2", "sent 3"]);
+  expect(await storage(sw, "accountState")).toEqual({});
 });
 
 for (const reviewFills of [false, true]) {

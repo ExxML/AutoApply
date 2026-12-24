@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Software Engineer Intern</title>
+  </head>
+  <body>
+    <!-- One account for all the site's jobs, as Dayforce's: the address has one already, under a password only
+         localStorage.pw knows. Sign-ups are turned down, the third refused sign-in locks it, and a reset is done from an
+         emailed link (?reset). localStorage.log keeps what was tried; ?job=N tells the jobs apart. -->
+    <main id="app"></main>
+    <script>
+      const app = document.getElementById("app");
+      const log = (s) => localStorage.setItem("log", `${localStorage.getItem("log") ?? ""}${s};`);
+      const tries = (s) => (localStorage.getItem("log") ?? "").split(";").filter((x) => x === s).length;
+      const alert = (s) => `<div role="alert">${s ?? ""}</div>`;
+      const on = (id, f) => document.getElementById(id)?.addEventListener("click", (e) => (e.preventDefault(), f()));
+      const val = (id) => document.getElementById(id).value;
+      const password = (id, label) =>
+        `<p><label for="${id}">${label}</label> <input id="${id}" type="password" required></p>`;
+      const email = `<p><label for="em">Email Address</label> <input id="em" type="email" required></p>`;
+      const page = (name, said) => {
+        document.title = name;
+        history.replaceState(null, "", `?${new URLSearchParams({ job: job ?? "", page: name })}`);
+        app.innerHTML = pages[name](said);
+        wire[name]?.();
+      };
+      const job = new URLSearchParams(location.search).get("job");
+      const pages = {
+        posting: () => `<h1>Software Engineer Intern ${job}</h1><p>${"Build software with us. ".repeat(20)}</p>
+          <button type="button" id="apply">Apply</button>`,
+        signin: (said) => `<h1>Sign In</h1>${alert(said)}<form>${email}${password("pw", "Password")}
+          <button type="button" id="in">Sign In</button></form><a href="#" id="forgot">Forgot Password?</a>
+          <p>Don't have an account? <a href="#" id="new">Create one now.</a></p>`,
+        signup: (said) => `<h1>Create Your Account</h1>${alert(said)}<form>
+          <p><label for="fn">First Name</label> <input id="fn" required></p>
+          <p><label for="ln">Last Name</label> <input id="ln" required></p>${email}
+          ${password("p1", "Password")}${password("p2", "Confirm Password")}
+          <button type="button" id="up">Create Account</button></form>
+          <p>Already have an account? <a href="#" id="back">Sign In</a></p>`,
+        forgot: () => `<h1>Forgot Password</h1><p>Enter your email address and we'll send you a link.</p>${email}
+          <button type="button" id="send">Send</button>`,
+        sent: () => `<h1>Check your email</h1><p>We sent you an email with a link to reset your password.</p>`,
+        reset: () => `<h1>Reset Your Password</h1>${password("p1", "New Password")}${password("p2", "Confirm Password")}
+          <button type="button" id="set">Reset Password</button>`,
+        locked:
+          () => `<h1>This Account Is Locked</h1><p>Your account is locked because there were too many login/password
+          reset attempts. Please check your email for further instructions.</p>`,
+        form: () => `<h1>Apply</h1><form><p><label for="fn">First Name *</label> <input id="fn" required></p>
+          <p><label for="ln">Last Name *</label> <input id="ln" required></p>
+          <p><label for="em">Email *</label> <input id="em" type="email" required></p>
+          <button type="button" id="go">Submit Application</button></form>`,
+      };
+      const wire = {
+        posting: () => on("apply", () => page("signin")),
+        signin: () => {
+          on("in", () => {
+            if (!val("em") || !val("pw")) return;
+            if (localStorage.getItem("locked")) return page("locked");
+            if (val("pw") === localStorage.getItem("pw")) return page("form");
+            log("refused");
+            const lockAt = Number(localStorage.getItem("lockAt") ?? 3);
+            if (tries("refused") >= lockAt) return (localStorage.setItem("locked", "1"), page("locked"));
+            page("signin", "You used an incorrect email address or password.");
+          });
+          on("forgot", () => page("forgot"));
+          on("new", () => page("signup"));
+        },
+        signup: () => {
+          on("up", () => {
+            if ([...app.querySelectorAll("[required]")].some((e) => !e.value)) return;
+            log("signup");
+            page("signup", "Registration failed. Try again using a different email address and/or password.");
+          });
+          on("back", () => page("signin"));
+        },
+        forgot: () => on("send", () => val("em") && (log("reset"), page("sent"))),
+        reset: () =>
+          on("set", () => {
+            if (!val("p1") || val("p1") !== val("p2")) return;
+            localStorage.setItem("pw", val("p1"));
+            log("set");
+            page("signin");
+          }),
+        form: () =>
+          on("go", () => {
+            if ([...app.querySelectorAll("[required]")].some((e) => !e.value)) return;
+            log(`sent ${job}`);
+            location.href = "yolo-thanks.html";
+          }),
+      };
+      page(location.search === "?reset" ? "reset" : "posting");
+    </script>
+  </body>
+</html>

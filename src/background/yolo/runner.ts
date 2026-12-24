@@ -43,8 +43,17 @@ export interface Run {
   linkSites?: string[];
   /** Sent back to the posting once, after an account step left the application (YOLO_STEP): its steps by then. */
   returned?: number;
+  /** Its steps when a sign-up was first turned down for an address that has an account (YOLO_STEP). */
+  taken?: number;
   /** Account keys this run made a password for (YOLO_CREDENTIAL): asked again, it gets the same one. */
   madeAccounts?: string[];
+  /** The account its site's sign-in is for (YOLO_CREDENTIAL). */
+  account?: string;
+  /** Accounts it asked a password reset for, and those it then made a password for. */
+  resets?: string[];
+  resetsMade?: string[];
+  /** Its account is left alone for now (accounts.ts): the job waits in the queue. */
+  accountHeld?: boolean;
   /** When the computer last woke from sleeping during the run. */
   wokeAt?: number;
   reviewPolicy?: SubmissionReview;

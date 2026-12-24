@@ -369,6 +369,8 @@ YOLO opens Apply, handles supported account/sign-in steps, fills and reviews eac
 
 YOLO generates and saves passwords when a site requires account creation, and reuses saved credentials on later visits. Under **YOLO Mode → Site accounts**, reveal/delete credentials or **Add account** for an account you created yourself. Workday accounts are scoped per company.
 
+YOLO never tries a password a site has refused a second time, so accounts don't get locked: it asks for one password reset by email instead. If that can't be finished, or the site locked the account, its other queued jobs wait; the popup says which account. Finish the blocked job yourself, or add the right password under **Site accounts**, and they go on.
+
 Passwords are encrypted with a key held in this browser and are not included in JSON exports.
 
 **Use emailed access codes** and **Open job verification links** are on by default, but need a suitable Gmail connection:

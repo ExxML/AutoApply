@@ -77,9 +77,9 @@ export async function createAccount(site: string, email: string): Promise<{ emai
   return { email, password };
 }
 
-/** An account the user made themselves: YOLO signs in with it instead of signing up. False if the site has one. */
+/** An account the user made themselves: YOLO signs in with it instead of signing up. False if the site has one that works. */
 export async function addAccount(site: string, email: string, password: string): Promise<boolean> {
-  if ((await store.get("vault"))[site]) return false;
+  if ((await store.get("vault"))[site] && !(await store.get("accountState"))[site]?.refused) return false;
   await saveAccount(site, email, password);
   return true;
 }

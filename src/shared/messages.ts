@@ -141,6 +141,9 @@ export type Message =
   | { type: "YOLO_REVIEW_DISMISS"; key: string }
   | { type: "YOLO_REVIEW_MARK_SUBMITTED"; key: string }
   | { type: "YOLO_CREDENTIAL"; site: string; create: boolean }
+  /** Its site refused the password held ("refused"), turned a sign-up down for an address that has an account
+   * ("taken"), or is about to be asked for a password reset ("reset"): `held` when it may not be. */
+  | { type: "YOLO_ACCOUNT"; site: string; event: "refused" | "taken" | "reset" }
   | { type: "YOLO_WAIT_EMAIL"; since: number; want: "link" | "code" }
   /** A tab's run met a CAPTCHA that didn't pass by itself: its tab is parked for the user (parked.ts). */
   | { type: "YOLO_CAPTCHA" }
@@ -361,12 +364,14 @@ export interface Responses {
   /** `refused`: the site turned down our sign-in or sign-up (an account we hold no password for). */
   /** `blocked`: a `stop` the user can finish (flagged as automated, or the application was already sent). */
   /** `goto`: the page has lost the application; load this instead. */
+  /** `taken`: a sign-up refused for its address, which has an account. */
   /** `tab`: a `stop` of the hidden frame's own making; start over in a background tab. */
   /** `sent`: an unknown page where a final Submit was just pressed. */
   YOLO_STEP: {
     kind: StepKind;
     stop?: string;
     refused?: boolean;
+    taken?: boolean;
     blocked?: boolean;
     goto?: string;
     tab?: boolean;
@@ -386,7 +391,12 @@ export interface Responses {
   YOLO_REVIEW_REFILL: Ok | Err;
   YOLO_REVIEW_DISMISS: Ok | Err;
   YOLO_REVIEW_MARK_SUBMITTED: Ok | Err;
-  YOLO_CREDENTIAL: { email: string; password: string; created: boolean } | null;
+  /** `held`: why the account is left alone for now; nothing is to be tried with it. */
+  YOLO_CREDENTIAL:
+    | { email: string; password: string; created: boolean; refused?: boolean; exists?: boolean }
+    | { held: string }
+    | null;
+  YOLO_ACCOUNT: { held?: string };
   YOLO_WAIT_EMAIL: { link?: string; code?: string } | Err;
   YOLO_CAPTCHA: { parked: boolean };
   /** `pointed` false: no CAPTCHA drawn yet, so the mouse stayed. */
@@ -429,7 +439,7 @@ export interface Responses {
   YOLO_FORGET_ALL: { ok: true; forgotten: number } | Err;
   YOLO_GMAIL_CONNECT: Ok | Err;
   YOLO_GMAIL_CHECK: Ok;
-  YOLO_ACCOUNTS: { site: string; email: string; createdAt: number }[];
+  YOLO_ACCOUNTS: { site: string; email: string; createdAt: number; refused: boolean }[];
   YOLO_REVEAL: { password: string } | Err;
   YOLO_DELETE_ACCOUNT: Ok;
   YOLO_ADD_ACCOUNT: Ok | Err;

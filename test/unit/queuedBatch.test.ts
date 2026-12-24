@@ -287,6 +287,100 @@ describe("apply queued jobs", () => {
     await running("second");
   });
 
+  describe("site accounts", () => {
+    const vaulted = { email: "me@x.com", iv: "", ct: "", createdAt: 1 };
+    const states = async () => (await chrome.storage.local.get("accountState")).accountState as Record<string, object>;
+    const queued = async () =>
+      ((await chrome.storage.local.get("yoloQueue")).yoloQueue as { key: string; account?: string }[]).map((i) => [
+        i.key,
+        i.account,
+      ]);
+    const say = <T extends keyof typeof coordinator.yoloHandlers>(run: Run, m: { type: T } & Record<string, unknown>) =>
+      (coordinator.yoloHandlers[m.type] as (m: unknown, s: unknown) => Promise<unknown>)(m, sender(run));
+    const credential = (run: Run, create = false) => say(run, { type: "YOLO_CREDENTIAL", site: "example.com", create });
+    const stop = (run: Run, reason: string) =>
+      say(run, { type: "YOLO_RESULT", runId: run.id, result: { status: "blocked", reason } });
+
+    it("puts a job back to wait for a locked account, and goes on with the others", async () => {
+      const until = Date.now() + 60_000;
+      await setup();
+      await chrome.storage.local.set({
+        vault: { "example.com|first": vaulted },
+        accountState: { "example.com|first": { resetAt: 0, until, why: "locked", locked: true } },
+      });
+      await request();
+      const first = await running("first");
+      expect(await credential(first)).toEqual({ held: "locked" });
+      expect(await credential(first, true)).toEqual({ held: "locked" });
+      await stop(first, "locked");
+      // Another company's account on the same site is its own.
+      const second = await running("second");
+      expect(await credential(second)).toBeNull();
+      expect(await queued()).toEqual([
+        ["first", "example.com|first"],
+        ["third", undefined],
+      ]);
+      expect((await chrome.storage.local.get("applications")).applications ?? []).toEqual([]);
+      await submitted(second);
+      await submitted(await running("third"));
+      await vi.waitFor(async () =>
+        expect(await chrome.alarms.get("yolo-accounts")).toMatchObject({ scheduledTime: until }),
+      );
+      expect(await runner.getRun()).toBeNull();
+      expect((await status()).phase).toBe("waiting");
+    });
+
+    it("asks a site for one password reset a day, unless the user starts it, and never while locked", async () => {
+      await setup();
+      await chrome.storage.local.set({ vault: { "example.com|first": vaulted } });
+      await request();
+      const run = await running("first");
+      const reset = async () =>
+        say((await runner.getRun())!, { type: "YOLO_ACCOUNT", site: "example.com", event: "reset" });
+      await credential(run);
+      await say(run, { type: "YOLO_ACCOUNT", site: "example.com", event: "taken" });
+      expect((await states())["example.com|first"]).toMatchObject({ refused: true, exists: true });
+      expect(await reset()).toEqual({});
+      expect(await reset()).toEqual({}); // the same one, its page read again
+      // The same job started over in a tab, then another job, the same day.
+      const again = { ...(await runner.getRun())!, resets: undefined };
+      await runner.saveRun(again);
+      expect(await reset()).toEqual({});
+      const later = { ...again, item: { ...again.item, key: "another" } };
+      await runner.saveRun(later);
+      expect(await reset()).toHaveProperty("held");
+      await runner.saveRun({ ...later, host: "visible" });
+      expect(await reset()).toEqual({});
+      const { "example.com|first": s } = await states();
+      await chrome.storage.local.set({
+        accountState: { "example.com|first": { ...s, until: Date.now() + 60_000, why: "locked", locked: true } },
+      });
+      await runner.saveRun({ ...later, host: "visible" });
+      expect(await reset()).toEqual({ held: "locked" });
+    });
+
+    it("holds an account whose reset came to nothing, and not one whose application failed", async () => {
+      await setup();
+      await chrome.storage.local.set({ vault: { "example.com|first": vaulted, "example.com|second": vaulted } });
+      await request();
+      const first = await running("first");
+      await credential(first);
+      await say(first, { type: "YOLO_ACCOUNT", site: "example.com", event: "refused" });
+      await stop((await runner.getRun())!, "No verification email arrived");
+      const second = await running("second");
+      expect((await states())["example.com|first"]).toMatchObject({
+        refused: true,
+        why: "No verification email arrived",
+      });
+      await credential(second);
+      await stop((await runner.getRun())!, "Couldn't fill: Salary");
+      await running("third");
+      expect(Object.keys(await states())).toEqual(["example.com|first"]);
+      const apps = (await chrome.storage.local.get("applications")).applications as { key: string; status: string }[];
+      expect(apps.map((a) => `${a.key} ${a.status}`).sort()).toEqual(["first blocked", "second blocked"]);
+    });
+  });
+
   it("never tries a job again in a tab once its Submit was pressed", async () => {
     await setup();
     await request();

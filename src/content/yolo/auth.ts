@@ -17,10 +17,11 @@ import { isOn } from "../fill/verify";
 import { collapse } from "../../shared/normalize";
 import { deepQueryAll } from "../scan/traverse";
 import { isVisible } from "../scan/visibility";
-import { codeInput, visiblePasswords } from "./classify";
-import { CLICKABLE, findButton, findSubmit, labelOf, press, pressable } from "./nav";
+import { codeInput, headings, visiblePasswords } from "./classify";
+import { alertText, CLICKABLE, findButton, findSubmit, labelOf, press, pressable } from "./nav";
 
 const RE_SIGNIN_BTN = /^(sign ?in|log ?in|continue|next|submit)$/i;
+const RE_SIGNIN = /^(sign|log) ?in$/i;
 const RE_SIGNUP_BTN = /^(create (an |a |my |your )?(new )?account|sign ?up|register|continue|next|submit)$/i;
 // Avature (National Bank): "Don't have a profile yet? … Create profile". SuccessFactors' newer sign-in (Atlas Copco):
 // a "Don't have an account yet?" link. IBM: "Create an IBMid". Dayforce: "Don't have an account? Create one now."
@@ -207,7 +208,8 @@ export async function acceptNotices() {
   }
 }
 
-export type AuthOutcome = { ok: true } | { fail: string };
+/** `held`: the account is left alone for now (background/yolo/accounts.ts): the run ends, nothing else is pressed. */
+export type AuthOutcome = { ok: true } | { fail: string } | { held: string };
 
 /** One sign-in, sign-up or password-reset page. The next page tells the driver how it went. */
 export async function handleAuth(
@@ -217,7 +219,12 @@ export async function handleAuth(
   const site = siteKey();
   if (kind !== "signup") remember(SIGNING_UP, null); // the site has the account
   const stored = await send({ type: "YOLO_CREDENTIAL", site, create: false });
+  if (stored && "held" in stored) return stored;
   if (kind === "signin") {
+    // Refused before, by this run or another: never tried again (three such tries locked Dayforce's account). A sign-in
+    // that asks for the address first has its reset on the password's page.
+    if (stored?.refused && visiblePasswords().length)
+      return stored.exists ? forgotPassword() : refusedAccount("signin");
     if (!stored) {
       const toSignup = findButton(RE_TO_SIGNUP, ['[data-automation-id="createAccountLink"]']);
       if (toSignup) {
@@ -250,6 +257,7 @@ export async function handleAuth(
   }
   const creds = await send({ type: "YOLO_CREDENTIAL", site, create: true });
   if (!creds) return { fail: "Couldn't store a password" };
+  if ("held" in creds) return creds;
   await fillCredentials(creds.email, creds.password);
   await fillRest(); // name, country and the like on longer sign-up forms
   tickConsents();
@@ -261,10 +269,14 @@ export async function handleAuth(
   return { ok: true };
 }
 
-/** An account we made before: sign in rather than sign up again, unless that sign-in was refused (refusedAccount). */
+/**
+ * An account we made before: sign in rather than sign up again, unless that sign-in was refused (refusedAccount) and
+ * the site didn't say the address has an account.
+ */
 export async function signinInstead(): Promise<HTMLElement | null> {
-  if (resigning() || within(SIGNING_UP) || !(await send({ type: "YOLO_CREDENTIAL", site: siteKey(), create: false })))
-    return null;
+  if (resigning() || within(SIGNING_UP)) return null;
+  const stored = await send({ type: "YOLO_CREDENTIAL", site: siteKey(), create: false });
+  if (!stored || "held" in stored || (stored.refused && !stored.exists)) return null;
   return findButton(RE_TO_SIGNIN, ['[data-automation-id="signInLink"]']);
 }
 
@@ -284,6 +296,9 @@ export const emailSignIn = () =>
     '[data-automation-id="SignInWithEmailButton"]',
   ]);
 
+/** An application that opens on "Already Have an Account? Sign In", nothing else to answer (Dayforce). */
+export const accountGate = () => (/(^|\| )already have an account\?/i.test(headings()) ? findButton(RE_SIGNIN) : null);
+
 /** A login asked for inside the application form itself (iCIMS' Candidate Profile): set it; the rest is a form. */
 /** A sign-up form's create-account button. */
 export const findSignup = () => findButton(RE_SIGNUP_BTN, ['[data-automation-id="createAccountSubmitButton"]']);
@@ -297,6 +312,7 @@ export const findRegister = () =>
 export async function setLogin(): Promise<AuthOutcome> {
   const creds = await send({ type: "YOLO_CREDENTIAL", site: siteKey(), create: true });
   if (!creds) return { fail: "Couldn't store a password" };
+  if ("held" in creds) return creds;
   remember(SIGNING_UP, String(Date.now()));
   await fillCredentials(creds.email, creds.password);
   return { ok: true };
@@ -325,12 +341,23 @@ const RE_UNKEPT_SIGNIN =
  * Electric), so it signs up again first, once. UKG's likewise until its Register page (with its CAPTCHA) is sent
  * (Hammond, Pason), IBM's until its emailed code is entered, and Dayforce's reset has a CAPTCHA (AFSC). Elsewhere, and a refused sign-up, reset the password by email.
  */
-export async function refusedAccount(kind: "signin" | "signup" | "reset"): Promise<AuthOutcome> {
+export async function refusedAccount(kind: "signin" | "signup" | "reset", taken = false): Promise<AuthOutcome> {
   // An account with no password (Eightfold emails a code instead): the address signs in, or signs up.
   const passwordless = !visiblePasswords().length;
   const toSignin = kind === "signup" && passwordless && findButton(RE_TO_SIGNIN);
   if (toSignin) {
     press(toSignin);
+    return { ok: true };
+  }
+  // A CAPTCHA or code turned down says nothing of the password.
+  const said = alertText();
+  if (!passwordless && !/captcha|robot|\bcode\b/i.test(said) && (taken || kind === "signin"))
+    await send({ type: "YOLO_ACCOUNT", site: siteKey(), event: taken ? "taken" : "refused" });
+  // A sign-up page with no reset of its own (Dayforce): its sign-in has one.
+  const back = taken && !findButton(RE_FORGOT) && findButton(RE_TO_SIGNIN);
+  if (back) {
+    remember(RESIGNUP, String(Date.now())); // there is an account: that sign-in leads to no other sign-up
+    press(back);
     return { ok: true };
   }
   const unkept = passwordless || siteKey().startsWith("sf:") || RE_UNKEPT_SIGNIN.test(new URL(location.href).hostname);
@@ -358,6 +385,8 @@ const noReset = (message: string): AuthOutcome => (message === NO_EMAIL && signU
 export async function forgotPassword(): Promise<AuthOutcome> {
   const link = findButton(RE_FORGOT, ['[data-automation-id="forgotPasswordLink"]']);
   if (!link) return { fail: "Account exists; no password reset" };
+  const r = await send({ type: "YOLO_ACCOUNT", site: siteKey(), event: "reset" });
+  if (r?.held) return { held: r.held };
   press(link);
   return { ok: true };
 }

@@ -29,7 +29,10 @@ const RE_FLAGGED =
   /flagged as (possible )?spam|(detected|due to|because of) (some )?(unusual or )?suspicious activity|recaptcha (verification )?failed/i;
 /** The site turned down our sign-up or sign-in: the address has an account whose password we don't hold. */
 const RE_REFUSED =
-  /already (exists|registered|in use|have an account)|account (with|for) this email|email (address )?is (already )?(taken|registered)|existing (record|account|profile) with (that|this) e-?mail|incorrect|invalid (email|password|credentials|username|login)|wrong (email|password|credentials)|account (might|may) be locked|not recognized/i;
+  /account (with|for) this email|incorrect|invalid (email|password|credentials|username|login)|wrong (email|password|credentials)|account (might|may) be locked|not recognized/i;
+/** Of those, a sign-up's: the address has an account already. Dayforce: "Try again using a different email address". */
+const RE_TAKEN =
+  /already (exists|registered|in use|have an account)|email (address )?is (already )?(taken|registered)|existing (record|account|profile) with (that|this) e-?mail|try (again )?(with|using) (a different|another) e-?mail/i;
 /** A "forgot password" form shown in place, under no heading of its own (EA's Avature: "Reset Password … Continue"). */
 const RE_RESET_ASK = /\b(e-?mail|send) you an? (link|code|e-?mail)\b[^.]{0,40}\breset (your )?password/i;
 
@@ -138,9 +141,14 @@ export const neverSent = (steps: string[]) =>
 const RE_LOGIN_WRONG =
   /\b(log-?in|sign-?in|user ?name|password|credentials|e-?mail)\b[^.!?\n]{0,60}\b(incorrect|invalid|wrong|(did|do|does)(n['’]t| not) match|not recognized)\b|\b(incorrect|invalid|wrong) (\w+ (or|and) )?(log-?in|user ?name|password|credentials|e-?mail)\b/i;
 
+/** A sign-up turned down for its address. */
+export const taken = (f: PageFacts) => RE_TAKEN.test(f.alerts);
+
 /** `last`: the run's step before. Text alone counts only on a sign-in that came back to itself. */
 export const refused = (f: PageFacts, last = "") =>
-  RE_REFUSED.test(f.alerts) || (f.passwords === 1 && last.startsWith("signin|") && RE_LOGIN_WRONG.test(f.text));
+  RE_REFUSED.test(f.alerts) ||
+  taken(f) ||
+  (f.passwords === 1 && last.startsWith("signin|") && RE_LOGIN_WRONG.test(f.text));
 
 /**
  * Only an error to read: OPG's SuccessFactors ("An error occurred while processing your request") in the hidden frame,
@@ -152,6 +160,18 @@ export const errorPage = (f: PageFacts) =>
   f.text.length < 600 &&
   /\ban? (\w+ )?error (has )?occurred\b/i.test(f.text) &&
   !/\b(refresh|reload) the page\b/i.test(f.text);
+
+/**
+ * The site locked the account for a while. Dayforce: "This Account Is Locked", its page asking to check an email that
+ * holds no link. Not Workday's guess at a refused password ("… or your account might be locked").
+ */
+const RE_LOCKED =
+  /\baccount (is|has been|was) ((now|currently|temporarily) )*locked\b|\btoo many (failed |unsuccessful |incorrect |invalid )?(log-?in|sign-?in|password)[^.!?\n]{0,30}\battempts\b/i;
+/** `last`: the run's step before. Plain text counts only on a page with nothing to fill that a sign-in led to. */
+export const lockedOut = (kind: StepKind, f: PageFacts, last = "") =>
+  kind !== "job" &&
+  (!f.fields || signingIn(kind, f)) &&
+  RE_LOCKED.test(`${f.headings}\n${f.alerts}\n${!f.fields && last.startsWith("signin|") ? f.text : ""}`);
 
 /** A confirmation page that holds the application until its emailed link opens. */
 export const confirmFirst = (f: PageFacts) => f.fields < 3 && !f.onward && RE_CONFIRM_FIRST.test(f.text);

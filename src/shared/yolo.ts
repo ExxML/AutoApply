@@ -160,6 +160,8 @@ export const QueueItemSchema = z.object({
   tabId: z.number().optional().catch(undefined),
   /** Its company is a guess from the job tab's address: the application's own pages decide it instead. */
   companyGuessed: z.boolean().optional().catch(undefined),
+  /** The site account it was put back to wait for (background/yolo/accounts.ts). */
+  account: z.string().optional().catch(undefined),
 });
 export type QueueItem = z.infer<typeof QueueItemSchema>;
 
@@ -171,6 +173,7 @@ export const ApplicationSchema = QueueItemSchema.omit({
   submitted: true,
   tabId: true,
   companyGuessed: true,
+  account: true,
 }).extend({
   /** The confirmation page a submission ended on. */
   doneUrl: z.string().catch(""),
@@ -260,6 +263,23 @@ export const VaultEntrySchema = z.object({
   ct: z.string(),
   createdAt: z.number().catch(0),
 });
+
+/** What is known against a site account (background/yolo/accounts.ts), by its vault key. */
+export const AccountStateSchema = z.object({
+  /** The site refused the password held. */
+  refused: z.boolean().optional().catch(undefined),
+  /** It said the address has an account, turning down a sign-up: a password reset, never another sign-up. */
+  exists: z.boolean().optional().catch(undefined),
+  /** When a password reset was last asked for, until its new password signs in. */
+  resetAt: z.number().catch(0),
+  /** The job that asked, which may ask again when it is started over (in a tab, after a sleep). */
+  resetFor: z.string().catch(""),
+  /** Left alone until then, and why. */
+  until: z.number().catch(0),
+  why: z.string().catch(""),
+  locked: z.boolean().optional().catch(undefined),
+});
+export type AccountState = z.infer<typeof AccountStateSchema>;
 
 export const YoloStateSchema = z.object({
   reviewUpdatedAt: z.number().catch(0),

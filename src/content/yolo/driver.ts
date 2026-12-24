@@ -16,6 +16,7 @@ import {
   awaitReset,
   clickDocuments,
   dismissAlerts,
+  accountGate,
   emailSignIn,
   findRegister,
   findSignup,
@@ -447,7 +448,8 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
       const before = snapshot();
       const blocked = (reason: string) => result({ status: "blocked", reason, guesses: deps.guesses() });
       // A sign-in that opens on a choice of providers, before any field shows (Workday's, again after signing up).
-      const viaEmail = !facts.passwords && facts.fields < 3 ? emailSignIn() : null;
+      const viaEmail =
+        !facts.passwords && facts.fields < 3 ? (emailSignIn() ?? (kind === "unknown" ? accountGate() : null)) : null;
       if (viaEmail) {
         press(viaEmail);
         await changed(before, 20_000);
@@ -455,10 +457,10 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
       }
       // A login inside the application form (iCIMS' Candidate Profile: résumé, contact details and a password): set
       // it, then fill and submit the page as a form step, with its checks and refills.
-      const signupForm = kind === "signup" && facts.requiredFields > 3 && !(await signinInstead());
+      const signupForm = kind === "signup" && facts.requiredFields > 3 && !step.taken && !(await signinInstead());
       if (signupForm) {
         const r = await setLogin();
-        if ("fail" in r) return blocked(r.fail);
+        if (!("ok" in r)) return blocked("held" in r ? r.held : r.fail);
         kind = "form";
       }
       // Unknown steps in a row: a single-page app re-rendering between known steps (Workday's next section) is waited
@@ -531,7 +533,7 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
         }
         case "verify": {
           const r = await handleVerify(Date.now() - 15 * 60_000, deps.email());
-          if ("fail" in r) return blocked(r.fail);
+          if (!("ok" in r)) return blocked("held" in r ? r.held : r.fail);
           break;
         }
         case "signin":
@@ -542,7 +544,8 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
           // sign-in after asking for that email: its link.
           const r =
             (kind === "signin" && (await awaitReset())) ||
-            (step.refused ? await refusedAccount(kind) : await handleAuth(kind, fill));
+            (step.refused ? await refusedAccount(kind, step.taken) : await handleAuth(kind, fill));
+          if ("held" in r) return blocked(r.held);
           if ("fail" in r) {
             // A button its wording rules miss ("Create a new account"): the navigator's press, then the step again.
             const n = await navigateOn(`Account step: ${r.fail}`, facts, before);

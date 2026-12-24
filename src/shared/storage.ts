@@ -7,6 +7,7 @@ import {
   migrateYoloReview,
   QueueItemSchema,
   SourceCheckSchema,
+  AccountStateSchema,
   VaultEntrySchema,
   YoloSchema,
   YoloStateSchema,
@@ -143,6 +144,8 @@ export const LOCAL_SCHEMAS = {
   feedCache: rec(z.object({ etag: z.string().catch(""), modified: z.string().catch("") })),
   /** Site accounts YOLO created, passwords encrypted with a device key (yolo/vault.ts). Never exported. */
   vault: rec(VaultEntrySchema),
+  /** Passwords refused, resets asked for and accounts left alone (yolo/accounts.ts), by vault key. Never exported. */
+  accountState: rec(AccountStateSchema),
   /** Google's refresh token for the YOLO inbox, encrypted like the vault (yolo/gmail.ts). Never exported. */
   gmailRefresh: z.object({ iv: z.string(), ct: z.string() }).nullable().catch(null),
   /**

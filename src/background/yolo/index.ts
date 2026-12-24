@@ -79,8 +79,10 @@ import {
   errorPage,
   kindOf,
   neverSent,
+  lockedOut,
   refused,
   signature,
+  taken,
   signingIn,
   verifyFailed,
   workdaySent,
@@ -122,11 +124,14 @@ import {
   type Run,
 } from "./runner";
 import { deleteSaved, isYoloDoc, saveResponses, yoloDoc } from "./savedStore";
+import { accountStates, clearAccount, heldFor, jobWaits, LOCK_MS, RESET_MS, updateAccount } from "./accounts";
 import { accountKey, accountSite, addAccount, createAccount, deleteAccount, getAccount } from "./vault";
 
 const store = createStorage("background");
 const CHECK = "yolo";
 const RESUME = "yolo-resume";
+/** The first of the accounts the queue waits for can be tried again (accounts.ts). */
+const ACCOUNTS = "yolo-accounts";
 /** The `pauseReason` of a batch that used its budget: waiting for the next, not held up. */
 const BATCH_DONE = "Batch done";
 /** `yolo-online|<what>|<tries>`: a batch step held until the network is back after the computer woke. */
@@ -555,8 +560,14 @@ async function pump() {
       return;
     }
     if (!tabbed) {
+      const states = await accountStates();
       const queue = await store.get("yoloQueue");
-      if (!queue.length) return void ((await topUp()) || (await closeFrame().catch(() => undefined)));
+      const held = queue.filter((i) => jobWaits(i, states));
+      if (held.length === queue.length) {
+        if (held.length)
+          await chrome.alarms.create(ACCOUNTS, { when: Math.min(...held.map((i) => states[i.account!].until)) });
+        return void ((await topUp()) || (await closeFrame().catch(() => undefined)));
+      }
       if (completedSince(apps, state.batchAt) >= yolo.batchSize) {
         await setState({ pauseReason: BATCH_DONE });
         return void (await closeFrame().catch(() => undefined));
@@ -576,14 +587,19 @@ async function pump() {
     // Taken from the queue as it is now (discovery or a requeue may have changed it since), dropping jobs already in
     // Applications: discovery can queue one in the moment between its run ending and its result being recorded.
     // Requeued jobs were put back on purpose.
-    else
+    else {
+      const states = await accountStates();
       await updateQueue((q) => {
         const ok = (i: QueueItem) => runnable(apps, i, yolo.reapplyManual);
-        const [first, ...rest] = inQueueOrder(q.filter(ok), yolo);
+        const rest = inQueueOrder(q.filter(ok), yolo);
+        // Not one whose account is left alone for now (accounts.ts): it keeps its place.
+        const first = rest.find((i) => !jobWaits(i, states));
+        if (!first && rest.length) pumpAgain = true; // for the wait's alarm
         item = first;
         // Its other copies too: a requeued copy would skip the already-applied check above.
         return rest.filter((i) => i.key !== first?.key);
       });
+    }
     if (!item) return;
     await setState({ pauseReason: "" });
     const tab =
@@ -725,8 +741,14 @@ async function finish(run: Run, r: YoloResult, fromPage = false) {
   }
   // Turned down at its sign-up, still shown: the password made for it opens no account, and the next run would sign in
   // with it until the site asks for a CAPTCHA (Dayforce).
-  if (r.status === "failed" && run.steps.at(-1)?.startsWith("signup|"))
-    for (const key of run.madeAccounts ?? []) await deleteAccount(key);
+  // Not while a resumed run's user has that sign-up before them, nor for an address that has an account (accounts.ts).
+  const states = await accountStates();
+  if (
+    (r.status === "failed" || (r.status === "blocked" && !resumed(run))) &&
+    run.steps.at(-1)?.startsWith("signup|") &&
+    !r.retryAt
+  )
+    for (const key of run.madeAccounts ?? []) if (!states[key]?.refused) await deleteAccount(key);
   // Not a resumed run: the user may have sent it by hand.
   if (r.status === "submitted" && run.mode === "apply" && !resumed(run) && !run.reviewKey && neverSent(run.steps))
     r = { ...r, status: "skipped", reason: "Already applied, the site says" };
@@ -742,8 +764,16 @@ async function finish(run: Run, r: YoloResult, fromPage = false) {
     await requeue({ ...run.item, retries: (run.item.retries ?? 0) + 1 }, run.resumeKey);
     return whenOnline("pump");
   }
+  if ((r.status === "blocked" || r.status === "failed") && !r.retryAt) await holdUnfixed(run, r.reason);
   if (fromPage && (await waitForUser(run, r))) return;
   if (!(await end(run.id))) return;
+  // Once per job: held a second time, it goes to the user.
+  if (run.accountHeld && queuedRun(run) && run.item.account !== run.account) {
+    // Not requeue: a job put back to run again goes first, this one keeps its place.
+    const item = { ...run.item, account: run.account };
+    await updateQueue((q) => [item, ...q.filter((i) => i.key !== item.key)]);
+    return void pump();
+  }
   if (run.mode === "scrape") return resolveScrape(run, r);
   if (r.status === "hostBlocked" && run.host === "frame" && yolo.tabFallback) {
     // However it was found out: HiBob's pages, never rendered there, cost each job a minute before its tab.
@@ -780,6 +810,19 @@ async function finish(run: Run, r: YoloResult, fromPage = false) {
     notify(`yolo:${a.key}`, "AutoApply needs you", `${a.company} – ${a.title}: ${a.reason}`);
   void pump();
 }
+
+/**
+ * A run stopped with its account's password refused, or a reset asked for and not done: only the user can go on, and no
+ * other job is to try. One the site locked is held already (YOLO_STEP).
+ */
+async function holdUnfixed(run: Run, why: string) {
+  const s = run.account && !run.accountHeld ? (await accountStates())[run.account] : undefined;
+  if (s?.refused || s?.resetAt) await updateAccount(run.account!, { until: Date.now() + RESET_MS, why });
+}
+
+/** One from the queue, which can go back to it and wait. */
+const queuedRun = (run: Run) =>
+  run.mode === "apply" && !resumed(run) && !run.reviewKey && run.item.tabId === undefined && !run.sent;
 
 /** A final Submit was pressed and no page known since has answered it. */
 const unanswered = (run: Run) => !!run.sent && run.steps.slice(run.sent.step).every((s) => s.startsWith("unknown|"));
@@ -1364,16 +1407,18 @@ let emailWait = 0;
 
 export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
   async YOLO_STATUS() {
-    const [apps, queue, state, run, alarm, check] = await Promise.all([
+    const [apps, queue, state, run, alarm, check, accounts] = await Promise.all([
       store.get("applications"),
       store.get("yoloQueue"),
       store.get("yoloState"),
       getRun(),
       chrome.alarms.get(CHECK),
       store.get("yoloSourceCheck"),
+      accountStates(),
     ]);
+    const held = queue.filter((i) => jobWaits(i, accounts));
     // Between two of a batch's jobs nothing runs for a moment: still applying.
-    const between = yolo.enabled && queue.length > 0 && completedSince(apps, state.batchAt) < yolo.batchSize;
+    const between = yolo.enabled && queue.length > held.length && completedSince(apps, state.batchAt) < yolo.batchSize;
     return {
       enabled: yolo.enabled,
       searches: yolo.queries.length,
@@ -1404,6 +1449,14 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
       pauseReason: state.pauseReason,
       warnings: yolo.enabled
         ? [
+            ...[...new Set(held.map((i) => i.account!))].map((key) => {
+              const n = held.filter((i) => i.account === key).length;
+              const until = new Date(accounts[key].until).toLocaleTimeString([], {
+                hour: "numeric",
+                minute: "2-digit",
+              });
+              return `${n} job${n > 1 ? "s" : ""} waiting for your ${key.split("|")[0]} account${accounts[key].locked ? ` until ${until}` : ""}: ${accounts[key].why}`;
+            }),
             yolo.jobright.length && state.jobrightSignedOut ? "Jobright: sign in to jobright.ai in this browser" : "",
             yolo.boards.includes("indeed") && state.indeedSignedOut
               ? "Indeed: sign in to indeed.com in this browser"
@@ -1681,10 +1734,12 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
   },
 
   async YOLO_ACCOUNTS() {
+    const states = await accountStates();
     return Object.entries(await store.get("vault")).map(([site, e]) => ({
       site,
       email: e.email,
       createdAt: e.createdAt,
+      refused: !!states[site]?.refused,
     }));
   },
 
@@ -1695,6 +1750,8 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
 
   async YOLO_DELETE_ACCOUNT({ site }) {
     await deleteAccount(site);
+    await clearAccount(site);
+    void pump();
     return { ok: true };
   },
 
@@ -1711,6 +1768,8 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
     if (!email || !password) return fail("Enter the account's email and password.");
     if (!(await addAccount(site, email, password)))
       return fail(`An account for ${site} is already saved: forget it first to replace it.`);
+    await clearAccount(site);
+    void pump();
     return { ok: true };
   },
 
@@ -1821,7 +1880,9 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
     }
     // Steps before a return to the posting were another pass: L3Harris's posting, seen twice on the way to a password
     // reset, read as a loop when the run came back to it.
-    if (run.steps.slice(run.returned ?? 0).filter((s) => s === sig).length >= 3)
+    // So were those before a sign-up was turned down for its address, once: its sign-in is where the reset is (Dayforce).
+    if (kind === "signup" && taken(facts)) run.taken ??= run.steps.length;
+    if (run.steps.slice(Math.max(run.returned ?? 0, run.taken ?? 0)).filter((s) => s === sig).length >= 3)
       stop = kind === "flagged" ? "The site kept flagging it as automated" : `Stuck at the same ${kind} step`;
     // A sign-in going round in the hidden frame, which drops cookies the site sets there (Amazon's A to Z): a tab keeps
     // them.
@@ -1829,6 +1890,21 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
       !!stop?.startsWith("Stuck") && run.host === "frame" && yolo.tabFallback && !applying && signingIn(kind, facts);
     // Oracle's email step after a few codes (Honeywell): each press of its Continue is one more attempt.
     if (!facts.fields && /\btoo many attempts\b/i.test(facts.headings)) stop = "Too many attempts: try again later";
+    if (lockedOut(kind, facts, run.steps.at(-2))) {
+      stop = `${landed} locked its account for a while after refused sign-ins`;
+      if (run.account) {
+        await updateAccount(run.account, { until: Date.now() + LOCK_MS, why: stop, locked: true });
+        if (!run.accountHeld) notify("yolo-account", "AutoApply: account locked", `${stop}. Its jobs wait an hour.`);
+        run.accountHeld = true;
+      }
+    }
+    // Past the sign-in: the account works. Not with its password refused: some other page came up.
+    else if (run.account && /^(job|form|success|embedded)$/.test(kind) && !signingIn(kind, facts)) {
+      const known = (await accountStates())[run.account];
+      if (!known?.refused) await clearAccount(run.account);
+      // The user signed in themselves: the browser keeps that for the site's other jobs.
+      else if (known.until && !known.locked) await updateAccount(run.account, { until: 0 });
+    }
     if (run.steps.length > 40) stop = "Too many steps";
     const sent = unanswered(run) && new URL(url).pathname === run.sent!.path;
     await saveRun(run);
@@ -1836,6 +1912,7 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
       kind,
       ...(sent ? { sent } : {}),
       refused: /^(signin|signup|reset)$/.test(kind) && refused(facts, run.steps.at(-2)),
+      ...(kind === "signup" && taken(facts) ? { taken: true } : {}),
       // Turned down as a bot each time (a visible tab, the user's browser, usually passes), or already sent: the
       // user's to finish, never a failure.
       ...(tab ? { tab } : {}),
@@ -1921,18 +1998,51 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
     if (!fromRun(run, sender)) return null;
     // The job's company tells apart the companies sharing a site; accounts saved before stay under the page's key.
     const key = accountKey(site, listedCompany(run));
+    const own = await getAccount(key).catch(() => null);
+    const shared = own || key === site ? null : await getAccount(site).catch(() => null);
+    const account = shared && !create ? site : key;
+    const state = (await accountStates())[account];
+    const held = heldFor(state, run.host === "visible");
+    if (run.account !== account || (held && !run.accountHeld))
+      await saveRun(Object.assign(run, { account, ...(held ? { accountHeld: true } : {}) }));
+    if (held) return { held };
     if (!create) {
-      const a =
-        (await getAccount(key).catch(() => null)) ?? (key === site ? null : await getAccount(site).catch(() => null));
-      return a && { ...a, created: false };
+      const a = own ?? shared;
+      return a && { ...a, created: false, refused: !!state?.refused, exists: !!state?.exists };
     }
+    if (state?.refused) await updateAccount(key, { refused: false });
+    if (run.resets?.includes(key)) run.resetsMade = [...new Set([...(run.resetsMade ?? []), key])];
     // The same step read again (a slow page after its Submit) keeps the password it made: a second one, saved while
     // the first was on its way to the site, left the vault and L3Harris's password reset apart.
     const made = run.madeAccounts?.includes(key) ? await getAccount(key).catch(() => null) : null;
-    if (made) return { ...made, created: true };
+    if (made) {
+      await saveRun(run);
+      return { ...made, created: true };
+    }
     run.madeAccounts = [...(run.madeAccounts ?? []), key];
     await saveRun(run);
     return { ...(await createAccount(key, await accountEmail())), created: true };
+  },
+
+  async YOLO_ACCOUNT({ event }, sender) {
+    const run = await getRun();
+    if (!fromRun(run, sender) || !run.account) return {};
+    const key = run.account;
+    if (event !== "reset") {
+      await updateAccount(key, { refused: true, ...(event === "taken" ? { exists: true } : {}) });
+      return {};
+    }
+    const asked = run.resets?.includes(key);
+    const s = (await accountStates())[key];
+    const held = heldFor(s, run.host === "visible");
+    if (held) return { held };
+    if (run.resetsMade?.includes(key)) return { held: "The site refused the password its reset just set" };
+    if (asked) return {};
+    if (s && s.resetAt > Date.now() - RESET_MS && s.resetFor !== run.item.key && run.host !== "visible")
+      return { held: "Its password was reset today and still doesn't sign in" };
+    await updateAccount(key, { resetAt: Date.now(), resetFor: run.item.key });
+    await saveRun({ ...run, resets: [...(run.resets ?? []), key] });
+    return {};
   },
 
   /** Parks the run's tab at its CAPTCHA for the user (parked.ts); the queue goes on meanwhile. */
@@ -1941,6 +2051,7 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
     if (!fromRun(run, sender) || run.mode !== "apply" || run.host === "frame" || run.tabId === undefined)
       return { parked: false };
     const reason = "Solve the CAPTCHA in its tab, then press Continue YOLO there";
+    await holdUnfixed(run, "Its password reset needs a CAPTCHA solved");
     // The user is there to help: the tab waits for their Continue YOLO, as for any other stop.
     if (resumed(run)) return { parked: await waitForUser(run, { status: "blocked", reason, guesses: run.guesses }) };
     const a = await outcome(run, { status: "blocked", reason, guesses: run.guesses });
@@ -2150,7 +2261,7 @@ export function initYolo(d: YoloDeps) {
         else if (a.name === RESUME) {
           await setState({ pausedUntil: 0, pauseReason: "" });
           await pump();
-        }
+        } else if (a.name === ACCOUNTS) await pump();
       }),
   );
   chrome.tabGroups.onUpdated.addListener((group) => void keepExpanded(group).catch(() => undefined));

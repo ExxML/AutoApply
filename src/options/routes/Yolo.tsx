@@ -237,6 +237,7 @@ function Accounts() {
             <td>{a.email}</td>
             <td class="muted">{formatDateTime(a.createdAt)}</td>
             <td>
+              {a.refused && <p class="muted">The site refused it. YOLO will reset it, or add the right one above.</p>}
               {shown[a.site] ? (
                 <code>{shown[a.site]}</code>
               ) : (
