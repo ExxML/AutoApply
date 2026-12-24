@@ -87,6 +87,13 @@ describe("page snapshot", () => {
     expect(t).not.toContain("Filling");
   });
 
+  it("captions tabs: one can be the way into the application form", () => {
+    setBody(`<nav><button role="tab" type="button">About the Role</button>
+      <button role="tab" type="button">Application Form</button></nav>`);
+    const { deps } = scanned();
+    expect(snapshot(deps).text).toMatch(/\[c\d+ tab "About the Role"\] \[c\d+ tab "Application Form"\]/);
+  });
+
   it("captions a pill by its own text and keeps a label's radio as the control", () => {
     setBody(`<div>Do you need sponsorship?
       <div style="cursor:pointer;display:inline-block">Yes</div><div style="cursor:pointer;display:inline-block">No</div>

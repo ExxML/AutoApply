@@ -260,7 +260,8 @@ export function snapshot(deps: SnapshotDeps, maxChars = 60_000, root: Element | 
 
   const control = (el: HTMLElement, role: string, inChrome: boolean) => {
     const caption = () => (el instanceof HTMLInputElement ? ownText(el) : seenText(el) || ownText(el));
-    const text = role === "button" || role === "link" || role === "clickable" ? caption() : "";
+    // A tab can be the way in: CC&L's "Application Form", beside "About the Role".
+    const text = /^(button|link|clickable|tab|menuitem)$/.test(role) ? caption() : "";
     if (inChrome && (role === "link" || role === "button") && !RE_CHROME_ACTION.test(text)) {
       line += ` ${text}`;
       return;
