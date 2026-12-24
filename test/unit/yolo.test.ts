@@ -265,6 +265,27 @@ describe("job keys", () => {
     expect(
       jobKey("https://www.ziprecruiter.com/c/paypal/Job/Software-Engineer-Intern/-in-Austin,TX?jid=06a5d35f0de7929e"),
     ).toBe("ziprecruiter:06a5d35f0de7929e");
+    // Postings only the query names, and the same one's application page.
+    const board = "https://recruiting.ultipro.ca/ACM5000ACME/JobBoard/794be965-00dd-4119-bd51-c4257eccf3b2";
+    const id = "9093DD65-13f8-47f3-b8d0-330de025e37b";
+    expect(jobKey(`${board}/OpportunityDetail?opportunityId=${id}`)).toBe(`ukg:${id.toLowerCase()}`);
+    expect(jobKey(`${board}/OpportunityApply?opportunityId=${id}`)).toBe(`ukg:${id.toLowerCase()}`);
+    expect(jobKey("https://secure7.saashr.com/ta/6208390.careers?ShowJob=654816043&lang=en-US")).toBe(
+      jobKey("https://secure7.saashr.com/ta/6208390.careers?full_apply&jobid=654816043&ShowJob=654816043"),
+    );
+    expect(jobKey("https://tre.tbe.taleo.net/tre01/ats/careers/v2/viewRequisition?org=ACME&cws=42&rid=9245")).toBe(
+      "taleo:acme:9245",
+    );
+    // A record keyed before that is that posting's, and no other's.
+    const old = {
+      key: `${board.slice(8).toLowerCase()}/opportunitydetail`,
+      url: `${board}/OpportunityDetail?opportunityId=${id}`,
+      mode: "yolo",
+      status: "submitted",
+      title: "Student Developer",
+    } as Application;
+    expect(applied([old], `ukg:${id.toLowerCase()}`, "", false)).toBe(true);
+    expect(applied([old], "ukg:0ba347f1-3fac-4563-9b78-7a0ea9c92cf6", "", false)).toBe(false);
     expect(jobKey("https://careers.example.com/Jobs/42?utm_source=a&ref=b")).toBe("careers.example.com/jobs/42");
   });
 

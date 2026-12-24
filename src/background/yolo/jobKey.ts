@@ -57,6 +57,13 @@ export function jobKey(raw: string): string {
   // Eightfold names a posting by path (/careers/job/<id>) or by ?pid=<id> on /careers.
   const ef = after("job") ?? q("pid");
   if (host.endsWith("eightfold.ai") && ef) return `eightfold:${host}:${ef}`;
+  // One page for every posting, which only the query names: keyed without it, a company's second job on UKG, UKG Ready
+  // or Taleo's small-business edition read as already applied to.
+  const ukg = /\.(ultipro\.(com|ca)|ukg\.net)$/.test(host) && q("opportunityid");
+  if (ukg) return `ukg:${ukg.toLowerCase()}`;
+  const ready = /\.saashr\.com$/.test(host) && (q("showjob") ?? q("jobid"));
+  if (ready) return `ukgready:${/^\d+/.exec(seg[1] ?? "")?.[0] ?? host}:${ready}`;
+  if (host.endsWith(".tbe.taleo.net") && q("rid")) return `taleo:${(q("org") ?? "").toLowerCase()}:${q("rid")}`;
   if (host.endsWith("icims.com") && after("jobs")) return `icims:${host}:${after("jobs")}`;
 
   const path = seg
@@ -76,6 +83,10 @@ export function sameKey(a: string, b: string): boolean {
   const id = eightfoldId(a);
   return !!id && id === eightfoldId(b);
 }
+
+/** A record's key; one written before its posting's id was part of the key is read from its address instead. */
+export const recordKey = (a: { key: string; url: string }): string =>
+  /\/(opportunity(detail|apply)|viewrequisition|\d+\.careers)$/.test(a.key) ? jobKey(a.url) : a.key;
 
 /**
  * Whether the address names one posting. SuccessFactors' shared application page ("career4.successfactors.com/careers
