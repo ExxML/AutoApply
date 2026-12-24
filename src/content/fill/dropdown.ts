@@ -10,7 +10,7 @@ import { collapse, normalize } from "../../shared/normalize";
 import type { FieldHandle } from "../scan/fields";
 import { deepQueryAll, shadowOf } from "../scan/traverse";
 import { isVisible } from "../scan/visibility";
-import { isTextInput } from "../scan/widgets";
+import { isTextInput, markPagedSelect } from "../scan/widgets";
 import { dispatching, focus, key, realClick, setNativeValue, sleep, typeText, waitFor } from "./events";
 import type { FillResult } from "./native";
 import { dropdownText, isOn, sameValue } from "./verify";
@@ -350,7 +350,8 @@ export async function collectOptions(
     let quiet = start;
     while (s.scrollHeight <= end) {
       const now = Date.now();
-      if (busy([c, widget])) {
+      // The next page can take longer than QUIET_MS.
+      if (busy([c, widget]) || loadingRow(c)) {
         quiet = now;
         if (now > deadline || now - start > PAGE_MAX_MS) return null;
       } else if (now - quiet >= QUIET_MS) return declared(seen) > seen.size ? null : seen;
@@ -375,6 +376,10 @@ export function listCombobox(h: FieldHandle): boolean {
   return same("aria-label", h.el.parentElement) || same("aria-controls", h.container);
 }
 
+/** A row still loading: Select2's "Loading more results…" at the end of each page but the last. */
+const loadingRow = (c: HTMLElement) =>
+  [...c.querySelectorAll(OPTION_SELECTORS)].some((o) => /^(loading|chargement)/i.test(optText(o)));
+
 /** Harvest options of a closed dropdown (§14.5.1); null if it cannot open or exceeds `budgetMs`. */
 export async function harvestOptions(h: FieldHandle, budgetMs = Infinity): Promise<string[] | null> {
   const c = await openDropdown(h);
@@ -382,9 +387,10 @@ export async function harvestOptions(h: FieldHandle, budgetMs = Infinity): Promi
   // Reading the list, not opening it: BambooHR's menu took 800 ms to show, and a budget counted from the click had run
   // out, so its whole list, read, was dropped and "Highest Education Obtained" mapped blind.
   const deadline = Date.now() + budgetMs;
-  // A row still loading (Select2's "Loading more results…") means another page plus QUIET_MS: past a short budget.
-  const loading =
-    budgetMs < QUIET_MS && [...c.querySelectorAll(OPTION_SELECTORS)].some((o) => /^loading/i.test(optText(o)));
+  // A row still loading means another page plus QUIET_MS: past a short budget.
+  const paged = loadingRow(c);
+  if (paged && h.hiddenSelect) markPagedSelect(h.hiddenSelect);
+  const loading = budgetMs < QUIET_MS && paged;
   const all = loading ? null : await collectOptions(c, h.el, undefined, deadline);
   await closeDropdown(h, c);
   const texts = all ? [...all.keys()] : [];

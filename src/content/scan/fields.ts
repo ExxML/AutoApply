@@ -37,7 +37,7 @@ import {
 } from "./labels";
 import { collect, type Collected } from "./traverse";
 import { composedContains, concealed, outOfSight, parentOf } from "./visibility";
-import { findHiddenSelect, isTypeaheadInput, nativeOptions } from "./widgets";
+import { findHiddenSelect, isPagedSelect, isTypeaheadInput, nativeOptions } from "./widgets";
 
 export interface FieldHandle {
   id: string;
@@ -399,7 +399,7 @@ export function scan(state: ScanState, root: Element | null = document.body): Sc
         h.hiddenSelect = hidden;
         if (hidden.multiple) d.multiple = true;
         // AJAX widgets (Select2) back onto a select holding only the picked option: the list is unknown until opened.
-        const o = nativeOptions(hidden);
+        const o = isPagedSelect(hidden) ? null : nativeOptions(hidden);
         if (o?.texts.length) d.options = o.texts;
         else d.optionsKnown = false;
       } else {

@@ -80,6 +80,14 @@ export function nativeOptions(sel: HTMLSelectElement, max = 300): { texts: strin
   return { texts: els.map((o) => collapse(o.text)), els };
 }
 
+/**
+ * Selects behind a list seen loading page by page: the site adds the pages read so far as their options, and IBM's
+ * first 10 fields of study, read as the whole list, had "OTHER" for Computer Science. By name too, for one redrawn.
+ */
+const paged = new Set<HTMLSelectElement | string>();
+export const isPagedSelect = (s: HTMLSelectElement) => paged.has(s) || paged.has(s.name || s.id);
+export const markPagedSelect = (s: HTMLSelectElement) => void paged.add(s.name || s.id || s);
+
 /** Hidden native <select> backing a custom widget, within its container. */
 export function findHiddenSelect(container: Element): HTMLSelectElement | null {
   for (const s of container.querySelectorAll("select")) if (!isVisible(s)) return s;

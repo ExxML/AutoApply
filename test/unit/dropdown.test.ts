@@ -83,6 +83,51 @@ describe("remote dropdowns (Select2 AJAX)", () => {
     expect(await harvestOptions(h)).toEqual(["Albania", "Algeria"]);
   });
 
+  it("doesn't take the first page a site adds to its hidden select for the whole list (IBM)", async () => {
+    setBody(`<div><label>Study</label><select name="study" hidden><option value=""></option></select>
+      <span role="combobox" aria-haspopup="true" aria-expanded="false" aria-controls="res">Select an option</span></div>
+      <ul id="res" role="listbox" hidden></ul>`);
+    const [ul, select] = [document.getElementById("res")!, document.querySelector("select")!];
+    const t = document.querySelector<HTMLElement>("[role=combobox]")!;
+    t.addEventListener("mousedown", () => {
+      ul.hidden = false;
+      ul.innerHTML = `<li role="option">OTHER</li><li role="option">Accounting</li><li role="option">Loading more results…</li>`;
+      select.innerHTML = `<option value=""></option><option>OTHER</option><option>Accounting</option>`;
+    });
+    t.addEventListener("keydown", (e) => e.key === "Escape" && (ul.hidden = true));
+    const state = newScanState();
+    const h = scan(state).handles.find((x) => x.desc.kind === "dropdown")!;
+    expect(h.desc.optionsKnown).toBe(false);
+    expect(await harvestOptions(h, 400)).toBeNull();
+    const again = scan(state).handles.find((x) => x.desc.kind === "dropdown")!;
+    expect([again.desc.optionsKnown, again.desc.options]).toEqual([false, undefined]);
+    // Redrawn once the site has the pick.
+    select.replaceWith(select.cloneNode(true));
+    const redrawn = scan(state).handles.find((x) => x.desc.kind === "dropdown")!;
+    expect([redrawn.desc.optionsKnown, redrawn.desc.options]).toEqual([false, undefined]);
+  });
+
+  it("waits for the next page while the list says it is loading more (IBM)", async () => {
+    const { h, ul } = select2(
+      `<li role="option">OTHER</li><li role="option">Accounting</li><li role="option">Loading more results…</li>`,
+    );
+    ul.style.overflowY = "auto";
+    Object.defineProperties(ul, {
+      clientHeight: { value: 60 },
+      scrollHeight: { get: () => ul.children.length * 30 },
+    });
+    let asked = false;
+    ul.addEventListener("scroll", () => {
+      if (asked) return;
+      asked = true;
+      setTimeout(() => {
+        ul.lastElementChild!.remove();
+        ul.insertAdjacentHTML("beforeend", `<li role="option">Computer Science</li><li role="option">Design</li>`);
+      }, 1200);
+    });
+    expect(await harvestOptions(h, 3000)).toEqual(["OTHER", "Accounting", "Computer Science", "Design"]);
+  });
+
   it("a dropdown search with no suggestions flags and clears the search box instead of keeping the typed text", async () => {
     setBody(`<div><label>Skills</label><span role="combobox" aria-haspopup="true" aria-expanded="false">
       <input type="search" class="select2-search__field"></span></div>`);
