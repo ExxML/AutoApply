@@ -43,6 +43,33 @@ import { realFor, setGraded, setRealMode } from "../../src/content/yolo/real";
 
 beforeAll(stubLayout);
 
+describe("French postings", () => {
+  const page = (...labels: string[]) =>
+    setBody(`<main>${labels.map((l) => `<button type="button">${l}</button>`).join("")}</main>`);
+  it("finds the way on, the final Submit and the way in by their French names (Techo-Bloc)", () => {
+    page("Postuler via Indeed", "Précédent", "Enregistrer le brouillon", "Suivant");
+    expect(findNext()?.textContent).toBe("Suivant");
+    page("Retour", "Soumettre ma candidature");
+    expect(findNext()).toBeFalsy();
+    expect(findSubmit()?.textContent).toBe("Soumettre ma candidature");
+    page("Postuler via LinkedIn", "Postuler maintenant");
+    expect(findApply()?.textContent).toBe("Postuler maintenant");
+    page("Annuler", "Partager");
+    expect(findNext() ?? findSubmit() ?? findApply()).toBeFalsy();
+  });
+
+  it("reads sent, sent before and closed", () => {
+    setBody(`<h1>Merci d’avoir postulé!</h1>`);
+    expect(classify(0)).toBe("success");
+    setBody(`<p>Une fois que votre candidature a été soumise, vous recevrez un courriel.</p>`);
+    expect(classify(0)).not.toBe("success");
+    setBody(`<h1>Développeur</h1><p>Ce poste n’est plus disponible.</p>`);
+    expect(classify(0)).toBe("closed");
+    expect(RE_ALREADY_APPLIED.test("Vous avez déjà postulé")).toBe(true);
+    expect(RE_ALREADY_APPLIED.test("Si vous avez déjà postulé, connectez-vous")).toBe(false);
+  });
+});
+
 describe("YOLO page kinds", () => {
   it("tells an application sent before from one this run sent", () => {
     expect(RE_ALREADY_APPLIED.test("Share\n You have already applied\nApplied today")).toBe(true);

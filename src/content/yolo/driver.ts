@@ -210,7 +210,7 @@ let leaving = false;
  * "You have already applied to 3 jobs".
  */
 export const RE_ALREADY_APPLIED =
-  /\byou(['’]ve| have)? already applied((?=[.!]?\s*(\n|$))| (for|to) this (job|position|role)\b)|^\s*you(['’]ve| have) already applied (for|to) (?!(an?|any|other|another|our|jobs|roles|positions|\d+ (jobs|roles|positions|applications?))\b)/im;
+  /(?<!\bsi )\bvous avez déjà (postulé|soumis (une|votre) candidature|posé votre candidature)|\byou(['’]ve| have)? already applied((?=[.!]?\s*(\n|$))| (for|to) this (job|position|role)\b)|^\s*you(['’]ve| have) already applied (for|to) (?!(an?|any|other|another|our|jobs|roles|positions|\d+ (jobs|roles|positions|applications?))\b)/im;
 /** Workday's "Something went wrong. Please refresh the page and then try again.", and Phenom's. */
 const RE_RELOAD = /\b(refresh|reload) the page\b/i;
 /** Phenom's "Resume Import is mandatory, Please use any one of the resume upload options.", said in an alert() alone. */

@@ -7,19 +7,23 @@ import { pointerClick, uploadsSettled } from "../fill/events";
 import { HOST_TAG, deepQueryAll } from "../scan/traverse";
 import { isVisible } from "../scan/visibility";
 
-/** A job page's way into its application: "Apply for this job online" (iCIMS), "Apply without an Account" (Dayforce). */
-const APPLY_OPENING = String.raw`apply( now| today| here| online| manually| without (an )?account| as (a )?guest| (for|to) (this |the )?(job|position|role|opportunity|opening|internship|posting|vacancy)( online| now)?)|i'?m interested|start (my |your )?application|apply on (the )?(company|employer)('s)? (site|website)`;
-export const RE_APPLY = new RegExp(`^(apply|${APPLY_OPENING})(\\s*[→›»])?$`, "i");
+/**
+ * A job page's way into its application: "Apply for this job online" (iCIMS), "Apply without an Account" (Dayforce).
+ * These wordings are in French too: Quebec's postings keep their own buttons whatever the browser's language, and
+ * Techo-Bloc's form, its Next reading "Suivant", was given up.
+ */
+const APPLY_OPENING = String.raw`apply( now| today| here| online| manually| without (an )?account| as (a )?guest| (for|to) (this |the )?(job|position|role|opportunity|opening|internship|posting|vacancy)( online| now)?)|i'?m interested|start (my |your )?application|apply on (the )?(company|employer)('s)? (site|website)|postule[rz]( maintenant| en ligne| ici| sans compte| (à|pour) (ce poste|cet emploi|cette offre))|je postule|(poser|déposer) (ma|sa|votre) candidature`;
+export const RE_APPLY = new RegExp(`^(apply|postule[rz]|${APPLY_OPENING})(\\s*[→›»])?$`, "i");
 /** Unlike a bare "Apply", these labels belong to a job detail page rather than a final form submission. */
 export const RE_APPLY_OPENING = new RegExp(`^(${APPLY_OPENING})(\\s*[→›»])?$`, "i");
 export type ApplyKind = "none" | "link" | "entry" | "submit";
 export const RE_NEXT =
-  /^(next( step| page)?|continue( to (the )?(next step|review|application))?|save (and|&) (continue|next)|proceed|review( (and|&) submit| (my |your )?application)?|go to review|i accept|i agree|(accept|agree) and continue|submit profile)(\s*[→›»])?$/i;
+  /^(next( step| page)?|continue( to (the )?(next step|review|application))?|save (and|&) (continue|next)|proceed|review( (and|&) submit| (my |your )?application)?|go to review|i accept|i agree|(accept|agree) and continue|submit profile|suivante?|(étape|page) suivante|continuer|(enregistrer|sauvegarder) et continuer|(passer|continuer) à l['’]étape suivante|(réviser|vérifier)( (ma|la|votre) candidature)?|j['’]accepte|accepter et continuer)(\s*[→›»])?$/i;
 export const RE_SUBMIT =
-  /^(submit( (my |your |the )?application)?|send( (my )?application)?|apply|complete( (my )?application)?|finish|submit and finish|confirm (and|&) submit)$/i;
+  /^(submit( (my |your |the )?application)?|send( (my )?application)?|apply|complete( (my )?application)?|finish|submit and finish|confirm (and|&) submit|(soumettre|envoyer)( (ma|la|votre) (candidature|demande))?|postuler|terminer)$/i;
 /** Other ways in (third-party profiles, résumé parsers), and buttons that go back or out. */
 const RE_AVOID =
-  /linkedin|indeed|seek\b|google|facebook|apple|microsoft|github|autofill|use my last|parse|easy apply|quick apply|cancel|\bback\b|previous|save (for later|as draft|draft)|withdraw|sign out|log ?out/i;
+  /linkedin|indeed|seek\b|google|facebook|apple|microsoft|github|autofill|use my last|parse|easy apply|quick apply|cancel|\bback\b|previous|save (for later|as draft|draft)|withdraw|sign out|log ?out|annuler|précédent|\bretour\b|brouillon|déconne|(postuler|continuer) (avec|via)/i;
 
 /** Workday's controls by their stable ids: one handler covers every Workday tenant. */
 const WORKDAY = {
@@ -125,7 +129,7 @@ const stepTab = (el: HTMLElement) => /^review$/i.test(labelOf(el)) && !!el.close
 export const findNext = () => findButton(RE_NEXT, WORKDAY.next, undefined, stepTab);
 export const findSubmit = () => findButton(RE_SUBMIT);
 const RE_SEND_APPLICATION =
-  /^(submit( (my |your |the )?application)?|send (my )?application|complete (my )?application|submit and finish|confirm (and|&) submit)$/i;
+  /^(submit( (my |your |the )?application)?|send (my )?application|complete (my )?application|submit and finish|confirm (and|&) submit|soumettre( (ma|la|votre) (candidature|demande))?|envoyer (ma|la|votre) (candidature|demande))$/i;
 export const findSend = () => findButton(RE_SEND_APPLICATION);
 
 /**
@@ -148,7 +152,8 @@ export function press(el: HTMLElement) {
 
 /** A dialog offering job alerts, not asking for the application (Glassdoor's after its Apply: "Notify me when new … jobs"). */
 const RE_ALERT_OFFER = /job alerts?|\bnotify me\b|\bupdate your (job )?preferences\b/i;
-const RE_DECLINE = /^(skip( for now)?|not now|no,? thanks?( you)?|maybe later)$/i;
+const RE_DECLINE =
+  /^(skip( for now)?|not now|no,? thanks?( you)?|maybe later|passer( pour l['’]instant)?|pas maintenant|non,? merci|plus tard)$/i;
 const declined = new WeakSet<Element>();
 
 /**
@@ -227,7 +232,7 @@ export function validationErrors(): HTMLElement[] {
 
 /** What the navigator may never press: other sites' sign-ins and Easy Apply, parsers, ways back or out. */
 const RE_NAV_AVOID =
-  /\b(withdraw|delete|remove|sign ?out|log ?out|cancel|unsubscribe|back|previous)\b|save (for later|as (a )?draft|draft)|\b(sign|log) ?(in|up)? with\b|\b(apply|continue|connect) with\b|easy apply|quick apply|autofill|auto-fill|use my last|job alert/i;
+  /\b(withdraw|delete|remove|sign ?out|log ?out|cancel|unsubscribe|back|previous)\b|save (for later|as (a )?draft|draft)|\b(sign|log) ?(in|up)? with\b|\b(apply|continue|connect) with\b|easy apply|quick apply|autofill|auto-fill|use my last|job alert|annuler|précédent|\bretour\b|brouillon|supprimer|retirer|déconne|(postuler|continuer|connecter|connexion) (avec|via)\b|alerte/i;
 /**
  * What the navigator names, pressed only if a person could: on the page, seen (not a honeypot button hidden for bots),
  * and not worded for bots or AI ("Automated applicants click here"), another site's sign-in or a way out.
