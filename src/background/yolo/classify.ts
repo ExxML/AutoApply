@@ -36,6 +36,7 @@ const RE_TAKEN =
 /** A "forgot password" form shown in place, under no heading of its own (EA's Avature: "Reset Password … Continue"). */
 const RE_RESET_ASK = /\b(e-?mail|send) you an? (link|code|e-?mail)\b[^.]{0,40}\breset (your )?password/i;
 
+const RE_NEWCOMER = /\b(first time|new) here\?|\bdon['’]?t (have an account|recogni[sz]e this e-?mail)\b/i;
 /** A login's own page, before its password: "Log in to IBM. Don't have an account? Create an IBMid". */
 const RE_ID_FIRST = /\b(log|sign) ?in to\b[^]{0,120}\bdon['’]?t have an account\b/i;
 /** SuccessFactors, after a sign-up's passcode: "There is already an account with the email … Send Password Reset Email". */
@@ -88,12 +89,14 @@ function stepKind(f: PageFacts, hidden: boolean, sent: boolean): StepKind {
       : "signin";
   // An email-first sign-in (Eightfold's "Email · Continue · First time here? Create an account"): no password yet.
   // Its address box and a heading that is only "Sign in": Workday's step "Create Account/Sign In" heads its sign-up too,
-  // which reads as no fields while it renders.
+  // which reads as no fields while it renders. Named after the employer ("Starbucks Career Center Login") when the
+  // page offers newcomers an account: filled as a form, it said "We don't recognize this email" until the run gave up.
   if (
     !f.passwords &&
     f.fields === 1 &&
-    /(^|\|)\s*(sign ?in|log ?in)\s*(\||$)/i.test(f.headings) &&
-    RE_SIGNUP.test(f.text)
+    RE_SIGNUP.test(f.text) &&
+    (/(^|\|)\s*(sign ?in|log ?in)\s*(\||$)/i.test(f.headings) ||
+      (/(^|\|)[^|/]*\b(sign ?in|log ?in)\s*(\||$)/i.test(f.headings) && RE_NEWCOMER.test(f.text)))
   )
     return "signin";
   // IBM's asks for its ID first, "Remember me" beside it: filled as a form, the run went on to reset the password of an

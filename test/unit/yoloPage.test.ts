@@ -103,6 +103,13 @@ describe("YOLO page kinds", () => {
     expect(classify(1)).toBe("signin");
     setBody(`<h2>Reset your password</h2><input type="password"><input type="password">`);
     expect(classify(0)).toBe("reset");
+    // One headed by the employer's name, before and after it looks the address up (Starbucks).
+    for (const said of ["", "<p role=alert>We don't recognize this email. <a href=#>Create a new account</a></p>"]) {
+      setBody(
+        `<h1>Acme Career Center Login</h1><input type="email">${said}<button>Continue</button><p>First time here?</p><button>Sign Up</button>`,
+      );
+      expect(classify(1)).toBe("signin");
+    }
     // Eightfold asks for the address first.
     setBody(
       `<h2>Sign in</h2><input type="email"><button>Continue</button><p>First time here?</p><button>Create an account</button>`,
