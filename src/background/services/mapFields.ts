@@ -1653,16 +1653,18 @@ function relocateAllDecision(
  * (a 4.33 scale tops out at 4.0). SpaceX's got "Not applicable" for a full GPA on a 4.33 scale: the model would not convert.
  * A bare value ("3.9", "4.0") is the floor of its step: Akuna's list got ">4.0", which the audit rejected.
  */
-function gpaDecision(f: FieldDescriptor, education: Profile["education"], resumeText: string): Decision | null {
-  const e = education.find((x) => x.gpa);
+function gpaDecision(f: FieldDescriptor, education: Profile["education"]): Decision | null {
+  const e = education.find((x) => x.gpa || x.gpaPercent);
   const [gpa, scale] = [Number(e?.gpa), Number(e?.gpaScale || 4)];
-  if (isMulti(f) || !/\bGPA\b|grade point/i.test(f.label) || !gpa || !scale) return null;
+  if (isMulti(f) || !/\bGPA\b|grade point/i.test(f.label) || !e) return null;
   if (/\b(graduate|doctorate|master'?s?|ph\.?d|high school)\b/i.test(f.label)) return null;
-  // As a percentage, the résumé's own ("GPA: 88% / 4.33"): a full GPA on a 4.33 scale made Deloitte's and CC&L's "100".
+  // A percentage is the Profile's own, never scaled from grade points: a full GPA on a 4.33 scale made Deloitte's and CC&L's "100".
   const asked = `${f.label} ${f.hint ?? ""}`;
-  const said = /\bGPA\b[^\n%]{0,20}?\b(\d{2,3}(?:\.\d+)?) ?%/i.exec(resumeText)?.[1];
-  if (said && !f.options && /^(text|number)$/.test(f.kind) && /\bpercent|%|\bout of 100\b/i.test(asked))
-    return { fieldId: f.id, action: "fill", text: said, confidence: "high", sources: ["resume"] };
+  if (!f.options && /^(text|number)$/.test(f.kind) && /\bpercent|%|\bout of 100\b/i.test(asked))
+    return e.gpaPercent
+      ? { fieldId: f.id, action: "fill", text: e.gpaPercent, confidence: "high", sources: ["education"] }
+      : flag(f.id, "Add your GPA percentage to your Profile");
+  if (!gpa || !scale) return null;
   if (!f.options) {
     // Asked on a stated scale in a box: Airwallex's "on a 5.0 scale … please convert" got it on the Profile's own scale. xAI states
     // it in the hint ("Please convert your GPA to a 4.0 scale"): the audit rejected the model's 4.00, the guess wrote 3.98.
@@ -3304,7 +3306,7 @@ export function localDecisions(input: MapInput): Map<string, Decision> {
       termsDecision(f, input.profile, input.job ?? null) ??
       termLengthsDecision(f, input.profile, input.job) ??
       relocateAllDecision(f, input.profile.preferences, input.job) ??
-      gpaDecision(f, input.profile.education, input.profile.resumeText) ??
+      gpaDecision(f, input.profile.education) ??
       returnOfferDecision(f, input.profile) ??
       startOnDecision(f, input.profile) ??
       entryUnknownDecision(f) ??

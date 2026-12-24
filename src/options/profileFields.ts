@@ -243,6 +243,7 @@ export const PROFILE_GROUPS: GroupSpec[] = [
             other: OTHER,
             format: "decimal",
           }),
+          t("gpaPercent", "GPA percentage", "Out of 100, for forms that ask for a percentage, e.g. 85.", "decimal"),
           pick("yearLevel", "Year level", "The year you are in now.", c.YEAR_LEVELS),
           t(
             "creditsCompleted",

@@ -84,6 +84,7 @@ export const EducationSchema = o({
   currentlyEnrolled: yn(),
   gpa: s(),
   gpaScale: s(),
+  gpaPercent: s(),
   yearLevel: s(),
   creditsCompleted: s(),
   honors: s(),

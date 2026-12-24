@@ -2599,18 +2599,18 @@ describe("mapFields chunking and splitting (§10.7)", () => {
     expect(await ask("3.2", "4.33")).toEqual(["flag", "flag", "3.0 - 3.49", "flag", "3.7", "2.96"]);
   });
 
-  it("gives a GPA as a percentage from the résumé, not scaled from grade points", async () => {
+  it("gives a GPA as a percentage from its own Profile field alone", () => {
     const profile = emptyProfile();
-    profile.education = [{ ...profile.education[0], gpa: "4.33", gpaScale: "4.33" }];
-    const ask = (label: string, resumeText: string) => {
-      profile.resumeText = resumeText;
-      return localDecisions({ fields: [field("g", { label })], profile, documents: [], job: null }).get("g")?.text;
+    profile.resumeText = "3rd year B.Sc. Computer Science (GPA: 88% / 4.33)";
+    const ask = (label: string, gpaPercent: string) => {
+      profile.education = [{ ...profile.education[0], gpa: "4.33", gpaScale: "4.33", gpaPercent }];
+      return localDecisions({ fields: [field("g", { label })], profile, documents: [], job: null }).get("g");
     };
-    const resume = "3rd year B.Sc. Computer Science (GPA: 88% / 4.33)";
-    expect(ask("Please provide your undergraduate GPA (out of 100)", resume)).toBe("88");
-    expect(ask("What is your Grade Point Average (GPA) as a percentage (%)?", resume)).toBe("88");
-    expect(ask("Cumulative GPA (5.0 scale)", resume)).toBe("5");
-    expect(ask("Undergraduate GPA (out of 100)", "GPA: 4.33")).toBe("100");
+    expect(ask("Please provide your undergraduate GPA (out of 100)", "91")?.text).toBe("91");
+    expect(ask("What is your Grade Point Average (GPA) as a percentage (%)?", "91")?.text).toBe("91");
+    expect(ask("Cumulative GPA (5.0 scale)", "91")?.text).toBe("5");
+    // Left unset: neither the résumé's nor one worked out from the grade points.
+    expect(ask("Undergraduate GPA (out of 100)", "")?.action).toBe("flag");
   });
 
   it("takes either country's work right for a question naming both", () => {
