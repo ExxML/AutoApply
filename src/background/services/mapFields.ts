@@ -201,6 +201,21 @@ const explainsOther = (f: FieldDescriptor) =>
   f.kind === "text" && !f.options && /^(if )?other\b|^(please )?specify\b/i.test(f.label.trim());
 
 /**
+ * That box asked as a question of its own ("If you selected "Other," please specify how you heard about us"): blank when
+ * the list before it says something else. Tenstorrent's got "LinkedIn" beside "LinkedIn".
+ */
+const ifOtherDecision = (f: FieldDescriptor, list?: FieldDescriptor, answer?: string): Decision | null =>
+  !f.required &&
+  !f.options &&
+  !!answer &&
+  !!list?.options &&
+  RE_HEARD.test(list.label) &&
+  !/^other\b/i.test(answer) &&
+  /^if\b[^.?]{0,40}\bother\b/i.test(f.label.trim())
+    ? { fieldId: f.id, action: "skip", confidence: "high", sources: ["referral"] }
+    : null;
+
+/**
  * How they heard, when one option is the profile's source: itself, or the company's site for "Company website"
  * ("Character Careers Page", "Riot Games Website"). The model picked "Other" over "Character Careers Page". With
  * neither a site nor "Other", the company's own channel ("Supabase platform / Newsletter"), else blank if optional:
@@ -3136,6 +3151,7 @@ export function localDecisions(input: MapInput): Map<string, Decision> {
       languageYearsDecision(f, rows) ??
       entryDateDecision(f, input.profile) ??
       entryLocationDecision(f, input.profile.experience) ??
+      ifOtherDecision(f, input.fields[i - 1], local.get(input.fields[i - 1]?.id)?.intendedAnswer) ??
       heardDecision(f, heard, input.job?.company, input.fields[i + 1]) ??
       (explainsOther(f) && heard && heardOther(input.fields[i - 1], local.get(input.fields[i - 1]?.id)?.intendedAnswer)
         ? { fieldId: f.id, action: "fill" as const, text: heard, confidence: "high" as const, sources: ["referral"] }

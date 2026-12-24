@@ -1678,6 +1678,12 @@ describe("mapFields chunking and splitting (§10.7)", () => {
       ).decisions.map((d) => d.intendedAnswer ?? d.text ?? d.action);
     expect(await answers([cnl, field("o", { label: "Other" })])).toEqual(["Other", "LinkedIn"]);
     expect(await answers([cnl, field("o", { label: "City" })])).toEqual(["Coop Office", "flag"]);
+    // Asked as a question of its own: blank beside a named source, unless it must be answered (Tenstorrent).
+    const asked = 'If you selected "Other," please specify how you heard about us';
+    const listed = { ...ask("select"), options: ["LinkedIn", "Career Fair", "Other"] };
+    expect(await answers([listed, field("o", { label: asked })])).toEqual(["LinkedIn", "skip"]);
+    expect(await answers([listed, field("o", { label: asked, required: true })])).toEqual(["LinkedIn", "LinkedIn"]);
+    expect(await answers([cnl, field("o", { label: asked })])).toEqual(["Coop Office", "skip"]);
     // No plain source at all (BMO): never a membership or an acquaintance the candidate doesn't have.
     const claims = [
       "Agency: Staffing Firm",
