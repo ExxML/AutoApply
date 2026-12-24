@@ -316,6 +316,8 @@ export function scan(state: ScanState, root: Element | null = document.body): Sc
             precedingText(container, el, [...memberLabels, labelElementFor(el) ?? el])) ||
       labelAbove(u, container, owner, collected.order) ||
       (bareAnswer(el, u) ? controlLabel(el) : "") ||
+      // A date part's own words ("DD") ask nothing: Rippling's start date was answered as "DD".
+      (u.sections ? labelFarAbove(u, container, units) : "") ||
       fallbackLabel(u.searchInput ?? el) ||
       labelFarAbove(u, container, units);
     // The page's own label as the scan reads it: its bot-trap tests hold whatever the review calls the question.

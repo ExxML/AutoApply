@@ -1092,6 +1092,21 @@ describe("dates split into Month / Day / Year boxes (Workday)", () => {
     expect(readValue(start)).toBe("01/01/2027");
   });
 
+  it("reads the question above and types a day-first date in its own order (Rippling)", async () => {
+    const part = (p: string, ph: string) =>
+      `<div><input type="text" role="spinbutton" aria-label="${p}" placeholder="${ph}" value=""></div>`;
+    setBody(`<form><div><div><p>What is your name?</p></div><div><div><input type="text"></div></div></div>
+      <div><div><p>When could you start?</p></div><div><div><div><div>
+      ${part("day", "DD")}<p>/</p>${part("month", "MM")}<p>/</p>${part("year", "YYYY")}</div></div></div></div></div></form>`);
+    const h = scan(newScanState()).handles.find((x) => x.desc.kind === "date")!;
+    expect(h.desc).toMatchObject({ label: "When could you start?", placeholder: "DD/MM/YYYY" });
+    expect(await fill(h, { type: "text", value: "01/09/2027" }, deps())).toMatchObject({ outcome: "ok" });
+    const shown = () => [...document.querySelectorAll<HTMLInputElement>("[role=spinbutton]")].map((i) => i.value);
+    expect(shown()).toEqual(["01", "09", "2027"]);
+    expect(await fill(h, { type: "text", value: "2027-09-01" }, deps())).toMatchObject({ outcome: "ok" });
+    expect(shown()).toEqual(["01", "09", "2027"]);
+  });
+
   it("types the month again when the page drops it as the year goes in (Workday)", async () => {
     setBody(`<div><label id="g-label">From</label>
       <div role="group" aria-labelledby="g-label">${box("Month")}${box("Year")}</div></div>`);
