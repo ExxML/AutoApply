@@ -1,4 +1,5 @@
 // What a YOLO run's page shows, for the background to tell what kind of step it is (background/yolo/classify.ts).
+import { computeAccessibleName } from "dom-accessibility-api";
 import type { PageFacts } from "../../shared/messages";
 import { collapse } from "../../shared/normalize";
 import { deepQueryAll } from "../scan/traverse";
@@ -80,7 +81,23 @@ export function challenge(): HTMLIFrameElement | undefined {
     return (shown || enclave) && r.width > 100 && r.height > 60 && isVisible(f);
   });
 }
-export const captchaShown = () => !!challenge();
+
+/**
+ * A picture's letters still to type (UKG Ready's "Enter Captcha"), which only the user can: its Continue was pressed on
+ * the empty box until the run gave up as stuck. Typed once four are in and the user has left the box.
+ */
+const pictureCaptcha = () =>
+  deepQueryAll("img,canvas").some(
+    (i) => /captcha/i.test(`${i.id} ${i.className} ${i.getAttribute("alt")} ${i.getAttribute("src")}`) && isVisible(i),
+  ) &&
+  (deepQueryAll("input") as HTMLInputElement[]).some(
+    (i) =>
+      /^(text|search|tel|number)$/.test(i.type) &&
+      /captcha/i.test(`${i.id} ${i.name} ${i.placeholder} ${computeAccessibleName(i)}`) &&
+      isVisible(i) &&
+      (i.value.trim().length < 4 || i.matches(":focus")),
+  );
+export const captchaShown = () => !!challenge() || pictureCaptcha();
 
 /**
  * The page is a bot check standing in for the one asked for: a challenge, or Cloudflare's interstitial or block page.

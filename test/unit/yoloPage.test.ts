@@ -315,6 +315,20 @@ describe("YOLO page kinds", () => {
     expect(read("Indeed", "<p>No jobs</p>")).toBe("");
   });
 
+  it("sees a picture CAPTCHA until its letters are typed (UKG Ready)", () => {
+    setBody(`<div class="c-captcha"><img class="c-captcha__image" alt="Captcha" src="/ta/captcha/image?rnd=1">
+      <label for="c">Enter Captcha</label><input id="c" type="text"></div>`);
+    expect(captchaShown()).toBe(true);
+    const box = document.querySelector("input")!;
+    box.value = "k7Qp2";
+    box.focus();
+    expect(captchaShown()).toBe(true);
+    box.blur();
+    expect(captchaShown()).toBe(false);
+    setBody(`<img alt="protected by reCAPTCHA"><label for="n">Name</label><input id="n" type="text">`);
+    expect(captchaShown()).toBe(false);
+  });
+
   it("finds a visible CAPTCHA challenge, never the invisible score badge", () => {
     setBody(`<iframe src="https://www.recaptcha.net/recaptcha/enterprise/anchor?ar=1&k=x&size=invisible"></iframe>`);
     expect(captchaShown()).toBe(false);
