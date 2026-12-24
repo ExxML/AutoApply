@@ -770,6 +770,14 @@ const handlers: Handlers = {
     return { ok: true };
   },
 
+  async CAPTCHA_LOOK(_, sender) {
+    const tabId = sender.tab?.id;
+    // No frame answering (undefined, or a rejection) is a check that shows something.
+    const blank =
+      tabId !== undefined && (await chrome.tabs.sendMessage(tabId, { type: "CAPTCHA_BLANK" }).catch(() => false));
+    return { blank: !!blank };
+  },
+
   async TAKEOVER_TEST({ restarted }, sender) {
     const tabId = sender.tab?.id;
     if (tabId === undefined) throw new BadRequestError("Open AutoApply's settings in a tab first.");

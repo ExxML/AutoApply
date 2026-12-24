@@ -326,6 +326,13 @@ if (frames) {
 if (inHost)
   document.addEventListener("DOMContentLoaded", () => document.querySelector("style#antiClickjack")?.remove());
 
+// A Cloudflare check that died (content/yolo/takeover.ts, reviveCheck) starts afresh, for the user to answer.
+document.addEventListener("autoapply-check-restart", () => {
+  const { turnstile } = window as { turnstile?: { reset(id?: string): void } };
+  for (const t of document.querySelectorAll<HTMLInputElement>('[name="cf-turnstile-response"]'))
+    if (!t.value) turnstile?.reset(t.id.replace(/_response$/, "") || undefined);
+});
+
 /** When a blank popup's next address was set (performance.now()), or 0 for a blank popup still waiting for one. */
 let popupAt: number | undefined;
 /**

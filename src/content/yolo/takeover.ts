@@ -49,6 +49,67 @@ export const checkboxDrawn = () =>
     ),
   );
 
+const RE_CLOUDFLARE = /challenges\.cloudflare\.com/;
+
+/** In Cloudflare's own frame: it shows nothing at all, where a live check always says something ("Verifying…"). */
+export const checkBlank = () =>
+  RE_CLOUDFLARE.test(location.href) &&
+  !deepQueryAll("*").some(
+    (el) =>
+      !el.children.length &&
+      !!el.textContent?.trim() &&
+      el.offsetWidth > 0 &&
+      el.checkVisibility({ visibilityProperty: true, opacityProperty: true }),
+  );
+
+/** Blank for this long, a check is dead: one still loading is blank for a moment. */
+const DEAD_MS = 4000;
+/** How long a check is watched once met, and again each time its tab is shown. */
+const WATCH_MS = 20_000;
+/** A restarted check's frame may be gone for a moment, which is no sign that it passed. */
+const RESTART_MS = 3000;
+const MAX_RESTARTS = 3;
+let watch: AbortController | undefined;
+
+/**
+ * Restarts a Cloudflare check that died, through its own public reset (pageTimers.ts): the user still answers it. Its
+ * frame reloads, cut off from the page and blank for good, when the page moves it after it started. UKG's sign-up does:
+ * its card component re-parents the form in an animation frame, late in a hidden tab, so the user came to a grey box.
+ * Watched again once the tab is shown, when frames held back until then can move it too. Returns `cleared`, false while
+ * the check restarts.
+ */
+export function reviveCheck(cleared: () => boolean): () => boolean {
+  watch?.abort();
+  if (!RE_CLOUDFLARE.test(challenge()?.src ?? "")) return cleared;
+  const { signal } = (watch = new AbortController());
+  let restarts = 0;
+  let restarted = -Infinity;
+  let looking = false;
+  const passed = () => performance.now() - restarted > RESTART_MS && cleared();
+  const look = async () => {
+    if (looking) return;
+    looking = true;
+    let blank: number | undefined; // since when
+    for (const end = performance.now() + WATCH_MS; performance.now() < end && restarts < MAX_RESTARTS;) {
+      if (signal.aborted || passed()) break;
+      if (!(await send({ type: "CAPTCHA_LOOK" }).catch(() => null))?.blank) blank = undefined;
+      else if (blank === undefined) blank = performance.now();
+      else if (performance.now() - blank >= DEAD_MS) {
+        blank = undefined;
+        restarts++;
+        restarted = performance.now();
+        document.dispatchEvent(new Event("autoapply-check-restart"));
+      }
+      // A hidden tab's own timer is good for once a second; sleep() would ask the background each time.
+      await new Promise((r) => setTimeout(r, 1000));
+    }
+    looking = false;
+  };
+  document.addEventListener("visibilitychange", () => !document.hidden && void look(), { signal });
+  void look();
+  return passed;
+}
+
 /** A checkbox that waits for a click, never passing by itself as Cloudflare's often does. */
 export const needsClick = () =>
   /recaptcha\/(api2|enterprise)\/anchor|hcaptcha\.com.*frame=checkbox/.test(challenge()?.src ?? "");

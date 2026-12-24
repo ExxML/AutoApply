@@ -81,7 +81,7 @@ import type { Guess } from "../shared/yolo";
 import { composedContains, isVisible } from "./scan/visibility";
 import { HOST_TAG } from "./scan/traverse";
 import { botWall, captchaShown, RE_SIGNUP_BOX } from "./yolo/classify";
-import { askUser, captchaPoint, checkboxDrawn, frameOrigin } from "./yolo/takeover";
+import { askUser, captchaPoint, checkBlank, checkboxDrawn, frameOrigin } from "./yolo/takeover";
 import { jobContext, postingContext, shareOnApply, tabJob } from "./posting";
 import { acceptOpenNotice, dismissAlerts } from "./yolo/auth";
 import { drive, type FillReport } from "./yolo/driver";
@@ -2103,6 +2103,9 @@ function onMessage(msg: Message, _sender: unknown, sendResponse: (r: unknown) =>
       return true;
     case "CAPTCHA_DRAWN":
       if (checkboxDrawn()) sendResponse(true);
+      return false;
+    case "CAPTCHA_BLANK":
+      if (checkBlank()) sendResponse(true);
       return false;
     case "FRAME_ORIGIN":
       sendResponse(frameOrigin(msg.url));

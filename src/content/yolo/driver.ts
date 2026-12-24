@@ -38,7 +38,7 @@ import {
   visiblePasswords,
 } from "./classify";
 import { IN_HOST } from "./frame";
-import { needsClick, takeToCaptcha } from "./takeover";
+import { needsClick, reviveCheck, takeToCaptcha } from "./takeover";
 import { realFor, realPress, setGraded, setRealMode } from "./real";
 import {
   alertText,
@@ -457,7 +457,8 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
           }
           const page = snapshot();
           // A widget's challenge goes once solved; a challenge page (Cloudflare's "Just a moment…") changes.
-          const cleared = () => (facts.captcha ? !captchaShown() : snapshot() !== page);
+          const gone = () => (facts.captcha ? !captchaShown() : snapshot() !== page);
+          const cleared = IN_HOST ? gone : reviveCheck(gone);
           // A checkbox only the user can tick: they're taken to it now (Behavior > Auto CAPTCHAs).
           let taken = !IN_HOST && needsClick() ? await takeToCaptcha(cleared) : "off";
           if (taken === "off") {

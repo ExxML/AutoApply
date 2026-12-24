@@ -2,7 +2,15 @@
 // goes (content/yolo/takeover.ts), and the helper's setup command.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { aim, giveBack, takeOver, TakeoverError } from "../../src/background/takeover";
-import { captchaPoint, frameOrigin, needsClick, spot, takeToCaptcha } from "../../src/content/yolo/takeover";
+import {
+  captchaPoint,
+  checkBlank,
+  frameOrigin,
+  needsClick,
+  reviveCheck,
+  spot,
+  takeToCaptcha,
+} from "../../src/content/yolo/takeover";
 import { takeoverCommand, takeoverInstaller } from "../../src/options/takeoverSetup";
 import { installChromeMock } from "./chromeMock";
 import { setBody } from "./dom";
@@ -299,6 +307,75 @@ describe("where the mouse goes", () => {
     frame("ad", 100, 100, 1);
     frame("form", 600, 900, 50);
     expect(frameOrigin("https://jobs.example/form")).toMatchObject({ x: 50, y: 50 });
+  });
+});
+
+describe("a Cloudflare check the page moved, dead and blank (UKG's sign-up)", () => {
+  let blank: boolean;
+  let restarts: number;
+  let tab: boolean;
+  const restarted = () => void restarts++;
+  beforeEach(() => {
+    blank = true;
+    restarts = 0;
+    tab = true;
+    setBody("");
+    const f = document.createElement("iframe");
+    f.setAttribute("src", "about:blank#https://challenges.cloudflare.com/turnstile/x");
+    f.getBoundingClientRect = () => new DOMRect(0, 0, 300, 65);
+    document.body.append(f);
+    vi.useFakeTimers();
+    vi.spyOn(document, "hidden", "get").mockImplementation(() => tab);
+    chrome.runtime.sendMessage = (async () => ({ blank })) as never;
+    document.addEventListener("autoapply-check-restart", restarted);
+    return () => {
+      reviveCheck(() => true); // ends the last test's watch
+      document.removeEventListener("autoapply-check-restart", restarted);
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    };
+  });
+
+  it("is restarted, and its frame gone meanwhile doesn't read as passed", async () => {
+    let gone = false;
+    const cleared = reviveCheck(() => gone);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(restarts).toBe(0); // one still loading is blank for a moment
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(restarts).toBe(1);
+    [blank, gone] = [false, true];
+    expect(cleared()).toBe(false);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(cleared()).toBe(true);
+  });
+
+  it("is restarted again when showing its tab moves it, three times at most", async () => {
+    blank = false;
+    reviveCheck(() => false);
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(restarts).toBe(0); // a live one is left alone
+    [blank, tab] = [true, false];
+    document.dispatchEvent(new Event("visibilitychange"));
+    await vi.advanceTimersByTimeAsync(6000);
+    expect(restarts).toBe(1);
+    await vi.advanceTimersByTimeAsync(60_000);
+    document.dispatchEvent(new Event("visibilitychange"));
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(restarts).toBe(3);
+  });
+
+  it("shows no text in its own frame, where a live one always does", () => {
+    const { happyDOM } = window as unknown as { happyDOM: { setURL(u: string): void } };
+    const before = location.href;
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(10);
+    const dead = `<div><div style="display:none"><span>Verifying...</span></div></div>`;
+    setBody(dead);
+    expect(checkBlank()).toBe(false); // not Cloudflare's frame
+    happyDOM.setURL("https://challenges.cloudflare.com/turnstile/f/av0");
+    expect(checkBlank()).toBe(true);
+    setBody(dead.replace(' style="display:none"', ""));
+    expect(checkBlank()).toBe(false);
+    happyDOM.setURL(before);
   });
 });
 

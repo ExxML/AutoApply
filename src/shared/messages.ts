@@ -145,6 +145,8 @@ export type Message =
   /** `last`: a second try, which goes ahead even if its checkbox never shows as drawn. */
   | { type: "CAPTCHA_TAKEOVER"; last?: boolean }
   | { type: "CAPTCHA_DONE" }
+  /** Whether the sender's tab holds a Cloudflare check that shows nothing (content/yolo/takeover.ts, reviveCheck). */
+  | { type: "CAPTCHA_LOOK" }
   /** A page loaded in a tab a resumed run left waiting for the user (parked.ts): whether it still waits, and for what. */
   | { type: "YOLO_WAITING_CHECK" }
   /** The user pressed Continue YOLO in a waiting tab. */
@@ -159,6 +161,8 @@ export type Message =
   | { type: "CAPTCHA_POINT"; shown: boolean }
   /** To every frame: only a CAPTCHA's own, its checkbox drawn, answers. */
   | { type: "CAPTCHA_DRAWN" }
+  /** To every frame: only Cloudflare's own, showing nothing, answers. */
+  | { type: "CAPTCHA_BLANK" }
   /** To the top frame: where its frame at `url` starts in it. */
   | { type: "FRAME_ORIGIN"; url: string }
   /** To a page that may be a bot check: take the user to it if it doesn't pass by itself. */
@@ -385,9 +389,11 @@ export interface Responses {
   /** `pointed` false: no CAPTCHA drawn yet, so the mouse stayed. */
   CAPTCHA_TAKEOVER: { shown: boolean; pointed: boolean };
   CAPTCHA_DONE: Ok;
+  CAPTCHA_LOOK: { blank: boolean };
   CAPTCHA_ASK: "cleared" | "left" | "off";
   CAPTCHA_POINT: CaptchaPoint | null;
   CAPTCHA_DRAWN: true;
+  CAPTCHA_BLANK: true;
   FRAME_ORIGIN: CaptchaPoint | null;
   YOLO_WAITING_CHECK: { text: string } | null;
   /** `ok` false: nothing waits in this tab; `queued`: it carries on once YOLO is free. */

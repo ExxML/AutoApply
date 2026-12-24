@@ -87,3 +87,14 @@ test("page timers are fired early only during a fill in a hidden tab", async () 
   expect(window.requestAnimationFrame).toBe(requestFrame);
   expect(window.cancelAnimationFrame).toBe(cancelFrame);
 });
+
+test("a dead Cloudflare check is restarted by its own reset, one answered is left alone", () => {
+  document.body.innerHTML = `<input name="cf-turnstile-response" id="cf-chl-widget-a1_response">
+    <input name="cf-turnstile-response" id="cf-chl-widget-b2_response" value="token">`;
+  const reset = vi.fn();
+  document.dispatchEvent(new Event("autoapply-check-restart")); // a page without Turnstile
+  vi.stubGlobal("turnstile", { reset });
+  document.dispatchEvent(new Event("autoapply-check-restart"));
+  expect(reset.mock.calls).toEqual([["cf-chl-widget-a1"]]);
+  vi.unstubAllGlobals();
+});
