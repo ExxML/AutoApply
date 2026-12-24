@@ -77,6 +77,9 @@ const RE_AI_USE = new RegExp(
     String.raw`|\bnot (permit|allow)\w*\b[^?.]*\b(use|using)\b[^?.]*${RE_AI}|\b(are|you're) an? AI agent\b` +
     // Medium: "You confirm that ... no portion of the following responses were generated using the assistance of AI".
     String.raw`|\bgenerated\b[^?.]*\b(using|with|by)\b[^?.]*${RE_AI}` +
+    // Airbnb: "Candidate AI Usage Attestation", whose one choice is "I agree"; or its text as the question.
+    String.raw`|${RE_AI}[^?.]{0,25}\b(usage|use)\b[^?.]{0,25}\b(attest\w*|certif\w*|declar\w*|pledge|agreement|acknowledge?ment)\b` +
+    String.raw`|\battest\w*\b[^?.]{0,80}${RE_AI}|\b(usage|use) of\b[^?.]{0,80}${RE_AI}[^?]{0,160}\b(prohibited|forbidden|not (allowed|permitted))\b` +
     // Calendly: "Was this application prepared or submitted in whole or in part by an AI system …?".
     String.raw`|\b(prepared|submitted|completed|written)\b[^?.]*\bby\b[^?.]*${RE_AI}`,
   "i",

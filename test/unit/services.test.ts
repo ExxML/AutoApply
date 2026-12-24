@@ -4051,8 +4051,19 @@ describe("mapFields chunking and splitting (§10.7)", () => {
       "Did you use AI in this coding test?",
       "Have you used AI tools for coding or for any part of your application?",
       "Did you use ChatGPT for the programming exercise?",
+      // Airbnb, a dropdown with only "I agree".
+      "Candidate AI Usage Attestation",
+      "Attestation regarding the use of generative AI",
+      "I understand that the use of generative artificial intelligence (“AI”) tools, for example ChatGPT, is strictly prohibited during the interview process.",
     ])
       expect(aiUseDecision(field("a", { label })), label).toMatchObject({ action: "flag" });
+    // Employers' own AI, and AI as a skill.
+    for (const label of [
+      "Do you agree to our use of AI tools to review your application?",
+      "How would you rate your use of AI tools?",
+      "I acknowledge the Privacy Policy and AI Notice",
+    ])
+      expect(aiUseDecision(field("a", { label })), label).toBeNull();
     const profile = emptyProfile();
     const decide = () =>
       localDecisions({
