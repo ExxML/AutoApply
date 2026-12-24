@@ -2,7 +2,8 @@
 // the same page on (index.ts adopt) instead of starting over. So does Continue YOLO pressed in it (`go`), for a user who
 // went to the tab by themselves; a resumed run's tab (`waiting`) carries on only that way.
 import { session } from "../../shared/storage";
-import type { Run } from "./runner";
+import { GROUPS, joinGroup, leaveGroup } from "../tabStrip";
+import { ownTab, type Run } from "./runner";
 
 const KEY = "yoloParked";
 /** Each holds a live application page in memory. */
@@ -17,8 +18,11 @@ function change<T>(fn: (p: Parked) => Promise<T>): Promise<T> {
   return next;
 }
 
-const release = (tabId?: number) =>
-  tabId === undefined ? undefined : chrome.tabs.update(tabId, { autoDiscardable: true }).catch(() => undefined);
+async function release(run: Run) {
+  if (run.tabId === undefined) return;
+  await chrome.tabs.update(run.tabId, { autoDiscardable: true }).catch(() => undefined);
+  if (!ownTab(run)) await leaveGroup(run.tabId);
+}
 
 /** Drops the entries whose tabs were closed since. */
 async function prune(p: Parked) {
@@ -32,14 +36,15 @@ async function take(p: Parked, key: string | undefined): Promise<Run | null> {
   if (!entry) return null;
   delete p[key!];
   await session.set(KEY, p);
-  await release(entry.tabId);
+  await release(entry);
   const { waiting: _w, solve: _s, go: _g, ...run } = entry;
   return run;
 }
 
 const read = async () => Object.entries((await session.get<Parked>(KEY)) ?? {});
 
-export const parkedKeys = async () => Object.keys((await session.get<Parked>(KEY)) ?? {});
+export const parkedKeys = async () => (await read()).map(([key]) => key);
+export const parkedTabs = async () => (await read()).map(([, run]) => run.tabId);
 
 /**
  * Holds the run's tab for the user; false at the limit (tabs closed since don't count). `waiting`: what a resumed run
@@ -57,6 +62,7 @@ export const park = (key: string, run: Run, waiting?: string, solve?: string) =>
     await session.set(KEY, p);
     // Chrome's memory saver would reload it, losing the form.
     await chrome.tabs.update(run.tabId, { autoDiscardable: false }).catch(() => undefined);
+    if (!ownTab(run)) await joinGroup(run.tabId, GROUPS.waiting);
     return true;
   });
 

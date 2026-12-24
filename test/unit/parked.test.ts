@@ -14,7 +14,7 @@ import {
 import type { Run } from "../../src/background/yolo/runner";
 
 let open: Set<number>;
-const run = (tabId: number) => ({ id: `r${tabId}`, tabId }) as Run;
+const run = (tabId: number) => ({ id: `r${tabId}`, tabId, item: {} }) as Run;
 
 beforeEach(() => {
   installChromeMock();
@@ -23,6 +23,7 @@ beforeEach(() => {
     tabs: {
       get: vi.fn(async (id: number) => (open.has(id) ? { id } : Promise.reject(new Error("No tab")))),
       update: vi.fn(async () => undefined),
+      ungroup: vi.fn(async () => undefined),
     },
   });
 });
@@ -56,7 +57,7 @@ describe("resumed runs waiting for Continue YOLO", () => {
     expect(await continueParked(1)).toBeNull(); // a CAPTCHA park is opened from Applications, not continued
     expect(await continueParked(2)).toBe("stuck");
     const go = await takeContinued();
-    expect(go).toEqual({ id: "r2", tabId: 2 });
+    expect(go).toEqual(run(2));
     expect(await parkedKeys()).toEqual(["captcha"]);
   });
 
@@ -65,7 +66,7 @@ describe("resumed runs waiting for Continue YOLO", () => {
     expect(await waitingText(1)).toBe("Acme – Intern: solve the CAPTCHA");
     expect(await waitingFor("captcha")).toBeNull();
     expect(await continueParked(1)).toBe("captcha");
-    expect(await takeContinued()).toEqual({ id: "r1", tabId: 1 });
+    expect(await takeContinued()).toEqual(run(1));
   });
 
   it("forgets a Continue pressed for an earlier wait when the run waits again", async () => {

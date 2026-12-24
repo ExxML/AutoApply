@@ -50,6 +50,7 @@ beforeEach(async () => {
       sendMessage: vi.fn(async () => ({ ready: true })),
     },
     tabGroups: {
+      onUpdated: events(),
       get: vi.fn(async () => ({ collapsed: false })),
       query: vi.fn(async () => []),
       update: vi.fn(async () => undefined),

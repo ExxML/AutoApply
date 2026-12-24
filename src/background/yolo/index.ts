@@ -67,6 +67,7 @@ import {
   park,
   parkedFull,
   parkedKeys,
+  parkedTabs,
   takeContinued,
   takeParked,
   waitingFor,
@@ -94,6 +95,7 @@ import {
   waitForEmail,
   waitForFeedCode,
 } from "./gmail";
+import { expandGroup, GROUPS, joinGroup, leaveGroup } from "../tabStrip";
 import { giveBack } from "../takeover";
 import { closeFrame, closeTab, openTab } from "./host";
 import { altKey, applyUrl, jobKey, leftPosting, namesPosting, postingNumber, restartUrl } from "./jobKey";
@@ -246,8 +248,8 @@ async function indeedTab(url: string): Promise<string | null> {
   const old = indeedTabId === undefined ? null : await chrome.tabs.get(indeedTabId).catch(() => null);
   // Reused only while it's still on Indeed: the user may have gone elsewhere in it.
   if (old?.id !== undefined && /(^|\.)indeed\.com$/.test(new URL(old.url || old.pendingUrl || "about:blank").hostname))
-    await chrome.tabs.update(old.id, { url });
-  else indeedTabId = await openTab(url, !(await store.get("settings")).captchaTakeover);
+    await Promise.all([chrome.tabs.update(old.id, { url }), expandGroup(old.groupId)]);
+  else indeedTabId = await openTab(url, (await store.get("settings")).captchaTakeover ? GROUPS.waiting : undefined);
   const id = indeedTabId!;
   indeedWaiting = true;
   let asked = false;
@@ -964,9 +966,9 @@ async function adopt(key: string): Promise<boolean> {
 }
 
 /** Drives a parked run's tab on from where it stands, as a visible run. */
-function adoptRun(parked: Run) {
+async function adoptRun(parked: Run) {
   const now = Date.now();
-  return adoptTab({
+  await adoptTab({
     ...parked,
     id: crypto.randomUUID(),
     host: "visible",
@@ -976,6 +978,14 @@ function adoptRun(parked: Run) {
     helloAt: 0,
     steps: [],
   });
+  if (!ownTab(parked)) await joinGroup(parked.tabId!, GROUPS.running);
+}
+
+/** Opens a group the user collapsed again while YOLO needs a tab in it to keep running (expandGroup). */
+async function keepExpanded(group: chrome.tabGroups.TabGroup) {
+  if (!group.collapsed) return;
+  const live = [(await getRun())?.tabId, ...(await parkedTabs()), indeedWaiting ? indeedTabId : undefined];
+  if ((await chrome.tabs.query({ groupId: group.id })).some((t) => live.includes(t.id))) await expandGroup(group.id);
 }
 
 /**
@@ -1284,7 +1294,10 @@ async function applyJobTabs(windowId: number): Promise<Responses["YOLO_APPLY_TAB
 /** The user's own outcome for an application: whatever YOLO was still doing with it stops. */
 async function markByUser(key: string, mark: (key: string) => Promise<Application | null>) {
   const run = await getRun();
-  if (run?.mode === "apply" && [run.item.key, run.reviewKey, run.resumeKey].includes(key)) await end(run.id, true);
+  if (run?.mode === "apply" && [run.item.key, run.reviewKey, run.resumeKey].includes(key)) {
+    await end(run.id, true);
+    if (!ownTab(run)) await leaveGroup(run.tabId!);
+  }
   const a = await mark(key);
   if (!a) return { error: { kind: "other" as const, message: "Unknown application" } };
   await releaseReview(key);
@@ -2121,6 +2134,7 @@ export function initYolo(d: YoloDeps) {
         }
       }),
   );
+  chrome.tabGroups.onUpdated.addListener((group) => void keepExpanded(group).catch(() => undefined));
   chrome.notifications.onClicked.addListener((id) => {
     chrome.notifications.clear(id);
     if (id.startsWith("yolo:")) void ready.then(() => resume(id.slice(5)));

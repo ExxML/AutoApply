@@ -50,6 +50,24 @@ const queue = (sw: Worker, url: string, yolo: Record<string, unknown> = {}) =>
     { url, yolo },
   );
 
+const tabGroups = (sw: Worker) =>
+  sw.evaluate(async () =>
+    (await chrome.tabGroups.query({})).map((g) => `${g.title}${g.collapsed ? " (collapsed)" : ""}`),
+  );
+
+/** Collapses the only tab group, as the user could, and waits for YOLO to open it again. */
+async function collapseGroup(sw: Worker) {
+  const collapsed = await sw.evaluate(async () => {
+    const seen: boolean[] = [];
+    chrome.tabGroups.onUpdated.addListener((g) => void seen.push(g.collapsed));
+    const [group] = await chrome.tabGroups.query({});
+    await chrome.tabGroups.update(group.id, { collapsed: true });
+    await new Promise((r) => setTimeout(r, 1000));
+    return seen;
+  });
+  expect(collapsed).toEqual([true, false]);
+}
+
 const outcome = (sw: Worker) =>
   expect.poll(async () => (await storage<Application[] | undefined>(sw, "applications"))?.[0]?.status, {
     timeout: 90_000,
@@ -412,6 +430,8 @@ test("parks a background tab at its CAPTCHA, then finishes it in place once the 
     .poll(() => context.pages().find((p) => p.url().includes("yolo-captcha")), { timeout: 30_000 })
     .toBeTruthy();
   const tab = context.pages().find((p) => p.url().includes("yolo-captcha"))!;
+  await expect.poll(() => tabGroups(sw)).toEqual(["AutoApply"]);
+  await collapseGroup(sw);
   // The form is filled first, so the challenge is all that's left for the user.
   await expect(tab.locator("#fn")).not.toHaveValue("", { timeout: 60_000 });
   // Parked: the user is told, the run slot is free for the next job, and the filled tab stays as it is.
@@ -421,6 +441,8 @@ test("parks a background tab at its CAPTCHA, then finishes it in place once the 
   await outcome(sw).toBe("needs");
   expect(await sw.evaluate(async () => (await chrome.storage.session.get("yoloRun")).yoloRun)).toBeUndefined();
   expect(tab.isClosed()).toBe(false);
+  expect(await tabGroups(sw)).toEqual(["AutoApply Needs You"]);
+  await collapseGroup(sw);
   const filled = await tab.locator("#fn").inputValue();
   // Opening it (the notification, or Open in Applications) drives the same page on: nothing starts over.
   const id = new URL(sw.url()).host;
@@ -434,6 +456,7 @@ test("parks a background tab at its CAPTCHA, then finishes it in place once the 
       ),
     )
     .toBe(true);
+  await expect.poll(() => tabGroups(sw)).toEqual(["AutoApply"]);
   expect(await tab.locator("#fn").inputValue()).toBe(filled);
   // The user solves it and leaves: the run submits and closes the tab.
   await tab.evaluate(() => document.querySelector("iframe")?.remove());

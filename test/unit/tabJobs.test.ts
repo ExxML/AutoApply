@@ -91,7 +91,7 @@ beforeEach(async () => {
       }),
     },
     scripting: { executeScript: vi.fn(async () => [{ frameId: 0, result: "ok" }]) },
-    tabGroups: { query: vi.fn(async () => []), update: vi.fn(async () => undefined) },
+    tabGroups: { onUpdated: events(), query: vi.fn(async () => []), update: vi.fn(async () => undefined) },
     alarms: {
       onAlarm: events(),
       get: vi.fn(async () => undefined),

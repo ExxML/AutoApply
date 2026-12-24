@@ -53,6 +53,13 @@ test("retains a filled page and uploads, allows edits and validation, then recor
   await expect.poll(async () => (await apps(sw))?.[0]?.status).toBe("review");
   const [a] = (await apps(sw))!;
   const review = context.pages().find((p) => p.url().includes("yolo-review-form"))!;
+  await expect
+    .poll(() =>
+      sw.evaluate(async () =>
+        (await chrome.tabGroups.query({})).map((g) => ({ title: g.title, collapsed: g.collapsed })),
+      ),
+    )
+    .toEqual([{ title: "AutoApply Review", collapsed: true }]);
   await expect(review.locator("#first")).toHaveValue("Ada");
   expect(await review.locator("#resume").evaluate((e) => (e as HTMLInputElement).files?.length)).toBe(1);
   await expect(review.locator("#trap")).toHaveValue("");

@@ -5,6 +5,7 @@ import { CAPTCHA_SELF_CLEAR_MS, CAPTCHA_WAIT_MS, EMAIL_WAIT_MS, topLevelUrl } fr
 import type { YoloResult } from "../../shared/messages";
 import { createStorage, session } from "../../shared/storage";
 import type { Guess, QueueItem, SubmissionReview } from "../../shared/yolo";
+import { expandGroup, GROUPS, leaveGroup } from "../tabStrip";
 import { giveBack } from "../takeover";
 import { closeTab, openFrame, openTab } from "./host";
 import { applyUrl } from "./jobKey";
@@ -111,7 +112,7 @@ export async function start(
   if (host === "frame") await openFrame(url);
   else {
     // The user's own tab (popup "YOLO apply to job tabs"): it starts where a tab of YOLO's would, left in the background.
-    if (item.tabId === undefined) run.tabId = await openTab(url, host === "visible");
+    if (item.tabId === undefined) run.tabId = await openTab(url, host === "tab" ? GROUPS.running : undefined);
     else {
       run.tabId = item.tabId;
       await chrome.tabs.update(run.tabId, { url });
@@ -157,7 +158,9 @@ export async function end(id: string, keepTab = false): Promise<Run | null> {
   unwatchTab();
   await chrome.alarms.clear(WATCHDOG);
   await giveBack(run.tabId);
-  if (!keepTab && (run.host === "tab" || (run.reviewKey && run.reviewTab)) && !ownTab(run)) await closeTab(run.tabId!);
+  if (keepTab || ownTab(run)) return run;
+  if (run.host === "tab" || (run.reviewKey && run.reviewTab)) await closeTab(run.tabId!);
+  else if (run.adopted) await leaveGroup(run.tabId!);
   return run;
 }
 
@@ -246,7 +249,13 @@ export function watchTab(run: Run) {
   };
   chrome.tabs.onUpdated.addListener(tabListener);
   chrome.tabs.onCreated.addListener(openedListener);
-  if (run.tabId !== undefined) void attach(run.tabId);
+  if (run.tabId === undefined) return;
+  void attach(run.tabId);
+  // The user's own job tab may start in a collapsed group; one collapsed later is index.ts's (keepExpanded).
+  void chrome.tabs
+    .get(run.tabId)
+    .then((t) => expandGroup(t.groupId))
+    .catch(() => undefined);
 }
 
 function unwatchTab() {

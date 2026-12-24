@@ -2,7 +2,7 @@
 import { RE_APPLIED } from "../../shared/constants";
 import { createStorage, session } from "../../shared/storage";
 import type { Application } from "../../shared/yolo";
-import { whenTabsFree } from "../tabStrip";
+import { expandGroup, GROUPS, joinGroup, leaveGroup } from "../tabStrip";
 import { markApplicationSubmitted, updateApplications } from "./applicationStore";
 import { closeTab } from "./host";
 import { pendingReview } from "./submissionReview";
@@ -86,18 +86,7 @@ export async function retainReview(key: string, tabId: number, documentId?: stri
     { type: "YOLO_REVIEW_CONTEXT", key, ready: true },
     { frameId: 0, ...(documentId ? { documentId } : {}) },
   );
-  const tab = await chrome.tabs.get(tabId);
-  // Reuse a single review group per window; don't move a foreground tab out from under the user.
-  const groups = await chrome.tabGroups.query({ title: "AutoApply Review", windowId: tab.windowId });
-  const groupId = await whenTabsFree(() =>
-    chrome.tabs.group({ tabIds: tabId, ...(groups[0] ? { groupId: groups[0].id } : {}) }),
-  );
-  await whenTabsFree(() =>
-    chrome.tabGroups.update(groupId, {
-      title: "AutoApply Review",
-      ...(!groups[0] && !tab.active ? { collapsed: true } : {}),
-    }),
-  );
+  await joinGroup(tabId, GROUPS.review);
   held.ready = true;
   await persist();
 }
@@ -111,7 +100,7 @@ export async function releaseReview(key: string, close = false) {
   if (close) await closeTab(t.tabId);
   else {
     await chrome.tabs.update(t.tabId, { autoDiscardable: true }).catch(() => undefined);
-    await chrome.tabs.ungroup(t.tabId).catch(() => undefined);
+    await leaveGroup(t.tabId);
   }
 }
 
@@ -174,7 +163,7 @@ export async function openReview(key: string): Promise<boolean> {
 export async function showTab(tabId: number): Promise<boolean> {
   const tab = await chrome.tabs.get(tabId).catch(() => null);
   if (!tab?.id) return false;
-  if (tab.groupId >= 0) await chrome.tabGroups.update(tab.groupId, { collapsed: false });
+  await expandGroup(tab.groupId);
   await chrome.windows.update(tab.windowId, { focused: true });
   await chrome.tabs.update(tab.id, { active: true });
   return true;

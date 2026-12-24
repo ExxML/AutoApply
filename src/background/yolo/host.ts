@@ -1,6 +1,6 @@
 // Where YOLO loads job pages: an iframe in an offscreen document (nothing on screen), else a background tab.
 import { compiling, releaseOffscreen, useOffscreen } from "../offscreen";
-import { whenTabsFree } from "../tabStrip";
+import { joinGroup, whenTabsFree, type Group } from "../tabStrip";
 
 const RULE = 9001;
 
@@ -38,16 +38,11 @@ export async function closeFrame() {
   await chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: [RULE] });
 }
 
-/** A tab for pages that won't work hidden (inactive, in an "AutoApply" group), or a visible one for the user. */
-export async function openTab(url: string, visible: boolean): Promise<number> {
-  const tab = await chrome.tabs.create({ url, active: visible });
-  if (!visible && tab.id !== undefined) {
-    const groupId = await whenTabsFree(() => chrome.tabs.group({ tabIds: tab.id! }));
-    // Not collapsed: Chrome freezes a collapsed group's tabs within seconds (tab.frozen), stopping the page's own
-    // scripts mid-application (Greenhouse's school search never answered).
-    await whenTabsFree(() => chrome.tabGroups.update(groupId, { title: "AutoApply", collapsed: false }));
-  }
-  return tab.id!;
+/** A tab for pages that won't work hidden: inactive in `group`, or without one in front of the user. */
+export async function openTab(url: string, group?: Group): Promise<number> {
+  const { id } = await chrome.tabs.create({ url, active: !group });
+  if (group) await joinGroup(id!, group);
+  return id!;
 }
 
 /**

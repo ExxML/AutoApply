@@ -81,7 +81,7 @@ beforeEach(() => {
       group: vi.fn(async () => 1),
       sendMessage: vi.fn(async () => ({ ready: true })),
     },
-    tabGroups: { query: vi.fn(async () => []), update: vi.fn(async () => undefined) },
+    tabGroups: { onUpdated: events(), query: vi.fn(async () => []), update: vi.fn(async () => undefined) },
     alarms: {
       onAlarm: events(),
       get: vi.fn(async (name: string) => alarms.get(name)),

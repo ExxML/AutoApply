@@ -2,7 +2,7 @@
 // until then by the CAPTCHA helper (src/native/takeover.*). The helper clicks it once, the user solves any
 // puzzle that opens, and giveBack() returns them after.
 import type { CaptchaPoint, Message } from "../shared/messages";
-import { whenTabsFree } from "./tabStrip";
+import { expandGroup } from "./tabStrip";
 
 export const TAKEOVER_HOST = "com.autoapply.takeover";
 /** Longer than the longest wait on the user (content/yolo/takeover.ts): a page that never says it's done. */
@@ -160,7 +160,7 @@ export async function takeOver(
     const { left, top, width, height } = await chrome.windows.get(tab.windowId);
     if (first.p) Object.assign(first.p, { screenX: left, screenY: top, outerWidth: width, outerHeight: height });
     if (h.before === undefined) h.before = (await chrome.tabs.query({ windowId: tab.windowId, active: true }))[0]?.id;
-    if (tab.groupId >= 0) await whenTabsFree(() => chrome.tabGroups.update(tab.groupId, { collapsed: false }));
+    await expandGroup(tab.groupId);
     // From here the user waits: nothing that can be done before or after belongs in between.
     const hold = await h.helper.ask("hold");
     if (!hold.ok) throw new TakeoverError(WHY[hold.why ?? ""] ?? "The CAPTCHA helper couldn't take over.");
