@@ -114,10 +114,17 @@ async function longSelectTexts(h: FieldHandle, op: FillOp, deps: EngineDeps): Pr
   const local = textsFor(op, options);
   if (local) return local;
   const q = normalize((op.type === "intended" && op.query) || answerOf(op));
-  const hits = q ? options.filter((o) => normalize(o).includes(q)).slice(0, 50) : [];
+  const found = q ? options.filter((o) => normalize(o).includes(q)) : [];
+  const school = /\b(school|college|university|institution)\b/i.test(h.desc.label);
+  // Else its words apart: Trane lists "Computer Science" as "Computer and Information Science". Not a school's, whose
+  // extra word is another school ("Northern").
+  const words = q.split(" ").filter((w) => !/^(of|and|the|in|for|at)$/.test(w));
+  if (!found.length && !school && words.length > 1)
+    found.push(...options.filter((o) => words.every((w) => normalize(o).split(" ").includes(w))));
+  const hits = found.slice(0, 50);
   const idx = hits.length ? await deps.choose(h, answerOf(op), hits) : null;
   if (idx?.length) return idx.map((i) => hits[i]);
-  if (!/\b(school|college|university|institution)\b/i.test(h.desc.label)) return null;
+  if (!school) return null;
   const other = options.filter((o) => /^(other|not listed)\b.{0,30}$/i.test(o.trim()));
   return other.length === 1 ? other : null;
 }

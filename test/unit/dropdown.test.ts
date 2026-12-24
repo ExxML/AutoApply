@@ -759,6 +759,17 @@ describe("native selects too long to scan", () => {
     expect((h.el as HTMLSelectElement).value).toBe("University of British Columbia - UBC");
   });
 
+  it("offers options holding the answer's words apart (Trane's fields of study)", async () => {
+    const list = Array.from({ length: 330 }, (_, i) => `<option>Subject ${i}</option>`).join("");
+    setBody(`<label>Field of Study <select><option value="">Please Select</option>${list}
+      <option>Computer Engineering</option><option>Computer and Information Science</option></select></label>`);
+    const h = scan(newScanState()).handles[0];
+    const offered: string[][] = [];
+    const d = { ...deps(), choose: async (_: unknown, __: string, o: string[]) => (offered.push(o), [0]) };
+    expect(await fill(h, { type: "intended", answer: "Computer Science" }, d)).toMatchObject({ outcome: "ok" });
+    expect(offered).toEqual([["Computer and Information Science"]]);
+  });
+
   it('a school the list lacks is its "Other" (Honda)', async () => {
     const list = Array.from({ length: 330 }, (_, i) => `<option>College ${i}</option>`).join("");
     const pick = async (label: string) => {
