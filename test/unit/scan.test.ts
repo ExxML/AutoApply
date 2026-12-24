@@ -762,6 +762,15 @@ describe("skipping and visibility (§11.3, §11.6)", () => {
     expect(h.desc.options).toEqual(["Aalborg University", "None"]);
   });
 
+  it("treats a leading prompt with a value of its own as unanswered (Taleo's -1)", () => {
+    const select = (first: string) =>
+      `<label>Source <select><option value="-1">${first}</option><option value="1">Other</option></select></label>`;
+    setBody(select("Please select") + select("Choose not to disclose"));
+    const [prompt, answer] = fields();
+    expect([prompt.prefilled, prompt.desc.options]).toEqual([false, ["Other"]]);
+    expect([answer.prefilled, answer.desc.options]).toEqual([true, ["Choose not to disclose", "Other"]]);
+  });
+
   it('treats "No Selection" as a prompt (SuccessFactors)', () => {
     setBody(
       `<span id="gl">Gender</span><div role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="gl" tabindex="0">No Selection</div>`,

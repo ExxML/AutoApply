@@ -56,12 +56,18 @@ function keepsPick(input: HTMLInputElement): boolean {
   );
 }
 
+/** The prompt alone: "Choose not to disclose" and "Select Medical" are answers. */
+const RE_BARE_PROMPT =
+  /^\W*(please )?(select|choose)( (one|an? (option|answer|value|item)|from( the)? list))?( below)?\W*$|^no selection$/i;
+
 export function isPlaceholderOption(o: HTMLOptionElement, index: number): boolean {
   const text = collapse(o.text);
   if (!text) return true;
   if (!o.value && RE_PLACEHOLDER_OPTION.test(text)) return true;
   // Dashes answer nothing, whatever their value (IXL: <option value="--">--</option>).
   if (/^[-–—\s]+$/.test(text)) return true;
+  // A leading prompt, whatever its value: Taleo's "Please select" is -1, and each such select read as answered (CNL).
+  if (index === 0 && RE_BARE_PROMPT.test(text)) return true;
   // A leading option with an explicitly empty value is a prompt, whatever it says (Lever: "Click Here (If you …").
   if (index === 0 && o.value === "" && o.hasAttribute("value")) return true;
   return index === 0 && o.disabled && o.defaultSelected;
