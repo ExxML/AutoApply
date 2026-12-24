@@ -3362,6 +3362,9 @@ describe("mapFields chunking and splitting (§10.7)", () => {
     profile.preferences.fullTimeStart = "graduation";
     expect(await ask(offer, "text")).toBe("2028");
     expect(await ask(fullTime, "select", months)).toBe("June");
+    // Named beside the graduation: its own date, not that one's.
+    const after = "After graduation and if hired, when would you be able to start in a full-time role?";
+    expect(await ask(after, "date")).toBe("2028-06-01");
     profile.preferences.fullTimeStart = "2029-07-02";
     expect(await ask(offer, "text")).toBe("2029");
     expect(await ask(fullTime, "select", months)).toBe("July");

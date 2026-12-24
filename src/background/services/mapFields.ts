@@ -3301,6 +3301,8 @@ export function localDecisions(input: MapInput): Map<string, Decision> {
       citizenshipPromptDecision(f, countries.get(f.id), input.profile.workAuthorization.entries) ??
       screeningDecision(f, input.profile, input.job) ??
       experienceDecision(f, excluding ? fullTime : months, jobExperienceMinimum) ??
+      // Before the graduation date: "After graduation …, when could you start in a full-time role?" got that date.
+      returnOfferDecision(f, input.profile) ??
       graduationDecision(f, input.profile) ??
       currentStudentDecision(f, input.profile.education) ??
       currentEmployerDecision(f, input.profile.experience) ??
@@ -3330,7 +3332,6 @@ export function localDecisions(input: MapInput): Map<string, Decision> {
       termLengthsDecision(f, input.profile, input.job) ??
       relocateAllDecision(f, input.profile.preferences, input.job) ??
       gpaDecision(f, input.profile.education) ??
-      returnOfferDecision(f, input.profile) ??
       startOnDecision(f, input.profile) ??
       entryUnknownDecision(f) ??
       startDecision(f, input.profile.preferences.earliestStartDate) ??
