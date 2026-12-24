@@ -48,6 +48,14 @@ describe("label extraction (§11.5)", () => {
     expect(fields()[0].desc).toMatchObject({ label: "Full name", required: true });
   });
 
+  it("doesn't take an open Workday list's radios for a question", () => {
+    setBody(`<form><label for="n">Name</label><input id="n">
+      <div data-automation-id="activeListContainer" role="listbox" aria-label="Options Expanded">
+      <div role="option"><input type="radio" name="r"><div data-automation-id="promptOption">Campus Recruitment</div></div>
+      <div role="option"><input type="radio" name="r"><div data-automation-id="promptOption">Direct Source</div></div></div></form>`);
+    expect(fields().map((h) => h.desc.label)).toEqual(["Name"]);
+  });
+
   it("prefers aria-labelledby", () => {
     setBody(
       `<span id="q">Why do you want this job?</span><label for="t">ignored</label><textarea id="t" aria-labelledby="q"></textarea>`,

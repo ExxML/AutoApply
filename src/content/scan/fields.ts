@@ -290,6 +290,12 @@ export function scan(state: ScanState, root: Element | null = document.body): Sc
       skip("read-only");
       continue;
     }
+    // Workday's open list draws its choices as radios: read as a question named "Options Expanded", a guess could click one
+    // and change the answer the list belongs to.
+    if (el.closest('[role=listbox][aria-label="Options Expanded"],[data-automation-id="activeListContainer"]')) {
+      skip("an open dropdown's own choices");
+      continue;
+    }
 
     const container = containerFor(u, owner);
     const isGroup = u.kind === "radio_group" || u.kind === "checkbox_group";
