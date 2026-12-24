@@ -1302,6 +1302,8 @@ function skillsDecision(f: FieldDescriptor, profile: Profile): Decision | null {
  * got "1" for two, and Manulife's "How many previous work-term experiences have you had?" a guessed "1".
  */
 function internshipsDecision(f: FieldDescriptor, experience: Profile["experience"]): Decision | null {
+  // Not a stretch of time: "How many months are you available to participate in an internship?" got "2" (Waabi).
+  if (/\bhow many\s+(\w+\s+)?(hours|days|weeks|months|years)\b/i.test(f.label)) return null;
   if (!/\bhow many\b[^?]*\b(internships?|co-?ops?|work[- ]terms?)\b/i.test(f.label) || isMulti(f)) return null;
   const roles = experience.filter((e) => /\b(intern(ship)?|co-?op)\b/i.test(`${e.employmentType} ${e.title}`));
   // A work term is four months: Manulife's ("Four (4) months … equals one work-term") got "1" for an 8-month co-op.
