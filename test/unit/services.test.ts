@@ -1003,6 +1003,28 @@ describe("mapFields chunking and splitting (§10.7)", () => {
       "Please describe your right to work in Ireland.",
     ]);
 
+    // The employer's terms, then the question: the terms' "sponsorship" isn't what is asked (Gerdau).
+    const terms = async (location: string) =>
+      (
+        await mapFields(
+          { ai: gemini, settings: defaultSettings(), model: "m", fallback: null },
+          {
+            fields: [
+              yn(
+                "Gerdau will only employ those who are legally eligible to immediately work in the Canada without current or future sponsorship. Do you currently have permanent authorization to work for any employer in the Canada?",
+              ),
+              yn("We are unable to sponsor work visas. Do you have authorization to work here?"),
+              yn("Do you have authorization to work in this location?"),
+            ],
+            profile,
+            documents: [],
+            job: { url: "", title: "", company: "", jobTitle: "", text: "", location, capturedAt: 0 },
+          },
+        )
+      ).decisions.map((d) => d.intendedAnswer ?? d.text ?? d.action);
+    expect(await terms("Whitby, Ontario, Canada")).toEqual(["Yes", "Yes", "Yes"]);
+    expect((await terms("Dublin, Ireland")).slice(1, 3)).toEqual(["No", "No"]);
+
     // Zimmer Biomet's Phenom apply page names no location: the candidate's own country, not the "/us/en/" site's.
     const zb = await mapFields(
       { ai: gemini, settings: defaultSettings(), model: "m", fallback: null },

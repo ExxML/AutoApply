@@ -124,7 +124,7 @@ const RE_SPONSOR_Q = /\b(requir|need)\w*\b[^?]*\bsponsor|\bsponsor\w*\b[^?]*\b(v
  * overtime?": "able" and "allowed" only with "legally" or a place.
  */
 const RE_ELIGIBLE =
-  /\beligib\w* to (work|begin|start)\b|\bright to (live and )?work\b|\blegally (\w+ to )?work\b|\bentitled to work\b|\b(permitted|allowed) to work in\b|\b(can you|able to) work in (this|the|that) country\b/i;
+  /\beligib\w* to (immediately )?(work|begin|start)\b|\bright to (live and )?work\b|\blegally (\w+ to )?work\b|\bentitled to work\b|\b(permitted|allowed) to work in\b|\b(can you|able to) work in (this|the|that) country\b/i;
 const RE_WORK_AUTH = /\b(authori[sz]|visa\b|work permit)/i;
 /**
  * Holding a visa or work permit now, of no named type (Zimmer Biomet: "Do you currently hold a Visa or Work Permit for
@@ -599,11 +599,17 @@ function workAuthDecision(
   )
     return null;
   const sponsor = RE_SPONSOR_Q.test(f.label);
-  const authorized = /authori[sz]ed/i.test(f.label) || RE_ELIGIBLE.test(f.label);
+  const allowed = (t: string) =>
+    /authori[sz]ed|\b(have|hold|possess)\b[^?]*\bauthori[sz]ation to work\b/i.test(t) || RE_ELIGIBLE.test(t);
+  const authorized = allowed(f.label);
+  // The employer's terms before the question, not the question: "will only employ those … without … sponsorship. Do you
+  // … have permanent authorization to work …?" got a citizen's "No", they need no sponsorship (Gerdau).
+  const q = lastSentence(f.label);
+  const terms = allowed(q) && !/sponsor/i.test(q) && /sponsor/i.test(f.label);
   // Asked alone: "authorized, or do you hold a work permit?" still asks whether they may work there.
   const permit = !sponsor && !authorized && RE_PERMIT.test(f.label) && !RE_VISA_TYPE.test(f.label);
   // "Authorized … without requiring sponsorship?" (Funnel): yes only if authorized and needing none.
-  const without = authorized && /\bwithout\b[^?]*\bsponsor/i.test(f.label);
+  const without = authorized && (terms || /\bwithout\b[^?]*\bsponsor/i.test(f.label));
   if (!permit && !without && (sponsor === authorized || (authorized && /sponsor/i.test(f.label)))) return null;
   const only = (re: RegExp) => {
     const hits = (f.options ?? []).flatMap((o, i) => (re.test(o) ? [i] : []));
