@@ -173,7 +173,7 @@ export function sinAnswer(
   return f.kind === "checkbox" || /\bor\b|\//i.test(q) || /\w/.test(rest.join("?")) ? null : "no";
 }
 export const RE_CONSENT =
-  /i (agree|acknowledge|certify|confirm|understand|accept|have read)|i['’]ve read|\b(agreement|understanding)\b|consent|terms|privacy (policy|notice)|attest|\b(true|accurate|correct),? and (complete|correct|accurate|your own)\b/i;
+  /i (agree|acknowledge|certify|confirm|understand|accept|have read)|i['’]ve read|\byou (agree|acknowledge)\b|\b(agreement|understanding)\b|consent|terms|privacy (policy|notice|statement)|attest|\b(true|accurate|correct),? and (complete|correct|accurate|your own)\b/i;
 /** Consent that is not needed to apply: future/other roles, talent pools, marketing. */
 /** A job board as where someone heard of a job (the profile's "How did you hear" source). */
 export const RE_JOB_BOARD = /\b(linkedin|indeed|glassdoor|handshake|simplify|ziprecruiter|wellfound|angel ?list)\b/i;
@@ -254,6 +254,18 @@ const RE_MARKETING_TOPIC = new RegExp(
 const RE_NOT_OPT_IN =
   /\b(have|has|had|did|were|was) you\b|\bdo you (have|hold|possess)\b|\b(experience|expertise|proficien\w*|familiar\w*) (in|with)\b/i;
 /**
+ * Acknowledges a privacy notice's use of the application's data, without opting in to anything: Intuit's required "you
+ * acknowledge that Intuit may use your personal information as described in … Privacy Statement, including to determine
+ * your eligibility for this or other roles, and to contact you" was declined as job outreach and its sign-up refused.
+ */
+const isPrivacyNotice = (text: string): boolean =>
+  /\b(you|I) (hereby )?(acknowledge|understand)\b/i.test(text) &&
+  /\bprivacy (policy|notice|statement)\b/i.test(text) &&
+  /\b(us(e|es|ing)|process\w*|collect\w*|handl\w*)\b[^.]*\b(personal|my|your) (information|data)\b/i.test(text) &&
+  !/\b(agree|consent)\w* to (be|get|hear|receiv\w*)\b|\b(receiv\w*|send|sent|alerts?|newsletters?|updates?|subscri\w*|opt(ed|ing)?[\s-]?in|sign(ed|ing)? (me )?up|join|e-?mails?|texts?|messages?|talent (community|pool|network|pipeline))\b/i.test(
+    text,
+  );
+/**
  * Profile consent ownership is independent of requiredness and whether a preference is set. null means no matching
  * topic; "" means a matching preference is unset. Combined consents decline if any topic is No, accept only if all
  * are Yes, and otherwise need the user's answer.
@@ -268,7 +280,7 @@ export function profileConsentAnswer(text: string, prefs: ProfileConsents): "yes
   const answers = [
     RE_INTERVIEW_RECORDING.test(text) && prefs.consentToInterviewRecording,
     isAiReview(text) && prefs.consentToAiReview,
-    outreach && RE_JOBS_TOPIC.test(text) && prefs.consentToJobOpportunities,
+    outreach && RE_JOBS_TOPIC.test(text) && !isPrivacyNotice(text) && prefs.consentToJobOpportunities,
     outreach && RE_MARKETING_TOPIC.test(text) && prefs.consentToMarketing,
   ].filter((a) => a !== false);
   return !answers.length ? null : answers.includes("no") ? "no" : answers.every((a) => a === "yes") ? "yes" : "";

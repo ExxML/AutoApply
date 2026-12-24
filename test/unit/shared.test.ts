@@ -91,6 +91,7 @@ describe("job-opportunity and marketing opt-ins", () => {
     "Would you like us to consider you for other roles?",
     "May we contact you about roles that match your profile?",
     "Can we keep in touch about upcoming opportunities?",
+    "I acknowledge the Privacy Policy on the use of my personal data and agree to be contacted about other roles.",
     "Keep my resume on file for future opportunities",
     "Would you like to receive updates on new marketing roles?",
   ];
@@ -118,6 +119,8 @@ describe("job-opportunity and marketing opt-ins", () => {
     "Are you currently looking for new opportunities?",
     "Would you be willing to relocate for other positions?",
     "Advertising",
+    // Intuit (Avature): a privacy notice, required to sign up.
+    "By submitting this form, you acknowledge that Acme may use your personal information as described in Acme’s Global Applicant and Candidate Privacy Statement, including to determine your eligibility for this or other roles, and to contact you.",
   ];
   it("answers each topic from its own preference", () => {
     for (const t of jobs) expect(profileConsentAnswer(t, prefs), t).toBe("yes");
