@@ -275,7 +275,8 @@ export function hintFor(el: HTMLElement, container: Element): string {
 /**
  * Nearest preceding h1–h6 / [role=heading] in traversal order, or the legend of a fieldset holding the field.
  * Greenhouse's phone fieldset legend ("Phone") used to title every later field. A heading-less block classed
- * "education…"/"employment…" (Greenhouse's .education--container) names its fields' section.
+ * "education…"/"employment…" (Greenhouse's .education--container), or marked as either by data-ui (Workable, both under
+ * one "Profile" heading), names its fields' section.
  */
 export function sectionFor(el: Element, order: Map<Element, number>, headings: HTMLElement[]): string {
   const pos = order.get(el) ?? 0;
@@ -287,6 +288,8 @@ export function sectionFor(el: Element, order: Map<Element, number>, headings: H
   for (let n = el.parentElement; n && !(best && n.contains(best)); n = n.parentElement) {
     const m = `${n.id} ${typeof n.className === "string" ? n.className : ""}`.match(/(?:^|\s)(education|employment)/i);
     if (m) return m[1][0].toUpperCase() + m[1].slice(1).toLowerCase();
+    const ui = n.getAttribute("data-ui");
+    if (ui === "education" || ui === "experience") return ui === "education" ? "Education" : "Work Experience";
   }
   return best ? clip(textOf(best) || collapse(shownText(best)), 120) : "";
 }

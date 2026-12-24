@@ -653,6 +653,10 @@ describe("sections (§11.5)", () => {
       <label>LinkedIn <input name="l"></label>
       <div class="education--container"><label>End date year <input name="y"></label></div>`);
     expect(fields().map((h) => h.desc.section)).toEqual(["Phone", "Apply for this job", "Education"]);
+    // Workable: both under one "Profile" heading, told apart by data-ui (the first job's dates got the second's).
+    setBody(`<h2>Profile</h2><div data-ui="education"><label>Title <input name="a"></label></div>
+      <div data-ui="experience"><label>Title <input name="b"></label></div><label>Summary <input name="c"></label>`);
+    expect(fields().map((h) => h.desc.section)).toEqual(["Education", "Work Experience", "Profile"]);
   });
 });
 
