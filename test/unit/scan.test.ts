@@ -366,6 +366,20 @@ describe("grouping (§11.5)", () => {
     ]);
   });
 
+  it("groups role=checkbox boxes under their question (Rippling), not agreements side by side", () => {
+    const box = (name: string, text: string) =>
+      `<div role="checkbox" tabindex="0" aria-checked="false" aria-labelledby="l-${text}"><input type="checkbox"
+        aria-hidden="true" tabindex="-1" style="opacity:0" name="${name}" value="${text}"><div id="l-${text}">${text}</div></div>`;
+    setBody(`<div><div><p>What co-op terms are you interested in?</p></div><div><div role="group" id="g">
+        ${["Summer 2027", "Fall 2027", "Other"].map((t) => box("q1", t)).join("")}</div></div></div>
+      <div role="group" aria-label="Agreements">${box("a", "I agree to the terms")}${box("b", "Send me news")}</div>`);
+    expect(fields().map((h) => [h.desc.kind, h.desc.label, h.desc.options])).toEqual([
+      ["checkbox_group", "What co-op terms are you interested in?", ["Summer 2027", "Fall 2027", "Other"]],
+      ["checkbox", "I agree to the terms", undefined],
+      ["checkbox", "Send me news", undefined],
+    ]);
+  });
+
   it("labels a lone 'Yes' box by its fieldset's question (Ashby attestation)", () => {
     setBody(`<fieldset><label for="q">I certify the information provided is true and correct.</label>
       <div><input type="checkbox" id="y" name="Yes"><label for="y">Yes</label></div></fieldset>`);

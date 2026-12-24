@@ -1,5 +1,5 @@
 // §11.5 grouping: radios, checkboxes, button-style choice groups, custom widgets → one Unit per question.
-import { RE_NAV_BUTTON } from "../../shared/constants";
+import { RE_CONSENT, RE_NAV_BUTTON } from "../../shared/constants";
 import { collapse } from "../../shared/normalize";
 import type { FieldKind } from "../../shared/types";
 import { labelElementFor, precedingText, proxiedSelect, textOf } from "./labels";
@@ -331,7 +331,26 @@ export function buildUnits(c: Collected): Unit[] {
     g.forEach((e) => taken.add(e));
   }
 
-  // 6. Everything else, one unit per control.
+  // 6. role=checkbox boxes answering one question (Rippling's "What co-op terms are you interested in?", their native
+  // inputs hidden): apart, each asked only "Fall 2027". Agreements stay apart.
+  const ariaBoxes = cands.filter(
+    (e) =>
+      !taken.has(e) &&
+      !(e instanceof HTMLInputElement) &&
+      e.getAttribute("role") === "checkbox" &&
+      isVisible(e) &&
+      !wrapsTaken(e),
+  );
+  for (const g of groupBy(ariaBoxes, (e) => e.closest("fieldset,[role=group]") ?? e)) {
+    const box = g[0].closest("fieldset,[role=group]");
+    if (g.length < 2 || !box || new Set(g.map(memberText)).size < g.length) continue;
+    const names = new Set(g.map((e) => e.querySelector("input")?.name ?? ""));
+    const asked = isQuestionContainer(box, g[0]) && !g.some((e) => RE_CONSENT.test(memberText(e)));
+    if ((names.size === 1 && !names.has("")) || asked)
+      take({ kind: "checkbox_group", el: g[0], members: g, groupEl: box });
+  }
+
+  // 7. Everything else, one unit per control.
   for (const el of cands) {
     if (taken.has(el)) continue;
     const role = el.getAttribute("role");
