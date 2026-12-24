@@ -2045,3 +2045,15 @@ describe("embedded steps", () => {
     expect(kindOf(passcode, false)).toBe("verify");
   });
 });
+
+it("stops an account step whose fields multiply, not a sign-in in several parts", async () => {
+  const { looping } = await import("../../src/background/yolo/classify");
+  const steps = [2, 4, 6, 8].map((n) => `signin|/login|Sign in|${n}`);
+  expect(looping(steps, "signin|/login|Sign in|8", true)).toBe(false);
+  expect(looping([...steps, "signin|/login|Sign in|10"], "signin|/login|Sign in|10", true)).toBe(true);
+  // A form's later pages often share an address and a heading.
+  expect(looping([...steps, "form|/apply||9"], "form|/apply||9", false)).toBe(false);
+  const forms = [3, 5, 7, 9, 11].map((n) => `form|/apply|Apply|${n}`);
+  expect(looping(forms, forms[4], false)).toBe(false);
+  expect(looping([forms[0], forms[0], forms[0]], forms[0], false)).toBe(true);
+});

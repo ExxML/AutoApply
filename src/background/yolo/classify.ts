@@ -208,6 +208,17 @@ export const signingIn = (kind: StepKind, f: PageFacts) =>
 /** What tells one step from the next, for loop detection. */
 export const signature = (kind: StepKind, f: PageFacts) => `${kind}|${f.path}|${f.headings}|${f.fields}`;
 
+/**
+ * The same step for the third time, or an account step for the fifth whatever its fields: ByteDance's "Create account"
+ * adds one more form beside its sign-in at each press, which went on until the time limit.
+ */
+export function looping(steps: string[], sig: string, account: boolean): boolean {
+  const page = (s: string) => s.replace(/\|\d+$/, "");
+  return (
+    steps.filter((s) => s === sig).length >= 3 || (account && steps.filter((s) => page(s) === page(sig)).length >= 5)
+  );
+}
+
 /** What a confirmation page says ("Thank you for applying…"): the lines from RE_APPLIED's match, else its headings. */
 export function confirmation(f: PageFacts): string {
   const lines = f.text.split("\n").map(collapse).filter(Boolean);

@@ -82,6 +82,7 @@ import {
   lockedOut,
   refused,
   securityQuestion,
+  looping,
   signature,
   taken,
   signingIn,
@@ -1885,7 +1886,7 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
     // reset, read as a loop when the run came back to it.
     // So were those before a sign-up was turned down for its address, once: its sign-in is where the reset is (Dayforce).
     if (kind === "signup" && taken(facts)) run.taken ??= run.steps.length;
-    if (run.steps.slice(Math.max(run.returned ?? 0, run.taken ?? 0)).filter((s) => s === sig).length >= 3)
+    if (looping(run.steps.slice(Math.max(run.returned ?? 0, run.taken ?? 0)), sig, signingIn(kind, facts)))
       stop = kind === "flagged" ? "The site kept flagging it as automated" : `Stuck at the same ${kind} step`;
     // A sign-in going round in the hidden frame, which drops cookies the site sets there (Amazon's A to Z): a tab keeps
     // them.
