@@ -90,6 +90,17 @@ describe("Profile consent precedence", () => {
     ).toMatchObject({ optionIndexes: [0] });
   });
 
+  it("answers boxes that are one agree-or-not choice, and still leaves several to the user", () => {
+    const boxes = (options: string[], answer: "yes" | "no") =>
+      profileConsentDecision(field({ kind: "checkbox_group", multiple: true, options }), {
+        ...emptyProfile().background,
+        consentToInterviewRecording: answer,
+      });
+    expect(boxes(["I Agree", "I Do Not Agree"], "yes")).toMatchObject({ action: "fill", optionIndexes: [0] });
+    expect(boxes(["I Agree", "I Do Not Agree"], "no")).toMatchObject({ action: "fill", optionIndexes: [1] });
+    expect(boxes(["Phone calls", "In-person meetings"], "yes")).toMatchObject({ action: "flag" });
+  });
+
   it("takes the with or without half of a two-way choice (Accenture)", () => {
     const f = field({
       kind: "dropdown",

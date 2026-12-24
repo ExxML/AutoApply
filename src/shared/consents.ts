@@ -48,12 +48,15 @@ export function profileConsentDecision(f: FieldDescriptor, prefs: ProfileConsent
   if (f.kind === "checkbox") return { ...base, action: "fill", checked: answer === "yes" };
   if (!f.options && (f.kind === "dropdown" || f.kind === "typeahead"))
     return { ...base, action: "fill", intendedAnswer: answer === "yes" ? "Yes" : "No" };
-  if (f.multiple || f.kind === "checkbox_group" || f.kind === "multiselect")
+  const accepts = /^(yes\b|(i )?(consent|agree|accept|acknowledge)\b|opt[ -]?in\b)/i;
+  const declines = /^(no\b|(i )?(do not|don['’]t|decline|disagree|refuse|withhold)\b|opt[ -]?out\b)/i;
+  // Boxes for "I Agree" and "I Do Not Agree" (Greenhouse) are one choice all the same.
+  const either =
+    f.options?.length === 2 &&
+    [accepts, declines].every((x) => f.options!.filter((o) => x.test(o.trim())).length === 1);
+  if (!either && (f.multiple || f.kind === "checkbox_group" || f.kind === "multiselect"))
     return flag("Confirm the choices for your Profile consent preference");
-  const re =
-    answer === "yes"
-      ? /^(yes\b|(i )?(consent|agree|accept|acknowledge)\b|opt[ -]?in\b)/i
-      : /^(no\b|(i )?(do not|don['’]t|decline|disagree|refuse|withhold)\b|opt[ -]?out\b)/i;
+  const re = answer === "yes" ? accepts : declines;
   const hits = f.options?.flatMap((o, i) => (re.test(o.trim()) ? [i] : [])) ?? [];
   // Two-way choices: ANY ROLES / ONLY THE ROLE I AM APPLYING FOR; Accenture's "ready to continue with my application
   // involving artificial intelligence" / "… without my application …".
