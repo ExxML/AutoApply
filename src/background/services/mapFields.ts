@@ -2547,15 +2547,22 @@ function ageDecision(f: FieldDescriptor, dob: string): Decision | null {
   };
 }
 
+/** "Country/Territory" too: Dell's Oracle form offered only its own "United States", which the model then picked. */
+const RE_HOME_COUNTRY = /^country( ?(\/|or) ?(region|territory))?( of residence)?$/i;
+
 /**
  * A bare "Country" list (Greenhouse's phone country, "Canada +1") gets the candidate's country: the audit rejected
  * Robinhood's "Canada +1" as unsupported.
  */
 function countryDecision(f: FieldDescriptor, home: string): Decision | null {
   const want = canonicalCountry(home);
-  if (isMulti(f) || !want || !/^country$/i.test(f.label.trim()) || RE_ENTRY_SECTION.test(f.section ?? "")) return null;
-  // A list read only as it is typed in: Paylocity's got the job's country.
-  if (!f.options && (f.kind === "dropdown" || f.kind === "typeahead"))
+  if (isMulti(f) || !want || !RE_HOME_COUNTRY.test(f.label.trim()) || RE_ENTRY_SECTION.test(f.section ?? ""))
+    return null;
+  const hits = (f.options ?? []).flatMap((o, i) =>
+    canonicalCountry(o.replace(/\s*\(?\+[\d\s-]+\)?$/, "")) === want ? [i] : [],
+  );
+  // A list read only as it is typed in: Paylocity's got the job's country. Oracle's shows what matches the text it holds.
+  if ((!f.options && f.kind === "dropdown") || (f.kind === "typeahead" && !hits.length))
     return {
       fieldId: f.id,
       action: "fill",
@@ -2564,11 +2571,7 @@ function countryDecision(f: FieldDescriptor, home: string): Decision | null {
       confidence: "high",
       sources: ["personal.address.country"],
     };
-  if (!f.options) return null;
-  const hits = f.options.flatMap((o, i) =>
-    canonicalCountry(o.replace(/\s*\(?\+[\d\s-]+\)?$/, "")) === want ? [i] : [],
-  );
-  if (hits.length !== 1) return null;
+  if (!f.options || hits.length !== 1) return null;
   return {
     fieldId: f.id,
     action: "fill",

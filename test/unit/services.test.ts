@@ -2670,6 +2670,22 @@ describe("mapFields chunking and splitting (§10.7)", () => {
     expect(ask("Are you local to British Columbia?")).toBe("Yes");
   });
 
+  it("types the home country where a list shows only the site's own default", () => {
+    const profile = emptyProfile();
+    profile.personal.address.country = "Canada";
+    const ask = (label: string, over: Partial<FieldDescriptor>) => {
+      const f = field("c", { label, ...over });
+      return localDecisions({ fields: [f], profile, documents: [], job: null }).get("c");
+    };
+    expect(ask("Country/Territory", { kind: "typeahead", options: ["United States"] })).toMatchObject({
+      intendedAnswer: "Canada",
+      searchQuery: "Canada",
+    });
+    expect(ask("Country/Region", { kind: "select", options: ["United States", "Canada"] })?.optionIndexes).toEqual([1]);
+    expect(ask("Country/Region", { kind: "select", options: ["United States"] })).toBeUndefined();
+    expect(ask("Country/Territory code", { kind: "typeahead", options: ["+1"] })).toBeUndefined();
+  });
+
   it("isn't a student of another school the question names", () => {
     const profile = emptyProfile();
     const ask = (label: string, school = "University of British Columbia") => {
