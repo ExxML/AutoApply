@@ -683,6 +683,20 @@ describe("sections (§11.5)", () => {
       ...Array(3).fill("Education 1"),
       "Careers 1",
     ]);
+    // Honda (Phenom): its job rows too are classed "educationhide", which isn't "education--container".
+    const row = (id: string, inner: string) =>
+      `<div class="row educationhide"><fieldset id="${id}">${inner}<label>From Date <input id="${id}.fromTo.startDate"></label>
+      <label>End Date <input id="${id}.fromTo.endDate"></label></fieldset></div>`;
+    const work = (n: number) =>
+      row(`experienceData[${n}]`, `<label>Company Name <input id="experienceData[${n}].companyName"></label>`);
+    setBody(`<h3>Employment History</h3><fieldset><legend>Experience Data</legend>${work(0)}${work(1)}</fieldset>
+      <h3>Education History</h3><fieldset><legend>Education Data</legend>
+      ${row("educationData[0]", `<label>School/College/University <input id="educationData[0].schoolName"></label>`)}</fieldset>`);
+    expect(fields().map((h) => h.desc.section)).toEqual([
+      ...Array(3).fill("Work Experience 1"),
+      ...Array(3).fill("Work Experience 2"),
+      ...Array(3).fill("Education 1"),
+    ]);
     // Workable: both under one "Profile" heading, told apart by data-ui (the first job's dates got the second's).
     setBody(`<h2>Profile</h2><div data-ui="education"><label>Title <input name="a"></label></div>
       <div data-ui="experience"><label>Title <input name="b"></label></div><label>Summary <input name="c"></label>`);

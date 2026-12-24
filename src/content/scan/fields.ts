@@ -546,7 +546,6 @@ const RE_ENTRY_NAMES: [RegExp, string][] = [
 function nameEntries(handles: FieldHandle[]) {
   const entries = new Map<string, Map<number, FieldHandle[]>>();
   for (const h of handles) {
-    if (RE_ENTRY_SECTION.test(h.desc.section ?? "")) continue;
     const el = h.searchInput ?? h.el;
     const called = [el.id, el.getAttribute("name") ?? "", el.getAttribute("data-automation-id") ?? ""].map((s) =>
       s
@@ -565,6 +564,13 @@ function nameEntries(handles: FieldHandle[]) {
       break;
     }
   }
+  // Every section agrees with the names: nothing to correct. Honda's jobs, "experienceData[0].…", sit in rows classed
+  // "educationhide" and got the school's dates.
+  const agrees = (h: FieldHandle, kind: string) => {
+    const section = RE_ENTRY_SECTION.exec(h.desc.section ?? "")?.[1];
+    return !!section && /education/i.test(section) === (kind === "Education");
+  };
+  if ([...entries].every(([kind, of]) => [...of.values()].flat().every((h) => agrees(h, kind)))) return;
   for (const [kind, of] of entries)
     [...of]
       .sort(([a], [b]) => a - b)
