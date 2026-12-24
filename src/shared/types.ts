@@ -227,6 +227,8 @@ export interface DeterministicProfile {
   hasSin: Profile["workAuthorization"]["hasSin"];
   /** A Canadian citizen or permanent resident: "a valid SIN and a work permit?" is Yes with a SIN. */
   noCanadianPermitNeeded: boolean;
+  /** "" when no job is current. */
+  currentCompany: string;
 }
 
 /** Filled profile entries per repeatable form section (sections opened with an "Add" button). */

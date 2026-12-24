@@ -818,6 +818,10 @@ function citizenDecision(
   };
 }
 
+/** The job the profile marks current, or whose dates hold today. */
+export const currentJob = (experience: Profile["experience"], today = todayIso().slice(0, 7)) =>
+  experience.find((e) => e.company && (e.current || (e.startDate && (!e.endDate || e.endDate >= today))));
+
 /**
  * "Current company?" or "current job title?" from the role the profile marks current. With none, the model named a
  * past one (an internship ended two months before, on Spotify, Zscaler and Rubrik) or skipped a required box
@@ -828,8 +832,7 @@ function currentCompanyDecision(f: FieldDescriptor, experience: Profile["experie
   const company = /^current (company|employer)( name)?$/.test(label);
   const title = /^current (job )?(title|position)$/.test(label);
   if ((f.kind !== "text" && f.kind !== "textarea") || !(company || title)) return null;
-  const today = todayIso().slice(0, 7);
-  const now = experience.find((e) => e.company && (e.current || (e.startDate && (!e.endDate || e.endDate >= today))));
+  const now = currentJob(experience);
   const base = { fieldId: f.id, confidence: "high" as const, sources: ["experience"] };
   if (now && (company || now.title)) return { ...base, action: "fill", text: company ? now.company : now.title };
   return f.required ? { ...base, action: "fill", text: NOT_APPLICABLE } : { ...base, action: "skip" };

@@ -1227,6 +1227,15 @@ async function runPipeline(opts: { rerun?: boolean; depth?: number; round?: numb
             misparsed(h.desc, config.profileSnapshotForDeterministic.personal)
           )
             states.delete(h.id);
+      // A past job as the current one, by Lever's and Rippling's parsers: a whole review went to clearing it each time.
+      if (yolo && !config.profileSnapshotForDeterministic.currentCompany)
+        for (const h of fresh) {
+          const held = /^current (company|employer)( name)?$/.test(normalize(h.desc.label)) && readValue(h);
+          if (!held || h.desc.kind !== "text" || held === "N/A" || states.get(h.id)?.userOwned) continue;
+          if (RE_ENTRY_SECTION.test(h.desc.section ?? "")) continue; // that job's own
+          const op: FillOp = h.desc.required ? { type: "text", value: "N/A" } : { type: "clear" };
+          await doFill(h, op, h.desc.required ? "filled" : "skipped", "No current job in your Profile", ctrl);
+        }
       await Promise.all(fresh.filter((h) => undone(h, parsed)).map((h) => doFill(h, ...applied.get(h.id)!, ctrl)));
       if (fresh.some((h) => !states.has(h.id))) queued ??= { rerun: false, depth: depth + 1, round: opts.round };
     }

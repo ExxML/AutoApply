@@ -23,7 +23,7 @@ import { defaultModel, updateCatalog, visibleModels } from "./gemini/models";
 import { VALIDATION_PROMPT } from "./gemini/prompts";
 import { VALIDATION_SCHEMA, ValidationZ } from "./gemini/schemas";
 import { adoptPosting, getJobContext, getJobPay, setJobContext, setJobPay } from "./jobContext";
-import { jobCountry, mapFields, type ServiceCtx } from "./services/mapFields";
+import { currentJob, jobCountry, mapFields, type ServiceCtx } from "./services/mapFields";
 import { navigate } from "./services/navigate";
 import { reviewForm } from "./services/reviewForm";
 import { chooseOptions } from "./services/chooseOptions";
@@ -352,6 +352,7 @@ const handlers: Handlers = {
         })),
         hasSin: s.profile.workAuthorization.hasSin,
         noCanadianPermitNeeded: needsNoCanadianPermit(s.profile.workAuthorization.entries),
+        currentCompany: currentJob(s.profile.experience)?.company ?? "",
       },
       entryCounts: entryCounts(s.profile),
       documentsIndex: s.documentsIndex,

@@ -20,6 +20,7 @@
         <input id="resume" type="file" required />
       </p>
       <p><label for="fn">First name *</label> <input id="fn" required /></p>
+      <p><label for="org">Current company</label> <input id="org" /></p>
       <div class="section">
         <h2>Experience</h2>
         <h3>Work History</h3>
@@ -53,6 +54,7 @@
       // Parsed while the rest of the form fills (timers crawl in the hidden frame).
       document.getElementById("resume").addEventListener("change", () =>
         Promise.resolve().then(() => {
+          document.getElementById("org").value = "Difference Engine"; // Lever's: the newest job, current or not
           entry("Difference Engine (Python)", "Title Unknown", "A side project.", "2025-08-01", "2025-08-01");
           entry("Analytical Engines Ltd", "Software Engineer Intern", "Built tools.", "2026-04-01", "2026-04-01");
           entry("Babbage & Co", "Lab Assistant Intern", "Fixed things.", "2022-06-01", "2022-08-01");

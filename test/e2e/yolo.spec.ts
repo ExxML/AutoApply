@@ -543,6 +543,8 @@ test("replaces the work entries a site's résumé parser wrote with the profile'
   ])
     expect(text).not.toContain(parsed);
   expect(text).not.toContain("[prefilled]");
+  // Its past job as the current one was emptied by the profile, not by a second look of the AI review.
+  expect(text).toContain("Current company = (blank)");
 });
 
 test("refills a site's fixed work slots from the profile and empties the one past it", async ({ sw, page }) => {
