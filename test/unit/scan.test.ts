@@ -708,6 +708,7 @@ describe("skipping and visibility (§11.3, §11.6)", () => {
   it("skips hidden, disabled, readonly, password, search, captcha, nav and cookie-banner fields", () => {
     setBody(`<nav><input placeholder="Search jobs"></nav>
       <form class="gsdd-global-search-area"><input aria-label="Search job title"><input aria-label="Location"></form>
+      <form action="/en-GB/auto_join"><div contenteditable="true" role="textbox" aria-label="Email address without domain"></div></form>
       <div id="onetrust-banner"><label><input type="checkbox"> Accept cookies</label></div>
       <div role="dialog" aria-label="Cookie notice banner"><label><input type="checkbox"> Analytics</label></div>
       <footer><label>Select region <select><option>English (US)</option></select></label></footer>

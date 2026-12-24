@@ -208,6 +208,8 @@ function excludedContext(el: HTMLElement, label: string, mainForm: HTMLFormEleme
   const signup = '[id*="newsletter" i],[class*="newsletter" i],[id*="subscribe" i],[class*="subscribe" i]';
   if (el.closest(`nav,[role=navigation],[role=search],${signup}`)) return true;
   const form = el.closest("form");
+  // Teamtailor's "Already working at Hadean?" log-in for its staff, on every posting: "name" @hadean.com.
+  if (form && /\/auto_join\b/.test(form.getAttribute("action") ?? "")) return true;
   // The site's own job search above an application (Mastercard's Phenom: "Search job title", "Search Location").
   if (
     form &&
