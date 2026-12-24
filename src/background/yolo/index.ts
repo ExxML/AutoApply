@@ -81,6 +81,7 @@ import {
   neverSent,
   lockedOut,
   refused,
+  securityQuestion,
   signature,
   taken,
   signingIn,
@@ -817,7 +818,7 @@ async function finish(run: Run, r: YoloResult, fromPage = false) {
  */
 async function holdUnfixed(run: Run, why: string) {
   const s = run.account && !run.accountHeld ? (await accountStates())[run.account] : undefined;
-  if (s?.refused || s?.resetAt) await updateAccount(run.account!, { until: Date.now() + RESET_MS, why });
+  if (s?.refused || s?.resetAt) await updateAccount(run.account!, { until: Date.now() + RESET_MS, why, locked: false });
 }
 
 /** One from the queue, which can go back to it and wait. */
@@ -1890,6 +1891,8 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
       !!stop?.startsWith("Stuck") && run.host === "frame" && yolo.tabFallback && !applying && signingIn(kind, facts);
     // Oracle's email step after a few codes (Honeywell): each press of its Continue is one more attempt.
     if (!facts.fields && /\btoo many attempts\b/i.test(facts.headings)) stop = "Too many attempts: try again later";
+    const question = securityQuestion(kind, facts);
+    if (question) stop = `${landed} asks a security question only you can answer: "${question.slice(0, 120)}"`;
     if (lockedOut(kind, facts, run.steps.at(-2))) {
       stop = `${landed} locked its account for a while after refused sign-ins`;
       if (run.account) {
@@ -1917,7 +1920,7 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
       // user's to finish, never a failure.
       ...(tab ? { tab } : {}),
       ...(stop
-        ? { stop, blocked: kind === "flagged" || kind === "captcha" || !!run.confirming }
+        ? { stop, blocked: !!question || kind === "flagged" || kind === "captcha" || !!run.confirming }
         : goto
           ? { goto }
           : {}),

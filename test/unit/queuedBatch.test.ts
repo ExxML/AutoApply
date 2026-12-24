@@ -371,6 +371,7 @@ describe("apply queued jobs", () => {
       expect((await states())["example.com|first"]).toMatchObject({
         refused: true,
         why: "No verification email arrived",
+        locked: false,
       });
       await credential(second);
       await stop((await runner.getRun())!, "Couldn't fill: Salary");

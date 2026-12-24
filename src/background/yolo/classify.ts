@@ -173,6 +173,17 @@ export const lockedOut = (kind: StepKind, f: PageFacts, last = "") =>
   (!f.fields || signingIn(kind, f)) &&
   RE_LOCKED.test(`${f.headings}\n${f.alerts}\n${!f.fields && last.startsWith("signin|") ? f.text : ""}`);
 
+/**
+ * The security question an account step asks: only the user knows its answer, and a wrong guess counts toward a lock.
+ * Dayforce's reset, past its emailed code: "In what city or town did your mother and father meet?"
+ */
+const RE_SECURITY_QUESTION =
+  /[^.?!\n]*\b(mother|father|maiden|pet|childhood|(first|favou?rite) (car|job|school|teacher|concert|movie|book|food|colou?r)|(were you|you were) born|you gr[eo]w up)\b[^.?!\n]*\?|\bsecurity question\b/i;
+export const securityQuestion = (kind: StepKind, f: PageFacts): string =>
+  /^(verify|reset|signin)$/.test(kind) && f.fields > 0 && f.fields < 4
+    ? (RE_SECURITY_QUESTION.exec(f.text)?.[0].trim() ?? "")
+    : "";
+
 /** A confirmation page that holds the application until its emailed link opens. */
 export const confirmFirst = (f: PageFacts) => f.fields < 3 && !f.onward && RE_CONFIRM_FIRST.test(f.text);
 

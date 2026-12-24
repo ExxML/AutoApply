@@ -11,6 +11,7 @@ import {
   kindOf,
   lockedOut,
   neverSent,
+  securityQuestion,
   refused,
   taken,
   verifyFailed,
@@ -564,6 +565,19 @@ describe("locked accounts", () => {
     // A form's own words are no lock.
     setBody(`<h1>Apply</h1><div role="alert">Your account is locked to this email</div><input><input><input><input>`);
     expect(lockedOut("form", pageFacts({ fields: 4, requiredFields: 4 }))).toBe(false);
+  });
+});
+
+describe("security questions", () => {
+  it("leaves an account's security question to the user (Dayforce's reset), not a code box or a form's question", () => {
+    const facts = (html: string, fields: number) => (setBody(html), pageFacts({ fields, requiredFields: 0 }));
+    const asked = `<h1>Reset Password</h1><label>In what city or town did your mother and father meet? <input></label><button>Next</button>`;
+    // As Chrome reads it, the heading on a line of its own.
+    const page = { ...facts(asked, 1), text: "Reset Password\nIn what city or town did your mother and father meet?" };
+    expect(securityQuestion("verify", page)).toBe("In what city or town did your mother and father meet?");
+    expect(securityQuestion("form", facts(asked, 1))).toBe("");
+    const code = `<h1>Reset Password</h1><p>A verification code/link was sent to the email.</p><label>Verification code <input></label>`;
+    expect(securityQuestion("verify", facts(code, 1))).toBe("");
   });
 });
 
