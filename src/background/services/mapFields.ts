@@ -444,8 +444,11 @@ export function workCountry(
   const own = canonicalCountry(home) ?? normalize(home);
   // National Bank's "authorized to work in Canada if the position is located in Canada OR … in the USA if the position
   // is located in the USA?": the job's country of those named, else the candidate's (the first named was "the USA").
-  const named = /\bif (the |this )?(position|role|job)\b/i.test(label) ? countriesIn(label) : [];
-  const pick = named.length > 1 ? [job, own].find((c) => c && named.includes(c)) : undefined;
+  const perJob = /\bif (the |this )?(position|role|job)\b/i.test(label);
+  // Either will do: "eligible to work in the United States or Canada?" got "No" for a Canadian (NinjaHoldings).
+  const either = /\bor\b/i.test(label) && !/\b(sponsor\w*|visas?|both|locat\w*|positions?|role|job)\b/i.test(label);
+  const named = perJob || either ? countriesIn(label) : [];
+  const pick = named.length > 1 ? [perJob && job, own].find((c) => c && named.includes(c)) || undefined : undefined;
   return (
     pick ??
     countryIn(label) ??

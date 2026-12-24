@@ -2613,6 +2613,36 @@ describe("mapFields chunking and splitting (§10.7)", () => {
     expect(ask("Undergraduate GPA (out of 100)", "GPA: 4.33")).toBe("100");
   });
 
+  it("takes either country's work right for a question naming both", () => {
+    const profile = emptyProfile();
+    profile.personal.address.country = "Canada";
+    profile.workAuthorization.entries = [
+      {
+        country: "Canada",
+        status: "Citizen",
+        authorized: "yes",
+        requiresSponsorshipNow: "no",
+        requiresSponsorshipFuture: "no",
+        notes: "",
+      },
+      {
+        country: "United States",
+        status: "",
+        authorized: "no",
+        requiresSponsorshipNow: "yes",
+        requiresSponsorshipFuture: "yes",
+        notes: "",
+      },
+    ];
+    const ask = (label: string) => {
+      const f = field("q", { label, kind: "radio_group", options: ["Yes", "No"] });
+      return localDecisions({ fields: [f], profile, documents: [], job: null }).get("q")?.intendedAnswer;
+    };
+    expect(ask("Are you currently eligible to work in the United States or Canada?")).toBe("Yes");
+    expect(ask("Are you authorized to work in both the United States and Canada?")).toBe("No");
+    expect(ask("Will you require visa sponsorship to work in the United States or Canada?")).toBe("Yes");
+  });
+
   it("says honestly whether the candidate is local to a place", () => {
     const profile = emptyProfile();
     Object.assign(profile.personal.address, { city: "Nelson", region: "British Columbia", country: "Canada" });
