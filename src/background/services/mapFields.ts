@@ -327,7 +327,8 @@ function countriesIn(text: string): string[] {
 /**
  * "Which office are you applying to?": the one option the job's location names. Sentry's "Vienna" for a Vienna job
  * cited only the job, so it was dropped as a guess. With several, the first for a candidate open to anywhere (Shield
- * AI's Dallas / San Diego / Boston).
+ * AI's Dallas / San Diego / Boston). For that candidate "Preferred Location" too, by its province in a list of them: a
+ * Winnipeg job's got the home province (IG).
  */
 function appliedOfficeDecision(
   f: FieldDescriptor,
@@ -335,16 +336,22 @@ function appliedOfficeDecision(
   prefs: Profile["preferences"],
 ): Decision | null {
   if (!f.options || isMulti(f) || !location) return null;
+  const anywhere =
+    prefs.willingToRelocate === "yes" &&
+    /^(any(where)?)?$/i.test(prefs.relocationNotes.trim()) &&
+    prefs.preferredLocations.includes("Any");
   if (
     !/\b(which|what) (office|location)s? are you applying\b|\bapplying (to|for) which (office|location)\b/i.test(
       f.label,
-    )
+    ) &&
+    !(anywhere && /\bpreferred (work |job |office )?(location|office|province)\b/i.test(f.label))
   )
     return null;
   const where = ` ${normalize(location)} `;
-  const hits = f.options.flatMap((o, i) => (normalize(o) && where.includes(` ${normalize(o)} `) ? [i] : []));
-  const anywhere = /^(any(where)?)?$/i.test(prefs.relocationNotes.trim()) && prefs.preferredLocations.includes("Any");
-  if (!hits.length || (hits.length > 1 && !(anywhere && prefs.willingToRelocate === "yes"))) return null;
+  let hits = f.options.flatMap((o, i) => (normalize(o) && where.includes(` ${normalize(o)} `) ? [i] : []));
+  const region = location.split(/[,;]/).map(regionCode).find(Boolean);
+  if (!hits.length && region) hits = f.options.flatMap((o, i) => (regionCode(o) === region ? [i] : []));
+  if (!hits.length || (hits.length > 1 && !anywhere)) return null;
   return {
     fieldId: f.id,
     action: "fill",

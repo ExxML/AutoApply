@@ -531,12 +531,12 @@ describe("mapFields chunking and splitting (§10.7)", () => {
     } as unknown as Gemini;
     const options = ["San Francisco", "Toronto", "Vienna"];
     const profile = emptyProfile();
-    const ask = async (location: string) =>
+    const ask = async (location: string, label = "Which office are you applying to?", listed = options) =>
       (
         await mapFields(
           { ai: gemini, settings: defaultSettings(), model: "m", fallback: null },
           {
-            fields: [field("o", { label: "Which office are you applying to?", kind: "radio_group", options })],
+            fields: [field("o", { label, kind: "radio_group", options: listed })],
             profile,
             documents: [],
             job: { company: "Sentry", title: "", jobTitle: "Intern", url: "", location, text: "", capturedAt: 0 },
@@ -545,8 +545,13 @@ describe("mapFields chunking and splitting (§10.7)", () => {
       ).decisions[0].intendedAnswer ?? "flag";
     expect(await ask("Vienna, Austria; Remote (Austria)")).toBe("Vienna");
     expect(await ask("Toronto, ON; San Francisco, CA")).toBe("flag");
+    const provinces = ["Alberta", "British Columbia", "Manitoba", "Ontario"];
+    expect(await ask("Winnipeg, MB, CA", "Preferred Location", provinces)).toBe("flag");
     profile.preferences = { ...profile.preferences, willingToRelocate: "yes", preferredLocations: ["Any"] };
     expect(await ask("Toronto, ON; San Francisco, CA")).toBe("San Francisco");
+    expect(await ask("Winnipeg, MB, CA", "Preferred Location", provinces)).toBe("Manitoba");
+    expect(await ask("Vienna, Austria", "What is your preferred work location?")).toBe("Vienna");
+    expect(await ask("Remote", "Preferred Location", provinces)).toBe("flag");
   });
 
   it("ticks the terms inside the availability window", async () => {
