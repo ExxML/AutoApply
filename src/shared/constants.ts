@@ -312,6 +312,12 @@ export const RE_ACTION_LABEL =
 export const RE_DROPZONE = /drag|drop|upload|attach/i;
 /** Uploaders that parse a résumé to prefill the form rather than attach it. */
 export const RE_AUTOFILL_UPLOAD = /\bauto-?(fill|complete)/i;
+/**
+ * A page that fills its form from the résumé, some without saying when (Ashby: "Autofill from resume"; Rippling: "The CV
+ * will be parsed to fill in the application details").
+ */
+export const RE_AUTOFILLS =
+  /\b((auto-?|pre-?)fill|parse|populate)\b.{0,60}\b(r[ée]sum[ée]|cv\b)|\b(r[ée]sum[ée]|cv\b).{0,60}\b((auto-?|pre-?)fill|parsed|populated?\b)/i;
 export const RE_TYPEAHEAD_HINT =
   /location|city|school|university|college|company|employer|search|autocomplete|typeahead/i;
 // SuccessFactors' selects open on "No Selection".

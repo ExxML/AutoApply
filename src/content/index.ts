@@ -7,6 +7,7 @@ import {
   canonicalCountry,
   profileConsentAnswer,
   RE_APPLIED,
+  RE_AUTOFILLS,
   RE_CONSENT,
   asksCoverLetter,
   RE_COVER_LETTER,
@@ -140,8 +141,6 @@ const RE_UPLOADING =
   /\b(scanning|uploading|analy[sz]ing|parsing|autofilling)\b.{0,20}(…|\.\.\.)|\bupload is in progress\b/i;
 const PARSE_MAX_MS = 20_000;
 const uploading = () => RE_UPLOADING.test(document.body.innerText);
-/** A page that fills its form from the résumé, some without saying when (Ashby: "Autofill from resume"). */
-const RE_AUTOFILLS = /\b(auto-?|pre-?)fill\b.{0,60}\br[ée]sum[ée]|\br[ée]sum[ée]\b.{0,60}\b(auto-?|pre-?)fill/i;
 const AUTOFILL_MS = 6000;
 
 let config: RuntimeConfig;

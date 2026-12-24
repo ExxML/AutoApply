@@ -9,6 +9,7 @@ import {
   RE_CONSENT,
   RE_OPTIONAL_CONSENT,
   regionCode,
+  RE_AUTOFILLS,
 } from "../../src/shared/constants";
 import { nextMidnightPacific } from "../../src/shared/time";
 import { createStorage, migrate, SCHEMA_VERSION } from "../../src/shared/storage";
@@ -405,4 +406,15 @@ describe("ensureContentScript", () => {
     });
     vi.unstubAllGlobals();
   });
+});
+
+describe("pages that fill their form from the résumé", () => {
+  it.each([
+    ["Autofill from resume", true],
+    ["Upload your resume to pre-fill the application", true],
+    ["The CV will be parsed to fill in the application details", true], // Rippling
+    ["Upload a résumé to populate your profile", true],
+    ["Attach your CV and a cover letter", false],
+    ["Resume and transcript are required", false],
+  ])("%s → %s", (text, fills) => expect(RE_AUTOFILLS.test(text)).toBe(fills));
 });
