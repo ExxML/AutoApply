@@ -3769,6 +3769,9 @@ describe("mapFields chunking and splitting (§10.7)", () => {
           field("a", { label: "How soon are you able to join if selected?", kind: "textarea" }),
           field("b", { label: "How many months are you available? Please specify the duration", kind: "textarea" }),
           field("c", { label: "Notice period / availability" }),
+          field("d", { label: "Available to Start", placeholder: "MM/DD/YYYY" }),
+          field("e", { label: "Earliest start date", kind: "date" }),
+          field("g", { label: "Start Date", kind: "date", section: "Work Experience 9" }),
         ],
         profile,
         documents: [],
@@ -3779,6 +3782,9 @@ describe("mapFields chunking and splitting (§10.7)", () => {
       "From January 1, 2099",
       "16 months – January 2099 to May 2100",
       "From January 1, 2099",
+      "2099-01-01",
+      "2099-01-01",
+      "flag",
     ]);
   });
 

@@ -463,7 +463,11 @@ test("submits the date supplied by review in the field's day-first format", asyn
     missed: [],
     reveal: [],
   });
-  await seed(sw, { caps: true });
+  // No start date in the Profile, which would answer it before the review.
+  await seed(sw, {
+    caps: true,
+    profile: { ...PROFILE, preferences: { ...PROFILE.preferences, earliestStartDate: "" } },
+  });
   void page;
   await queue(sw, `${BASE}yolo-day-first-date.html`);
   await outcome(sw).toBe("submitted");

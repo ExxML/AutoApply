@@ -1850,6 +1850,11 @@ function degreeStatusDecision(f: FieldDescriptor, education: Profile["education"
   };
 }
 
+/** A box for a whole date asking from when: "Available to Start", "Date available", "Earliest start date". */
+const RE_AVAILABLE_FROM =
+  /\bavailab(le|ility) (to (start|begin|work)|from|(start )?date)\b|\bdate (you are |you're )?available\b|\b(earliest|desired|preferred|requested) (possible |available )?start(ing)?( date)?\b/i;
+const RE_DATE_BOX = /^[mdy]{1,4}([/. -])[mdy]{1,4}\1[mdy]{2,4}$/i;
+
 /**
  * "How soon could you start?" among ranges ("2 weeks or less", "8 - 12 weeks", "more than 12 weeks"), counted from
  * today to the profile's earliest start date. Enable's got "more than 12 weeks" for a start 10 weeks away. Asked in
@@ -1857,6 +1862,23 @@ function degreeStatusDecision(f: FieldDescriptor, education: Profile["education"
  * availability" got "Immediately" for January.
  */
 function startDecision(f: FieldDescriptor, earliest: string): Decision | null {
+  // The model moved it to suit a summer posting (INTERA's Paylocity: June 1 for a September start).
+  if (
+    !f.options &&
+    (f.kind === "date" || RE_DATE_BOX.test(f.placeholder ?? "")) &&
+    RE_AVAILABLE_FROM.test(f.label) &&
+    !RE_RETURN_OFFER.test(f.label) &&
+    !RE_ENTRY_SECTION.test(f.section ?? "") &&
+    /^\d{4}-\d\d-\d\d$/.test(earliest) &&
+    earliest > todayIso()
+  )
+    return {
+      fieldId: f.id,
+      action: "fill",
+      text: earliest,
+      confidence: "high",
+      sources: ["preferences.earliestStartDate"],
+    };
   const label =
     /\bhow soon\b|\bwhen (can|could|would) you (start|begin|join)\b|\b(availability|able) to (start|begin)\b|\bnotice period\b[^?]*\bavailab/i;
   // A return offer starts after graduating (returnOfferDecision), not at the internship's start.
