@@ -12,7 +12,7 @@ import {
 import { defang } from "../../shared/injection";
 import { collapse, normalize } from "../../shared/normalize";
 import type { DocumentMeta } from "../../shared/types";
-import type { FieldHandle, ScanState } from "../scan/fields";
+import { COPIED_UPLOAD, type FieldHandle, type ScanState } from "../scan/fields";
 import { deepQueryAll, shadowOf } from "../scan/traverse";
 import { isVisible, isVisibleAnyOpacity, outOfSight } from "../scan/visibility";
 import { pressable, RE_FOR_BOTS } from "../yolo/nav";
@@ -85,7 +85,9 @@ export function compatibleDoc(meta: DocumentMeta, docs: DocumentMeta[], accept?:
 const RE_MORE_DOCS = /\btranscripts?\b|\b(additional|supporting) (documents?|attachments?|files?)\b/i;
 
 const fileInputIn = (el: Element) =>
-  el instanceof HTMLInputElement && el.type === "file" ? el : el.querySelector<HTMLInputElement>("input[type=file]");
+  el instanceof HTMLInputElement && el.type === "file"
+    ? el
+    : ([...el.querySelectorAll<HTMLInputElement>("input[type=file]")].find((i) => !i.matches(COPIED_UPLOAD)) ?? null);
 
 const uploadDialogs = () => deepQueryAll('dialog[open],[role="dialog"]').filter(isVisible);
 // SuccessFactors' dialog names its input "To choose a file from your computer press Spacebar".

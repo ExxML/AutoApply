@@ -104,7 +104,7 @@ function widen(section: Element, head: Element): Element {
 const submitsForm = (b: Element) =>
   b instanceof HTMLButtonElement && b.type === "submit" && !!b.form && !savesRecord(b);
 
-const saveButtons = () => deepQueryAll(BUTTONS).filter((b) => isSave(b) && !submitsForm(b) && isVisible(b));
+const saveButtons = () => deepQueryAll(`${BUTTONS},a`).filter((b) => isSave(b) && !submitsForm(b) && isVisible(b));
 
 /** The first visible Add button per kind, named by its own text or the nearest heading before it. */
 function findAdders(): Adder[] {
@@ -207,7 +207,10 @@ export async function addEntries(want: EntryCounts, signal: AbortSignal): Promis
 export function filledEditors(ours: (box: Element) => boolean): HTMLElement[] {
   return saveButtons().filter((save) => {
     for (let box = parentOf(save); box && box !== document.body; box = parentOf(box)) {
-      const others = deepQueryAll(BUTTONS, box).filter((b) => b !== save && isVisible(b));
+      // Links there too when its Save is one (Taleo's attachment editor).
+      const others = deepQueryAll(save.matches("a") ? `${BUTTONS},a` : BUTTONS, box).filter(
+        (b) => b !== save && isVisible(b),
+      );
       if (others.some((b) => isSave(b) || RE_ADD.test(textOf(b)) || isForbiddenClick(b))) return false;
       if (others.some((b) => /^cancel$/i.test(textOf(b))) && ours(box)) return true;
     }

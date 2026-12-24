@@ -232,6 +232,12 @@ export interface ScanResult {
   collected: Collected;
 }
 
+/**
+ * Taleo's hidden box that "Add Attachment" copies, file and all: a copy already holding the document fired no change, so
+ * its Save stayed disabled, and the editor left open blocked the application's Next (CNL).
+ */
+export const COPIED_UPLOAD = 'input[type=file][name$="_template"]';
+
 /** A component on a part of the page not shown: under display:none (a wizard's other steps), or invisible. */
 function unshown(c: Element): boolean {
   if (getComputedStyle(c).visibility === "hidden") return true;
@@ -479,6 +485,10 @@ export function scan(state: ScanState, root: Element | null = document.body): Sc
     const component = (el.getRootNode() as ShadowRoot).host;
     if (component && unshown(component)) {
       skip("on a step not shown");
+      continue;
+    }
+    if (kind === "file" && el.matches(COPIED_UPLOAD)) {
+      skip("the pattern its page copies for each upload");
       continue;
     }
     if (kind === "file" && RE_AUTOFILL_UPLOAD.test(`${label} ${d.hint ?? ""} ${ownRegionText(el, u, units)}`)) {

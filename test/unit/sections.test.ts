@@ -163,6 +163,12 @@ describe("addEntries", () => {
     expect(filledEditors(() => true).map((b) => b.closest("[id]")?.id)).toEqual(["job"]);
   });
 
+  it("takes a link as an editor's Save beside a Cancel link (Taleo), not a job's Save link", () => {
+    setBody(`<a href="#" id="job">Save</a><div id="well"><input value="x"><a href="#" aria-label="Save">Save</a>
+      <a href="#" aria-label="Cancel">Cancel</a></div>`);
+    expect(filledEditors((box) => !!box.querySelector("input")).map((b) => b.closest("[id]")?.id)).toEqual(["well"]);
+  });
+
   it("counts and saves entries in forms of their own, each named by its Update (Dayforce)", async () => {
     setBody(
       `<div id="s"><div><h2>Employment History</h2></div><button type="button">Add Employment History</button></div>`,

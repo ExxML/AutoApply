@@ -1339,6 +1339,23 @@ describe("file uploads", () => {
     expect(done).toBe(1);
   });
 
+  it("leaves the pattern alone that a page copies for each upload (Taleo)", async () => {
+    setBody(`<div id="c">Attachment <input type="file" name="attachment_template" aria-label="attachment_template">
+      <button type="button">Browse</button></div>`);
+    document.querySelector("button")!.addEventListener("click", () => {
+      const copy = document.createElement("input");
+      Object.assign(copy, { type: "file", name: "attachment0" });
+      document.getElementById("c")!.append(copy);
+    });
+    const { handles } = scan(newScanState());
+    expect(handles).toEqual([]);
+    const c = document.getElementById("c")!;
+    const h = { desc: { label: "Attachment", kind: "file" }, el: c, container: c } as unknown as (typeof handles)[0];
+    await fillFile(h, meta, btoa("%PDF"));
+    const [pattern, copy] = document.querySelectorAll("input");
+    expect([pattern.files!.length, copy.files!.length]).toEqual([0, 1]);
+  });
+
   it("doesn't repeat an upload whose page left by itself to parse it (Taleo)", async () => {
     const page = () => {
       setBody(`<label for="cv">Upload resume</label><input type="file" id="cv">`);
