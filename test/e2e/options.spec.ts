@@ -5,7 +5,7 @@ import path from "node:path";
 import { MockGemini } from "../mockGemini";
 import { expect, seed, test } from "./extension";
 
-const EXT = path.resolve("dist");
+const EXT = path.resolve(process.env.AA_EXT ?? "dist");
 
 test("manual review, YOLO review and YOLO navigation controls save independently", async ({ sw, page }) => {
   await seed(sw);
@@ -102,6 +102,112 @@ test("available months and internship lengths are picked from buttons and warn w
   await all.click();
   await expect(months.getByRole("button", pressed)).toHaveCount(0);
   await expect.poll(async () => (await stored())[0]).toEqual([]);
+});
+
+test("profile answers are picked from lists, keep what was typed before them, and take only fitting characters", async ({
+  sw,
+  page,
+}) => {
+  await seed(sw, {
+    profile: {
+      personal: { phone: { countryCode: "1" }, address: { country: "canada", region: "BC", regionCode: "ON" } },
+      workAuthorization: { entries: [{ country: "Narnia", status: "Bridging visa" }] },
+      preferences: { employmentTypes: ["co-op", "Seasonal"], desiredCompensation: { currency: "cad" } },
+      demographics: { gender: "Man", raceEthnicity: ["decline"] },
+    },
+  });
+  const stored = (at: string) =>
+    sw.evaluate(async (at) => {
+      const { profile } = await chrome.storage.local.get("profile");
+      return at.split(".").reduce((o, k) => (o as Record<string, unknown>)?.[k], profile as unknown);
+    }, at);
+  const options = `chrome-extension://${new URL(sw.url()).host}/src/options/index.html`;
+  const combo = (name: string) => page.getByRole("combobox", { name, exact: true });
+  const option = (name: string | RegExp) => page.getByRole("option", { name });
+
+  // Typed in before the lists: shown as the option it means.
+  await page.goto(`${options}#/profile/personal`);
+  await expect(combo("Country")).toHaveValue("Canada");
+  await expect(combo("Province / state")).toHaveValue("British Columbia");
+  await expect(combo("Phone country code")).toHaveValue(/^\+1 United States, Canada/);
+  await expect(page.getByLabel("Province / state code")).toHaveCount(0);
+  // Keyboard alone; the province's list follows the country, and its old answer goes.
+  await combo("Country").focus();
+  await page.keyboard.type("usa");
+  await expect(option("United States")).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(combo("Country")).toHaveValue("United States");
+  await expect(page.getByRole("listbox")).toHaveCount(0);
+  await expect(combo("Province / state")).toHaveValue("");
+  await combo("Province / state").click();
+  await option("Washington").click();
+  await expect.poll(() => stored("personal.address.region")).toBe("Washington");
+  await expect.poll(() => stored("personal.address.country")).toBe("United States");
+  // A half-typed or unlisted answer isn't taken, by blur or Enter; Escape leaves it too.
+  for (const leave of ["Tab", "Enter", "Escape"]) {
+    await combo("Country").fill("Canadia");
+    await expect(page.getByText("No match")).toBeVisible();
+    await page.keyboard.press(leave);
+    await page.keyboard.press("Tab");
+    await expect(combo("Country")).toHaveValue("United States");
+  }
+  // Nothing typed and nothing highlighted: Enter picks nothing.
+  await combo("Province / state").fill("");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Tab");
+  await expect.poll(() => stored("personal.address.region")).toBe("");
+  // Another country's region is typed, with its code.
+  await combo("Country").fill("germany");
+  await option("Germany").click();
+  await page.getByLabel("Province / state", { exact: true }).fill("Bavaria");
+  await page.getByLabel("Province / state code").fill("BY");
+  await expect.poll(() => stored("personal.address.regionCode")).toBe("BY");
+  await page.getByLabel("Phone number").pressSequentially("(604) abc555-1234");
+  await expect(page.getByLabel("Phone number")).toHaveValue(/\(604\) 555-1234$/);
+
+  await page.goto(`${options}#/profile/workAuthorization`);
+  await expect(page.getByText("“Narnia” isn't in the list")).toBeVisible();
+  const status = page.getByLabel("Status", { exact: true });
+  const typed = page.getByLabel("Status: your answer");
+  await expect(typed).toHaveValue("Bridging visa");
+  await status.selectOption("Citizen");
+  await expect(typed).toHaveCount(0);
+  await status.selectOption({ label: "Other…" });
+  await typed.fill("Working holiday visa");
+  await typed.blur();
+  await expect(typed).toHaveValue("Working holiday visa");
+  await expect.poll(() => stored("workAuthorization.entries.0.status")).toBe("Working holiday visa");
+  await expect.poll(() => stored("workAuthorization.entries.0.country")).toBe("Narnia");
+
+  await page.goto(`${options}#/profile/preferences`);
+  await expect(combo("Currency")).toHaveValue("CAD – Canadian Dollar");
+  const pay = page.getByLabel("Lowest pay");
+  await pay.pressSequentially("$27a.5.0");
+  await expect(pay).toHaveValue("27.50");
+  const types = page.getByRole("group", { name: "Employment types" });
+  await expect(types.getByRole("checkbox", { name: "Co-op" })).toBeChecked();
+  await expect(types.getByText("Seasonal")).toBeVisible();
+  await types.getByRole("checkbox", { name: "Internship" }).check();
+  await expect.poll(() => stored("preferences.employmentTypes")).toEqual(["co-op", "Seasonal", "Internship"]);
+  await types.getByRole("checkbox", { name: "Other…" }).uncheck();
+  await types.getByRole("checkbox", { name: "Co-op" }).uncheck();
+  await expect.poll(() => stored("preferences.employmentTypes")).toEqual(["Internship"]);
+
+  await page.goto(`${options}#/profile/skills`);
+  await page.getByRole("button", { name: "+ Add language" }).click();
+  await combo("Language").fill("Klingon");
+  await option("Use “Klingon”").click();
+  await expect.poll(() => stored("skills.languages.0.language")).toBe("Klingon");
+
+  await page.goto(`${options}#/profile/demographics`);
+  await expect(page.getByLabel("Gender", { exact: true })).toHaveValue("Male");
+  await page.getByLabel("Gender", { exact: true }).selectOption("Decline to answer");
+  await expect.poll(() => stored("demographics.gender")).toBe("decline");
+  const race = page.getByRole("group", { name: "Race / ethnicity" });
+  await expect(race.getByRole("checkbox", { name: "Decline to answer" })).toBeChecked();
+  await race.getByRole("checkbox", { name: "South Asian", exact: true }).check();
+  await expect(race.getByRole("checkbox", { name: "Decline to answer" })).not.toBeChecked();
+  await expect.poll(() => stored("demographics.raceEthnicity")).toEqual(["South Asian"]);
 });
 
 async function launch(dir: string) {

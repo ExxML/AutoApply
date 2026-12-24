@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { readLengths, readMonths } from "./availability";
+import { canonicalCountry, countryCode, regionCode, regionCountry } from "./constants";
 
 // Every leaf falls back to its empty default on invalid input, so a partially
 // corrupt profile keeps all of its valid values instead of being reset.
@@ -120,6 +121,23 @@ const readCoop = (v: unknown) => {
   };
 };
 
+/**
+ * The Profile page asks for a country and province by name only: a known one's code follows it, whatever was stored
+ * (typed in before the pickers, or left out by a résumé import).
+ */
+const readAddress = (v: unknown) => {
+  if (!v || typeof v !== "object") return v;
+  const text = (x: unknown) => (typeof x === "string" ? x : "");
+  const { country, region } = v as Record<string, unknown>;
+  const code = countryCode(text(country));
+  const home = regionCountry(text(region));
+  return {
+    ...v,
+    ...(code && { countryCode: code }),
+    ...(home && home === canonicalCountry(text(country)) && { regionCode: regionCode(text(region)) }),
+  };
+};
+
 export const ProfileSchema = o({
   personal: o({
     firstName: s(),
@@ -130,16 +148,19 @@ export const ProfileSchema = o({
     email: s(),
     phone: o({ countryCode: s(), number: s(), type: z.enum(["mobile", "home", ""]).catch("") }),
     dateOfBirth: s(),
-    address: o({
-      line1: s(),
-      line2: s(),
-      city: s(),
-      region: s(),
-      regionCode: s(),
-      postalCode: s(),
-      country: s(),
-      countryCode: s(),
-    }),
+    address: z.preprocess(
+      readAddress,
+      o({
+        line1: s(),
+        line2: s(),
+        city: s(),
+        region: s(),
+        regionCode: s(),
+        postalCode: s(),
+        country: s(),
+        countryCode: s(),
+      }),
+    ),
     links: o({
       linkedin: s(),
       github: s(),

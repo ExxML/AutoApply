@@ -1,6 +1,7 @@
-import type { ComponentChildren } from "preact";
-import { useState } from "preact/hooks";
+import type { ComponentChildren, JSX } from "preact";
+import { useEffect, useState } from "preact/hooks";
 import { ALL } from "../../shared/availability";
+import { DECLINE, optionFor, searchOptions, type Options, type Same } from "../choices";
 
 let uid = 0;
 const useId = () => useState(() => `c${++uid}`)[0];
@@ -23,6 +24,25 @@ export function Field(props: {
   );
 }
 
+const FORMATS = {
+  decimal: (s: string) => s.replace(/[^\d.]/g, "").replace(/^(\d*\.\d*).*$/, "$1"),
+  digits: (s: string) => s.replace(/\D/g, ""),
+  phone: (s: string) => s.replace(/[^\d\s()+.-]/g, ""),
+};
+export type Format = keyof typeof FORMATS;
+
+/** A text box that takes only the characters its format has, with the matching on-screen keyboard. */
+const formatted = (format: Format, onInput: (v: string) => void): JSX.InputHTMLAttributes<HTMLInputElement> => ({
+  inputMode: format === "decimal" ? "decimal" : format === "digits" ? "numeric" : "tel",
+  onInput: (e) => {
+    const box = e.currentTarget;
+    const v = FORMATS[format](box.value);
+    // Set here too: an unchanged value draws nothing new, which would leave the refused character showing.
+    if (box.value !== v) box.value = v;
+    onInput(v);
+  },
+});
+
 export function TextInput(props: {
   label: string;
   help?: ComponentChildren;
@@ -33,6 +53,7 @@ export function TextInput(props: {
   placeholder?: string;
   extra?: ComponentChildren;
   wide?: boolean | "full";
+  format?: Format;
 }) {
   return (
     <Field label={props.label} help={props.help} extra={props.extra} wide={props.wide}>
@@ -51,7 +72,9 @@ export function TextInput(props: {
             type={props.type ?? "text"}
             value={props.value}
             placeholder={props.placeholder}
-            onInput={(e) => props.onInput(e.currentTarget.value)}
+            {...(props.format
+              ? formatted(props.format, props.onInput)
+              : { onInput: (e) => props.onInput(e.currentTarget.value) })}
           />
         )
       }
@@ -241,23 +264,235 @@ export function NumberInput(props: {
   );
 }
 
+const OTHER = "\0other";
+
+/** `other`: the text of a last option that opens a box for an answer the list lacks. */
 export function SelectInput(props: {
   label: string;
   help?: string;
   value: string;
-  options: [string, string][];
+  options: Options;
+  same?: Same;
+  other?: string;
+  format?: Format;
   onChange: (v: string) => void;
 }) {
+  const [typing, setTyping] = useState(false);
+  const found = optionFor(props.value, props.options, props.same);
+  const other = !!props.other && (typing || !found);
   return (
     <Field label={props.label} help={props.help}>
       {(id) => (
-        <select id={id} value={props.value} onChange={(e) => props.onChange(e.currentTarget.value)}>
-          {props.options.map(([v, t]) => (
-            <option value={v}>{t}</option>
-          ))}
-        </select>
+        <>
+          <select
+            id={id}
+            value={other ? OTHER : (found?.[0] ?? props.value)}
+            onChange={(e) => {
+              const v = e.currentTarget.value;
+              setTyping(v === OTHER);
+              props.onChange(v === OTHER ? "" : v);
+            }}
+          >
+            {props.options.map(([v, t]) => (
+              <option value={v}>{t}</option>
+            ))}
+            {props.other && <option value={OTHER}>{props.other}</option>}
+            {/* An answer from before the list: kept until another is picked. */}
+            {!found && !props.other && <option value={props.value}>{props.value}</option>}
+          </select>
+          {other && (
+            <input
+              class="other"
+              aria-label={`${props.label}: your answer`}
+              placeholder="Type your answer"
+              value={props.value}
+              onBlur={() => setTyping(false)}
+              {...(props.format
+                ? formatted(props.format, props.onChange)
+                : { onInput: (e) => props.onChange(e.currentTarget.value) })}
+            />
+          )}
+        </>
       )}
     </Field>
+  );
+}
+
+/** A long list searched by typing; only a listed answer is taken, or with `other`, one confirmed as typed. */
+export function Combobox(props: {
+  label: string;
+  help?: string;
+  value: string;
+  options: Options;
+  same?: Same;
+  other?: boolean;
+  onChange: (v: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  /** Null until something is typed: the box shows the answer and the list shows everything. */
+  const [query, setQuery] = useState<string | null>(null);
+  const [active, setActive] = useState(-1);
+  const found = optionFor(props.value, props.options, props.same);
+  const hits = searchOptions(query ?? "", props.options, props.same);
+  const typed = query?.trim();
+  if (props.other && typed && !optionFor(typed, props.options, props.same)) hits.push([typed, `Use “${typed}”`]);
+
+  const show = () => {
+    if (open) return;
+    setOpen(true);
+    setActive(found ? props.options.indexOf(found) : -1);
+  };
+  const close = () => {
+    setOpen(false);
+    setQuery(null);
+  };
+  const pick = (v: string) => {
+    if (v !== props.value) props.onChange(v);
+    close();
+  };
+  const move = (d: number) => {
+    if (!open) show();
+    else if (hits.length) setActive((active + d + hits.length + (active < 0 && d < 0 ? 1 : 0)) % hits.length);
+  };
+  return (
+    <Field
+      label={props.label}
+      help={props.help}
+      extra={
+        props.value &&
+        !found &&
+        !props.other && (
+          <p class="help help-warn" role="status">
+            ⚠ “{props.value}” isn't in the list. Pick the matching one.
+          </p>
+        )
+      }
+    >
+      {(id) => (
+        <div class="combo">
+          <input
+            id={id}
+            role="combobox"
+            autocomplete="off"
+            aria-autocomplete="list"
+            aria-expanded={open}
+            aria-controls={`${id}-list`}
+            aria-activedescendant={open && hits[active] ? `${id}-${active}` : undefined}
+            placeholder="Type to search"
+            value={query ?? found?.[1] ?? props.value}
+            onFocus={(e) => e.currentTarget.select()}
+            onClick={show}
+            onInput={(e) => {
+              setQuery(e.currentTarget.value);
+              setOpen(true);
+              setActive(e.currentTarget.value.trim() ? 0 : -1);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                e.preventDefault();
+                move(e.key === "ArrowDown" ? 1 : -1);
+              } else if (e.key === "Enter" && open) {
+                e.preventDefault();
+                if (hits[active]) pick(hits[active][0]);
+              } else if (e.key === "Escape") close();
+            }}
+            onBlur={() => {
+              // Emptied, or a listed answer typed in full; a half-typed one goes back to what it was.
+              const full = typed ? optionFor(typed, props.options, props.same)?.[0] : query === null ? undefined : "";
+              if (full === undefined) close();
+              else pick(full);
+            }}
+          />
+          {open && (
+            <ul role="listbox" id={`${id}-list`} aria-label={props.label}>
+              {hits.map(([v, t], i) => (
+                <ComboOption id={`${id}-${i}`} active={i === active} chosen={v === found?.[0]} onPick={() => pick(v)}>
+                  {t}
+                </ComboOption>
+              ))}
+              {!hits.length && <li class="none">No match</li>}
+            </ul>
+          )}
+        </div>
+      )}
+    </Field>
+  );
+}
+
+function ComboOption(props: {
+  id: string;
+  active: boolean;
+  chosen: boolean;
+  onPick: () => void;
+  children: ComponentChildren;
+}) {
+  useEffect(() => {
+    if (props.active) document.getElementById(props.id)?.scrollIntoView({ block: "nearest" });
+  }, [props.active]);
+  return (
+    <li
+      id={props.id}
+      role="option"
+      aria-selected={props.chosen}
+      class={props.active ? "on" : ""}
+      // Keeps the focus in the box, whose blur would close the list before the click.
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={props.onPick}
+    >
+      {props.children}
+    </li>
+  );
+}
+
+/** Any number of listed choices. `other` adds a box for ones the list lacks; `decline`, a choice that replaces the rest. */
+export function Checks(props: {
+  label: string;
+  help?: string;
+  value: string[];
+  options: Options;
+  other?: boolean;
+  decline?: boolean;
+  onChange: (v: string[]) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [declined] = DECLINE[0];
+  const listed = (v: string) => optionFor(v, props.options)?.[0];
+  const given = props.value.filter((v) => v !== declined);
+  const others = given.filter((v) => !listed(v));
+  const box = (text: string, checked: boolean, onChange: (on: boolean) => void) => (
+    <label class="inline">
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.currentTarget.checked)} /> {text}
+    </label>
+  );
+  return (
+    <fieldset class="field">
+      <legend class="label">{props.label}</legend>
+      {props.options.map(([v, text]) =>
+        box(
+          text,
+          given.some((x) => listed(x) === v),
+          (on) => props.onChange(on ? [...given, v] : given.filter((x) => listed(x) !== v)),
+        ),
+      )}
+      {props.other &&
+        box("Other…", open || others.length > 0, (on) => {
+          setOpen(on);
+          if (!on && others.length) props.onChange(given.filter(listed));
+        })}
+      {props.decline &&
+        box(DECLINE[0][1], props.value.includes(declined), (on) => {
+          setOpen(false);
+          props.onChange(on ? [declined] : []);
+        })}
+      {props.other && (open || others.length > 0) && (
+        <TagInput
+          label={`Other ${props.label.toLowerCase()}`}
+          value={others}
+          onChange={(v) => props.onChange([...given.filter(listed), ...v])}
+        />
+      )}
+      {props.help && <p class="help">{props.help}</p>}
+    </fieldset>
   );
 }
 

@@ -8,13 +8,27 @@ import {
   ProjectSchema,
   WorkAuthEntrySchema,
 } from "../shared/profileSchema";
+import type { Profile } from "../shared/types";
+import * as c from "./choices";
+import type { Format } from "./components/controls";
 
-export type FieldSpec = { path: string; label: string; help: string; extra?: FieldSpec; wide?: true | "full" } & (
-  | { k: "text" | "email" | "tel" | "url" | "date" | "month" | "textarea" | "yn" | "ynd" | "tags" | "bool" }
+export type FieldSpec = {
+  path: string;
+  label: string;
+  help: string;
+  extra?: FieldSpec;
+  wide?: true | "full";
+  /** Shown only for these profiles. */
+  when?: (p: Profile) => boolean;
+} & (
+  | { k: "text" | "email" | "url" | "date" | "month" | "textarea" | "yn" | "ynd" | "tags" | "bool" | Format }
   /** "picks": a grid of on/off buttons this many wide, plus All; each option's own text is its spoken name. */
   | { k: "picks"; options: [string, string][]; columns: number }
-  | { k: "select" | "multi"; options: [string, string][] }
-  | { k: "decl" | "tagsdecl" }
+  /** `other`: the text of the option that opens a box for an answer not listed, held to `format`. */
+  | { k: "select"; options: c.Options; same?: c.Same; other?: string; format?: Format }
+  /** A long list, searched by typing. Options may depend on the profile; with none, it is typed in. */
+  | { k: "search"; options: c.Options | ((p: Profile) => c.Options); same?: c.Same; other?: boolean }
+  | { k: "multi"; options: c.Options; other?: boolean; decline?: boolean }
 );
 
 export interface CardSpec {
@@ -36,6 +50,23 @@ export interface GroupSpec {
 const t = (path: string, label: string, help: string, k: FieldSpec["k"] = "text") =>
   ({ path, label, help, k }) as FieldSpec;
 
+const OTHER = "Other…";
+/** One of a few answers, or none yet. */
+const pick = (
+  path: string,
+  label: string,
+  help: string,
+  options: c.Options,
+  more: { same?: c.Same; other?: string; format?: Format } = { other: OTHER },
+): FieldSpec => ({ path, label, help, k: "select", options: [...c.UNSET, ...options], ...more });
+const search = (
+  path: string,
+  label: string,
+  help: string,
+  options: c.Options | ((p: Profile) => c.Options),
+  more: { same?: c.Same; other?: boolean } = {},
+): FieldSpec => ({ path, label, help, k: "search", options, ...more });
+
 export const PROFILE_GROUPS: GroupSpec[] = [
   {
     id: "personal",
@@ -50,19 +81,20 @@ export const PROFILE_GROUPS: GroupSpec[] = [
         "Preferred name",
         "Filled into “Preferred name” fields; falls back to your first name.",
       ),
-      t("personal.pronouns", "Pronouns", "Free text, e.g. “she/her”. Filled only where pronouns are asked."),
+      pick("personal.pronouns", "Pronouns", "Filled only where pronouns are asked.", c.PRONOUNS),
       t("personal.email", "Email", "The address employers should contact.", "email"),
-      t(
+      search(
         "personal.phone.countryCode",
         "Phone country code",
-        "Like +1. Used when a form has a separate country-code field.",
-        "tel",
+        "Used when a form has a separate country-code field.",
+        c.DIAL_CODES,
+        { same: c.sameDialCode },
       ),
       t(
         "personal.phone.number",
         "Phone number",
-        "Digits only is best; it is reformatted to match each form's placeholder.",
-        "tel",
+        "Without the country code; it is reformatted to match each form's placeholder.",
+        "phone",
       ),
       {
         k: "select",
@@ -84,15 +116,29 @@ export const PROFILE_GROUPS: GroupSpec[] = [
       t("personal.address.line1", "Address line 1", "Street address."),
       t("personal.address.line2", "Address line 2", "Apartment, suite or unit."),
       t("personal.address.city", "City", "City you live in."),
-      t("personal.address.region", "Province / state", "Full name, e.g. British Columbia."),
-      t(
-        "personal.address.regionCode",
-        "Province / state code",
-        "Short code, e.g. BC. Used when a field only fits 2–3 characters.",
+      search(
+        "personal.address.country",
+        "Country",
+        "Its two-letter code, e.g. CA, is filled where a form asks for that.",
+        c.COUNTRIES,
+        { same: c.sameCountry },
       ),
+      search(
+        "personal.address.region",
+        "Province / state",
+        "A list for Canada and the United States, with its short code, e.g. BC, filled where a form asks for that. Other countries: the full name.",
+        (p) => c.regionsOf(p.personal.address.country),
+        { same: c.sameRegion },
+      ),
+      {
+        ...t(
+          "personal.address.regionCode",
+          "Province / state code",
+          "Short code, e.g. BY. Used when a field only fits 2–3 characters.",
+        ),
+        when: (p) => !c.regionsOf(p.personal.address.country).length,
+      },
       t("personal.address.postalCode", "Postal / ZIP code", "Filled into postal or ZIP fields."),
-      t("personal.address.country", "Country", "Full country name, e.g. Canada."),
-      t("personal.address.countryCode", "Country code", "Two-letter ISO code, e.g. CA."),
       t("personal.links.linkedin", "LinkedIn URL", "Filled into LinkedIn fields.", "url"),
       t("personal.links.github", "GitHub URL", "Filled into GitHub fields.", "url"),
       t("personal.links.portfolio", "Portfolio URL", "Used for portfolio / personal website fields.", "url"),
@@ -117,14 +163,14 @@ export const PROFILE_GROUPS: GroupSpec[] = [
         title: "Country",
         make: () => WorkAuthEntrySchema.parse({}),
         fields: [
-          t("country", "Country", "The country this entry applies to, e.g. Canada."),
+          search("country", "Country", "The country this entry applies to.", c.COUNTRIES, { same: c.sameCountry }),
           t(
             "authorized",
             "Legally authorized to work there now",
             "Answers “Are you legally authorized to work in …?”.",
             "yn",
           ),
-          t("status", "Status", "e.g. Citizen, Permanent resident, Study permit (co-op eligible), Work permit."),
+          pick("status", "Status", "Your status in this country.", c.WORK_STATUSES),
           t("requiresSponsorshipNow", "Requires sponsorship now", "Answers “Do you require visa sponsorship?”.", "yn"),
           t(
             "requiresSponsorshipFuture",
@@ -135,11 +181,14 @@ export const PROFILE_GROUPS: GroupSpec[] = [
           t("notes", "Notes", "Extra context the AI may use, e.g. permit expiry."),
         ],
       },
-      t(
-        "workAuthorization.securityClearance",
-        "Security clearance",
-        "Leave empty if none; describe it if you hold one.",
-      ),
+      {
+        k: "select",
+        path: "workAuthorization.securityClearance",
+        label: "Security clearance",
+        help: "Only one you hold now.",
+        options: [["", "None"], ...c.CLEARANCES],
+        other: OTHER,
+      },
       t("workAuthorization.over18", "18 or older", "Answers “Are you at least 18 years old?”.", "yn"),
       t(
         "workAuthorization.hasSin",
@@ -188,16 +237,25 @@ export const PROFILE_GROUPS: GroupSpec[] = [
           t("endDate", "End", "When you finished (leave empty if ongoing).", "month"),
           t("expectedGraduation", "Expected graduation", "Answers graduation-date questions.", "month"),
           t("currentlyEnrolled", "Currently enrolled", "Answers “Are you currently a student?”.", "yn"),
-          t("gpa", "GPA", "As you would write it, e.g. 3.8."),
-          t("gpaScale", "GPA scale", "e.g. 4.0 or 4.33."),
-          t("yearLevel", "Year level", "e.g. 3rd year."),
-          t("creditsCompleted", "Credits completed", "Answers “How many credits have you completed?”, e.g. 90."),
+          t("gpa", "GPA", "A number, e.g. 3.8.", "decimal"),
+          pick("gpaScale", "GPA scale", "The highest GPA your school gives.", c.GPA_SCALES, {
+            same: c.sameNumber,
+            other: OTHER,
+            format: "decimal",
+          }),
+          pick("yearLevel", "Year level", "The year you are in now.", c.YEAR_LEVELS),
+          t(
+            "creditsCompleted",
+            "Credits completed",
+            "Answers “How many credits have you completed?”, e.g. 90.",
+            "decimal",
+          ),
           t("honors", "Honours / awards", "Dean's list, scholarships, etc."),
           t("relevantCourses", "Relevant courses", "Press Enter after each course.", "tags"),
         ],
       },
       t("highSchool.name", "High school", "Asked by some internship forms; kept apart from your degrees."),
-      t("highSchool.graduationYear", "High school graduation year", "e.g. 2024."),
+      t("highSchool.graduationYear", "High school graduation year", "e.g. 2024.", "digits"),
     ],
   },
   {
@@ -207,7 +265,12 @@ export const PROFILE_GROUPS: GroupSpec[] = [
     items: [
       t("coop.inCoopProgram", "In a co-op program", "Answers “Are you enrolled in a co-op program?”.", "yn"),
       t("coop.programName", "Program name", "e.g. Science Co-op."),
-      t("coop.workTermNumber", "Work term number", "e.g. 2nd work term."),
+      pick(
+        "coop.workTermNumber",
+        "Work term number",
+        "The work term you are applying for: your 2nd if you have finished one.",
+        c.WORK_TERMS,
+      ),
       {
         k: "picks",
         path: "coop.availableMonths",
@@ -241,7 +304,7 @@ export const PROFILE_GROUPS: GroupSpec[] = [
           t("title", "Title", "Your job title."),
           t("company", "Company", "Employer name."),
           t("location", "Location", "City, region."),
-          t("employmentType", "Type", "e.g. Co-op, Internship, Part-time."),
+          pick("employmentType", "Type", "Internships and co-ops are told apart from other experience.", c.ROLE_TYPES),
           t("startDate", "Start", "Start month.", "month"),
           {
             ...t("endDate", "End", "End month (leave empty if current).", "month"),
@@ -320,8 +383,8 @@ export const PROFILE_GROUPS: GroupSpec[] = [
         title: "Language",
         make: () => ({ language: "", proficiency: "" }),
         fields: [
-          t("language", "Language", "e.g. French."),
-          t("proficiency", "Proficiency", "e.g. Native, Fluent, Conversational."),
+          search("language", "Language", "Type one that isn't listed to add it.", c.LANGUAGES, { other: true }),
+          pick("proficiency", "Proficiency", "Matched to the closest level a form offers.", c.PROFICIENCIES),
         ],
       },
       {
@@ -371,9 +434,10 @@ export const PROFILE_GROUPS: GroupSpec[] = [
       t(
         "preferences.desiredCompensation.amount",
         "Lowest pay",
-        "The least you'd enter for desired compensation. A number, e.g. 25 or 80000.",
+        "The least you'd enter for desired compensation, e.g. 25 or 80000.",
+        "decimal",
       ),
-      t("preferences.desiredCompensation.currency", "Currency", "e.g. CAD."),
+      search("preferences.desiredCompensation.currency", "Currency", "The currency of your lowest pay.", c.CURRENCIES),
       {
         k: "select",
         path: "preferences.desiredCompensation.period",
@@ -400,13 +464,23 @@ export const PROFILE_GROUPS: GroupSpec[] = [
         ],
       },
       t("preferences.desiredCompensation.notes", "Compensation notes", "e.g. Negotiable."),
-      t("preferences.willingToTravelPercent", "Willing to travel (%)", "e.g. 25."),
-      t("preferences.noticePeriod", "Notice period", "e.g. Immediately, 2 weeks."),
-      t("preferences.employmentTypes", "Employment types", "e.g. Co-op, Internship, Full-time.", "tags"),
+      pick("preferences.willingToTravelPercent", "Willing to travel", "Share of your working time.", c.TRAVEL, {
+        same: c.sameNumber,
+      }),
+      pick("preferences.noticePeriod", "Notice period", "How soon you could start after an offer.", c.NOTICE_PERIODS),
+      {
+        k: "multi",
+        path: "preferences.employmentTypes",
+        label: "Employment types",
+        help: "Types you accept.",
+        options: c.EMPLOYMENT_TYPES,
+        other: true,
+      },
       t(
         "preferences.hoursPerWeek",
         "Hours per week",
         'e.g. 40. Below 35 answers No to "Can you work full-time for the whole internship?"',
+        "decimal",
       ),
       t("preferences.canWorkWeekends", "Can work weekends", "Answers weekend availability questions.", "yn"),
       t("preferences.canWorkShifts", "Can work shifts", "Answers shift-work questions.", "yn"),
@@ -444,25 +518,33 @@ export const PROFILE_GROUPS: GroupSpec[] = [
         "Default for “Do you know anyone who works here?”.",
         "yn",
       ),
-      t(
+      pick(
         "background.nonCompeteOrRestrictions",
         "Non-compete / restrictions",
-        "Describe any agreements; write “None” if you have none",
+        "Agreements that limit where you can work.",
+        c.NONE,
+        { other: "Yes: describe…" },
       ),
-      t(
+      pick(
         "background.offerDeadlines",
         "Offer deadlines",
-        "Answers “Do you have any upcoming offer deadlines?”. Write “None” if you have none; empty leaves it to you.",
+        "Answers “Do you have any upcoming offer deadlines?”. Unset leaves it to you.",
+        c.NONE,
+        { other: "Yes: describe…" },
       ),
-      t(
+      pick(
         "background.outsideActivities",
         "Outside business activities",
-        "Advisory, consulting or board roles, side businesses you'd keep. Write “None” if none.",
+        "Advisory, consulting or board roles, side businesses you'd keep.",
+        c.NONE,
+        { other: "Yes: describe…" },
       ),
-      t(
+      pick(
         "background.governmentTies",
         "Government employment / officials",
-        "Current or past government work, or close ties to government officials. Write “None” if none.",
+        "Current or past government work, or close ties to government officials.",
+        c.NONE,
+        { other: "Yes: describe…" },
       ),
       t(
         "background.consentToInterviewRecording",
@@ -495,10 +577,11 @@ export const PROFILE_GROUPS: GroupSpec[] = [
     title: "Referral",
     intro: "How you usually find jobs.",
     items: [
-      t(
+      pick(
         "referral.howDidYouHearDefault",
         "How did you hear about us (default)",
-        "e.g. LinkedIn, School job board. Picked when a form lists it; otherwise (or if empty) a common option such as Company website or Job board, not a referral, without flagging it for review.",
+        "Picked when a form lists it; otherwise (or if unset) a common option such as Company website or Job board, not a referral, without flagging it for review.",
+        c.HEARD,
       ),
       t(
         "referral.referrerName",
@@ -513,17 +596,29 @@ export const PROFILE_GROUPS: GroupSpec[] = [
     intro:
       "Voluntary EEO / self-identification answers. “Decline” selects the prefer-not-to-say option; unset fields are flagged.",
     items: [
-      t("demographics.gender", "Gender", "Free text, or tick Decline.", "decl"),
+      pick("demographics.gender", "Gender", "Answers gender questions.", [...c.GENDERS, ...c.DECLINE], {
+        same: c.sameGender,
+        other: OTHER,
+      }),
       t("demographics.transgender", "Transgender", "Answers transgender identity questions.", "ynd"),
-      t("demographics.sexualOrientation", "Sexual orientation", "Free text, or tick Decline.", "decl"),
-      t("demographics.raceEthnicity", "Race / ethnicity", "One or more; or tick Decline.", "tagsdecl"),
-      t("demographics.hispanicLatino", "Hispanic or Latino", "US EEO question.", "ynd"),
-      t(
-        "demographics.veteranStatus",
-        "Veteran status",
-        "e.g. “I am not a protected veteran”, or tick Decline.",
-        "decl",
+      pick(
+        "demographics.sexualOrientation",
+        "Sexual orientation",
+        "Answers sexual orientation questions.",
+        [...c.ORIENTATIONS, ...c.DECLINE],
+        { same: c.sameOrientation, other: OTHER },
       ),
+      {
+        k: "multi",
+        path: "demographics.raceEthnicity",
+        label: "Race / ethnicity",
+        help: "One or more.",
+        options: c.RACES,
+        other: true,
+        decline: true,
+      },
+      t("demographics.hispanicLatino", "Hispanic or Latino", "US EEO question.", "ynd"),
+      pick("demographics.veteranStatus", "Veteran status", "US EEO question.", [...c.VETERAN, ...c.DECLINE]),
       t("demographics.disability", "Disability", "Answers disability self-identification.", "ynd"),
       t("demographics.indigenous", "Indigenous", "Canadian self-identification question.", "ynd"),
       t("demographics.visibleMinority", "Visible minority", "Canadian self-identification question.", "ynd"),

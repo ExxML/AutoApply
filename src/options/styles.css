@@ -368,6 +368,65 @@ textarea:disabled {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+.other {
+  margin-top: 4px;
+}
+.combo {
+  position: relative;
+}
+.combo input {
+  text-overflow: ellipsis;
+  padding-right: 26px;
+}
+.combo::after {
+  content: "";
+  position: absolute;
+  top: 13px;
+  right: 11px;
+  width: 6px;
+  height: 6px;
+  border: solid var(--fg);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+.combo ul {
+  position: absolute;
+  z-index: 2;
+  inset-inline: 0;
+  max-height: 260px;
+  overflow-y: auto;
+  margin: 4px 0 0;
+  padding: 4px;
+  list-style: none;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 18%);
+}
+.combo li {
+  padding: 5px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.combo li:hover {
+  background: color-mix(in srgb, var(--muted) 14%, transparent);
+}
+/* In full: a calling code's many countries. */
+.combo li.on {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  white-space: normal;
+}
+.combo li[aria-selected="true"] {
+  font-weight: 600;
+}
+.combo li.none {
+  color: var(--muted);
+  cursor: default;
+}
 label.inline {
   display: inline-flex;
   align-items: center;

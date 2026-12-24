@@ -156,6 +156,8 @@ Configured key, model and provider fallbacks are tried before usage is considere
 
 Profile changes save automatically. Fill in the structured fields you want AutoApply to use; each has help text explaining its purpose.
 
+Fields with known answers are picked from a list rather than typed. Long ones (countries, provinces and states, calling codes, currencies, languages) are searched by typing; shorter ones end with **Other…** for an answer that isn't listed. Amounts, GPA and hours take numbers only. Choosing a country or a Canadian/US province also sets its short code. Answers saved before these lists stay as they are until you pick another.
+
 | Profile section     | Information used                                                                                                                                                                           |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Personal            | Legal/preferred names, pronouns, birth date, email, phone, address and LinkedIn/GitHub/portfolio/other links                                                                               |

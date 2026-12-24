@@ -1,9 +1,10 @@
 import { availabilityWarnings } from "../../shared/availability";
 import { ONE_PAGE_WORDS } from "../../shared/constants";
-import type { Settings } from "../../shared/types";
+import type { Profile as ProfileData, Settings } from "../../shared/types";
 import {
   Cards,
-  Field,
+  Checks,
+  Combobox,
   Meter,
   NumberInput,
   Picks,
@@ -13,6 +14,7 @@ import {
   Toggle,
   TriState,
 } from "../components/controls";
+import { regionsOf, sameCountry } from "../choices";
 import { PROFILE_GROUPS, type CardSpec, type FieldSpec } from "../profileFields";
 import { completeness, getPath, save, setPath, useProfile, useStored } from "../store";
 
@@ -42,8 +44,33 @@ function renderField(f: FieldSpec, obj: object, change: (path: string, v: unknow
       return <Toggle label={f.label} help={f.help} checked={!!v} onChange={set} />;
     case "select":
       return (
-        <SelectInput label={f.label} help={f.help} value={(v as string) ?? ""} options={f.options} onChange={set} />
+        <SelectInput
+          label={f.label}
+          help={f.help}
+          value={(v as string) ?? ""}
+          options={f.options}
+          same={f.same}
+          other={f.other}
+          format={f.format}
+          onChange={set}
+        />
       );
+    case "search": {
+      const options = typeof f.options === "function" ? f.options(obj as ProfileData) : f.options;
+      // No list for this profile (another country's regions): typed in, as below.
+      if (!options.length) break;
+      return (
+        <Combobox
+          label={f.label}
+          help={f.help}
+          value={(v as string) ?? ""}
+          options={options}
+          same={f.same}
+          other={f.other}
+          onChange={set}
+        />
+      );
+    }
     case "picks":
       return (
         <Picks
@@ -55,66 +82,50 @@ function renderField(f: FieldSpec, obj: object, change: (path: string, v: unknow
           onChange={set}
         />
       );
-    case "multi": {
-      const list = (v as string[]) ?? [];
+    case "multi":
       return (
-        <fieldset class="field">
-          <legend class="label">{f.label}</legend>
-          {f.options.map(([val, text]) => (
-            <label class="inline">
-              <input
-                type="checkbox"
-                checked={list.includes(val)}
-                onChange={(e) => set(e.currentTarget.checked ? [...list, val] : list.filter((x) => x !== val))}
-              />{" "}
-              {text}
-            </label>
-          ))}
-          <p class="help">{f.help}</p>
-        </fieldset>
-      );
-    }
-    case "decl":
-    case "tagsdecl": {
-      const declined = f.k === "decl" ? v === "decline" : Array.isArray(v) && v[0] === "decline";
-      const toggle = (
-        <Toggle
-          label="Decline to answer"
-          checked={declined}
-          onChange={(on) => set(on ? (f.k === "decl" ? "decline" : ["decline"]) : f.k === "decl" ? "" : [])}
-        />
-      );
-      return declined ? (
-        <Field label={f.label} help={f.help} extra={toggle}>
-          {(id) => <input id={id} value="Declined" disabled />}
-        </Field>
-      ) : f.k === "decl" ? (
-        <TextInput label={f.label} help={f.help} value={(v as string) ?? ""} onInput={set} extra={toggle} />
-      ) : (
-        <TagInput label={f.label} help={f.help} value={(v as string[]) ?? []} onChange={set} extra={toggle} />
-      );
-    }
-    default:
-      return (
-        <TextInput
+        <Checks
           label={f.label}
-          help={warnings.length ? help : f.help}
-          value={(v as string) ?? ""}
-          type={f.k === "textarea" ? undefined : f.k}
-          multiline={f.k === "textarea"}
-          onInput={set}
-          extra={f.extra && renderField(f.extra, obj, change)}
-          wide={f.wide}
+          help={f.help}
+          value={(v as string[]) ?? []}
+          options={f.options}
+          other={f.other}
+          decline={f.decline}
+          onChange={set}
         />
       );
   }
+  const format = f.k === "decimal" || f.k === "digits" || f.k === "phone" ? f.k : undefined;
+  return (
+    <TextInput
+      label={f.label}
+      help={warnings.length ? help : f.help}
+      value={(v as string) ?? ""}
+      type={f.k === "textarea" || f.k === "search" || format ? undefined : f.k}
+      multiline={f.k === "textarea"}
+      format={format}
+      onInput={set}
+      extra={f.extra && renderField(f.extra, obj, change)}
+      wide={f.wide}
+    />
+  );
 }
 
 export function Profile({ group }: { group: string }) {
   const [profile, update] = useProfile();
   const spec = PROFILE_GROUPS.find((g) => g.id === group) ?? PROFILE_GROUPS[0];
   if (!profile) return <p>Loading…</p>;
-  const change = (path: string, v: unknown) => update((p) => setPath(p, path, v));
+  const change = (path: string, v: unknown) =>
+    update((p) => {
+      const a = p.personal.address;
+      // Another country's region doesn't carry over. The codes are read back from the names (profileSchema.ts).
+      if (path === "personal.address.country") {
+        if (a.country && sameCountry(a.country) !== sameCountry(v as string)) a.region = a.regionCode = "";
+        a.countryCode = "";
+      }
+      if (path === "personal.address.region" && regionsOf(a.country).length) a.regionCode = "";
+      setPath(p, path, v);
+    });
   const warnings = availabilityWarnings(profile);
   return (
     <section>
@@ -137,7 +148,7 @@ export function Profile({ group }: { group: string }) {
           "card" in item ? (
             <CardList card={item} profile={profile} change={change} />
           ) : (
-            renderField(item, profile, change, warnings[item.path])
+            (!item.when || item.when(profile)) && renderField(item, profile, change, warnings[item.path])
           ),
         )}
         {spec.id === "essayGuidance" && <EssaySettings />}
