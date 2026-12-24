@@ -315,3 +315,9 @@ export async function typeText(el: HTMLInputElement | HTMLTextAreaElement, text:
     if (delayMs) await sleep(delayMs);
   }
 }
+
+/** This page's uploads (fill/file.ts) since a button was last pressed, by when. */
+export const uploads = new Map<string, number>();
+/** A press of the run's or the user's: the page leaving after it says nothing about the uploads before. */
+export const uploadsSettled = () => uploads.clear();
+addEventListener("click", (e) => e.isTrusted && uploadsSettled(), true);

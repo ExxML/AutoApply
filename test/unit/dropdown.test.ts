@@ -15,6 +15,7 @@ import {
 import { abbreviates, fillTypeahead } from "../../src/content/fill/typeahead";
 import { fill } from "../../src/content/fill/engine";
 import { realClick } from "../../src/content/fill/events";
+import { uploadsSettled } from "../../src/content/fill/events";
 import { compatibleDoc, documentFits, dropUntaken, fillFile, findDropzones } from "../../src/content/fill/file";
 import { fillText } from "../../src/content/fill/native";
 import { dropdownText, readValue } from "../../src/content/fill/verify";
@@ -1336,6 +1337,25 @@ describe("file uploads", () => {
     expect(h.desc.label).toMatch(/^Resume/);
     expect(await fillFile(h, meta, btoa("%PDF"))).toMatchObject({ outcome: "ok" });
     expect(done).toBe(1);
+  });
+
+  it("doesn't repeat an upload whose page left by itself to parse it (Taleo)", async () => {
+    const page = () => {
+      setBody(`<label for="cv">Upload resume</label><input type="file" id="cv">`);
+      return scan(newScanState()).handles[0];
+    };
+    const files = () => document.querySelector("input")!.files!.length;
+    const upload = async () => {
+      expect(await fillFile(page(), meta, btoa("%PDF"))).toMatchObject({ outcome: "ok" });
+      return files();
+    };
+    expect(await upload()).toBe(1);
+    uploadsSettled(); // Next pressed: its page came back with an error and an empty box
+    dispatchEvent(new Event("pagehide"));
+    expect(await upload()).toBe(1);
+    dispatchEvent(new Event("pagehide"));
+    expect(await upload()).toBe(0);
+    sessionStorage.clear();
   });
 
   it("presses an upload dialog's own Upload after choosing the file (SuccessFactors)", async () => {

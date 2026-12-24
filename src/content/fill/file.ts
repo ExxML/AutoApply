@@ -16,7 +16,7 @@ import type { FieldHandle, ScanState } from "../scan/fields";
 import { deepQueryAll, shadowOf } from "../scan/traverse";
 import { isVisible, isVisibleAnyOpacity, outOfSight } from "../scan/visibility";
 import { pressable, RE_FOR_BOTS } from "../yolo/nav";
-import { clickForPicker, dispatching, isForbiddenClick, realClick, sleep, waitFor } from "./events";
+import { clickForPicker, dispatching, isForbiddenClick, realClick, sleep, uploads, waitFor } from "./events";
 import type { FillResult } from "./native";
 
 /** The kinds of document an upload's own words ask for, besides the résumé and cover letter. */
@@ -145,7 +145,31 @@ export function dropUntaken(h: FieldHandle) {
     input.value = "";
 }
 
+/** In the tab's sessionStorage: uploads the page took and loaded itself again for (a résumé parser's). */
+const PARSED = "autoapply-parsed";
+const PARSER_MS = 5000;
+const uploadKey = (h: FieldHandle) => `${location.pathname}|${h.desc.label}`;
+const parsed = (): string[] => {
+  try {
+    return JSON.parse(sessionStorage.getItem(PARSED) ?? "[]") as string[];
+  } catch {
+    return []; // no storage for this page
+  }
+};
+addEventListener("pagehide", () => {
+  const mine = [...uploads].filter(([, at]) => Date.now() - at < PARSER_MS).map(([k]) => k);
+  if (!mine.length) return;
+  try {
+    sessionStorage.setItem(PARSED, JSON.stringify([...new Set([...parsed(), ...mine])]));
+  } catch {
+    // no storage for this page
+  }
+});
+
 export async function fillFile(h: FieldHandle, meta: DocumentMeta, base64: string): Promise<FillResult> {
+  // CNL's Taleo posts the page to its parser as "Upload resume" gets the file, and shows the form again, filled from it
+  // and its box empty: uploaded again each time, the run never got past that step.
+  if (parsed().includes(uploadKey(h))) return { outcome: "ok", shown: meta.fileName };
   const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
   const current = (fileInputIn(h.el) ?? fileInputIn(h.container))?.files?.[0];
   // Regenerated documents keep their filename: skip an upload only when its bytes also match.
@@ -164,6 +188,7 @@ export async function fillFile(h: FieldHandle, meta: DocumentMeta, base64: strin
   const setInput = (input: HTMLInputElement) => {
     // Now: Uppy (HiBob's dialog) puts a new input in its place once it has the file.
     dialog = input.closest('dialog,[role="dialog"]');
+    uploads.set(uploadKey(h), Date.now());
     dispatching(() => {
       input.files = dt.files;
       input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));

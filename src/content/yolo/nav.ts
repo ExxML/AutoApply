@@ -3,7 +3,7 @@ import { RE_SKIP_LABEL } from "../../shared/constants";
 import { defang, trapLabel } from "../../shared/injection";
 import { collapse } from "../../shared/normalize";
 import { honeypot } from "../review/snapshot";
-import { pointerClick } from "../fill/events";
+import { pointerClick, uploadsSettled } from "../fill/events";
 import { HOST_TAG, deepQueryAll } from "../scan/traverse";
 import { isVisible } from "../scan/visibility";
 
@@ -133,6 +133,7 @@ export const findSend = () => findButton(RE_SEND_APPLICATION);
  * overlay over its buttons). A link opening a new window loads in this frame instead.
  */
 export function press(el: HTMLElement) {
+  uploadsSettled();
   const a = el.closest("a[href]") as HTMLAnchorElement | null;
   if (a && a.target === "_blank" && /^https?:/.test(a.href)) {
     location.href = a.href;

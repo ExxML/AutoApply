@@ -377,6 +377,11 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
         leaving = false;
         await settle();
       }
+      // One picture and no word, loaded again every 2 s until the résumé is read (Taleo): three looks were a stuck step.
+      if (loading() && deepQueryAll("img").some(isVisible)) {
+        await waitFor(() => leaving || !loading(), 15_000);
+        if (leaving) continue;
+      }
       // A job alert offered over the page (Glassdoor's, after its Apply): declined, never filled. Glassdoor opens the
       // employer's site only then.
       if (declineAlertOffer()) continue;
