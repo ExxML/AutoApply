@@ -10,6 +10,7 @@ import {
   namesPosting,
   postingNumber,
   restartUrl,
+  strayed,
 } from "../../src/background/yolo/jobKey";
 import {
   glassdoorMore,
@@ -171,6 +172,19 @@ describe("job keys", () => {
     expect(leftPosting(d2l, d2l)).toBe(false);
     expect(leftPosting(d2l, "https://job-boards.greenhouse.io/d2l/jobs/8289767")).toBe(false);
     expect(leftPosting("https://www.d2l.com/careers/", "https://www.d2l.com/careers/jobs/")).toBe(false);
+    // ITW's closed posting landing on its careers home, whose featured job got the application.
+    const itw = { url: "https://careers.itw.com/global/en/job/JR11781", title: "Software Development Intern" };
+    const home = [
+      "https://careers.itw.com/us/en",
+      "Working at ITW | Ignite your full potential",
+      "Featured jobs",
+    ] as const;
+    expect(strayed(itw, ...home)).toBe(true);
+    expect(strayed(itw, home[0], "Software Development Intern | ITW", "")).toBe(false);
+    expect(strayed(itw, home[0], home[1], "Requisition JR11781")).toBe(false);
+    expect(strayed(itw, "https://careers.itw.com/us/en/job/JR11781/x", home[1], "")).toBe(false);
+    expect(strayed(itw, "https://itw.wd5.myworkdayjobs.com/External", home[1], "")).toBe(false);
+    expect(strayed({ ...itw, title: "" }, ...home)).toBe(false);
     // A posting's number, and whether a page still carries it (EA's careers home after a password reset doesn't).
     const ea = "https://jobs.ea.com/en_US/careers/JobDetail/Software-Engineer-Intern-Summer-2027-8-months-UFC/216226";
     expect(postingNumber(ea)).toBe("216226");

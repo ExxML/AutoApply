@@ -134,6 +134,23 @@ export function postingNumber(raw: string, want?: string): string | undefined {
   return /(\d{4,})(?!.*\d{4,})/.exec(u.replace(/^[a-z]+:\/\/[^/]+/i, ""))?.[1];
 }
 
+/**
+ * A posting link the site answered with another page of its own: its number is gone from the address and the page, and
+ * the page isn't headed by its title. ITW's closed "/global/en/job/JR11781" lands on its careers home, whose featured
+ * job's Apply was pressed, and that job's form filled. `headings`: the page's title and headings; `text`: its words.
+ */
+export function strayed(item: { url: string; title: string }, now: string, headings: string, text: string): boolean {
+  const id = postingNumber(item.url);
+  if (!id || postingNumber(now, id) || text.includes(id) || headings.includes(id)) return false;
+  if (parse(item.url)?.host !== parse(now)?.host) return false;
+  const words = normalize(item.title)
+    .split(" ")
+    .filter((w) => w.length > 3 && !/^\d+$/.test(w));
+  const shown = ` ${normalize(headings)} `;
+  // Half its words: a posting's own heading words it a little differently, or in the site's other language.
+  return words.length > 0 && words.filter((w) => shown.includes(` ${w}`)).length < words.length / 2;
+}
+
 const TITLE_FORMS: [RegExp, string][] = [
   [/\b(20\d\d|summer|fall|autumn|winter|spring|\d+ ?months?|full ?time|part ?time)\b/g, ""],
   [/\bengineering\b/g, "engineer"],

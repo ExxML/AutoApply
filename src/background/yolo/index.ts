@@ -101,7 +101,7 @@ import {
 import { expandGroup, GROUPS, joinGroup, leaveGroup } from "../tabStrip";
 import { giveBack } from "../takeover";
 import { closeFrame, closeTab, openTab } from "./host";
-import { altKey, applyUrl, jobKey, leftPosting, namesPosting, postingNumber, restartUrl } from "./jobKey";
+import { altKey, applyUrl, jobKey, leftPosting, namesPosting, postingNumber, restartUrl, strayed } from "./jobKey";
 import { findOnEmployerBoard } from "./careers";
 import { indeedCardsInPage, JOBRIGHT_PING } from "./sources";
 import { failSourceCheck, plainError } from "./sourceCheck";
@@ -1800,12 +1800,14 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
     emailWait++;
     // Without the tab retry, a bot check in the frame is the user's, like anywhere else.
     let kind = kindOf(facts, run.host === "frame" && yolo.tabFallback, !!run.sent);
-    // The posting's own link redirected to the site's general job list: the posting is gone (D2L's).
+    // The posting's own link redirected to the site's general job list (D2L's) or its careers home (ITW's): the posting is
+    // gone.
     if (
       !run.steps.length &&
-      !facts.fields &&
+      !facts.requiredFields &&
       /^(job|unknown)$/.test(kind) &&
-      leftPosting(run.item.url, sender.url ?? url)
+      ((!facts.fields && leftPosting(run.item.url, sender.url ?? url)) ||
+        strayed(run.item, url, `${facts.title} ${facts.headings}`, facts.text))
     )
       kind = "closed";
     // The page's own address: sender.url stays the one the page loaded with when it moves on by itself (Jonas Software).
