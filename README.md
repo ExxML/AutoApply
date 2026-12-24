@@ -172,7 +172,7 @@ Fields with known answers are picked from a list rather than typed. Long ones (c
 | Background          | Driving/vehicle access, background/drug checks, criminal record, company ties, contacting employers, restrictions, deadlines, outside activities, government ties and communication/recording/AI-review consents |
 | Referral            | Default source and an actual referrer's name                                                                                                                                                                     |
 | Self-identification | Voluntary demographic, disability, veteran and related answers, including decline-to-answer choices                                                                                                              |
-| Essay guidance      | Bio, goals, strengths, tone, things to avoid and a cover letter template                                                                                                                                         |
+| Essay guidance      | Bio, goals, strengths, AI tools in your work, tone, things to avoid and a cover letter template                                                                                                                  |
 
 **Unset** differs from **No**. Eligibility and sensitive information require explicit profile values; missing values are left for you. **Decline** selects a prefer-not-to-say option when the form offers one.
 

@@ -79,6 +79,21 @@ const RE_AI_USE = new RegExp(
   "i",
 );
 
+const RE_AI_AT_WORK = new RegExp(
+  String.raw`\b(did|have) you (use|used)\b[^?]*${RE_AI}[^?]*\b(coding|programming|software|debug\w*|develop(ment|ing)|projects|at work|workflows?)\b`,
+  "i",
+);
+/**
+ * Whether AI tools helped the candidate's own work, not this application: Helvar's "Have you used AI tools to help with
+ * coding, debugging or testing? If so, give an example…" stopped its run. Anything also naming the application, or
+ * "this" test or project, stays guarded.
+ */
+export const asksAiAtWork = (label: string): boolean =>
+  RE_AI_AT_WORK.test(label) &&
+  !/\b(this|these|application|apply|answers|responses?|r[eé]sum[eé]|cv|cover letter|assessment|interview|challenge|exercise|submission|questionnaire|form)\b/i.test(
+    label,
+  );
+
 /**
  * Questions about AI use or automation in the application itself are the user's to answer, never ours: Peloton's
  * "I have not, and I will not, use AI tools during the application" got "Yes"; Grafana asks "I am an AI or automated
@@ -89,7 +104,7 @@ export function aiUseDecision(f: FieldDescriptor): Decision | null {
   const bot =
     f.options?.some((o) => /^(I am|I'm) (an? )?(AI|bot|automated)\b/i.test(o)) &&
     f.options.some((o) => /^(I am|I'm) (a )?human\b/i.test(o));
-  return bot || RE_AI_USE.test(f.label)
+  return bot || (RE_AI_USE.test(f.label) && !asksAiAtWork(f.label))
     ? {
         fieldId: f.id,
         action: "flag",

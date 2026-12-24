@@ -1,11 +1,13 @@
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import {
+  deniesNeededSponsorship,
   localDecisions,
   validateDecisions,
   compactProfile,
   mapFields,
   payTarget,
 } from "../../src/background/services/mapFields";
+import { aiUseDecision } from "../../src/shared/consents";
 import { chooseOptions, validateChoices } from "../../src/background/services/chooseOptions";
 import { draftEssays } from "../../src/background/services/draftEssays";
 import { pickResume } from "../../src/background/services/pickResume";
@@ -4006,6 +4008,30 @@ describe("mapFields chunking and splitting (§10.7)", () => {
     expect(asked[0]).not.toContain("strategy");
     expect(forJob[0]).toContain('"amount":"100000"');
     expect(forJob[0]).not.toContain("strategy");
+  });
+
+  it("asks the Profile about AI tools in the candidate's own work, apart from AI use in the application", async () => {
+    const work =
+      "Have you used AI tools to help with coding, debugging or testing? If so, give an example and explain how you checked the output.";
+    expect(aiUseDecision(field("a", { label: work, kind: "textarea" }))).toBeNull();
+    for (const label of [
+      "Have you used AI tools?",
+      "Did you use AI in this coding test?",
+      "Have you used AI tools for coding or for any part of your application?",
+      "Did you use ChatGPT for the programming exercise?",
+    ])
+      expect(aiUseDecision(field("a", { label })), label).toMatchObject({ action: "flag" });
+    const profile = emptyProfile();
+    const decide = () =>
+      localDecisions({
+        fields: [field("a", { label: work, kind: "textarea" })],
+        profile,
+        documents: [],
+        job: null,
+      }).get("a");
+    expect(decide()).toMatchObject({ action: "flag", note: expect.stringContaining("Profile") });
+    profile.essayGuidance.aiToolUse = "I ask Copilot for test cases, then run and review each one.";
+    expect(decide()).toBeUndefined();
   });
 
   it("leaves questions about AI use in the application to the user", async () => {
