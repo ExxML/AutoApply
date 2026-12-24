@@ -106,6 +106,15 @@ test("never sends a form again when the page after Submit isn't known as its con
   expect(await page.evaluate(() => localStorage.getItem("sends"))).toBe("1");
 });
 
+test("sends a form once when it stays, emptied, over its confirmation", async ({ sw, page }) => {
+  test.setTimeout(90_000);
+  await seed(sw, { caps: true });
+  await queue(sw, `${BASE}yolo-sent-in-place.html`, { aiNavigation: false });
+  await outcome(sw).toBe("submitted");
+  await page.goto(BASE + "no-form.html");
+  expect(await page.evaluate(() => localStorage.getItem("sends"))).toBe("1");
+});
+
 for (const reviewFills of [false, true]) {
   test(`applies to a queued job with YOLO review ${reviewFills ? "on" : "off"} and manual review ${reviewFills ? "off" : "on"}`, async ({
     context,

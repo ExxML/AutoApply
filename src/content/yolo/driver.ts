@@ -159,21 +159,41 @@ async function changed(before: string, ms: number): Promise<boolean> {
   return !!(await waitFor(() => snapshot() !== before || validationErrors().length > 0 || captchaShown(), ms));
 }
 
+/** The lines of the page that confirm an application. */
+const confirmations = () =>
+  (document.body?.innerText ?? "")
+    .split("\n")
+    .map(collapse)
+    .filter((l) => RE_APPLIED.test(l));
+
 /**
  * After a final Submit: the site's answer, not the page's first stir ("Submitting…"). Read as the form again meanwhile,
  * it was filled once more under its confirmation, which Comeet's page (Clarius) left 7 s later, unseen.
+ * `said`: the confirming words it had before the press.
  */
-const answered = (submit?: HTMLElement, path = location.pathname) =>
+const answered = (submit?: HTMLElement, path = location.pathname, said: string[] = []) =>
   waitFor(
     () =>
       leaving ||
       location.pathname !== path ||
-      RE_APPLIED.test(pageText()) ||
+      confirmations().some((l) => !said.includes(l)) ||
       validationErrors().length > 0 ||
       captchaShown() ||
       (!!submit && (!submit.isConnected || !isVisible(submit))),
     15_000,
   );
+
+/**
+ * The form still shown under Submit was sent: the page says so in words it didn't have before the press (`said`). CC&L's
+ * empties its form and shows "Thank you for applying" below it, and a run read the blank form as one more to send.
+ */
+const sentInPlace = (submit: HTMLElement, path: string, said: string[]) =>
+  location.pathname === path &&
+  submit.isConnected &&
+  isVisible(submit) &&
+  !validationErrors().length &&
+  !captchaShown() &&
+  confirmations().some((l) => !said.includes(l));
 
 /**
  * The result card around a link: its nearest ancestor with text beyond the link's own. A long title is never its own
@@ -338,12 +358,15 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
       if (graded) await dwell(facts.fields);
     }
     const path = location.pathname;
+    const said = confirmations();
     if (final) await sending();
     if (!(realFor("clicks") && (await realPress(el)))) press(el);
     // The site's answer to a Submit: Mastercard's took it, and the run, reading the review page again, ended as stuck.
     if (final) {
-      await answered(el, path);
-      return "moved";
+      await answered(el, path, said);
+      if (!sentInPlace(el, path, said)) return "moved";
+      result({ status: "submitted", doneUrl: location.href, guesses: deps.guesses() });
+      return "end";
     }
     // What it pressed may change nothing the step's signature reads (a dialog closing, a notice accepted:
     // SuccessFactors' privacy notice), so the step is read again either way; MAX_NAV and the loop guard end loops.
@@ -660,6 +683,7 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
           // From here, not from the step's start: what the fill changed is no answer to the press, nor are errors the page
           // showed already (Mastercard's page, 9 s to its next step, was filled and reviewed once more meanwhile).
           const [pressed, said] = [snapshot(), alertText()];
+          const [path, thanks] = [location.pathname, confirmations()];
           alerted = "";
           if (final) await sending();
           if (!(realFor("clicks") && (await realPress(b)))) press(b);
@@ -691,7 +715,9 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
             continue;
           }
           idle = 0;
-          if (!next) await answered(b);
+          if (!next) await answered(b, path, thanks);
+          if (final && !leaving && sentInPlace(b, path, thanks))
+            return result({ status: "submitted", doneUrl: location.href, guesses: deps.guesses() });
           const errors = [...validationErrors(), ...files];
           if (errors.length) {
             const at = `${from}|${facts.headings.replace(/\W*errors? found\W*/gi, "")}`;
