@@ -297,6 +297,12 @@ describe("job keys", () => {
     const english = "https://jobs.voith.com/job/Intern-ON/79551-en_GB/";
     expect(applyUrl(english)).toBe(english);
     expect(applyUrl("https://jobs.lever.co/co/abc-123")).toBe("https://jobs.lever.co/co/abc-123/apply");
+    // ADP's short link opens a sign-in for employees.
+    const adp = "https://workforcenow.adp.com/job?cid=ee890b7a-c9a4&jobId=9200948422178_23";
+    const page =
+      "https://workforcenow.adp.com/mascsr/default/mdf/recruitment/recruitment.html?cid=ee890b7a-c9a4&jobId=9200948422178_23";
+    expect(applyUrl(adp)).toBe(page);
+    expect(jobKey(adp)).toBe(jobKey(page));
     expect(applyUrl("https://jobs.ashbyhq.com/org/abc-123?utm_source=x")).toBe(
       "https://jobs.ashbyhq.com/org/abc-123/application",
     );

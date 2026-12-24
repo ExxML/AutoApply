@@ -64,6 +64,9 @@ export function jobKey(raw: string): string {
   const ready = /\.saashr\.com$/.test(host) && (q("showjob") ?? q("jobid"));
   if (ready) return `ukgready:${/^\d+/.exec(seg[1] ?? "")?.[0] ?? host}:${ready}`;
   if (host.endsWith(".tbe.taleo.net") && q("rid")) return `taleo:${(q("org") ?? "").toLowerCase()}:${q("rid")}`;
+  // By its short link and its recruitment page alike.
+  if (host === "workforcenow.adp.com" && q("cid") && q("jobid"))
+    return `adp:${q("cid")!.toLowerCase()}:${q("jobid")!.toLowerCase()}`;
   if (host.endsWith("icims.com") && after("jobs")) return `icims:${host}:${after("jobs")}`;
 
   const path = seg
@@ -227,6 +230,9 @@ export function applyUrl(raw: string): string {
   // English, and CN's French application stuck at its sign-up.
   else if (/\/job\/.*\/\d+-(?!en_)[a-z]{2}_[A-Z]{2}$/.test(path))
     u.pathname = path.replace(/[a-z]{2}_[A-Z]{2}$/, "en_US/");
+  // The short link job lists carry opens ADP's sign-in for employees; the posting is on its recruitment page.
+  else if (host === "workforcenow.adp.com" && path === "/job" && u.searchParams.has("cid"))
+    u.pathname = "/mascsr/default/mdf/recruitment/recruitment.html";
   else if (host === "apply.workable.com" && /\/j\/[^/]+$/.test(path)) u.pathname = `${path}/apply`;
   return u.toString();
 }
