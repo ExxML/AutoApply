@@ -1084,6 +1084,15 @@ test("warns under a source's toggle in settings as soon as it's turned on, YOLO 
   expect((await storage<{ enabled?: boolean }>(sw, "yolo")).enabled).toBeFalsy();
 });
 
+test("a sign-in that shows no fields in the hidden page is tried in a tab", async ({ sw, mock }) => {
+  // Taleo's hides itself when framed; the navigator said an account was needed, and the job was given up.
+  mock.navigation = () => ({ action: "stop", state: "account", reason: "Sign-in required" });
+  await seed(sw, { caps: true, settings: { reviewFills: false } });
+  await queue(sw, `${BASE}no-form.html`, { reviewFills: false, aiNavigation: true });
+  await outcome(sw).toBe("blocked");
+  expect(mock.calls_("navigate")).toHaveLength(2);
+});
+
 for (const reviewFills of [false, true]) {
   test(`AI navigation on finds an unfamiliar Apply and submits with YOLO review ${reviewFills ? "on" : "off"}`, async ({
     sw,

@@ -321,9 +321,10 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
       return "end";
     }
     if (reply.action === "stop") {
-      // A bot check in the hidden frame is retried in a tab; an unresolved check in a tab pauses the run.
-      const status =
-        reply.state === "closed" ? "skipped" : reply.state === "blocked" && IN_HOST ? "hostBlocked" : "blocked";
+      // A bot check in the hidden frame is retried in a tab, and so is a sign-in without its fields (Taleo's hides itself
+      // when framed); an unresolved check in a tab pauses the run.
+      const retry = IN_HOST && (reply.state === "blocked" || (reply.state === "account" && !facts.fields));
+      const status = reply.state === "closed" ? "skipped" : retry ? "hostBlocked" : "blocked";
       result({ status, reason: reply.reason || why, guesses: deps.guesses() });
       return "end";
     }
