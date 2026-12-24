@@ -2002,7 +2002,7 @@ describe("embedded steps", () => {
   });
 
   it('reads a create-account address headed "Sign in" as a sign-up (TikTok)', async () => {
-    const { kindOf } = await import("../../src/background/yolo/classify");
+    const { kindOf, refused } = await import("../../src/background/yolo/classify");
     const page = {
       text: "Sign in Email Password Create",
       title: "TikTok Careers",
@@ -2023,6 +2023,12 @@ describe("embedded steps", () => {
     };
     expect(kindOf(page, false)).toBe("signup");
     expect(kindOf({ ...page, path: "/login" }, false)).toBe("signin");
+    // Workday's, for a password that must be reset first (Thomson Reuters): not pressed again.
+    const alerts =
+      "You need to reset your password due to an administrator request. Click Forgot Password to continue.";
+    expect(refused({ ...page, passwords: 1, alerts })).toBe(true);
+    expect(refused({ ...page, passwords: 2, alerts })).toBe(false);
+    expect(refused({ ...page, passwords: 1, alerts: "" })).toBe(false);
     // Two password boxes under SuccessFactors' "Password Reset" set a new password, not a new account (L3Harris).
     const reset = { ...page, path: "/career", passwords: 2, fields: 2 };
     expect(kindOf({ ...reset, headings: "Career Opportunities: Password Reset" }, false)).toBe("reset");

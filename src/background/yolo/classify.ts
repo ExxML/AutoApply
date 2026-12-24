@@ -141,6 +141,13 @@ export const neverSent = (steps: string[]) =>
 const RE_LOGIN_WRONG =
   /\b(log-?in|sign-?in|user ?name|password|credentials|e-?mail)\b[^.!?\n]{0,60}\b(incorrect|invalid|wrong|(did|do|does)(n['’]t| not) match|not recognized)\b|\b(incorrect|invalid|wrong) (\w+ (or|and) )?(log-?in|user ?name|password|credentials|e-?mail)\b/i;
 
+/**
+ * A sign-in whose password works no more until it is reset. Workday: "You need to reset your password due to an
+ * administrator request. Click Forgot Password to continue." Thomson Reuters' had it pressed again and gave up.
+ */
+const RE_MUST_RESET =
+  /\b(need|have|required|must) (to )?(reset|change) your password\b|\bpassword (has |is )?(expired|must be (reset|changed))\b/i;
+
 /** A sign-up turned down for its address. */
 export const taken = (f: PageFacts) => RE_TAKEN.test(f.alerts);
 
@@ -148,6 +155,7 @@ export const taken = (f: PageFacts) => RE_TAKEN.test(f.alerts);
 export const refused = (f: PageFacts, last = "") =>
   RE_REFUSED.test(f.alerts) ||
   taken(f) ||
+  (f.passwords === 1 && RE_MUST_RESET.test(f.alerts)) ||
   (f.passwords === 1 && last.startsWith("signin|") && RE_LOGIN_WRONG.test(f.text));
 
 /**

@@ -7,7 +7,7 @@
   <body>
     <!-- One account for all the site's jobs, as Dayforce's: the address has one already, under a password only
          localStorage.pw knows. Sign-ups are turned down, the third refused sign-in locks it, and a reset is done from an
-         emailed link (?reset). localStorage.log keeps what was tried; ?job=N tells the jobs apart. -->
+         emailed link (?reset). localStorage.said is the refusal; localStorage.log keeps what was tried; ?job=N tells the jobs apart. -->
     <main id="app"></main>
     <script>
       const app = document.getElementById("app");
@@ -61,7 +61,7 @@
             log("refused");
             const lockAt = Number(localStorage.getItem("lockAt") ?? 3);
             if (tries("refused") >= lockAt) return (localStorage.setItem("locked", "1"), page("locked"));
-            page("signin", "You used an incorrect email address or password.");
+            page("signin", localStorage.getItem("said") ?? "You used an incorrect email address or password.");
           });
           on("forgot", () => page("forgot"));
           on("new", () => page("signup"));

@@ -249,7 +249,9 @@ test("resets a refused password by its emailed link once, then signs in for ever
     }) as typeof fetch;
     await chrome.storage.session.set({ gmailToken: { token: "t", exp: Date.now() + 3600e3 } });
   });
-  await accountJobs(sw, page, 3);
+  // Workday's words for a password that works no more (Thomson Reuters).
+  const said = "You need to reset your password due to an administrator request. Click Forgot Password to continue.";
+  await accountJobs(sw, page, 3, { said });
   await sw.evaluate(async () => {
     const { yolo } = await chrome.storage.local.get("yolo");
     await chrome.storage.local.set({ yolo: { ...(yolo as object), gmailClientId: "c", gmailClientSecret: "s" } });
