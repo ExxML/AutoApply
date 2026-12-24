@@ -572,7 +572,7 @@ test("force starts a fresh batch from the popup and schedules the next one a ful
   await page.goto(`chrome-extension://${id}/src/popup/index.html`);
   const toggle = page.getByRole("switch", { name: "YOLO Mode" });
   await expect(toggle).toBeChecked();
-  await expect(toggle).toContainText("1/1 applied this batch");
+  await expect(toggle).toContainText("Last batch: 1 of 1 applied");
 
   const before = await sw.evaluate(() => Date.now());
   await page.getByRole("button", { name: "Force start batch" }).click();
@@ -589,7 +589,7 @@ test("force starts a fresh batch from the popup and schedules the next one a ful
   expect(apps.find((a) => a.key === "previous")?.status).toBe("submitted");
   expect(apps.find((a) => a.key !== "previous")).toMatchObject({ status: "submitted", mode: "yolo" });
   await page.reload();
-  await expect(toggle).toContainText("1/1 applied this batch");
+  await expect(toggle).toContainText("Last batch: 1 of 1 applied");
 
   await toggle.click();
   await expect(toggle).not.toBeChecked();

@@ -8,30 +8,62 @@ import {
   type MadeDocKind,
   type Responses,
 } from "../shared/messages";
-import { formatTime } from "../shared/time";
 import type { YoloStatus } from "../shared/yolo";
 
-export function yoloText(y: YoloStatus): string {
-  if (!y.enabled) return "Applies to new jobs from your searches, in the background.";
-  const line = (parts: (string | undefined)[]) => parts.filter(Boolean).join(" · ");
-  // Rendered with white-space: pre-line, so "\n" breaks the batch summary from the rest.
-  return [
-    line([
-      y.running ? `Applying: ${y.running}` : y.nextCheckAt ? `Next batch ${formatTime(y.nextCheckAt)}` : "",
-      y.preparedBatch
-        ? `${y.appliedBatch} submitted · ${y.preparedBatch} prepared for review this batch`
-        : `${y.appliedBatch}/${y.batchSize} applied this batch`,
-    ]),
-    line([
-      y.pendingReviews ? `${y.pendingReviews} awaiting your review` : "",
-      y.queueOnlyBatch ? "Queued jobs only this batch" : "",
-      y.queued ? `${y.queued} queued` : "",
-      y.blocked ? `${y.blocked} blocked` : "",
-      y.paused,
-    ]),
-  ]
-    .filter(Boolean)
-    .join("\n");
+/** The YOLO card's text while it's on: what YOLO is doing, the job it's on, then the rest, a line each. */
+export function yoloLines(y: YoloStatus): { status: string; job: string; details: string[] } {
+  const line = (...parts: (string | false | undefined)[]) => parts.filter(Boolean).join(" · ");
+  const applied = y.preparedBatch
+    ? `${y.appliedBatch} submitted, ${y.preparedBatch} prepared for review`
+    : y.batchSize
+      ? `${y.appliedBatch} of ${y.batchSize} applied`
+      : "";
+  const next =
+    !!y.nextCheckAt && `next batch at ${new Date(y.nextCheckAt).toLocaleTimeString([], { timeStyle: "short" })}`;
+  const counts = line(
+    !!y.pendingReviews && `${y.pendingReviews} awaiting your review`,
+    !!y.queued && `${y.queued} queued`,
+    !!y.blocked && `${y.blocked} blocked`,
+  );
+  // Of every batch, unlike the line above them. Then a notice that isn't what holds YOLO up.
+  const totals = [counts && `Total: ${counts}`, y.paused !== y.pauseReason ? y.paused : ""];
+  const queueOnly = y.queueOnlyBatch && "Queued jobs only this batch";
+  const text = {
+    applying: {
+      status: y.tabRun ? "Applying to a job tab" : line("Applying now", applied),
+      job: y.running ?? "Starting the next job",
+      details: [line(queueOnly), ...totals],
+    },
+    finding: { status: line("Finding jobs", applied), job: "", details: [...totals] },
+    paused: {
+      status: line("Paused", next),
+      job: "",
+      details: [y.pauseReason, line(applied && `This batch: ${applied}`, queueOnly), ...totals],
+    },
+    waiting: {
+      status: line("Waiting", next),
+      job: "",
+      details: [line(applied && `Last batch: ${applied}`, y.queueOnlyBatch && "Queued jobs only"), ...totals],
+    },
+  }[y.phase];
+  return { ...text, details: text.details.filter(Boolean) };
+}
+
+function YoloProgress({ yolo }: { yolo: YoloStatus }) {
+  const { status, job, details } = yoloLines(yolo);
+  return (
+    <>
+      <span class={`yolo-status ${yolo.phase}`}>{status}</span>
+      {job && (
+        <span class="yolo-job" title={job}>
+          {job}
+        </span>
+      )}
+      {details.map((d) => (
+        <span class="yolo-detail">{d}</span>
+      ))}
+    </>
+  );
 }
 
 /** The job-tabs run's progress, or what the button does. */
@@ -216,8 +248,9 @@ export function Popup() {
     // Watch key names only; the background supplies the popup's status without exposing raw settings or jobs.
     const changed = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
       if (
-        (area === "local" && ["yolo", "yoloState", "yoloQueue", "applications"].some((key) => key in changes)) ||
-        (area === "session" && "yoloTabsRead" in changes)
+        (area === "local" &&
+          ["yolo", "yoloState", "yoloQueue", "yoloSourceCheck", "applications"].some((key) => key in changes)) ||
+        (area === "session" && ["yoloTabsRead", "yoloRun"].some((key) => key in changes))
       )
         loadYolo();
     };
@@ -319,7 +352,13 @@ export function Popup() {
             <span class={`btn small${yolo.enabled ? " primary" : ""}`}>{yolo.enabled ? "On" : "Off"}</span>
           </span>
           <span id="yolo-help" class="help">
-            {yolo.searches ? yoloText(yolo) : "Add a job search query to turn it on"}
+            {!yolo.searches ? (
+              "Add a job search query to turn it on"
+            ) : yolo.enabled ? (
+              <YoloProgress yolo={yolo} />
+            ) : (
+              "Applies to new jobs from your searches, in the background."
+            )}
           </span>
           {yolo.warnings.map((w) => (
             <span class="help err" role="alert">

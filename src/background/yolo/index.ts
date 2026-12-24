@@ -127,6 +127,8 @@ import { accountKey, accountSite, addAccount, createAccount, deleteAccount, getA
 const store = createStorage("background");
 const CHECK = "yolo";
 const RESUME = "yolo-resume";
+/** The `pauseReason` of a batch that used its budget: waiting for the next, not held up. */
+const BATCH_DONE = "Batch done";
 /** `yolo-online|<what>|<tries>`: a batch step held until the network is back after the computer woke. */
 const ONLINE = "yolo-online";
 const WAKING = "Resuming after sleep";
@@ -556,7 +558,7 @@ async function pump() {
       const queue = await store.get("yoloQueue");
       if (!queue.length) return void ((await topUp()) || (await closeFrame().catch(() => undefined)));
       if (completedSince(apps, state.batchAt) >= yolo.batchSize) {
-        await setState({ pauseReason: "Batch done" });
+        await setState({ pauseReason: BATCH_DONE });
         return void (await closeFrame().catch(() => undefined));
       }
     }
@@ -1370,6 +1372,8 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
       chrome.alarms.get(CHECK),
       store.get("yoloSourceCheck"),
     ]);
+    // Between two of a batch's jobs nothing runs for a moment: still applying.
+    const between = yolo.enabled && queue.length > 0 && completedSince(apps, state.batchAt) < yolo.batchSize;
     return {
       enabled: yolo.enabled,
       searches: yolo.queries.length,
@@ -1386,7 +1390,18 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
       preparedBatch: apps.filter((a) => a.review?.preparedAt && a.review.preparedAt >= state.batchAt).length,
       nextCheckAt: alarm?.scheduledTime ?? null,
       running: run?.mode === "apply" ? `${run.item.company} – ${run.item.title}` : null,
+      phase:
+        run?.mode === "apply"
+          ? "applying"
+          : state.pauseReason && state.pauseReason !== BATCH_DONE
+            ? "paused"
+            : cycling
+              ? "finding"
+              : between
+                ? "applying"
+                : "waiting",
       paused: state.gmailNeedsAuth ? "Reconnect Gmail in Settings" : state.pauseReason,
+      pauseReason: state.pauseReason,
       warnings: yolo.enabled
         ? [
             yolo.jobright.length && state.jobrightSignedOut ? "Jobright: sign in to jobright.ai in this browser" : "",

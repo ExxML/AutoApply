@@ -162,7 +162,7 @@ describe("apply queued jobs", () => {
     // A later scheduled check retains the warning while the limit is active.
     await coordinator.yoloHandlers.YOLO_CHECK_NOW!({ type: "YOLO_CHECK_NOW" }, {});
     await vi.waitFor(() => expect(discovery.discover).toHaveBeenCalledTimes(2));
-    expect((await status()).paused).toBe("AI usage limit reached");
+    expect(await status()).toMatchObject({ paused: "AI usage limit reached", phase: "paused" });
   });
 
   it.each([false, true])(
@@ -172,7 +172,7 @@ describe("apply queued jobs", () => {
       expect(await request()).toEqual({ ok: true });
       const first = await running("first");
       const { yoloState } = await chrome.storage.local.get<{ yoloState: YoloState }>("yoloState");
-      expect(await status()).toMatchObject({ enabled: true, batchSize: 2, queueOnlyBatch: true });
+      expect(await status()).toMatchObject({ enabled: true, batchSize: 2, queueOnlyBatch: true, phase: "applying" });
       expect(yoloState).toMatchObject({ lastCheckAt: 123, queueOnlyBatch: true });
       expect(await chrome.alarms.get("yolo")).toMatchObject({
         scheduledTime: yoloState.batchAt + 120 * 60_000,
@@ -181,12 +181,25 @@ describe("apply queued jobs", () => {
       await submitted(first);
       await submitted(await running("second"));
       await vi.waitFor(async () => expect((await status()).paused).toBe("Batch done"));
+      // Done, not held up: a job is still queued.
+      expect((await status()).phase).toBe("waiting");
       expect(await runner.getRun()).toBeNull();
       expect((await chrome.storage.local.get("yoloQueue")).yoloQueue).toEqual([job("third")]);
       expect(discovery.discover).not.toHaveBeenCalled();
       expect(fetch).not.toHaveBeenCalled();
     },
   );
+
+  it("reports finding jobs only while a batch's discovery runs, and a Gmail notice doesn't read as paused", async () => {
+    await setup({ enabled: true, batchSize: 0 }, { gmailNeedsAuth: true });
+    let found = (_: number) => {};
+    vi.mocked(discovery.discover).mockImplementationOnce(() => new Promise((r) => (found = r)));
+    void coordinator.yoloHandlers.YOLO_CHECK_NOW!({ type: "YOLO_CHECK_NOW" }, {});
+    await vi.waitFor(() => expect(discovery.discover).toHaveBeenCalled());
+    expect(await status()).toMatchObject({ phase: "finding", paused: "Reconnect Gmail in Settings" });
+    found(0);
+    await vi.waitFor(async () => expect((await status()).phase).toBe("waiting"));
+  });
 
   it("never tops up a queue shorter than the batch, including after a worker restart", async () => {
     await setup();

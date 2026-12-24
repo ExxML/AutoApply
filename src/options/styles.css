@@ -1197,7 +1197,53 @@ main:has(.applications-table-scroll) {
 }
 .popup .yolo .help {
   display: block;
-  white-space: pre-line;
+}
+.popup .yolo-status,
+.popup .yolo-job,
+.popup .yolo-detail {
+  display: block;
+  margin-top: 2px;
+}
+.popup .yolo-status {
+  color: var(--fg);
+  font-size: 13px;
+  font-weight: 600;
+}
+.popup .yolo-status::before {
+  content: "";
+  display: inline-block;
+  box-sizing: border-box;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  vertical-align: 1px;
+  border: 1.5px solid var(--muted);
+  border-radius: 50%;
+}
+.popup .yolo-status.applying::before,
+.popup .yolo-status.finding::before {
+  border-color: var(--good);
+  background: var(--good);
+}
+.popup .yolo-status.paused::before {
+  border-color: var(--warn);
+  background: var(--warn);
+}
+@keyframes yolo-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .popup .yolo-status.applying::before,
+  .popup .yolo-status.finding::before {
+    animation: yolo-pulse 1.6s ease-in-out infinite;
+  }
+}
+.popup .yolo-job {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .popup .yolo-head {
   display: flex;

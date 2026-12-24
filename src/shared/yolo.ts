@@ -305,7 +305,11 @@ export interface YoloStatus {
   preparedBatch?: number;
   nextCheckAt: number | null;
   running: string | null;
+  /** What YOLO is doing: a batch in progress ("finding", "applying"), waiting for the next one, or held up. */
+  phase: "finding" | "applying" | "paused" | "waiting";
+  /** What to tell the user, which may be a notice that stops nothing (Gmail), over `pauseReason`. */
   paused: string;
+  pauseReason: string;
   /** Sources YOLO is on for but can't read right now, for the user to tend to (empty while YOLO is off). */
   warnings: string[];
   /** Sources that had problems in the latest finished source check (0 while YOLO is off). */
