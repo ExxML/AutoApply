@@ -278,13 +278,14 @@ export function scan(state: ScanState, root: Element | null = document.body): Sc
       skip("disabled");
       continue;
     }
-    // Browsers ignore readonly on radios (Eightfold marks its controlled ones readonly): only text boxes are locked.
+    // Browsers ignore readonly on radios and checkboxes (Eightfold's radios and Cornerstone's required "I agree" are
+    // marked so): only text boxes are locked.
     if (
       !forced &&
       (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) &&
       el.readOnly &&
       u.kind !== "dropdown" &&
-      u.kind !== "radio_group"
+      !/^(radio|checkbox)$/.test(el.type)
     ) {
       skip("read-only");
       continue;

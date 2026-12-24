@@ -721,6 +721,11 @@ describe("skipping and visibility (§11.3, §11.6)", () => {
     expect(fields().map((h) => h.desc.label)).toEqual(["A", "Résumé"]);
   });
 
+  it("asks a checkbox marked readonly, which browsers ignore there (Cornerstone)", () => {
+    setBody(`<form><label>I agree* <input type="checkbox" required readonly></label></form>`);
+    expect(fields().map((h) => [h.desc.kind, h.desc.required])).toEqual([["checkbox", true]]);
+  });
+
   it("skips Workday's sign-up bot trap, which a filled value makes the account fail silently", () => {
     setBody(`<form><label for="em">Email Address*</label><input id="em" type="text" data-automation-id="email">
       <label for="w">Enter website. This input is for robots only, do not enter if you're human.</label>
