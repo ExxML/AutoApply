@@ -1227,6 +1227,18 @@ describe("mapFields chunking and splitting (§10.7)", () => {
     expect(r.decisions[0].intendedAnswer).toBe(vercel[0]);
   });
 
+  it("reads a sponsorship answer that says itself what it admits", () => {
+    const f = field("a", {
+      label:
+        "Do you currently have the right to work in the UK? Please confirm whether you would require visa sponsorship now or in the future.",
+    });
+    const denies = (answer: string) => deniesNeededSponsorship(f, answer, "united kingdom", []);
+    expect(denies("No, I require sponsorship now or in the future")).toBe(false);
+    expect(denies("Yes, I have the right to work and do not require sponsorship now or in the future")).toBe(true);
+    expect(denies("No")).toBe(true);
+    expect(denies("No, I don't need sponsorship")).toBe(true);
+  });
+
   it('flags an AI "None" to sponsorship where the candidate needs it', async () => {
     const gemini = {
       call: async (s: { system: string; payload: { fields?: FieldDescriptor[] } }) => {

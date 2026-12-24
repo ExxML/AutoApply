@@ -575,7 +575,13 @@ export function deniesNeededSponsorship(
     /\b(requir|need)\w*\b[^?]*\bsponsor/i.test(q) &&
     !/\bcurrently (on|hold)/i.test(q) &&
     !/\bwithout\b[^?]*\bsponsor/i.test(q);
-  if (!country || !asks || !/^(none|no|n\/?a|not applicable)\b/i.test(answer)) return false;
+  // Helvar's choices say it whole: "Yes, I have the right to work and do not require sponsorship …" / "No, I require
+  // sponsorship …", whose "No" was taken for a denial.
+  const says = /\b(requir|need)\w*\b[^.]*\bsponsor/i.test(answer);
+  const denies = says
+    ? /\b(not|never|no longer|no need)\b|n['’]t\b/i.test(answer)
+    : /^(none|no|n\/?a|not applicable)\b/i.test(answer);
+  if (!country || !asks || !denies) return false;
   const e = entryFor(country, entries);
   return !e || e.requiresSponsorshipNow === "yes" || e.requiresSponsorshipFuture === "yes";
 }
