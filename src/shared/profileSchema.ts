@@ -72,7 +72,13 @@ export const WorkAuthEntrySchema = o({
   requiresSponsorshipFuture: yn(),
   notes: s(),
 });
-export const EducationSchema = o({
+/** Profiles from before `gpaPercent`: a GPA out of 100 was a scale of its own. */
+const readGpa = (v: unknown) => {
+  if (!v || typeof v !== "object") return v;
+  const { gpa, gpaScale, gpaPercent } = v as Record<string, unknown>;
+  return parseFloat(String(gpaScale)) === 100 ? { ...v, gpa: "", gpaScale: "", gpaPercent: gpaPercent || gpa } : v;
+};
+const EducationFields = o({
   school: s(),
   degree: s(),
   degreeLevel: z.enum(["", "diploma", "associate", "bachelor", "master", "doctorate"]).catch(""),
@@ -90,6 +96,7 @@ export const EducationSchema = o({
   honors: s(),
   relevantCourses: strs(),
 });
+export const EducationSchema = z.preprocess(readGpa, EducationFields);
 export const ExperienceSchema = o({
   title: s(),
   company: s(),

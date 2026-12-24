@@ -78,6 +78,16 @@ describe("typed-in terms and lengths", () => {
       expect(ProfileSchema.parse(bad).coop).toMatchObject({ availableMonths: [], acceptableTermLengths: [] });
   });
 
+  it("moves a GPA out of 100 to its own field", () => {
+    const read = (e: object) => {
+      const { gpa, gpaScale, gpaPercent } = ProfileSchema.parse({ education: [e] }).education[0];
+      return [gpa, gpaScale, gpaPercent];
+    };
+    expect(read({ gpa: "87", gpaScale: "100" })).toEqual(["", "", "87"]);
+    expect(read({ gpa: "4.1", gpaScale: "4.33", gpaPercent: "90" })).toEqual(["4.1", "4.33", "90"]);
+    expect(read({})).toEqual(["", "", ""]);
+  });
+
   it("reads each range a text names", () => {
     expect(monthSpans("Winter (January - March) or Fall (Nov. to Jan)")).toEqual([
       [0, 1, 2],

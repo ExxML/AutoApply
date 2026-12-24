@@ -139,10 +139,7 @@ export const CLEARANCES = same([
   "Top Secret / SCI (US)",
 ]);
 
-export const GPA_SCALES: Options = [
-  ...same(["4.0", "4.3", "4.33", "4.5", "5.0", "7.0", "9.0", "10.0", "12.0"]),
-  ["100", "100 (percentage)"],
-];
+export const GPA_SCALES: Options = [...same(["4.0", "4.3", "4.33", "4.5", "5.0", "7.0", "9.0", "10.0", "12.0"])];
 export const sameNumber: Same = (s) => {
   const n = s.replace("%", "").trim();
   return n && Number.isFinite(Number(n)) ? String(Number(n)) : "";
