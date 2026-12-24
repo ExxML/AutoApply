@@ -68,6 +68,8 @@ export function isPlaceholderOption(o: HTMLOptionElement, index: number): boolea
   if (/^[-–—\s]+$/.test(text)) return true;
   // A leading prompt, whatever its value: Taleo's "Please select" is -1, and each such select read as answered (CNL).
   if (index === 0 && RE_BARE_PROMPT.test(text)) return true;
+  // Or one set between dashes: JazzHR's "-- No answer --" is "resumator_no_selection", and no question was answered.
+  if (index === 0 && /^[-–—]{2,}.+[-–—]{2,}$/.test(text)) return true;
   // A leading option with an explicitly empty value is a prompt, whatever it says (Lever: "Click Here (If you …").
   if (index === 0 && o.value === "" && o.hasAttribute("value")) return true;
   return index === 0 && o.disabled && o.defaultSelected;
