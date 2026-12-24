@@ -1662,6 +1662,17 @@ describe("mapFields chunking and splitting (§10.7)", () => {
     expect(r.decisions[0].optionIndexes).toBeUndefined();
     // A native select has no hidden levels: the plain category, unflagged.
     expect(r.decisions[1]).toMatchObject({ action: "fill", intendedAnswer: "Job Board" });
+    // "Other" beside its own box says the source itself (CNL); alone, a plain option as before.
+    const cnl = { ...ask("select"), options: ["Career Fair", "Coop Office", "Employee Reference", "Other"] };
+    const answers = async (fields: FieldDescriptor[]) =>
+      (
+        await mapFields(
+          { ai: gemini, settings: defaultSettings(), model: "m", fallback: null },
+          { fields, profile, documents: [], job: null },
+        )
+      ).decisions.map((d) => d.intendedAnswer ?? d.text ?? d.action);
+    expect(await answers([cnl, field("o", { label: "Other" })])).toEqual(["Other", "LinkedIn"]);
+    expect(await answers([cnl, field("o", { label: "City" })])).toEqual(["Coop Office", "flag"]);
     // No plain source at all (BMO): never a membership or an acquaintance the candidate doesn't have.
     const claims = [
       "Agency: Staffing Firm",

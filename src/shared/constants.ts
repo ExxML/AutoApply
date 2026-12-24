@@ -189,9 +189,10 @@ const HEARD_SOCIAL = /\bsocial\b/i;
 /**
  * How they heard, when no option is the profile's source (or it has none): the one naming it ("LinkedIn Jobs" for
  * LinkedIn), else the most usual plain answer (a job board first for a job board), else the first that claims nothing
- * odd. It hardly sways a hire, so never a referral, event or "Other" to explain. -1: none, or a yes/no question.
+ * odd (with `anyPlain`). It hardly sways a hire, so never a referral, event or "Other" to explain. -1: none, or a
+ * yes/no question.
  */
-export function commonHeardIndex(options: string[], heard: string): number {
+export function commonHeardIndex(options: string[], heard: string, anyPlain = true): number {
   if (options.some((o) => /^(yes|no)\b/i.test(o.trim()))) return -1;
   const words = normalize(heard);
   const order = RE_JOB_BOARD.test(heard)
@@ -200,7 +201,7 @@ export function commonHeardIndex(options: string[], heard: string): number {
   const tests = [
     (o: string) => !!words && ` ${normalize(o)} `.includes(` ${words} `),
     ...order.map((re) => (o: string) => re.test(o)),
-    () => true,
+    () => anyPlain,
   ];
   for (const t of tests) {
     const i = options.findIndex((o) => !!normalize(o) && !RE_HEARD_ODD.test(o) && t(o));

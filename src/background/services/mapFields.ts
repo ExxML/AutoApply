@@ -193,7 +193,12 @@ const workAuthAnswer = (f: FieldDescriptor & { workCountry?: string }, answer: s
 
 const RE_HEARD = /\b(hear|heard|learn(ed)?) (about|of)\b/i;
 /** "Other" for how they heard: no option matches the profile's source; the audit flagged it (Match Group, Vercel). */
-const heardOther = (f: FieldDescriptor, answer: string) => RE_HEARD.test(f.label) && /^other\b/i.test(answer);
+const heardOther = (f: FieldDescriptor | undefined, answer = "") =>
+  !!f && RE_HEARD.test(f.label) && /^other\b/i.test(answer);
+
+/** The text box beside a list's "Other". */
+const explainsOther = (f: FieldDescriptor) =>
+  f.kind === "text" && !f.options && /^(if )?other\b|^(please )?specify\b/i.test(f.label.trim());
 
 /**
  * How they heard, when one option is the profile's source: itself, or the company's site for "Company website"
@@ -201,7 +206,7 @@ const heardOther = (f: FieldDescriptor, answer: string) => RE_HEARD.test(f.label
  * neither a site nor "Other", the company's own channel ("Supabase platform / Newsletter"), else blank if optional:
  * the model picked Supabase's "Other online job boards".
  */
-function heardDecision(f: FieldDescriptor, heard: string, company = ""): Decision | null {
+function heardDecision(f: FieldDescriptor, heard: string, company = "", next?: FieldDescriptor): Decision | null {
   if (!RE_HEARD.test(f.label)) return null;
   // Typed: the profile's source, not a referrer's name ("If referred, who?").
   if (!f.options)
@@ -250,7 +255,13 @@ function heardDecision(f: FieldDescriptor, heard: string, company = ""): Decisio
     };
   if (hits.length > 1) return null;
   // None is the profile's source: a common plain answer, never flagged (it hardly sways a hire).
-  if (!hits.length) hits = [commonHeardIndex(f.options, heard)].filter((i) => i >= 0);
+  if (!hits.length) {
+    // "Other" with its own box right after says the source itself: CNL's list had but a co-op office, a fair and
+    // references besides.
+    const other = heard && next && explainsOther(next) ? f.options.findIndex((o) => /^other\W*$/i.test(o.trim())) : -1;
+    const common = commonHeardIndex(f.options, heard, other < 0);
+    hits = [common < 0 ? other : common].filter((i) => i >= 0);
+  }
   if (!hits.length) return null;
   return {
     fieldId: f.id,
@@ -3091,7 +3102,8 @@ export function localDecisions(input: MapInput): Map<string, Decision> {
   );
   const rows = rowLanguages(input.fields, input.profile.skills.languages);
   const local = new Map<string, Decision>();
-  for (const f of input.fields) {
+  const heard = input.profile.referral.howDidYouHearDefault.trim();
+  for (const [i, f] of input.fields.entries()) {
     const excluding = /\b(excluding|not including|other than|besides)\b[^?]*\b(internships?|co-?ops?)\b/i.test(f.label);
     const d =
       aiUseDecision(f) ??
@@ -3117,7 +3129,10 @@ export function localDecisions(input: MapInput): Map<string, Decision> {
       languageYearsDecision(f, rows) ??
       entryDateDecision(f, input.profile) ??
       entryLocationDecision(f, input.profile.experience) ??
-      heardDecision(f, input.profile.referral.howDidYouHearDefault, input.job?.company) ??
+      heardDecision(f, heard, input.job?.company, input.fields[i + 1]) ??
+      (explainsOther(f) && heard && heardOther(input.fields[i - 1], local.get(input.fields[i - 1]?.id)?.intendedAnswer)
+        ? { fieldId: f.id, action: "fill" as const, text: heard, confidence: "high" as const, sources: ["referral"] }
+        : null) ??
       officeDecision(f, input.profile.preferences) ??
       relocationDecision(f, input.profile.preferences, input.profile.personal.address) ??
       timezoneDecision(f, input.profile.personal.address) ??
