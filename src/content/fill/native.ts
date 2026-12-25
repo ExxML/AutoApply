@@ -55,12 +55,16 @@ async function fillDateSections(h: FieldHandle, raw: string): Promise<FillResult
   const wrong = () => h.sections!.filter((s) => Number(s.value) !== Number(want[datePart(s)!]));
   // Workday can drop the month once the year goes in after it ("Invalid Date: /2026"); beside a year, it stays.
   for (const parts of [() => h.sections!, wrong]) {
+    let last: HTMLInputElement | undefined;
     for (const s of parts()) {
       focus(s);
       setNativeValue(s, "");
       await typeText(s, want[datePart(s)!], 5);
-      blur(s);
+      last = s;
     }
+    // Only once the whole date is in, as a person leaves it: left after its month, Workday took "12//" for the year 2012,
+    // emptied the other boxes and then refused the finished date ("Invalid Date: /24/2026").
+    if (last) blur(last);
     await sleep(50);
   }
   const shown = readValue(h);

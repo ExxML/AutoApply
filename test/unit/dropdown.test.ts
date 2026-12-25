@@ -1011,6 +1011,21 @@ describe("a list slow to load (Accenture's Workday)", () => {
 });
 
 describe("text fills", () => {
+  it("leaves a date in parts once, when it is whole (Workday)", async () => {
+    const parts = ["Month", "Day", "Year"].map((n) => `<input role="spinbutton" aria-label="${n}">`);
+    setBody(`<div role="group" id="d">${parts.join("/")}</div>`);
+    const box = document.getElementById("d")!;
+    const sections = [...box.querySelectorAll("input")];
+    // It commits what it holds whenever focus leaves it for elsewhere.
+    const saved: string[] = [];
+    box.addEventListener("focusout", (e) => {
+      if (!box.contains(e.relatedTarget as Node | null)) saved.push(sections.map((s) => s.value).join("/"));
+    });
+    const h = { el: sections[0], sections, desc: { kind: "date", label: "Date" } } as unknown as FieldHandle;
+    expect(await fillText(h, "2026-12-24")).toMatchObject({ outcome: "ok" });
+    expect([...new Set(saved)]).toEqual(["12/24/2026"]);
+  });
+
   it("ends on a key released, for a box that is checked on keyup alone (intl-tel-input)", async () => {
     setBody(`<label for="p">Phone</label><input id="p" type="tel">`);
     const el = document.querySelector("input")!;
