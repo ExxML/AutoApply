@@ -283,8 +283,15 @@ const RE_NO_CUE = /^\W*((type|enter|write|select|choose|your answer|please)\b.{0
 function cue({ el, searchInput, desc }: Asked): string {
   const box = searchInput ?? el;
   if (box instanceof HTMLSelectElement) {
-    const blank = box.value ? "" : (box.selectedOptions[0]?.text ?? "");
-    return normalize(blank) && normalize(desc.label).includes(normalize(blank)) && !camouflage(box) ? blank : "";
+    const [asked, first] = [normalize(desc.label), normalize(box.options[0]?.text ?? "")];
+    const blank = box.value ? "" : normalize(box.selectedOptions[0]?.text ?? "");
+    if (camouflage(box)) return "";
+    if (blank && asked.includes(blank)) return blank;
+    // Taleo's "Year" has a value (-1), and heads the list once answered: then the question must be that word alone, or
+    // as the review tells two apart, "Start Date (year)".
+    return first && (asked === first || normalize(/\(([^()]+)\)\s*$/.exec(desc.label)?.[1] ?? "") === first)
+      ? first
+      : "";
   }
   if (!desc.placeholder) return "";
   return box.hasAttribute("placeholder") && camouflage(box, undefined, "::placeholder") === true
