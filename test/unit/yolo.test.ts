@@ -1043,7 +1043,8 @@ describe("vault", () => {
     for (let i = 0; i < 20; i++) {
       const p = newPassword();
       expect(p).toHaveLength(18);
-      for (const re of [/[A-Z]/, /[a-z]/, /\d/, /[!@#$%^*_-]/]) expect(p).toMatch(re);
+      for (const re of [/[A-Z]/, /[a-z]/, /\d/, /[!@#$%*_-]/]) expect(p).toMatch(re);
+      expect(p).not.toMatch(/\^|(.)\1\1/); // Taleo refuses both.
     }
   });
 });

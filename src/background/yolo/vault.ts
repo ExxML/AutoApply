@@ -46,9 +46,12 @@ export async function decrypt(key: CryptoKey, e: { iv: string; ct: string }): Pr
   return new TextDecoder().decode(pt);
 }
 
-/** 18 characters with every class most ATS password rules ask for; symbols safe in any form. */
+/**
+ * 18 characters with every class most ATS password rules ask for; symbols safe in any form. No "^" and no character
+ * three times in a row, which Taleo refuses.
+ */
 export function newPassword(): string {
-  const sets = ["ABCDEFGHJKLMNPQRSTUVWXYZ", "abcdefghijkmnpqrstuvwxyz", "23456789", "!@#$%^*_-"];
+  const sets = ["ABCDEFGHJKLMNPQRSTUVWXYZ", "abcdefghijkmnpqrstuvwxyz", "23456789", "!@#$%*_-"];
   const all = sets.join("");
   const pick = (s: string) => s[crypto.getRandomValues(new Uint32Array(1))[0] % s.length];
   const chars = [...sets.map(pick), ...Array.from({ length: 14 }, () => pick(all))];
@@ -56,7 +59,8 @@ export function newPassword(): string {
     const j = crypto.getRandomValues(new Uint32Array(1))[0] % (i + 1);
     [chars[i], chars[j]] = [chars[j], chars[i]];
   }
-  return chars.join("");
+  const password = chars.join("");
+  return /(.)\1\1/.test(password) ? newPassword() : password;
 }
 
 export async function getAccount(site: string): Promise<{ email: string; password: string } | null> {
