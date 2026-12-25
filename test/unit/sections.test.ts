@@ -79,6 +79,16 @@ describe("addEntries", () => {
     expect(resumeEntries().map((e) => `${e.kind} ${e.n}`)).toEqual(["education 1", "experience 1", "experience 2"]);
   });
 
+  it("takes no whole form for a past job, around its uploaded résumé's Remove (Paylocity)", () => {
+    const ask = (...labels: string[]) => labels.map((l) => `<label>${l} <input></label>`).join("");
+    const job = `<div>${ask("Company Name (required)", "Position")}<button>Delete This Work History</button></div>`;
+    const own = `${ask("First Name (required)", "Last Name", "Postal Code")}<div>resume.pdf <button>Remove</button></div>`;
+    setBody(`<form>${own}${ask("Company you work for now")}</form>`);
+    expect(resumeEntries()).toEqual([]);
+    setBody(`<form>${own}</form><section>${job}${job}</section>`);
+    expect(resumeEntries().map((e) => `${e.kind} ${e.n}`)).toEqual(["experience 1", "experience 2"]);
+  });
+
   it("deletes parsed entries saved as tiles, answering the site's question, but not ours (Dayforce)", async () => {
     const tile = (k: number, text: string) =>
       `<div class="t"><b>${text}</b><button type="button" aria-label="Delete Employment History record ${k} of 3"></button></div>`;

@@ -333,6 +333,8 @@ const RE_REMOVE = /^(delete|remove)\b/i;
 /** A file's own Remove (iCIMS's "Delete File"), not an entry's. */
 const RE_FILE_WORD = /\b(files?|resumes?|résumés?|cvs?|attachments?|documents?|photos?)\b/i;
 const RE_SCHOOL_WORD = /\b(schools?|institution|university|college|degree|major|field of study|specialization)\b/i;
+/** What only the candidate's own details ask. */
+const RE_OWN_NAME = /^((legal|your) )?(first|last|given|family) name\b|^prénom\b/i;
 const RE_JOB_WORD = /\b(company|employer|job title|position)\b/i;
 const FIELDS = "input:not([type=hidden]),textarea,select";
 /** What takes an entry out, naming it: Dayforce's "Delete …", or for one not saved yet its Cancel. */
@@ -372,10 +374,14 @@ function entryKind(box: Element, remove: HTMLElement): EntryKind | null {
   if (kind) return kind === "education" || kind === "experience" ? kind : null;
   const fields = deepQueryAll(FIELDS, box);
   if (fields.some((f) => (f as HTMLInputElement).type === "file")) return null;
-  const asked = [
+  const labels = [
     ...deepQueryAll("label", box).map(textOf),
     ...fields.map((f) => `${f.getAttribute("placeholder") ?? ""} ${f.getAttribute("aria-label") ?? ""}`),
-  ].join(" ");
+  ];
+  // The whole form, around an uploaded résumé's lone Remove: Paylocity's and Pinpoint's every question was read as the
+  // first job's, so the candidate's own postal code "wasn't in the profile".
+  if (labels.some((l) => RE_OWN_NAME.test(l.trim()))) return null;
+  const asked = labels.join(" ");
   for (const t of [asked, textOf(box)]) {
     if (RE_SCHOOL_WORD.test(t)) return "education";
     if (RE_JOB_WORD.test(t)) return "experience";
