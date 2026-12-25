@@ -3068,6 +3068,13 @@ describe("mapFields chunking and splitting (§10.7)", () => {
     ).toBe("Asian or Asian American");
     expect(await ask(["South Asian", "East Asian", "White"])).toBe("East Asian");
     expect(await ask(["South Asian", "Southeast Asian", "White"])).toBe("flag");
+    // Accenture UK: never "Mixed" for one race, whatever joins the others' words.
+    const uk = ["Asian/Asian British - Chinese", "Asian/Asian British - Other", "Mixed - White and Asian", "Other"];
+    expect(await ask(uk)).toBe("flag");
+    expect(await ask(["Asian/Asian British", "White and Asian", "White British"])).toBe("Asian/Asian British");
+    expect(await ask(["Asian (Not Hispanic or Latino)", "White", "Multiracial"])).toBe(
+      "Asian (Not Hispanic or Latino)",
+    );
   });
 
   it('names the profile\'s school in an "Other School" box', async () => {

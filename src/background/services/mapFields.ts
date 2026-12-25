@@ -2667,6 +2667,8 @@ function regionDecision(f: FieldDescriptor, address: Profile["personal"]["addres
   };
 }
 
+/** An option for people of several races: "Two or more races", "Mixed - White and Asian", "White and Black Caribbean". */
+const RE_MIXED_RACE = /\b(two or more|multi\w*|mixed|biracial|(white|black|asian) and (white|black|asian))\b/;
 /**
  * Race/ethnicity options for the profile's: the same name, else the one option naming its last word ("East Asian" →
  * "Asian or Asian American"). The audit rejected that pick on Ashby's own survey.
@@ -2678,7 +2680,11 @@ function raceDecision(f: FieldDescriptor, races: string[]): Decision | null {
     const exact = opts.indexOf(normalize(r));
     if (exact >= 0) return exact;
     const word = normalize(r).split(" ").pop()!;
-    const hits = opts.flatMap((o, i) => (o.split(" ").includes(word) && !/two or more|multi/.test(o) ? [i] : []));
+    // Words apart: of "Asian/Asian British - Chinese" and the like, only "Mixed - White and Asian" had the word "asian".
+    const hits = f.options!.flatMap((o, i) => {
+      const text = normalize(o.replace(/[/-]/g, " "));
+      return text.split(" ").includes(word) && !RE_MIXED_RACE.test(text) ? [i] : [];
+    });
     return hits.length === 1 ? hits[0] : -1;
   });
   if (picks.includes(-1) || (!isMulti(f) && picks.length !== 1)) return null;
