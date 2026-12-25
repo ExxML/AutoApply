@@ -760,6 +760,17 @@ describe("YOLO buttons", () => {
     document.querySelectorAll("button")[1].addEventListener("click", () => (pressed = true));
     expect(await handleAuth("signin", async () => void filled++)).toEqual({ ok: true });
     expect([filled, pressed]).toEqual([1, true]);
+    // McKinsey's shows its Continue once a way to give the résumé is picked.
+    setBody(`<form><input name="username"><input type="password"><button>Log in</button></form>
+      <a role="button" tabindex="0" href="#">From Device</a><a role="button" tabindex="0" href="#">Without Resume</a>
+      <form id="f"><input type="file" name="resumeFile"></form>`);
+    let sent = false;
+    document.querySelector("a")!.addEventListener("click", () => {
+      document.querySelector("#f")!.insertAdjacentHTML("beforeend", `<button type="button">Continue</button>`);
+      document.querySelector("#f button")!.addEventListener("click", () => (sent = true));
+    });
+    expect(await handleAuth("signin", async () => undefined)).toEqual({ ok: true });
+    expect(sent).toBe(true);
     setBody(`<form><input name="username"><input type="password"><button>Log in</button></form>`);
     expect(await handleAuth("signin", async () => undefined)).toEqual({ fail: "Needs an account it can't create" });
     // National Bank's Avature: "Don't have a profile yet? … Create profile".

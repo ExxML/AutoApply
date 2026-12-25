@@ -14,6 +14,7 @@ import { deepQueryAll } from "../scan/traverse";
 import { isVisible, isVisibleAnyOpacity } from "../scan/visibility";
 import {
   acceptNotices,
+  RE_UPLOAD_WAY,
   acceptOpenNotice,
   awaitReset,
   clickDocuments,
@@ -109,7 +110,6 @@ const MAX_NAV = 6;
 /** A test build (VITE_YOLO_DRY=1) stops before the final submit and reports what it filled; others compile it out. */
 const DRY = import.meta.env.VITE_YOLO_DRY === "1";
 
-const RE_UPLOAD_WAY = /^(from (device|(my )?computer)|upload (a |your )?(cv|resume|résumé)( file)?)$/i;
 const RE_EASY_APPLY = /easily apply|easy apply|indeed apply|apply with (indeed|linkedin|glassdoor)/i;
 /** The page's own timers run unthrottled while this is set (pageTimers.ts): a run waits on them between steps. */
 const busy = (on: boolean) => document.dispatchEvent(new Event(on ? "autoapply-fill-start" : "autoapply-fill-end"));

@@ -31,6 +31,8 @@ const RE_TO_SIGNUP =
   /^(create (an |a |my |your )?(new )?(account|profile|[a-z]+ ?id)|create one( now)?\.?|sign ?up|register|new user\??|don['’]?t have an account( yet)?\?.*)$/i;
 // SuccessFactors: "Already a registered user? Please sign in".
 const RE_TO_SIGNIN = /^((please )?(sign|log) ?in|already have an account\?.*)$/i;
+/** A way to give the résumé, whose Continue shows once picked (Avature). */
+export const RE_UPLOAD_WAY = /^(from (device|(my )?computer)|upload (a |your )?(cv|resume|résumé)( file)?)$/i;
 const RE_FORGOT = /forgot (your )?password|reset (your )?password/i;
 // What sends a reset or verification email from its form: never the "Sign In" beside it (Workday's sits below its
 // Reset Password, and the lowest match was pressed, so the email was never sent).
@@ -247,7 +249,12 @@ export async function handleAuth(
       // Kinaxis): reset it through the inbox, as when a sign-up is refused.
       if (!guest) return findButton(RE_FORGOT) ? forgotPassword() : { fail: "Needs an account it can't create" };
       await fillRest();
-      const go = findButton(/^(continue|next)$/i);
+      let go = findButton(/^(continue|next)$/i);
+      const way = go ? null : findButton(RE_UPLOAD_WAY);
+      if (way) {
+        press(way);
+        go = await waitFor(() => findButton(/^(continue|next)$/i), 3000);
+      }
       if (!go) return { fail: "Couldn't upload a résumé as a first-time applicant" };
       press(go);
       return { ok: true };
