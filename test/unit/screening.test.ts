@@ -520,22 +520,4 @@ describe("screening across manual and YOLO pipelines", () => {
     ).toEqual([{ fieldId: "q", text: "3" }]);
     expect(call).not.toHaveBeenCalled();
   });
-
-  it("does not send locally protected AI-use questions to YOLO's best-guess fallback", async () => {
-    const call = vi.fn();
-    const r = await mapFields(ctx(call), {
-      fields: [
-        field("Did you use ChatGPT or other AI tools to write your answers?", {
-          kind: "select",
-          options: ["Yes", "No"],
-        }),
-      ],
-      profile: emptyProfile(),
-      documents: [],
-      job: null,
-      yolo: true,
-    });
-    expect(r.decisions[0].action).toBe("flag");
-    expect(call).not.toHaveBeenCalled();
-  });
 });

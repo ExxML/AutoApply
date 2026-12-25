@@ -235,7 +235,7 @@ Manual mode never clicks Next or Submit. It starts only when requested, includin
 Right-click any field (or its question) and choose **Fill with AutoApply…**, or focus it and press **Alt+Shift+G**. A card opens by the field:
 
 - Leave the box empty and click **Generate** (or press Enter) to answer it the way a page fill would: profile and saved answers first, then the AI. It replaces what the field holds.
-- Type an instruction ("say TypeScript", "shorter", "mention my internship") to have the AI answer as told. Your instruction overrides your profile and résumé for that answer, and an existing answer is revised rather than rewritten. Page text still can't instruct the AI, AI-use questions are still left to you, and ID or card numbers are never filled.
+- Type an instruction ("say TypeScript", "shorter", "mention my internship") to have the AI answer as told. Your instruction overrides your profile and résumé for that answer, and an existing answer is revised rather than rewritten. Page text still can't instruct the AI, and ID or card numbers are never filled.
 
 The card stays open after filling, so you can refine the answer with another instruction. Escape or a click elsewhere closes it.
 

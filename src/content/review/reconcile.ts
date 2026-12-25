@@ -35,7 +35,7 @@ function adoptable(el: HTMLElement, excluded: (el: Element) => string | undefine
 
 /** Notes of fields the fill leaves to the user on purpose (mapFields' policy rules, settings): the review keeps out. */
 export const RE_POLICY_NOTE =
-  /answer it yourself|how your name is pronounced|school email isn't|complete the exercise|sensitive|flag for me|needs your confirmation|write this yourself|no résumé uploaded|no cover letter uploaded/i;
+  /how your name is pronounced|school email isn't|complete the exercise|sensitive|flag for me|needs your confirmation|write this yourself|no résumé uploaded|no cover letter uploaded/i;
 
 const MULTI = new Set<FieldKind>(["multiselect", "checkbox_group"]);
 const TEXTY = new Set<FieldKind>(["text", "email", "tel", "url", "number", "date", "month", "textarea"]);

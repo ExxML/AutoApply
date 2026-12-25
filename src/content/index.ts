@@ -16,7 +16,7 @@ import {
   RE_RESUME_ONLY,
   sinAnswer,
 } from "../shared/constants";
-import { aiUseDecision, consentBoxes, matchesProfileConsent, profileConsentDecision } from "../shared/consents";
+import { consentBoxes, matchesProfileConsent, profileConsentDecision } from "../shared/consents";
 import { parseEssayLimits, wordCount } from "../shared/essay";
 import { isErr, send as sendMessage, type Message, type Responses } from "../shared/messages";
 import { resumeProblem, TAILOR_PLACEHOLDER } from "../shared/resumeMode";
@@ -749,7 +749,7 @@ function handleConsent(h: FieldHandle, d: Decision | undefined, ctrl: AbortContr
   const options = h.desc.options ?? harvested.get(h.id);
   const descriptor = { ...h.desc, options };
   if (profileConsent(descriptor)) {
-    const decision = aiUseDecision(descriptor) ?? profileConsentDecision(descriptor, prefs)!;
+    const decision = profileConsentDecision(descriptor, prefs)!;
     if (decision.action !== "consent") {
       const op = decision.action === "fill" ? opFromDecision(h, decision) : null;
       if (op) jobs.push(doFill(h, op, "ai", "Profile consent preference", ctrl));

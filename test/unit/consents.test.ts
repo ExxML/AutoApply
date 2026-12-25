@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { mapFields, localDecisions } from "../../src/background/services/mapFields";
+import { mapFields } from "../../src/background/services/mapFields";
 import { profileConsentAnswer } from "../../src/shared/constants";
 import { profileConsentDecision } from "../../src/shared/consents";
 import { emptyProfile } from "../../src/shared/profileSchema";
@@ -120,7 +120,7 @@ describe("Profile consent precedence", () => {
       });
   });
 
-  it("leaves unrelated consents and candidate facts alone, and keeps AI-use guards first", () => {
+  it("leaves unrelated consents and candidate facts alone", () => {
     const profile = emptyProfile();
     for (const [key] of topics) profile.background[key] = "yes";
     for (const label of [
@@ -139,12 +139,5 @@ describe("Profile consent precedence", () => {
         profile.background,
       ),
     ).toBeNull();
-    const f = field({
-      label: "I consent to AI tools reviewing my application. I will not use AI to prepare my application.",
-    });
-    expect(localDecisions({ fields: [f], profile, documents: [], job: null }).get(f.id)).toMatchObject({
-      action: "flag",
-      note: "Asks about AI use in this application: answer it yourself",
-    });
   });
 });

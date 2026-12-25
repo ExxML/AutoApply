@@ -25,7 +25,7 @@ import {
   regionCountry,
   sinAnswer,
 } from "../../shared/constants";
-import { aiUseDecision, matchesProfileConsent, profileConsentDecision } from "../../shared/consents";
+import { matchesProfileConsent, profileConsentDecision } from "../../shared/consents";
 import { defang, plainDashes, RE_AI_TELL, trapLabel } from "../../shared/injection";
 import {
   availableMonths,
@@ -3185,7 +3185,6 @@ async function guessFlagged(
   const flagged = fields.filter(
     (f, i) =>
       decisions[i].action === "flag" &&
-      !aiUseDecision(f) &&
       !matchesProfileConsent(f, consentPrefs) &&
       !trapLabel(f.label) &&
       !decisions[i].sources?.includes(SCREENING_SOURCE) &&
@@ -3252,7 +3251,7 @@ export interface MapInput {
   uploads?: string[];
   /**
    * What the user typed for the one field they asked to fill (Fill this field). Their words win over their data, so
-   * no local policy (except the AI-use guard), audit or profile check overrides the answer.
+   * no local policy, audit or profile check overrides the answer.
    */
   instruction?: string;
 }
@@ -3325,7 +3324,6 @@ export function localDecisions(input: MapInput): Map<string, Decision> {
   for (const [i, f] of input.fields.entries()) {
     const excluding = /\b(excluding|not including|other than|besides)\b[^?]*\b(internships?|co-?ops?)\b/i.test(f.label);
     const d =
-      aiUseDecision(f) ??
       unsetFactDecision(f, input.profile) ??
       profileConsentDecision(f, input.profile.background) ??
       schoolEmailDecision(f, input.profile.personal.schoolEmail) ??
@@ -3410,10 +3408,8 @@ export async function mapFields(
   const base = mappingPayloadBase(input, pay);
   const countries = new Map(input.fields.map((f) => [f.id, workCountry(f.label, home, job, input.job)]));
   const instruction = input.instruction;
-  // An instruction overrides the profile's policies, never the AI-use trap guard.
-  const local = instruction
-    ? new Map(input.fields.flatMap((f) => (aiUseDecision(f) ? [[f.id, aiUseDecision(f)!] as const] : [])))
-    : localDecisions(input);
+  // An instruction overrides the profile's policies.
+  const local = instruction ? new Map<string, Decision>() : localDecisions(input);
   // A follow-up to a question answered here: the model can't see that answer (Etched's "If you answered other:" was
   // skipped after work authorization got "Other (please explain below)").
   const answeredBefore = new Map<string, string>();
