@@ -83,8 +83,9 @@ import { createOverlay, type Overlay } from "./ui/overlay";
 import { claimFrame, relayClicksToTop } from "./ui/root";
 import { nextMidnightPacific } from "../shared/time";
 import type { Guess } from "../shared/yolo";
-import { composedContains, isVisible } from "./scan/visibility";
-import { HOST_TAG } from "./scan/traverse";
+import { frameAt, frameHidden, framePath, frameUnseen } from "./scan/frames";
+import { composedContains, HOST_TAG } from "./scan/traverse";
+import { isVisible } from "./scan/visibility";
 import { botWall, captchaShown, RE_SIGNUP_BOX } from "./yolo/classify";
 import { askUser, captchaPoint, checkBlank, checkboxDrawn, frameOrigin } from "./yolo/takeover";
 import { jobContext, postingContext, shareOnApply, tabJob } from "./posting";
@@ -676,6 +677,10 @@ async function revealFrame() {
   for (let i = 0; i < 2; i++) await new Promise((r) => requestIdleCallback(r, { timeout: 1000 }));
 }
 
+/** Whether a page around this one, whichever site's, hides its frame from people. */
+const hiddenFrame = async () =>
+  !TOP && (frameHidden() || (await send({ type: "AM_I_HIDDEN", path: framePath() }).catch(() => false)));
+
 /** The last fill applied to each field, to re-apply as is if the page empties it. */
 const applied = new Map<string, [FillOp, Status, string]>();
 
@@ -1053,6 +1058,7 @@ async function runPipeline(opts: { rerun?: boolean; depth?: number; round?: numb
     const uploadsBefore = new Map(uploads);
     setBadgesVisible(config.settings.showBadges);
     report(); // running: the top frame waits for us while we reveal
+    if (!TOP && !IN_HOST) scanState.frameHidden = await hiddenFrame();
     if (!TOP && !IN_HOST && rescan().length) await revealFrame();
     await expandSections(ctrl.signal);
     if (yolo) await trimEntries(config.entryCounts, oursIn, ctrl.signal);
@@ -1611,7 +1617,7 @@ async function draftEssays(items: EssayItem[], groupId: string, ctrl: AbortContr
         essayed.add(h.id);
         setStatus(h, "draft", "AI draft – review", `${wordCount(e.text)} words`);
       } else if (ctrl.signal.aborted) setStatus(h, "needs", "Stopped");
-      else setStatus(h, fr.outcome === "mismatch" ? "check" : "failed", fr.note);
+      else setStatus(h, fr.outcome === "mismatch" ? "check" : fr.outcome === "flag" ? "needs" : "failed", fr.note);
     }),
   );
   mark("essays");
@@ -2143,6 +2149,13 @@ function onMessage(msg: Message, _sender: unknown, sendResponse: (r: unknown) =>
       releaseYolo();
       showWaiting(msg.text);
       break;
+    case "HIDES_FRAME": {
+      const frame = frameAt(msg.path);
+      if (!frame) return false;
+      if (frameUnseen(frame)) sendResponse(true);
+      else void hiddenFrame().then(sendResponse); // with this page
+      return true;
+    }
     case "CAPTCHA_POINT":
       void captchaPoint(msg.shown).then(sendResponse);
       return true;

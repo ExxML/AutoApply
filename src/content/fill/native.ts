@@ -3,6 +3,7 @@ import { collapse, normalize } from "../../shared/normalize";
 import type { FieldHandle } from "../scan/fields";
 import { datePart } from "../scan/groups";
 import { labelElementFor } from "../scan/labels";
+import { choiceSeen } from "../scan/traps";
 import { deepQueryAll } from "../scan/traverse";
 import { isVisible } from "../scan/visibility";
 import { isPlaceholderOption, nativeOptions } from "../scan/widgets";
@@ -379,6 +380,7 @@ export async function fillSelect(h: FieldHandle, texts: string[]): Promise<FillR
 }
 
 function clickChoice(m: HTMLElement) {
+  if (m.isConnected && !choiceSeen(m)) throw new Error("Hidden from people: left as it was");
   if (m instanceof HTMLInputElement && !isVisible(m)) {
     const l = labelElementFor(m);
     if (l) return realClick(l);

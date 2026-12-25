@@ -4,7 +4,8 @@ import { collapse } from "../../shared/normalize";
 import type { FieldKind } from "../../shared/types";
 import { labelElementFor, precedingText, proxiedSelect, textOf } from "./labels";
 import type { Collected } from "./traverse";
-import { isPainted, isVisible, parentOf } from "./visibility";
+import { parentOf } from "./traverse";
+import { isPainted, isVisible } from "./visibility";
 import { isDropdownTrigger, isTextInput, wrapsSingleControl } from "./widgets";
 
 export interface Unit {
@@ -77,8 +78,10 @@ export function memberText(m: HTMLElement): string {
   );
 }
 
-const choiceVisible = (m: HTMLElement) => {
-  if (isVisible(m)) return true;
+const choiceVisible = (m: HTMLElement) => isVisible(m) || labelShown(m);
+
+/** A choice's label, shown to people. */
+export function labelShown(m: HTMLElement): boolean {
   const l = m instanceof HTMLInputElement ? labelElementFor(m) : null;
   if (!l || isVisible(l)) return !!l;
   // Eightfold hides the label its radio's aria-label repeats from screen readers only: people see and click it.
@@ -90,7 +93,7 @@ const choiceVisible = (m: HTMLElement) => {
     isVisible(l.parentElement) &&
     isPainted(l)
   );
-};
+}
 
 /**
  * A transparent trigger laid over the box showing the pick (Greenhouse's web-ui selects, Duolingo's board): only the

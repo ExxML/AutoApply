@@ -228,10 +228,14 @@ export type Message =
   | { type: "SLEEP"; ms: number }
   | { type: "BROADCAST_FILL"; rerun: boolean }
   | { type: "BROADCAST_STOP"; error?: ApiError }
+  /** Whether the page around this frame, another site's, hides it from people; the background asks that page. */
+  | { type: "AM_I_HIDDEN"; path: number[] }
   | { type: "OPEN_OPTIONS"; hash: string }
   // B/popup → C
   | { type: "TRIGGER_FILL"; force: boolean; rerun?: boolean }
   | { type: "STOP_FILL"; error?: ApiError }
+  /** Answered by the page holding the frame at that path (scan/frames.ts) alone. */
+  | { type: "HIDES_FRAME"; path: number[] }
   | { type: "FOCUS_FIELD"; frameId: number; fieldId: string }
   /** Regenerate a field's failed tailored résumé or cover letter (overlay, routed to its frame like FOCUS_FIELD). */
   | { type: "REGEN_DOC"; frameId: number; fieldId: string }
@@ -321,9 +325,11 @@ export interface Responses {
   SLEEP: Ok;
   BROADCAST_FILL: Ok;
   BROADCAST_STOP: Ok;
+  AM_I_HIDDEN: boolean;
   OPEN_OPTIONS: Ok;
   TRIGGER_FILL: Ok;
   STOP_FILL: Ok;
+  HIDES_FRAME: boolean;
   FOCUS_FIELD: Ok;
   REGEN_DOC: Ok;
   TOGGLE_OVERLAY: Ok;

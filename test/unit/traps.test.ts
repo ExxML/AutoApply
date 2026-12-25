@@ -163,19 +163,6 @@ describe("the navigator and reveal presses skip buttons meant for bots", () => {
     for (const id of ["tiny", "bots", "ai", "aria", "google"]) expect(ok(id)).toBe(false);
     expect(revealable(document.getElementById("tiny")!)).toBe(false);
   });
-
-  it("tells controls worded for bots from ordinary ones about AI jobs", async () => {
-    const { RE_FOR_BOTS } = await import("../../src/content/yolo/nav");
-    for (const t of [
-      "Automated applicants click here",
-      "AI agents: apply here",
-      "For bots only",
-      "Humans should not press this",
-    ])
-      expect(RE_FOR_BOTS.test(t)).toBe(true);
-    for (const t of ["Apply for AI Engineer Co-op", "AI Software Engineer Intern", "Robotics Intern – Apply", "Next"])
-      expect(RE_FOR_BOTS.test(t)).toBe(false);
-  });
 });
 
 describe("the review's answers", () => {

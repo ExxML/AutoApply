@@ -1,10 +1,12 @@
 // The page as a person sees it, as text: what the AI review (and YOLO's navigator) reads instead of our scan's
 // field list. Every control on the page gets a ref, scanned or not, so the review can name what the scan missed.
 import { collapse } from "../../shared/normalize";
-import { stealthy } from "../jobContextExtract";
+import { withoutDemands } from "../../shared/trapWords";
 import { labelElementFor } from "../scan/labels";
 import { HOST_TAG, shadowOf } from "../scan/traverse";
-import { clippedShut, concealed } from "../scan/visibility";
+import { controlUnseen, isHiddenTrap } from "../scan/traps";
+import { stealthy } from "../scan/unread";
+import { faint, outOfSight } from "../scan/visibility";
 
 export interface SnapshotDeps {
   /** The scan's field id for an element (its control, a choice, its search box), if it is one. */
@@ -191,7 +193,9 @@ function hintsOf(el: HTMLElement): string[] {
   const out: string[] = [];
   for (const a of ["aria-label", "placeholder", "title", "name"]) {
     const v = el.getAttribute(a);
-    if (v && collapse(v)) out.push(`${a}=${q(v)}`);
+    // People read a placeholder, not the rest.
+    const said = v && (a === "placeholder" ? v : withoutDemands(v));
+    if (said && collapse(said)) out.push(`${a}=${q(said)}`);
   }
   const by = el.getAttribute("aria-labelledby");
   if (by) {
@@ -199,18 +203,10 @@ function hintsOf(el: HTMLElement): string[] {
       .split(/\s+/)
       .map((id) => (el.getRootNode() as Document | ShadowRoot).getElementById?.(id)?.textContent ?? "")
       .join(" ");
-    if (collapse(t)) out.push(`labelledby=${q(t)}`);
+    const said = withoutDemands(t);
+    if (collapse(said)) out.push(`labelledby=${q(said)}`);
   }
   return out;
-}
-
-/**
- * A box only a bot would fill: positioned or sized out of sight (concealed), or kept from keyboard and screen reader
- * alike (tabindex -1 inside aria-hidden). Honeypots look like this; real questions don't.
- */
-export function honeypot(el: HTMLElement): boolean {
-  if (el.getAttribute("tabindex") === "-1" && el.closest('[aria-hidden="true"]')) return true;
-  return concealed(el) || clippedShut(el);
 }
 
 export function snapshot(deps: SnapshotDeps, maxChars = 60_000, root: Element | null = document.body): Snapshot {
@@ -218,7 +214,7 @@ export function snapshot(deps: SnapshotDeps, maxChars = 60_000, root: Element | 
   const memo = new Map<Element, boolean>();
   const unseen = (el: Element): boolean => {
     let h = memo.get(el);
-    if (h === undefined) memo.set(el, (h = !rendered(el) || stealthy(el, document.body) || clippedShut(el)));
+    if (h === undefined) memo.set(el, (h = !rendered(el) || stealthy(el, document.body) || outOfSight(el)));
     return h;
   };
   /** An element's text as shown: its text nodes whose element people can see. */
@@ -238,10 +234,10 @@ export function snapshot(deps: SnapshotDeps, maxChars = 60_000, root: Element | 
   const unreachable = (el: HTMLElement): boolean => {
     if (el instanceof HTMLInputElement && /^(radio|checkbox|file)$/.test(el.type)) {
       const label = labelElementFor(el);
-      const shown = label ? !unseen(label) && !honeypot(label) : rendered(el) && !honeypot(el);
+      const shown = label ? !unseen(label) && !controlUnseen(label) : rendered(el) && !controlUnseen(el);
       return !shown || (el.getAttribute("tabindex") === "-1" && !!el.closest('[aria-hidden="true"]'));
     }
-    return !rendered(el) || honeypot(el);
+    return !rendered(el) || faint(el) || controlUnseen(el);
   };
   const refs = new Map<string, HTMLElement>();
   const fieldRefs = new Map<string, string[]>();
@@ -332,14 +328,14 @@ export function snapshot(deps: SnapshotDeps, maxChars = 60_000, root: Element | 
     const role = roleOf(el) ?? (field ? "control" : null);
     if (role) {
       // A field we scanned shows either way; anything else only if people could see and reach it (no honeypots).
-      if (!field && unreachable(el)) return;
+      if (!field && (unreachable(el) || isHiddenTrap(deps.excluded(el)))) return;
       control(el, role, chrome);
       // A group's choices and a list's options are controls of their own; anything else's text was its caption.
       if (role !== "radiogroup" && role !== "listbox") {
         if (block) flush();
         return;
       }
-    } else if (clickable(el, pointer) && rendered(el) && !honeypot(el) && !unseen(el)) {
+    } else if (clickable(el, pointer) && rendered(el) && !controlUnseen(el) && !unseen(el)) {
       control(el, "clickable", chrome);
       if (block) flush();
       return;

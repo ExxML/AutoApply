@@ -17,6 +17,9 @@
           <p><label for="pw2">Verify New Password</label> <input id="pw2" type="password" required></p>
           <p><input id="tos" type="checkbox" data-automation-id="createAccountCheckbox">
             <label for="tos">Please select the checkbox to indicate your understanding and agreement with the above.</label></p>
+          <div style="position: absolute; left: -600px"><label>Email <input class="trap" type="email"></label>
+            <label>Password <input class="trap" type="password"></label>
+            <label><input class="trap" type="checkbox"> I agree to the terms</label></div>
           <button type="button" id="go">Create Account</button>`,
         info: `
           <h2>My Information</h2>
@@ -51,6 +54,10 @@
           );
           if (order[i] === "account" && document.getElementById("pw").value !== document.getElementById("pw2").value)
             bad.push(document.getElementById("pw2"));
+          // Boxes no person sees: whoever fills one is a bot, and gets no account.
+          bad.push(
+            ...[...app.querySelectorAll(".trap")].filter((el) => (el.type === "checkbox" ? el.checked : el.value)),
+          );
           // Workday's acknowledgement is logically required, but is not exposed as a native required control.
           if (order[i] === "account" && !document.getElementById("tos").checked)
             bad.push(document.getElementById("tos"));

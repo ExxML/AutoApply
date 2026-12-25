@@ -9,7 +9,7 @@ import {
 import { collapse, normalize } from "../../shared/normalize";
 import type { FieldHandle } from "../scan/fields";
 import { deepQueryAll, shadowOf } from "../scan/traverse";
-import { isVisible } from "../scan/visibility";
+import { isVisible, offPage } from "../scan/visibility";
 import { isTextInput, markPagedSelect } from "../scan/widgets";
 import { dispatching, focus, key, realClick, setNativeValue, sleep, typeText, waitFor } from "./events";
 import type { FillResult } from "./native";
@@ -52,7 +52,8 @@ const isRealOption = (o: HTMLElement) => {
     !RE_NO_OPTIONS.test(t) &&
     !RE_PLACEHOLDER_OPTION.test(t) &&
     !RE_NOTICE_CLASS.test(o.getAttribute("class") ?? "") &&
-    o.getAttribute("aria-disabled") !== "true"
+    o.getAttribute("aria-disabled") !== "true" &&
+    !offPage(o) // a choice only a bot would find
   );
 };
 

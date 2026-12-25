@@ -3,7 +3,8 @@ import { computeAccessibleName } from "dom-accessibility-api";
 import type { PageFacts } from "../../shared/messages";
 import { collapse } from "../../shared/normalize";
 import { deepQueryAll } from "../scan/traverse";
-import { isVisible } from "../scan/visibility";
+import { seenBox } from "../scan/traps";
+import { isVisible, outOfSight } from "../scan/visibility";
 import { throttled } from "./frame";
 import { alertText, applyInfo, findApply, findNext, findSend, findSubmit } from "./nav";
 
@@ -38,7 +39,7 @@ export const RE_SIGNUP_BOX = /talent (community|network|pool)|job alerts?|newsle
 export const pageText = () => (document.body?.innerText ?? "").slice(0, 20000);
 
 export function visiblePasswords(): HTMLInputElement[] {
-  return deepQueryAll("input[type=password]").filter(isVisible) as HTMLInputElement[];
+  return (deepQueryAll("input[type=password]") as HTMLInputElement[]).filter((i) => seenBox(i));
 }
 
 /** Boxes for some other code (a phone's, an address's), or for typing an email address again. */
@@ -48,7 +49,9 @@ const NO_CODE = new Set(["radio", "checkbox", "file", "email", "range", "date", 
 
 /** The box an emailed code goes in. */
 export function codeInput(): HTMLInputElement | null {
-  const boxes = (deepQueryAll("input") as HTMLInputElement[]).filter((i) => isVisible(i) && !NO_CODE.has(i.type));
+  const boxes = (deepQueryAll("input") as HTMLInputElement[]).filter(
+    (i) => isVisible(i) && !outOfSight(i) && !NO_CODE.has(i.type),
+  );
   // Eightfold marks most of its application's boxes one-time-code, to keep the browser from filling them: only a lone
   // one, or a code's one-character boxes, says what it is.
   const marked = boxes.filter((i) => i.autocomplete === "one-time-code");

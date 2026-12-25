@@ -77,8 +77,14 @@ export function isPlaceholderOption(o: HTMLOptionElement, index: number): boolea
 
 /** Non-placeholder options of a native select. More than `max` (default 300) → unknown (§11.5). */
 export function nativeOptions(sel: HTMLSelectElement, max = 300): { texts: string[]; els: HTMLOptionElement[] } | null {
-  const els = Array.from(sel.options).filter((o, i) => !isPlaceholderOption(o, i));
-  if (els.length > max) return null;
+  const all = Array.from(sel.options).filter((o, i) => !isPlaceholderOption(o, i));
+  if (all.length > max) return null;
+  // Not an option people can't pick, unless the list hides them all.
+  const shown = all.filter((o) => {
+    const group = o.closest("optgroup");
+    return !o.closest("[hidden],[disabled]:not(select)") && [o, group].every((n) => !n || getComputedStyle(n).display !== "none"); // prettier-ignore
+  });
+  const els = shown.length ? shown : all;
   return { texts: els.map((o) => collapse(o.text)), els };
 }
 

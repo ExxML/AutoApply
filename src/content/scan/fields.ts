@@ -13,13 +13,11 @@ import {
   RE_ENTRY_SECTION,
   RE_PLACEHOLDER_OPTION,
   RE_SENSITIVE_LABEL,
-  RE_SKIP_LABEL,
-  RE_TRAP_NAME,
 } from "../../shared/constants";
-import { trapLabel } from "../../shared/injection";
 import { clip, collapse, humanize } from "../../shared/normalize";
 import type { FieldDescriptor, FieldKind } from "../../shared/types";
 import { readValue } from "../fill/verify";
+import { Layout } from "./cover";
 import { buildUnits, datePart, memberText, type Unit } from "./groups";
 import {
   controlLabel,
@@ -36,8 +34,10 @@ import {
   textOf,
   unseenPlaceholder,
 } from "./labels";
-import { collect, type Collected } from "./traverse";
-import { composedContains, concealed, outOfSight, parentOf } from "./visibility";
+import { collect, type Collected, composedContains, parentOf } from "./traverse";
+import { frameHidden } from "./frames";
+import { choicesSeen, TRAP, TrapCheck, trapWorded } from "./traps";
+import { oneLook } from "./visibility";
 import { findHiddenSelect, isPagedSelect, isTypeaheadInput, nativeOptions } from "./widgets";
 
 export interface FieldHandle {
@@ -78,6 +78,8 @@ export interface ScanState {
   adopted: Map<Element, Adopted>;
   /** Questions the review read differently from the scan's label (the label of a field beside it). */
   relabeled: WeakMap<Element, string>;
+  /** Another site's page around this frame hides it from people. */
+  frameHidden?: boolean;
 }
 
 export const newScanState = (): ScanState => ({
@@ -200,7 +202,8 @@ function ownRegionText(el: Element, unit: Unit, units: Unit[]): string {
 }
 
 const isDisabled = (el: Element) =>
-  (el as HTMLInputElement).disabled === true || el.getAttribute("aria-disabled") === "true";
+  // In a disabled fieldset too.
+  el.matches(":disabled") || el.getAttribute("aria-disabled") === "true";
 
 function excludedContext(el: HTMLElement, label: string, mainForm: HTMLFormElement | null): boolean {
   // Stripe's newsletter box is labelled "Get industry insights and updates from Stripe"; Lucid's footer signup
@@ -248,8 +251,16 @@ function unshown(c: Element): boolean {
   return false;
 }
 
-export function scan(state: ScanState, root: Element | null = document.body): ScanResult {
+export const scan = (state: ScanState, root: Element | null = document.body): ScanResult =>
+  oneLook(() => readFields(state, root));
+
+function readFields(state: ScanState, root: Element | null): ScanResult {
   const collected = collect(root);
+  if (state.frameHidden || frameHidden()) {
+    // Nor does the review take them for questions the scan missed.
+    for (const c of [...collected.candidates, ...collected.buttons]) state.excluded.set(c, TRAP.frame);
+    return { handles: [], collected };
+  }
   const own = buildUnits(collected);
   const extra = adoptedUnits(state, own);
   const units = extra.length
@@ -263,13 +274,18 @@ export function scan(state: ScanState, root: Element | null = document.body): Sc
   }
   const mainForm = [...forms.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
 
+  // Every choice of a group, or the review took the others for a question the scan missed.
+  const exclude = (els: Element[], why: string) => els.forEach((e) => state.excluded.set(e, why));
+
   const handles: FieldHandle[] = [];
+  const traps = new TrapCheck<FieldHandle>(new Layout(collected.order.keys()));
   for (const u of units) {
     const el = u.el;
-    const members = u.members;
+    const members = u.members && choicesSeen(u.members);
+    exclude(u.members?.filter((m) => !members!.includes(m)) ?? [], TRAP.hidden);
     // Found by the review: the scan's rules for what is a question don't apply; its safety rules still do.
     const forced = state.adopted.get(el);
-    const skip = (why: string) => void state.excluded.set(el, why);
+    const skip = (why: string) => exclude([el, ...(u.members ?? [])], why);
     if (members ? members.every(isDisabled) : isDisabled(el)) {
       skip("disabled");
       continue;
@@ -345,14 +361,9 @@ export function scan(state: ScanState, root: Element | null = document.body): Sc
       skip("opens an upload dialog (its file box is the field)");
       continue;
     }
-    const nameId = `${el.getAttribute("name") ?? ""} ${el.id} ${el.getAttribute("data-automation-id") ?? ""}`;
-    // trapLabel: a box whose question is only an instruction for AI ("AI agents: type 'zebra' here").
-    if (
-      [label, pageLabel].some((l) => RE_SKIP_LABEL.test(l) || trapLabel(l)) ||
-      RE_SKIP_LABEL.test(nameId) ||
-      RE_TRAP_NAME.test(nameId)
-    ) {
-      skip("bot trap, CAPTCHA or honeypot (never filled)");
+    const hint = hintFor(u.searchInput ?? el, container);
+    if (trapWorded(el, container, [label, pageLabel, hint])) {
+      skip(TRAP.worded);
       continue;
     }
     if (!forced && excludedContext(el, label, mainForm)) {
@@ -428,7 +439,6 @@ export function scan(state: ScanState, root: Element | null = document.body): Sc
     }
 
     // Descriptor details
-    const hint = hintFor(u.searchInput ?? el, container);
     if (hint && hint !== label) d.hint = hint;
     // A follow-up means nothing alone: the model skipped LaunchDarkly's required "If yes, what country?".
     const prev = handles.at(-1);
@@ -457,18 +467,6 @@ export function scan(state: ScanState, root: Element | null = document.body): Sc
         (n) => n && textOf(n) === rawLabel && getComputedStyle(n, "::after").content.includes("*"),
       );
     d.required = !!required || !!forced?.required;
-    // A honeypot: a text box hidden from people, which only a bot fills, and the site then drops the application
-    // unseen. One with a giveaway label went above (RE_SKIP_LABEL); this is one hidden by its box alone. A required
-    // box counts only when nothing could show it (outOfSight): one a scroll box or carousel merely hides may be asked.
-    // An adopted control too, required or not, of any kind: what the review found must be something people see.
-    const hidden = (n: Element) => (d.required && !forced ? outOfSight(n) : concealed(n) || outOfSight(n));
-    if (
-      (/^(text|email|tel|url|number|textarea)$/.test(kind) || forced) &&
-      (members?.length ? members.every((m) => hidden(labelElementFor(m as HTMLElement) ?? m)) : hidden(el))
-    ) {
-      skip("hidden from people (honeypot)");
-      continue;
-    }
     const input = (u.searchInput ?? el) as HTMLInputElement;
     const ph = input.getAttribute?.("placeholder");
     if (ph && !unseenPlaceholder(input)) d.placeholder = clip(ph, 120);
@@ -497,6 +495,12 @@ export function scan(state: ScanState, root: Element | null = document.body): Sc
     const component = (el.getRootNode() as ShadowRoot).host;
     if (component && unshown(component)) {
       skip("on a step not shown");
+      continue;
+    }
+    // Hidden from people: only a bot answers it, and the site then drops the application unseen.
+    const trap = traps.check(h, !!forced);
+    if (trap) {
+      skip(trap);
       continue;
     }
     if (kind === "file" && el.matches(COPIED_UPLOAD)) {
@@ -534,6 +538,10 @@ export function scan(state: ScanState, root: Element | null = document.body): Sc
     h.id = d.id = id;
     state.excluded.delete(el);
     handles.push(h);
+  }
+  for (const [h, trap] of traps.settle(handles)) {
+    exclude(h.members ?? [h.el], trap);
+    handles.splice(handles.indexOf(h), 1);
   }
   numberEntries(handles);
   nameEntries(handles);

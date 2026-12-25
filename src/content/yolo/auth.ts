@@ -16,6 +16,8 @@ import { setNativeValue, sleep, typeText, waitFor } from "../fill/events";
 import { isOn } from "../fill/verify";
 import { collapse } from "../../shared/normalize";
 import { deepQueryAll } from "../scan/traverse";
+import { pageLayout } from "../scan/cover";
+import { seenBox } from "../scan/traps";
 import { isVisible } from "../scan/visibility";
 import { codeInput, headings, visiblePasswords } from "./classify";
 import { alertText, CLICKABLE, findButton, findSubmit, labelOf, press, pressable } from "./nav";
@@ -65,7 +67,7 @@ export function siteKey(href = location.href): string {
 const emailInputs = () =>
   deepQueryAll("input").filter(
     (i) =>
-      isVisible(i) &&
+      seenBox(i as HTMLInputElement) &&
       ((i as HTMLInputElement).type === "email" ||
         /e-?mail|user ?name|login/i.test(
           `${i.id} ${(i as HTMLInputElement).name} ${i.getAttribute("aria-label") ?? ""} ${i.getAttribute("data-automation-id") ?? ""} ${(i as HTMLInputElement).placeholder}`,
@@ -80,8 +82,10 @@ async function type(el: HTMLInputElement, value: string) {
 }
 
 async function fillCredentials(email: string, password: string) {
-  for (const e of emailInputs()) await type(e, email);
-  for (const p of visiblePasswords()) await type(p, password);
+  const page = pageLayout();
+  const seen = (i: HTMLInputElement) => seenBox(i, page);
+  for (const e of emailInputs().filter(seen)) await type(e, email);
+  for (const p of visiblePasswords().filter(seen)) await type(p, password);
 }
 
 const consentLabel = (c: HTMLInputElement) =>
@@ -104,10 +108,10 @@ export function clickDocuments() {
 /** The account form's required agreements ("I agree to the terms"), never its marketing opt-ins. */
 function tickConsents() {
   clickDocuments();
+  const page = pageLayout();
   for (const c of deepQueryAll("input[type=checkbox]") as HTMLInputElement[]) {
     const label = consentLabel(c);
-    const shown = isVisible(c) || isVisible(c.closest("label") ?? c);
-    if (!shown || !(c.required || RE_CONSENT.test(label)) || RE_OPTIONAL_CONSENT.test(label)) continue;
+    if (!seenBox(c, page) || !(c.required || RE_CONSENT.test(label)) || RE_OPTIONAL_CONSENT.test(label)) continue;
     if (!isOn(c)) c.click();
   }
 }

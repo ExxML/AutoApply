@@ -2,6 +2,8 @@
 import { computeAccessibleDescription, computeAccessibleName } from "dom-accessibility-api";
 import { RE_HELPER_CLASS } from "../../shared/constants";
 import { cleanLabel, clip, collapse, humanize } from "../../shared/normalize";
+import { withoutDemands } from "../../shared/trapWords";
+import { planted, unread } from "./unread";
 
 const NON_LABEL = "input,select,textarea,option,[role=option],[role=listbox],button,script,style";
 
@@ -33,12 +35,18 @@ export function textOf(el: Element, exclude = NON_LABEL): string {
   const all = el.querySelectorAll("*");
   const shown = typeof el.checkVisibility === "function" && all.length && el.checkVisibility();
   const hidden = shown ? [...all].map((n) => !n.checkVisibility()) : [];
-  if (!el.querySelector(exclude) && !hidden.includes(true)) return collapse(blockText(el));
-  const clone = el.cloneNode(true) as Element;
-  const copies = clone.querySelectorAll("*");
-  hidden.forEach((h, i) => h && copies[i].remove());
-  clone.querySelectorAll(exclude).forEach((n) => n.remove());
-  return collapse(blockText(clone));
+  const trap = shown ? [...all].map((n, i) => !hidden[i] && planted(n)) : [];
+  if (!el.querySelector(exclude) && !hidden.includes(true) && !trap.includes(true)) return collapse(blockText(el));
+  const without = (drop: boolean[]) => {
+    const clone = el.cloneNode(true) as Element;
+    const copies = clone.querySelectorAll("*");
+    drop.forEach((h, i) => h && copies[i].remove());
+    clone.querySelectorAll(exclude).forEach((n) => n.remove());
+    return collapse(blockText(clone));
+  };
+  // All of it hidden is a label for screen readers, or a trap of its own (scan/traps.ts).
+  const rest = trap.includes(true) ? without(hidden.map((h, i) => h || trap[i])) : "";
+  return /\p{L}{2}/u.test(rest) ? rest : without(hidden);
 }
 
 const rootOf = (el: Element) => el.getRootNode() as Document | ShadowRoot;
@@ -58,7 +66,7 @@ function byIds(el: Element, attr: string, outside = false): string {
     ids
       .map((id) => root.getElementById?.(id) ?? document.getElementById(id))
       .filter((n): n is HTMLElement => !!n && !(outside && el.contains(n)))
-      .map((n) => textOf(n))
+      .map((n) => (unread(n) ? withoutDemands(textOf(n)) : textOf(n)))
       .join(" "),
   );
   return RE_VALUE_NAME.test(text) ? "" : text;
@@ -153,7 +161,8 @@ function ownName(el: HTMLElement): string {
   const nameFromContent = el.tagName === "BUTTON" || !/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName);
   if (nameFromContent && !el.getAttribute("aria-label") && !el.getAttribute("title")) return "";
   try {
-    const name = collapse(computeAccessibleName(el));
+    const full = collapse(computeAccessibleName(el));
+    const name = withoutDemands(full) || full;
     if (unseenPlaceholder(el) && name === collapse(el.getAttribute("placeholder") ?? "")) return "";
     // Workday's questionnaire triggers name only their value: aria-label " Select One Required" on "Select One".
     return nameFromContent && name.replace(/\s*\b(required|optional)$/i, "") === textOf(el) ? "" : name;
@@ -196,6 +205,7 @@ const RE_BARE_PROMPT = /^(please )?(select|choose)( one| an option)?\s*(\.{3}|â€
  */
 export function precedingText(container: Element, control: Element, skip: Element[] = []): string {
   const parts: string[] = [];
+  const hidden: string[] = [];
   let label = "";
   const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
@@ -207,11 +217,15 @@ export function precedingText(container: Element, control: Element, skip: Elemen
     const t = n.textContent?.trim();
     // The box's own prompt asks nothing: Epic Games' questions above their dropdowns all read "Select".
     if (!t || RE_BARE_PROMPT.test(t)) continue;
+    if (planted(p)) {
+      hidden.push(t);
+      continue;
+    }
     parts.push(t);
     const l = p.closest("label");
     if (!label && l && container.contains(l)) label = textOf(l);
   }
-  const text = collapse(parts.join(" "));
+  const text = collapse((parts.length ? parts : hidden).join(" "));
   if (text.length <= 300) return text;
   return label || text.slice(-300).replace(/^\S*\s/, "");
 }
@@ -260,7 +274,7 @@ export function hintFor(el: HTMLElement, container: Element): string {
   const d = byIds(el, "aria-describedby");
   if (d) return clip(d, HINT_MAX);
   try {
-    const desc = collapse(computeAccessibleDescription(el));
+    const desc = collapse(withoutDemands(computeAccessibleDescription(el)));
     if (desc) return clip(desc, HINT_MAX);
   } catch {
     // dom-accessibility-api can throw on exotic markup; fall through to helper classes

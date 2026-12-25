@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Apply – Software Engineer Intern</title>
+    <style>
+      body {
+        margin: 20px;
+        font: 14px sans-serif;
+      }
+      .sr {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Software Engineer Intern</h1>
+    <form id="application" novalidate></form>
+    <script>
+      // Real questions built the way honeypots are: each must be answered. ?page= sets how the whole page is drawn.
+      const pages = {
+        dark: "body{background:#0b0b10;color:#fff}",
+        "dark-html": "html{background:#0b0b10}body{color:#fff}",
+        picture: "body{color:#fff;background:url(night.png)}",
+        gradient:
+          "label,legend{background:linear-gradient(#036,#906);-webkit-background-clip:text;background-clip:text;color:transparent}",
+        "text-fill": "label,legend{color:#fff;-webkit-text-fill-color:#789}",
+        oklch: "body{background:oklch(.99 0 0);color:oklch(.3 .02 260)}",
+        scroller: "html{height:100%;overflow:hidden}body{height:100%;overflow:auto;margin:0}",
+        rtl: "html{direction:rtl}",
+      };
+      const page = new URLSearchParams(location.search).get("page");
+      document.head.insertAdjacentHTML("beforeend", `<style>${pages[page] ?? ""}</style>`);
+      const auth = "Are you legally authorized to work in Canada?";
+      const yesNo = (each) =>
+        `<fieldset><legend>${auth}</legend>${["Yes", "No"].map((v) => each(v)).join("")}</fieldset>`;
+      const email = (id) => `<label for="${id}">Email</label><input id="${id}" type="email">`;
+      const looks = [
+        (n) => yesNo((v) => `<label><input class="sr" type="radio" name="${n}" value="${v}"><span>${v}</span></label>`),
+        (n) =>
+          yesNo(
+            (v) =>
+              `<input type="radio" id="${n}${v}" name="${n}" value="${v}" style="position:absolute;left:-9999px"><label for="${n}${v}">${v}</label>`,
+          ),
+        (n) =>
+          yesNo(
+            (v) =>
+              `<label style="position:relative;display:block;padding:12px"><input type="radio" name="${n}" value="${v}" style="position:absolute;inset:0;opacity:0;width:100%;height:100%"><span>${v}</span></label>`,
+          ),
+        (n) =>
+          `<label style="position:relative"><input type="checkbox" id="${n}" required style="opacity:0;position:absolute"><span style="display:inline-block;width:16px;height:16px;background:#8ac"></span> I agree to the terms</label>`,
+        (n) => `<label class="sr" for="${n}">Email</label><input id="${n}" type="email" placeholder="Email">`,
+        (n) => `<label for="${n}" style="opacity:0">Email</label><input id="${n}" type="email" placeholder="Email">`,
+        (n) =>
+          `<div style="position:relative;height:40px"><input id="${n}" type="email" style="position:absolute;inset:0"><label for="${n}" style="position:absolute;left:8px;top:-8px">Email</label></div>`,
+        (n) => `<div style="height:60px;overflow:auto"><div style="height:400px"></div>${email(n)}</div>`,
+        (n) => `<div class="past" style="height:90px;overflow:auto">${email(n)}<div style="height:3000px"></div></div>`,
+        (n) => `<div style="background:#123;color:#fff">${email(n)}</div>`,
+        (n) =>
+          `<div style="position:relative;color:#fff"><div style="position:absolute;inset:0;background:#123"></div><div style="position:relative">${email(n)}</div></div>`,
+        (n) =>
+          `<div style="position:relative;isolation:isolate"><div style="position:absolute;inset:0;background:#dde;z-index:-1"></div><div style="color:#123">${email(n)}</div></div>`,
+        (n) => `<div style="transform:scale(.8)">${email(n)}</div>`,
+        (n) => `${email(n)}<div style="position:sticky;bottom:0;height:10px;margin-top:-10px;background:#fff"></div>`,
+        (n) =>
+          `<div style="overflow-x:auto;width:600px"><div style="width:2400px;padding-left:1800px">${email(n)}</div></div>`,
+        (n) => `<div style="height:6000px"></div>${email(n)}`,
+      ];
+      const form = document.getElementById("application");
+      form.innerHTML =
+        "<p><label>First name <input id='first' required></label></p>" +
+        looks.map((look, i) => `<div class="ask" data-look="${i}">${look(`real-${i}`)}</div>`).join("") +
+        '<button type="submit">Submit application</button>';
+      document.querySelector(".past").scrollTop = 2500;
+      if (page === "scroller") document.body.scrollTop = 2500;
+      /** The questions left without an answer. */
+      window.unanswered = () =>
+        [...document.querySelectorAll(".ask")]
+          .filter(
+            (d) => ![...d.querySelectorAll("input")].some((e) => (/radio|checkbox/.test(e.type) ? e.checked : e.value)),
+          )
+          .map((d) => d.dataset.look);
+      form.addEventListener("submit", (e) => {
+        e.preventDefault();
+        localStorage.setItem("unanswered", JSON.stringify(window.unanswered()));
+        location.href = "yolo-thanks.html";
+      });
+    </script>
+  </body>
+</html>

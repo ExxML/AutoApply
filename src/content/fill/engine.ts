@@ -4,6 +4,7 @@ import { normalize } from "../../shared/normalize";
 import type { DocumentMeta } from "../../shared/types";
 import { localMatch, localMatchAll } from "../match/localMatch";
 import type { FieldHandle } from "../scan/fields";
+import { hiddenSince } from "../scan/traps";
 import { nativeOptions } from "../scan/widgets";
 import { fillDropdown, harvestOptions, searchOptions } from "./dropdown";
 import { holdScroll, sleep, waitFor } from "./events";
@@ -65,7 +66,10 @@ export function fill(h: FieldHandle, op: FillOp, deps: EngineDeps): Promise<Fill
   const run = () =>
     deps.signal.aborted
       ? Promise.resolve<FillResult>({ outcome: "flag", note: "Stopped" })
-      : dispatch(h, op, deps).finally(savesDone);
+      : // The page may have hidden it since the scan read it.
+        h.el.isConnected && hiddenSince(h)
+        ? Promise.resolve<FillResult>({ outcome: "flag", note: "Hidden from people: left as it was" })
+        : dispatch(h, op, deps).finally(savesDone);
   // One at a time: every fill moves focus, and a widget left mid-search closes when focus leaves it (Ashby's location
   // emptied while its date picker opened). Text fills take milliseconds, so the queue costs little.
   return serial(run);

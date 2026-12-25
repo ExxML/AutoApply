@@ -669,6 +669,11 @@ const handlers: Handlers = {
     return { ok: true };
   },
 
+  async AM_I_HIDDEN({ path }, { tab }) {
+    if (tab?.id === undefined) return false;
+    return (await sendToTab(tab.id, { type: "HIDES_FRAME", path })) === true;
+  },
+
   async OPEN_OPTIONS({ hash }) {
     await chrome.tabs.create({ url: chrome.runtime.getURL(`src/options/index.html#${hash}`) });
     return { ok: true };

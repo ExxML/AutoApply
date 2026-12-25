@@ -6,8 +6,8 @@ import { RE_FORBIDDEN_CLICK } from "../../shared/constants";
 import { collapse } from "../../shared/normalize";
 import type { EntryCounts } from "../../shared/types";
 import { shownText } from "../scan/labels";
-import { deepQueryAll, shadowOf } from "../scan/traverse";
-import { composedContains, concealed, isVisible, parentOf } from "../scan/visibility";
+import { composedContains, deepQueryAll, parentOf, shadowOf } from "../scan/traverse";
+import { concealed, isVisible } from "../scan/visibility";
 import { dispatching, holdScroll, isForbiddenClick, setNativeValue, sleep, waitFor } from "./events";
 
 type Kind = keyof EntryCounts;

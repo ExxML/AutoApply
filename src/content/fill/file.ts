@@ -6,16 +6,15 @@ import {
   RE_DROPZONE,
   RE_RESUME_FILE,
   RE_RESUME_ONLY,
-  RE_TRAP_NAME,
   RE_UPLOAD_BUTTON,
 } from "../../shared/constants";
-import { defang } from "../../shared/injection";
+import { trapControl, trapNamed } from "../../shared/trapWords";
 import { collapse, normalize } from "../../shared/normalize";
 import type { DocumentMeta } from "../../shared/types";
 import { COPIED_UPLOAD, type FieldHandle, type ScanState } from "../scan/fields";
 import { deepQueryAll, shadowOf } from "../scan/traverse";
 import { isVisible, isVisibleAnyOpacity, outOfSight } from "../scan/visibility";
-import { pressable, RE_FOR_BOTS } from "../yolo/nav";
+import { pressable } from "../yolo/nav";
 import { clickForPicker, dispatching, isForbiddenClick, realClick, sleep, uploads, waitFor } from "./events";
 import type { FillResult } from "./native";
 
@@ -112,7 +111,7 @@ function localFileInNewDialog(before: Element[]): HTMLInputElement | null {
   return !input.disabled &&
     isVisibleAnyOpacity(input) &&
     !outOfSight(input) &&
-    !RE_TRAP_NAME.test(`${input.id} ${input.name}`) &&
+    !trapNamed(input) &&
     RE_LOCAL_FILE.test(computeAccessibleName(input))
     ? input
     : null;
@@ -212,8 +211,7 @@ export async function fillFile(h: FieldHandle, meta: DocumentMeta, base64: strin
       return (
         (RE_UPLOAD_BUTTON.test(label) || RE_REPLACE_FILE.test(label)) &&
         !/\b(download|delete|remove)\b/i.test(label) &&
-        !RE_FOR_BOTS.test(label) &&
-        defang(label) === label
+        !trapControl(label)
       );
     });
     if (btn && !uploadedIn(h, meta.fileName, before)) {
@@ -299,7 +297,14 @@ export function findDropzones(handles: FieldHandle[], state: ScanState): FieldHa
     const z = named || !box.parentElement ? box : box.parentElement;
     const text = z === box ? own : collapse(z.textContent ?? "");
     // A Browse button is an upload by itself; other boxes must say so.
-    if (text.length > 300 || !isVisible(z) || !(RE_RESUME_FILE.test(text) || uploadsMore(z))) continue;
+    if (
+      text.length > 300 ||
+      !isVisible(z) ||
+      outOfSight(z) ||
+      state.frameHidden ||
+      !(RE_RESUME_FILE.test(text) || uploadsMore(z))
+    )
+      continue;
     if (!browse.includes(box) && !RE_DROPZONE.test(text)) continue;
     if (severalUploads(z)) continue;
     // UI5's hidden input is scanned unlabeled, or named by its tooltip ("All files will be replaced on each upload",

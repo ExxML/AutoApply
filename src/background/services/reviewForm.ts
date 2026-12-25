@@ -3,7 +3,7 @@
 // pass the same profile guards as the mapping's (mapFields.ts) before the page is changed.
 import { RE_SENSITIVE_LABEL } from "../../shared/constants";
 import { matchesProfileConsent } from "../../shared/consents";
-import { plainDashes, RE_AI_TELL, trapLabel } from "../../shared/injection";
+import { plainDashes, RE_AI_TELL } from "../../shared/injection";
 import { normalize } from "../../shared/normalize";
 import type { Decision, DocumentMeta, FieldDescriptor, FieldKind, JobContext, Pay, Profile } from "../../shared/types";
 import { BadOutputError } from "../gemini/errors";
@@ -27,6 +27,7 @@ import {
 import type { ReviewField, ReviewFix, ReviewResult } from "../../shared/review";
 import { todayIso } from "../../shared/time";
 import { isScreeningQuestion } from "../../shared/screening";
+import { trapWords } from "../../shared/trapWords";
 
 export interface ReviewInput {
   page: string;
@@ -81,9 +82,9 @@ export function checkFix(
   posting: JobContext | null | undefined,
 ): ReviewFix | null {
   if (f.locked || f.status === "you" || f.status === "edited") return null;
-  if (RE_SENSITIVE_LABEL.test(f.question) || trapLabel(f.question)) return null;
+  if (RE_SENSITIVE_LABEL.test(f.question) || trapWords(f.question)) return null;
   const question = fix.verdict === "relabel" && fix.question ? fix.question : f.question;
-  if (RE_SENSITIVE_LABEL.test(question) || trapLabel(question)) return null;
+  if (RE_SENSITIVE_LABEL.test(question) || trapWords(question)) return null;
   if (fix.verdict === "needs_user") return { ...fix, reason: fix.reason || "Needs your answer" };
   let answer = fix.answer;
   if (answer === undefined) return fix.verdict === "relabel" ? { ...fix, question } : null;
@@ -317,7 +318,7 @@ export async function reviewForm(ctx: ServiceCtx, input: ReviewInput): Promise<R
     if (fix) fixes.push(fix);
   }
   const missed = r.data.missed
-    .filter((m) => m.refs.length && m.question.trim() && !trapLabel(m.question))
+    .filter((m) => m.refs.length && m.question.trim() && !trapWords(m.question))
     .map((m) => ({
       refs: m.refs,
       question: m.question.trim(),

@@ -1,19 +1,18 @@
 // What the content script does with the AI review's verdicts (background/services/reviewForm.ts): which fields it
 // may change, the fill each answer becomes, and the controls the scan missed adopted as fields of their own.
-import { RE_FORBIDDEN_CLICK, RE_SKIP_LABEL, RE_TRAP_NAME } from "../../shared/constants";
-import { trapLabel } from "../../shared/injection";
+import { RE_FORBIDDEN_CLICK } from "../../shared/constants";
 import { normalize } from "../../shared/normalize";
 import type { ReviewMissed } from "../../shared/review";
+import { trapControl, trapNamed, trapWords } from "../../shared/trapWords";
 import type { FieldKind } from "../../shared/types";
 import type { FillOp } from "../fill/engine";
 import { isForbiddenClick } from "../fill/events";
 import { isFreeText } from "../match/deterministic";
 import type { Adopted, FieldHandle } from "../scan/fields";
 import { controlLabel } from "../scan/labels";
+import { controlUnseen } from "../scan/traps";
 import { HOST_TAG } from "../scan/traverse";
 import { isVisible } from "../scan/visibility";
-import { RE_FOR_BOTS } from "../yolo/nav";
-import { honeypot } from "./snapshot";
 
 /** Why the scan skips a control for safety: never adopted back, whatever the review says it asks. */
 export const RE_SAFETY_EXCLUSION = /bot trap|captcha|honeypot|résumé parser/i;
@@ -22,15 +21,12 @@ export const RE_SAFETY_EXCLUSION = /bot trap|captcha|honeypot|résumé parser/i;
 function adoptable(el: HTMLElement, excluded: (el: Element) => string | undefined): boolean {
   if (el.closest(HOST_TAG) || (el instanceof HTMLInputElement && el.type === "password")) return false;
   if (RE_SAFETY_EXCLUSION.test(excluded(el) ?? "")) return false;
-  const nameId = `${el.getAttribute("name") ?? ""} ${el.id} ${el.getAttribute("autocomplete") ?? ""}`;
-  if (RE_TRAP_NAME.test(nameId) || RE_SKIP_LABEL.test(nameId)) return false;
-  const label = controlLabel(el);
-  if (RE_SKIP_LABEL.test(label) || trapLabel(label)) return false;
+  if (trapNamed(el) || trapWords(controlLabel(el))) return false;
   const shownBox =
     el instanceof HTMLInputElement && /^(radio|checkbox)$/.test(el.type)
       ? (el.labels?.[0] ?? el.closest("label") ?? el)
       : el;
-  return isVisible(shownBox) && !honeypot(shownBox as HTMLElement);
+  return isVisible(shownBox) && !controlUnseen(shownBox as HTMLElement);
 }
 
 /** Notes of fields the fill leaves to the user on purpose (mapFields' policy rules, settings): the review keeps out. */
@@ -82,7 +78,7 @@ export function adoption(
   excluded: (el: Element) => string | undefined = () => undefined,
 ): [HTMLElement, Adopted] | null {
   const els = m.refs.map((r) => refs.get(r)).filter((e): e is HTMLElement => !!e?.isConnected);
-  if (!els.length || RE_SKIP_LABEL.test(m.question) || trapLabel(m.question)) return null;
+  if (!els.length || trapWords(m.question)) return null;
   // A honeypot or a box the scan left out as a trap stays out, however the review reads it.
   if (!els.every((e) => adoptable(e, excluded))) return null;
   const base = { label: m.question, required: m.required };
@@ -130,7 +126,7 @@ export function adoption(
 export function revealable(el: HTMLElement | undefined): el is HTMLElement {
   if (!el?.isConnected || el.closest(HOST_TAG) || isForbiddenClick(el)) return false;
   // Only what a person could see and press: not a button hidden for bots, nor one worded for them.
-  if (!isVisible(el) || honeypot(el) || RE_FOR_BOTS.test(el.innerText || el.getAttribute("aria-label") || ""))
+  if (!isVisible(el) || controlUnseen(el) || trapControl(el.innerText || el.getAttribute("aria-label") || ""))
     return false;
   const t = normalize(el.innerText || el.getAttribute("aria-label") || "");
   if (!t || t.length > 60) return false;

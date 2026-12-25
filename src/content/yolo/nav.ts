@@ -1,11 +1,9 @@
 // YOLO's navigation: finding and pressing Apply / Next / Submit, the clicks a normal fill never makes.
-import { RE_SKIP_LABEL } from "../../shared/constants";
-import { defang, trapLabel } from "../../shared/injection";
 import { collapse } from "../../shared/normalize";
-import { honeypot } from "../review/snapshot";
 import { pointerClick, uploadsSettled } from "../fill/events";
+import { preferSeen, pressableByPeople } from "../scan/traps";
 import { HOST_TAG, deepQueryAll } from "../scan/traverse";
-import { isVisible } from "../scan/visibility";
+import { isVisible, outOfSight } from "../scan/visibility";
 
 /**
  * A job page's way into its application: "Apply for this job online" (iCIMS), "Apply without an Account" (Dayforce).
@@ -69,6 +67,7 @@ export function applyInfo(el: HTMLElement | null): { kind: ApplyKind; inForm: bo
 
 const usable = (el: HTMLElement) =>
   isVisible(el) &&
+  !outOfSight(el) && // a button only a bot would find
   !el.closest(HOST_TAG) &&
   !(el as HTMLButtonElement).disabled &&
   el.getAttribute("aria-disabled") !== "true";
@@ -80,7 +79,7 @@ const controls = (re: RegExp, root?: Element) =>
     return t.length < 60 && re.test(t) && !RE_AVOID.test(t) && usable(el);
   });
 
-/** The visible, enabled control matching `re` that sits lowest on the page (a form's own buttons come last). */
+/** The visible, enabled control matching `re` that sits lowest on the page (a form's own buttons come last), no decoy. */
 export function findButton(
   re: RegExp,
   selectors: string[] = [],
@@ -91,7 +90,7 @@ export function findButton(
     const w = deepQueryAll(sel, root).find(usable);
     if (w) return w;
   }
-  const matches = controls(re, root).filter((el) => !skip(el));
+  const matches = preferSeen(controls(re, root).filter((el) => !skip(el)));
   return matches.sort((a, b) => a.getBoundingClientRect().bottom - b.getBoundingClientRect().bottom).pop() ?? null;
 }
 
@@ -237,18 +236,8 @@ const RE_NAV_AVOID =
  * What the navigator names, pressed only if a person could: on the page, seen (not a honeypot button hidden for bots),
  * and not worded for bots or AI ("Automated applicants click here"), another site's sign-in or a way out.
  */
-/** A control worded for bots or AI ("Automated applicants click here", "AI agents: apply"), not "Apply for AI Engineer". */
-export const RE_FOR_BOTS =
-  /\b(?:ai|a\.i\.|llms?|bots?|robots?|crawlers?|scrapers?)(?:\s+(?:agents?|tools?|assistants?|models?|applicants?))?\s*[:—–]|\b(?:automated|ai|bot|robot)\s+(?:applicants?|agents?|submissions?|applications?)\b|\bfor\s+(?:ai|bots?|robots?|machines?|automated\s+\w+)(?:\s+(?:agents?|tools?|only|use))?\s*(?:[.!:)]|$)|\bnot for humans\b|\bhumans?\s+(?:should(?:n'?t| not)|must not|do not|don'?t)\b/i;
-
 export function pressable(el: HTMLElement | undefined): el is HTMLElement {
-  if (!el?.isConnected || el.closest(HOST_TAG) || !isVisible(el) || honeypot(el)) return false;
+  if (!el?.isConnected || el.closest(HOST_TAG)) return false;
   const label = labelOf(el);
-  return (
-    !RE_NAV_AVOID.test(label) &&
-    !RE_SKIP_LABEL.test(label) &&
-    !RE_FOR_BOTS.test(label) &&
-    !trapLabel(label) &&
-    defang(label) === label
-  );
+  return !RE_NAV_AVOID.test(label) && pressableByPeople(el, label);
 }

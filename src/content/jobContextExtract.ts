@@ -2,6 +2,7 @@
 import { canonicalCountry, HUBS, isAtsHost, regionCountry } from "../shared/constants";
 import { collapse, normalize } from "../shared/normalize";
 import type { JobContext, Pay } from "../shared/types";
+import { stealthy } from "./scan/unread";
 import { isVisible as isRendered } from "./scan/visibility";
 
 /** A posting fetched rather than shown (YOLO skipped its page) is not rendered: all of it counts as shown. */
@@ -26,16 +27,20 @@ function spacedText(root: Node): string {
 
 /** Inline styles that hide text from people: where a posting's HTML (JSON-LD) plants an instruction for AI. */
 const RE_HIDING_STYLE =
-  /display\s*:\s*none|visibility\s*:\s*hidden|opacity\s*:\s*0?(\.0\d*)?\s*(;|$)|font-size\s*:\s*(0|[0-3](\.\d+)?)(px)?\s*(;|$)|(^|;|\s)color\s*:\s*(#fff(fff)?|white|rgba?\(\s*255\s*,\s*255\s*,\s*255\s*(,\s*1(\.0*)?)?\s*\)|transparent|rgba\([^)]*,\s*0(\.0*)?\s*\))|(left|text-indent)\s*:\s*-\d{3,}/i;
+  /display\s*:\s*none|visibility\s*:\s*hidden|opacity\s*:\s*0?(\.0\d*)?\s*(;|$)|font-size\s*:\s*(0|[0-3](\.\d+)?)(px)?\s*(;|$)|(^|;|\s)color\s*:\s*(#fff(fff)?|white|rgba?\(\s*255\s*,\s*255\s*,\s*255\s*(,\s*1(\.0*)?)?\s*\)|transparent|rgba\([^)]*,\s*0(\.0*)?\s*\))|(left|top|text-indent)\s*:\s*-\d{3,}|(^|;|\s)color\s*:\s*#f[a-f\d]f[a-f\d]f[a-f\d]\b|(^|;|\s)(max-)?(width|height)\s*:\s*[01](px)?\s*(;|$)|clip\s*:\s*rect\(\s*[01]|clip-path\s*:\s*inset\(\s*(50|100)%|scale\(\s*0/i;
+const UNSEEN =
+  "script,style,noscript,template,[hidden],[aria-hidden=true],.sr-only,.visually-hidden,.screen-reader-text";
+
+/** Drops what people wouldn't see of HTML that is not rendered, as far as its own markup says. */
+function dropUnseen<T extends Element>(root: T): T {
+  for (const el of root.querySelectorAll(`${UNSEEN},[style]`))
+    if (el.matches(UNSEEN) || RE_HIDING_STYLE.test(el.getAttribute("style")!)) el.remove();
+  return root;
+}
 
 function htmlToText(html: string): string {
   const body = new DOMParser().parseFromString(html, "text/html").body;
-  body
-    ?.querySelectorAll("[hidden],[aria-hidden=true],[style]")
-    .forEach(
-      (el) =>
-        (el.matches("[hidden],[aria-hidden=true]") || RE_HIDING_STYLE.test(el.getAttribute("style")!)) && el.remove(),
-    );
+  if (body) dropUnseen(body);
   const text = body ? spacedText(body) : "";
   // Brex's JSON-LD escapes its HTML twice ("&lt;div class=&quot;…"): one pass leaves markup behind.
   return /<\/?[a-z][^>]*>/i.test(text) && text !== html ? htmlToText(text) : collapse(text);
@@ -188,7 +193,10 @@ function largestDescriptionBlock(doc: Document): { text: string; form?: boolean 
   best ??= markedDescription(doc);
   if (!best) return { text: "" };
   return {
-    text: best.ownerDocument !== document ? collapse(spacedText(best)).slice(0, 8000) : shownText(best),
+    text:
+      best.ownerDocument !== document
+        ? collapse(spacedText(dropUnseen(best.cloneNode(true) as HTMLElement))).slice(0, 8000)
+        : shownText(best),
     ...(best.querySelectorAll(CONTROLS).length >= 5 ? { form: true } : {}),
   };
 }
@@ -198,36 +206,6 @@ export function shownText(el: HTMLElement): string {
   let shown = collapse(el.innerText);
   for (const t of hiddenStrings(el)) shown = shown.replace(t, " ");
   return collapse(shown).slice(0, 8000);
-}
-
-const channels = (c: string) => (c.match(/[\d.]+/g) ?? []).map(Number);
-
-/** The color painted behind an element, or null where an image or gradient makes it unknown. */
-function backdrop(el: Element): number[] | null {
-  for (let n: Element | null = el; n; n = n.parentElement) {
-    const cs = getComputedStyle(n);
-    if (cs.backgroundImage && cs.backgroundImage !== "none") return null;
-    const c = channels(cs.backgroundColor);
-    if (c.length >= 3 && (c[3] ?? 1) > 0.5) return c.slice(0, 3);
-  }
-  return [255, 255, 255];
-}
-
-/**
- * Styled so no one sees it: tiny, transparent, the color of its background, zero-size or off the page. Not text a
- * collapsed "Show more" box clips, which a person can open.
- */
-export function stealthy(el: Element, root: Element): boolean {
-  const cs = getComputedStyle(el);
-  if (parseFloat(cs.fontSize) < 4) return true;
-  const [r, g, b, a = 1] = channels(cs.color);
-  if (a < 0.1) return true;
-  for (let n: Element | null = el; n && n !== root.parentElement; n = n.parentElement)
-    if (parseFloat(getComputedStyle(n).opacity) < 0.1) return true;
-  const box = el.getBoundingClientRect();
-  if (box.width <= 1 || box.height <= 1 || box.right + scrollX <= 0 || box.bottom + scrollY <= 0) return true;
-  const bg = backdrop(el);
-  return !!bg && Math.max(Math.abs(r - bg[0]), Math.abs(g - bg[1]), Math.abs(b - bg[2])) <= 16;
 }
 
 /**

@@ -26,7 +26,7 @@ import {
   sinAnswer,
 } from "../../shared/constants";
 import { matchesProfileConsent, profileConsentDecision } from "../../shared/consents";
-import { defang, plainDashes, RE_AI_TELL, trapLabel } from "../../shared/injection";
+import { defang, plainDashes, RE_AI_TELL } from "../../shared/injection";
 import {
   availableMonths,
   longestWindow,
@@ -40,6 +40,7 @@ import { hasExperienceMinimum, isScreeningQuestion, screeningDecision, SCREENING
 import { normalize } from "../../shared/normalize";
 import { emptyProfile } from "../../shared/profileSchema";
 import { todayIso } from "../../shared/time";
+import { trapWords } from "../../shared/trapWords";
 import type { Gemini } from "../gemini/client";
 import { AllKeysExhaustedError, BadOutputError, BlockedError } from "../gemini/errors";
 import { AUDIT_PROMPT, BEST_GUESS_PROMPT, INSTRUCTION_RULE, MAP_FIELDS_PROMPT } from "../gemini/prompts";
@@ -3188,7 +3189,7 @@ async function guessFlagged(
     (f, i) =>
       decisions[i].action === "flag" &&
       !matchesProfileConsent(f, consentPrefs) &&
-      !trapLabel(f.label) &&
+      !trapWords(f.label) &&
       !decisions[i].sources?.includes(SCREENING_SOURCE) &&
       decisions[i].note !== NOT_LISTED &&
       !RE_STREET_OR_ZIP.test(f.label) &&

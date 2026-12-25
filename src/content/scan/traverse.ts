@@ -60,7 +60,10 @@ export function collect(root: Element | null = document.body): Collected {
   const out: Collected = { candidates: [], headings: [], buttons: [], order: new Map() };
   let i = 0;
   const visit = (el: Element) => {
-    if (SKIP_TAGS.has(el.tagName.toUpperCase())) return;
+    const tag = el.tagName.toUpperCase();
+    // What a picture or frame lies over matters (scan/cover.ts), not what is in it.
+    if (tag === "SVG" || tag === "IFRAME") out.order.set(el, i++);
+    if (SKIP_TAGS.has(tag)) return;
     out.order.set(el, i++);
     const candidate = el.matches(CANDIDATE_SELECTOR);
     if (candidate) out.candidates.push(el as HTMLElement);
@@ -91,4 +94,26 @@ export function deepQueryAll(selector: string, root: Document | ShadowRoot | Ele
     if (sr) out.push(...deepQueryAll(selector, sr));
   }
   return out;
+}
+
+/** Parent element, crossing shadow-root boundaries. */
+export function parentOf(n: Element): Element | null {
+  if (n.parentElement) return n.parentElement;
+  const root = n.getRootNode();
+  return root instanceof ShadowRoot ? root.host : null;
+}
+
+/** The parent whose box an element is drawn in: a component's child sits in the slot of its shadow root. */
+export function boxParent(n: Element): Element | null {
+  if (n.assignedSlot) return n.assignedSlot;
+  const p = parentOf(n);
+  // A closed root doesn't say which slot.
+  const root = p && n.parentElement === p && p.tagName.includes("-") ? shadowOf(p) : null;
+  return root?.querySelector(n.slot ? `slot[name="${CSS.escape(n.slot)}"]` : "slot:not([name])") ?? p;
+}
+
+/** `a` contains `n`, crossing shadow-root boundaries. */
+export function composedContains(a: Element, n: Element): boolean {
+  for (let x: Element | null = n; x; x = parentOf(x)) if (x === a) return true;
+  return false;
 }
