@@ -2411,8 +2411,10 @@ function durationDecision(f: FieldDescriptor, profile: Profile): Decision | null
 }
 
 const RE_PAY_Q = /\b(compensation|salary|pay|wages?|(hourly|pay) rate)\b/i;
-// "Current salary" isn't the pay asked for, and "Are you comfortable with the range?" is a yes/no question.
-const RE_NOT_DESIRED = /\b(current|previous|last|prior|currency)\b|^(are|do|does|is|would|will|can|have)\b/i;
+// "Current salary" isn't the pay asked for, nor is a share of it ("Allowance / Bonus - % of Basic Salary", Taleo), and
+// "Are you comfortable with the range?" is a yes/no question.
+const RE_NOT_DESIRED =
+  /\b(current|previous|last|prior|currency)\b|(%|\bpercent(age)?) of\b|^(are|do|does|is|would|will|can|have)\b/i;
 const YEAR_HOURS = 2080;
 const POINTS = { min: 0, q1: 0.25, mid: 0.5, q3: 0.75, max: 1 };
 const DOLLARS: Record<string, string> = { [US]: "USD", canada: "CAD" };

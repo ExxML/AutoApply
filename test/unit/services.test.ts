@@ -4040,6 +4040,7 @@ describe("mapFields chunking and splitting (§10.7)", () => {
             hint: 'The form said: "Salary Requirements: Input should be numeric"',
           }),
           field("g", { label: "Wage Or Salary Required", inputType: "currency" }),
+          field("h", { label: "Allowance / Bonus - % of Basic Salary" }),
         ],
         profile,
         documents: [],
@@ -4055,6 +4056,7 @@ describe("mapFields chunking and splitting (§10.7)", () => {
       "$90k+",
       "100000",
       "100000",
+      "flag",
     ]);
     // The model sees the pay to answer for this job, not the rule; the cached profile keeps the lowest pay, so it is
     // the same for every job.
