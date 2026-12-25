@@ -30,9 +30,12 @@ const RE_FLAGGED =
 /** The site turned down our sign-up or sign-in: the address has an account whose password we don't hold. */
 const RE_REFUSED =
   /account (with|for) this email|incorrect|invalid (email|password|credentials|username|login)|wrong (email|password|credentials)|account (might|may) be locked|not recognized/i;
-/** Of those, a sign-up's: the address has an account already. Dayforce: "Try again using a different email address". */
+/**
+ * Of those, a sign-up's: the address has an account already. Dayforce: "Try again using a different email address".
+ * Taleo: "This user name cannot be used to create a new candidate record."
+ */
 const RE_TAKEN =
-  /already (exists|registered|in use|have an account)|email (address )?is (already )?(taken|registered)|existing (record|account|profile) with (that|this) e-?mail|try (again )?(with|using) (a different|another) e-?mail/i;
+  /already (exists|registered|in use|have an account)|email (address )?is (already )?(taken|registered)|existing (record|account|profile) with (that|this) e-?mail|try (again )?(with|using) (a different|another) e-?mail|user ?name cannot be used to create/i;
 /** A "forgot password" form shown in place, under no heading of its own (EA's Avature: "Reset Password … Continue"). */
 const RE_RESET_ASK = /\b(e-?mail|send) you an? (link|code|e-?mail)\b[^.]{0,40}\breset (your )?password/i;
 

@@ -885,6 +885,15 @@ describe("YOLO buttons", () => {
     expect(await refusedAccount("signup", true)).toEqual({ ok: true });
     expect(pressed).toEqual(["Sign In"]);
     expect(sent.at(-1)).toMatchObject({ type: "YOLO_ACCOUNT", event: "taken" });
+    // Taleo's, whose only way back says so (Cognizant).
+    setBody(`<h1>New User Registration</h1><div role="alert">The action cannot be completed. This user name cannot be used to create a new candidate record.</div>
+      <a href="#">Forgot your user name?</a><a href="#">Back to login page</a>
+      <input type="text"><input type="password"><input type="password"><button>Register</button>`);
+    expect(taken(pageFacts({ fields: 5, requiredFields: 5 }))).toBe(true);
+    pressed = [];
+    for (const a of document.querySelectorAll("a")) a.addEventListener("click", () => pressed.push(a.textContent!));
+    expect(await refusedAccount("signup", true)).toEqual({ ok: true });
+    expect(pressed).toEqual(["Back to login page"]);
     setBody(`<h1>Sign In</h1><input type="email"><input type="password"><button>Sign In</button>
       <a href="#">Forgot Password?</a><p>Don't have an account?<a href="#">Create one now.</a></p>`);
     pressed = [];
@@ -1023,6 +1032,15 @@ describe("YOLO buttons", () => {
     expect(pressed).toEqual(["Reset Password"]);
     expect(document.querySelector("input")!.value).toBe("me@x.com");
     expect(sent).toEqual([]);
+    // Taleo's (Cognizant).
+    sessionStorage.clear();
+    setBody(`<h1>Forgot Your Password?</h1><label for="u-userName">User Name</label><input id="u-userName">
+      <label for="u-email">Email Address</label><input id="u-email"><input type="button" value="OK"><input type="button" value="Cancel">`);
+    for (const b of document.querySelectorAll<HTMLInputElement>("[type=button]"))
+      b.addEventListener("click", () => pressed.push(b.value));
+    expect(await handleVerify(0, "me@x.com")).toEqual({ ok: true });
+    expect(pressed).toEqual(["Reset Password", "OK"]);
+    expect([...document.querySelectorAll("input")].map((i) => i.value).slice(0, 2)).toEqual(["me@x.com", "me@x.com"]);
     // Back at Sign In: the emailed link, once; a sign-in nobody asked an email for signs in as before.
     const t = Date.now();
     expect(await awaitReset()).toEqual({ ok: true });

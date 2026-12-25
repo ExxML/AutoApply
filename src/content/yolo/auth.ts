@@ -369,7 +369,14 @@ export async function refusedAccount(kind: "signin" | "signup" | "reset", taken 
   if (!passwordless && !/captcha|robot|\bcode\b/i.test(said) && (taken || kind === "signin"))
     await send({ type: "YOLO_ACCOUNT", site: siteKey(), event: taken ? "taken" : "refused" });
   // A sign-up page with no reset of its own (Dayforce): its sign-in has one.
-  const back = taken && !findButton(RE_FORGOT) && findButton(RE_TO_SIGNIN);
+  const back =
+    taken &&
+    !findButton(RE_FORGOT) &&
+    (findButton(RE_TO_SIGNIN) ??
+      // findButton never goes "back".
+      deepQueryAll("a,button").find(
+        (e) => /^back to (the )?(log|sign)[- ]?in( page)?$/i.test(labelOf(e)) && pressableByPeople(e, labelOf(e)),
+      ));
   if (back) {
     remember(RESIGNUP, String(Date.now())); // there is an account: that sign-in leads to no other sign-up
     press(back);
@@ -486,8 +493,10 @@ export async function handleVerify(since: number, email: string): Promise<AuthOu
     codeInput() ?? (/\b(code|passcode|pin)\b/i.test(document.body.innerText) ? await waitFor(codeInput, 5000) : null);
   // "Forgot password" asks for the address first.
   if (ask && !input) {
-    await type(ask, email);
-    const b = findButton(RE_SEND_BTN);
+    const page = pageLayout();
+    // Taleo asks for the user name too, which is the address, and sends it with "OK".
+    for (const e of emailInputs().filter((e) => e === ask || (!e.value && seenBox(e, page)))) await type(e, email);
+    const b = findButton(RE_SEND_BTN) ?? findButton(/^ok$/i);
     if (!b) return { fail: "No button to send the reset email" };
     press(b);
     remember(EMAIL_ASKED, String(Date.now()));
