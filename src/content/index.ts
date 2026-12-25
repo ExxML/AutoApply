@@ -93,7 +93,7 @@ import { jobContext, postingContext, shareOnApply, tabJob } from "./posting";
 import { acceptOpenNotice, dismissAlerts } from "./yolo/auth";
 import { drive, type FillReport } from "./yolo/driver";
 import { DRIVER_FRAME, endTransitions, IN_HOST, throttled } from "./yolo/frame";
-import { labelOf } from "./yolo/nav";
+import { labelOf, validationErrors } from "./yolo/nav";
 import { adoption, opForAnswer, RE_POLICY_NOTE, revealable } from "./review/reconcile";
 import { snapshot } from "./review/snapshot";
 import type { ReviewField } from "../shared/review";
@@ -559,7 +559,12 @@ const rejected = new Map<string, string>();
 function rescan(): FieldHandle[] {
   const { handles: hs } = scan(scanState);
   const all = [...hs, ...findDropzones(hs, scanState)];
+  // A page that loads again with its errors listed on top, by name (Taleo: 'The field "Start Date" is mandatory.').
+  const listed = yolo ? validationErrors().map(labelOf) : [];
   for (const h of all) {
+    const named = h.desc.label && listed.find((t) => t.length < 200 && t.includes(`"${h.desc.label}"`));
+    if (named && !rejected.has(h.id) && !h.desc.hint?.includes(named))
+      h.desc.hint = [h.desc.hint, `The form said: "${named}"`].filter(Boolean).join(" ");
     const said = rejected.get(h.id);
     if (said !== undefined) {
       h.desc.required = true;
