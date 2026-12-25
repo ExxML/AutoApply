@@ -4081,6 +4081,25 @@ describe("mapFields chunking and splitting (§10.7)", () => {
     expect(decide(label)).toBeUndefined();
   });
 
+  it("never guesses a phone number that isn't in the data", async () => {
+    const guess = async (text: string) => {
+      const gemini = {
+        call: async (s: { payload: { fields?: FieldDescriptor[] } }) => {
+          const decisions = (s.payload.fields ?? []).map((f) => ({ fieldId: f.id, action: "fill", text, confidence: "medium" })); // prettier-ignore
+          return { data: { decisions, verdicts: [] }, usedModel: "m", keyLabel: "k" };
+        },
+      } as unknown as Gemini;
+      const profile = emptyProfile();
+      profile.personal.phone.number = "604-555-0142";
+      const fields = [field("a", { label: "Phone", section: "Reference 1", required: true })];
+      const input = { fields, profile, documents: [], job: null, yolo: true };
+      return (await mapFields({ ai: gemini, settings: defaultSettings(), model: "m", fallback: null }, input)).decisions[0].text; // prettier-ignore
+    };
+    expect(await guess("604-555-0199")).toBe("N/A");
+    expect(await guess("+1 (604) 555-0142")).toBe("+1 (604) 555-0142");
+    expect(await guess("N/A")).toBe("N/A");
+  });
+
   it("asks the Profile for facts its other answers don't state", () => {
     const profile = emptyProfile();
     profile.demographics.gender = "Female";

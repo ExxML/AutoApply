@@ -38,7 +38,7 @@ import {
   monthSpans,
 } from "../../shared/availability";
 import { hasExperienceMinimum, isScreeningQuestion, screeningDecision, SCREENING_SOURCE } from "../../shared/screening";
-import { normalize } from "../../shared/normalize";
+import { digitsOnly, normalize } from "../../shared/normalize";
 import { emptyProfile } from "../../shared/profileSchema";
 import { todayIso } from "../../shared/time";
 import { trapWords } from "../../shared/trapWords";
@@ -3173,6 +3173,7 @@ export function validateDecisions(fields: FieldDescriptor[], raw: RawDecision[],
   return fields.map((f) => out.get(f.id) ?? flag(f.id, "No AI decision"));
 }
 
+const RE_PHONE_BOX = /\b(phone|telephone|mobile|cell|fax)\b/i;
 /** Never guessed: told not to invent addresses, the model still gave Nova Scotia's form the university's. */
 const RE_STREET_OR_ZIP = /^[^?]*\b(postal|zip|street)\b[^?]*$/i;
 
@@ -3229,11 +3230,16 @@ async function guessFlagged(
       { model: ctx.model, fallback: ctx.fallback },
     );
     // A made-up answer that reads as an AI's ("As an AI, I…") stays unanswered; its em dashes are typed as a person does.
+    // Nor is a phone number made up, though told not to: a reference's got one that isn't in the data.
+    const known = digitsOnly(JSON.stringify([profile, resume]));
+    const phones = new Set(flagged.filter((f) => f.kind === "tel" || RE_PHONE_BOX.test(f.label)).map((f) => f.id));
+    const invented = (d: RawDecision) =>
+      phones.has(d.fieldId) && digitsOnly(d.text ?? "").length > 6 && !known.includes(digitsOnly(d.text!).slice(-7));
     const raw = r.data.decisions
       .filter((d) => !(d.text && RE_AI_TELL.test(d.text)))
       .map((d) => ({
         ...d,
-        ...(d.text ? { text: plainDashes(d.text) } : {}),
+        ...(d.text ? { text: invented(d) ? NOT_APPLICABLE : plainDashes(d.text) } : {}),
         confidence: "medium" as const,
         sources: [GUESS],
       }));
