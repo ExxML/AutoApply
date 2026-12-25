@@ -252,6 +252,13 @@ export async function handleAuth(
       let go = findButton(/^(continue|next)$/i);
       const way = go ? null : findButton(RE_UPLOAD_WAY);
       if (way) {
+        // McKinsey's does nothing until its cookie dialog is answered.
+        const decline = findButton(/^(decline|reject)\b.*\bcookies$|^(decline|reject) all$/i);
+        if (decline) {
+          press(decline);
+          await waitFor(() => !decline.isConnected || !isVisible(decline), 3000);
+          await sleep(1000);
+        }
         press(way);
         go = await waitFor(() => findButton(/^(continue|next)$/i), 3000);
       }

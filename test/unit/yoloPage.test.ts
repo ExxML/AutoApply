@@ -760,12 +760,17 @@ describe("YOLO buttons", () => {
     document.querySelectorAll("button")[1].addEventListener("click", () => (pressed = true));
     expect(await handleAuth("signin", async () => void filled++)).toEqual({ ok: true });
     expect([filled, pressed]).toEqual([1, true]);
-    // McKinsey's shows its Continue once a way to give the résumé is picked.
+    // McKinsey's shows its Continue once its cookies are declined and a way to give the résumé is picked.
     setBody(`<form><input name="username"><input type="password"><button>Log in</button></form>
       <a role="button" tabindex="0" href="#">From Device</a><a role="button" tabindex="0" href="#">Without Resume</a>
-      <form id="f"><input type="file" name="resumeFile"></form>`);
+      <form id="f"><input type="file" name="resumeFile"></form>
+      <div role="dialog" id="c"><p>About cookies</p><button>Accept all</button><button>Decline Optional Cookies</button></div>`);
     let sent = false;
+    document
+      .querySelector("#c button + button")!
+      .addEventListener("click", () => document.querySelector("#c")!.remove());
     document.querySelector("a")!.addEventListener("click", () => {
+      if (document.querySelector("#c")) return;
       document.querySelector("#f")!.insertAdjacentHTML("beforeend", `<button type="button">Continue</button>`);
       document.querySelector("#f button")!.addEventListener("click", () => (sent = true));
     });
