@@ -157,6 +157,27 @@ describe("YOLO page kinds", () => {
     expect(classify(1)).not.toBe("success");
     setBody(`<h2>Once you have successfully applied, we'll email you.</h2>`);
     expect(classify(0)).not.toBe("success");
+    // Nor a page speaking of jobs in general (SuccessFactors' profile, and its form with the sections folded), sent or
+    // not, nor a form that came back with errors, whatever thanks it shows.
+    const intro = `<h2>Co-op Student</h2><p>Your profile will be available to our team, and to managers of any jobs for
+      which you have applied. If you do not see a match, you can still save it for later.</p><button>Save</button>`;
+    const thanked = "<p>Thank you for applying to Acme.</p>";
+    for (const sent of [false, true]) {
+      setBody(intro);
+      expect(kindOf(pageFacts({ fields: 2, requiredFields: 0 }), false, sent)).not.toBe("success");
+      setBody(
+        `${thanked}<div role="alert">Please correct the errors below. Field is required.</div><button>Save</button>`,
+      );
+      expect(kindOf(pageFacts({ fields: 2, requiredFields: 0 }), false, sent)).not.toBe("success");
+    }
+    for (const line of [
+      "You have applied to Data Intern.",
+      "Congratulations! You've successfully applied.",
+      "Data Intern: you have applied",
+    ]) {
+      setBody(`<p>${line}</p>`);
+      expect(classify(0)).toBe("success");
+    }
     // Nor a review step repeating the application's own words, its Submit not pressed yet (Accenture's Workday).
     const review = `<h2>Review</h2><p>Thank you for applying. Your application has been received by our tools.</p>`;
     setBody(`${review}<button>Back</button><button>Submit</button>`);

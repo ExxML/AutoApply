@@ -298,9 +298,11 @@ export const SLEPT_MS = 60_000;
  * A page confirming an application went through (YOLO's success check, and the user's own submissions). Not a
  * sentence saying when that will be: Intel's Workday heads a mid-form step "Follow the steps until you reach the
  * final page confirming that your application … has been successfully submitted", which ended a run as submitted.
+ * Nor one about jobs in general: SuccessFactors heads its profile and its form "Your profile will be available … to
+ * managers of any jobs for which you have applied", so two were never sent, yet recorded as submitted.
  */
 export const RE_APPLIED =
-  /(?<!\b(until|once(?! again)|after|when|if|before|si|lorsque|quand|avant|une fois)\b[^.!?\n]*)(merci d['’]avoir (postulé|soumis|envoyé|présenté)|votre candidature a (bien )?été (envoyée|soumise|reçue|transmise)|nous avons (bien )?reçu votre candidature|candidature (envoyée|soumise) avec succès|thanks?( you)?( so much)? for (applying|your (application|submission)|submitting)|application (has been |was )?(successfully )?(submitted|received|sent|completed?)\b|we('ve| have) (successfully )?received your application|successfully (applied|submitted)|your application (is|has been) (complete|submitted|received|on its way)|you('ve| have) (successfully )?applied|you('ve| have) confirmed your (job )?application|application submitted)/i;
+  /(?<!\b(until|once(?! again)|after|when|if|before|si|lorsque|quand|avant|une fois)\b[^.!?\n]*)(merci d['’]avoir (postulé|soumis|envoyé|présenté)|votre candidature a (bien )?été (envoyée|soumise|reçue|transmise)|nous avons (bien )?reçu votre candidature|candidature (envoyée|soumise) avec succès|thanks?( you)?( so much)? for (applying|your (application|submission)|submitting)|application (has been |was )?(successfully )?(submitted|received|sent|completed?)\b|we('ve| have) (successfully )?received your application|successfully (applied|submitted)|your application (is|has been) (complete|submitted|received|on its way)|(?<!\b(which|that|whom|jobs?|roles?|positions?|openings?|postings?|vacanc(y|ies)|opportunit(y|ies))\s+)you('ve| have) (successfully )?applied|you('ve| have) confirmed your (job )?application|application submitted)/i;
 /**
  * SuccessFactors' hosts, each serving many companies: SAP's own, its government cloud (L3Harris's
  * career-hcm20.ns2cloud.com) and sapsf (CMHC's career17.sapsf.com).

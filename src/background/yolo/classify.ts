@@ -4,6 +4,9 @@ import { RE_APPLIED, RE_SIGNUP_PATH } from "../../shared/constants";
 import type { PageFacts, StepKind } from "../../shared/messages";
 import { collapse } from "../../shared/normalize";
 
+/** The form came back with its errors, whatever thanks it shows (SuccessFactors: "Please correct the errors below."). */
+const RE_TURNED_DOWN =
+  /\b(correct|fix|resolve|address) (the|these|any|all|following|errors?)\b[^.]{0,40}\b(errors?|fields?|issues?|problems?|below)\b|\berrors? (below|found|occurred)\b|\bfields? (is|are) (required|mandatory|invalid)\b/i;
 const RE_BLOCKED =
   /just a moment|verify(ing)? (that )?you are (a )?human|access denied|attention required|unusual traffic|are you a robot|request unsuccessful|you have been blocked/i;
 const RE_HARD_BLOCKED = /access denied|request unsuccessful|you have been blocked/i;
@@ -64,6 +67,7 @@ function stepKind(f: PageFacts, hidden: boolean, sent: boolean): StepKind {
   if (
     f.fields < 3 &&
     (sent || !f.submits) &&
+    !RE_TURNED_DOWN.test(f.alerts) &&
     (RE_APPLIED.test(f.text) || /\/(thanks|thank-you|confirmation|success|submitted)\b/i.test(f.path))
   )
     return "success";
