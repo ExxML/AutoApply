@@ -246,6 +246,11 @@ describe("deterministic matching (§13.2)", () => {
     // Duolingo: an "Alternate Email" got the same address again; nor is a contact's email or phone the applicant's.
     for (const label of ["Alternate Email", "Secondary phone number", "Emergency contact phone", "Referrer's email"])
       expect(deterministicValue(f(label), p)).toBeNull();
+    // Nor are those under a heading about someone else (Emerson Collective's two references).
+    for (const section of ["Internship | Reference 1", "References", "Emergency Contact"])
+      for (const label of ["Full Name", "Email", "Phone (XXX-XXX-XXXX)"])
+        expect(deterministicValue(f(label, { section, autocomplete: "email" }), p), section + label).toBeNull();
+    expect(deterministicValue(f("Email", { section: "Reference number: 12345" }), p)?.value).toBe("ada@example.com");
     // Nor when the box's autocomplete says "tel" (UKG); an optional home line isn't the mobile's (Intuit).
     const tel = (label: string, extra = {}) => f(label, { kind: "tel", autocomplete: "tel", ...extra });
     const mobile = { ...p, phone: { ...p.phone, type: "mobile" as const } };

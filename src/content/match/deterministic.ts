@@ -74,7 +74,12 @@ const RE_OTHER_LINK =
 const RE_OTHER_CONTACT =
   /\b(alternat(e|ive)|secondary|second|backup|emergency|referr(er|al)|reference|parent|guardian)\b/i;
 
+/** A part of the form about someone else ("Internship | Reference 1"): its "Full Name", "Email" and "Phone" are theirs. */
+const RE_OTHERS_SECTION =
+  /\b(references?|referees?|emergency contacts?|next of kin|guardians?|spouse)\b(?! (number|code|id)\b)/i;
+
 function keyFor(d: FieldDescriptor): DetKey | null {
+  if (RE_OTHERS_SECTION.test(d.section ?? "")) return null;
   const tokens = (d.autocomplete ?? "").toLowerCase().split(/\s+/).filter(Boolean);
   const ac = AUTOCOMPLETE_MAP[tokens[tokens.length - 1] ?? ""];
   // "url" says only that a link goes there: Synopsys's "Github Profile Link" got the LinkedIn one.
