@@ -1435,6 +1435,26 @@ describe("file uploads", () => {
     },
   );
 
+  it("attaches no file the page's attachments table lists already (Taleo)", async () => {
+    const page = (row: string) => {
+      setBody(`<div class="attach"><label for="f">Select the file to attach</label><input type="file" id="f"></div>
+        <table><tr>${row}</tr></table>`);
+      const input = document.querySelector<HTMLInputElement>("#f")!;
+      const desc = { kind: "file", label: "Select the file to attach" };
+      return { h: { el: input, container: input.parentElement!, desc } as unknown as FieldHandle, input };
+    };
+    const cell = (t: string) => `<td>${t}</td>`;
+    const listed = page(cell(meta.fileName) + cell("24/Dec/2026") + cell("<a href='#'>Delete</a>"));
+    expect(await fillFile(listed.h, meta, btoa("%PDF"))).toMatchObject({ outcome: "ok", shown: meta.fileName });
+    expect(listed.input.files).toHaveLength(0);
+    // Another file's row, or a mere mention.
+    for (const row of [cell("Transcript.pdf") + cell("<a href='#'>Delete</a>"), cell(meta.fileName)]) {
+      const { h, input } = page(row);
+      await fillFile(h, meta, btoa("%PDF"));
+      expect(input.files).toHaveLength(1);
+    }
+  });
+
   it("replaces another file through the dialog its Edit document opens (SuccessFactors)", async () => {
     setBody(`<div class="attach"><label>Resume/Cover Letter</label><span id="f">Old_Letter.pdf</span>
       <span role="button" tabindex="0" aria-label="Edit document Old_Letter.pdf Opens a dialog"></span></div>`);

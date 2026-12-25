@@ -167,7 +167,25 @@ addEventListener("pagehide", () => {
   }
 });
 
+/**
+ * Whether the page's own table of attachments lists the file, to delete there: Taleo's, from its résumé step. Attached
+ * once more, it asked whether to overwrite it and showed the box empty again, until the run stopped (Cognizant).
+ */
+const inAttachments = (h: FieldHandle, name: string): boolean =>
+  deepQueryAll("tr,[role=row]").some(
+    (row) =>
+      !row.contains(h.el) &&
+      isVisible(row) &&
+      [...row.querySelectorAll("td,th,[role=cell],[role=gridcell]")].some(
+        (c) => collapse(c.textContent ?? "") === name,
+      ) &&
+      [...row.querySelectorAll("a,button,[role=button]")].some((b) =>
+        /^(delete|remove|supprimer)\b/i.test(collapse(b.textContent ?? "")),
+      ),
+  );
+
 export async function fillFile(h: FieldHandle, meta: DocumentMeta, base64: string): Promise<FillResult> {
+  if (inAttachments(h, meta.fileName)) return { outcome: "ok", shown: meta.fileName };
   // CNL's Taleo posts the page to its parser as "Upload resume" gets the file, and shows the form again, filled from it
   // and its box empty: uploaded again each time, the run never got past that step.
   if (parsed().includes(uploadKey(h))) return { outcome: "ok", shown: meta.fileName };
