@@ -2516,9 +2516,15 @@ function compensationDecision(f: FieldDescriptor, pay: PayTarget | null): Decisi
       : pay.period;
   if (f.options || f.kind === "dropdown" || f.kind === "typeahead") return payRangeDecision(f, pay, period);
   if (!["text", "textarea", "number"].includes(f.kind)) return null;
-  const amount = rounded(per(pay.amount, pay.period, period), period);
+  // Taleo's "Expected Salary (per month)".
+  const monthly = /\b(monthly|per month)\b|\/\s?month\b/i.test(asked);
+  const amount = monthly
+    ? Math.round(per(pay.amount, pay.period, "year") / 12)
+    : rounded(per(pay.amount, pay.period, period), period);
   const shown = amount.toLocaleString("en-US", { minimumFractionDigits: amount % 1 ? 2 : 0 });
-  const text = [`${SYMBOLS[pay.currency] ?? ""}${shown}`, pay.currency, `per ${period}`].filter(Boolean).join(" ");
+  const text = [`${SYMBOLS[pay.currency] ?? ""}${shown}`, pay.currency, `per ${monthly ? "month" : period}`]
+    .filter(Boolean)
+    .join(" ");
   const digits =
     f.kind === "number" ||
     // L3Harris's SuccessFactors box (type="currency") answered "$20 CAD per hour" with "Invalid number."
@@ -2526,7 +2532,7 @@ function compensationDecision(f: FieldDescriptor, pay: PayTarget | null): Decisi
     /^\D{0,6}\d[\d,.]*$/.test(f.placeholder?.trim() ?? "") ||
     (f.maxLength ?? 1e9) < text.length ||
     // As the form says once it refuses the text (Avature: "Salary Requirements: Input should be numeric").
-    /\b(numeric|numbers? only|digits only|invalid number)\b/i.test(f.hint ?? "");
+    /\b(numeric|numbers? only|digits only|invalid (number|value))\b/i.test(f.hint ?? "");
   return {
     fieldId: f.id,
     action: "fill",

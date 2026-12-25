@@ -4041,6 +4041,11 @@ describe("mapFields chunking and splitting (§10.7)", () => {
           }),
           field("g", { label: "Wage Or Salary Required", inputType: "currency" }),
           field("h", { label: "Allowance / Bonus - % of Basic Salary" }),
+          field("i", { label: "Expected Salary (per month)" }),
+          field("j", {
+            label: "Expected Salary (per month)",
+            hint: 'The form said: "The field "Expected Salary (per month)" contains an invalid value."',
+          }),
         ],
         profile,
         documents: [],
@@ -4057,6 +4062,8 @@ describe("mapFields chunking and splitting (§10.7)", () => {
       "100000",
       "100000",
       "flag",
+      "$8,333 CAD per month",
+      "8333",
     ]);
     // The model sees the pay to answer for this job, not the rule; the cached profile keeps the lowest pay, so it is
     // the same for every job.
