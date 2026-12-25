@@ -434,7 +434,7 @@ export const RE_ENTRY_SECTION =
 export const LABEL_RULES: [RegExp, DetKey][] = [
   // Westinghouse's "Electronic Signature : Please sign with your full name (first name and last name or surname)" got
   // the last name. Not "Signature Date".
-  [/^(?!.*\bdate\b).*(\bsignature\b|\bsign (here )?with your (full |legal )?name\b)/i, "fullName"],
+  [/^(?!.*\bdate\b).*(\b(e-?)?signature\b|\bsign (here )?with your (full |legal )?name\b)/i, "fullName"],
   // Not "Legal First and Last Name" (it got the first name alone).
   [/^first\s*name|given name|legal first(?! (and|&) last)/i, "firstName"],
   [/^last\s*name|legal last|^(?!.*\b(signature|full name)\b).*(surname|family name)/i, "lastName"],

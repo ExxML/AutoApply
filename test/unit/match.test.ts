@@ -246,6 +246,7 @@ describe("deterministic matching (§13.2)", () => {
     // Duolingo: an "Alternate Email" got the same address again; nor is a contact's email or phone the applicant's.
     for (const label of ["Alternate Email", "Secondary phone number", "Emergency contact phone", "Referrer's email"])
       expect(deterministicValue(f(label), p)).toBeNull();
+    expect(deterministicValue(f("ESignature"), p)?.value).toBe("Ada Lovelace"); // Xerox: got a made-up password
     // Nor are those under a heading about someone else (Emerson Collective's two references).
     for (const section of ["Internship | Reference 1", "References", "Emergency Contact"])
       for (const label of ["Full Name", "Email", "Phone (XXX-XXX-XXXX)"])
