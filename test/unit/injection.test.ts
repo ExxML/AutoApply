@@ -69,12 +69,97 @@ describe("defang", () => {
 });
 
 describe("AI tells", () => {
-  it("catches answers that give themselves away", () => {
-    expect(RE_AI_TELL.test("As an AI, I don't have personal experiences.")).toBe(true);
-    expect(RE_AI_TELL.test("Sure! Here is a cover letter.")).toBe(true);
-    expect(RE_AI_TELL.test("I'm an AI language model.")).toBe(true);
-    expect(RE_AI_TELL.test("I fine-tuned large language models at Acme.")).toBe(false);
-    expect(RE_AI_TELL.test("Surely the best fit: I built AI tools for 3 years.")).toBe(false);
+  it.each([
+    "As an AI, I don't have personal experiences.",
+    "However, as an AI language model, I cannot travel.",
+    "As a large language model, my knowledge is limited.",
+    "As an LLM, I can't answer that.",
+    "As an AI assistant I don't have a start date.",
+    "I can't say, because as an AI, I have no home.",
+    "As an artificial intelligence, I have no salary history.",
+    "I'm an AI language model.",
+    "I am an AI and I cannot attend interviews.",
+    "I’m a large language model trained by Google.",
+    "I am ChatGPT.",
+    "As ChatGPT, I can't say.",
+    "I'm Claude, made by Anthropic.",
+    "I am Gemini, a large language model.",
+    "My knowledge cutoff is 2025.",
+    "I don't have personal opinions or feelings.",
+    "Sure! Here is a cover letter.",
+    "Certainly. Here's a concise, tailored response to the question.",
+    "Here is a draft answer:\nI like robots.",
+    "Here’s a tailored response for the role: I like robots.",
+    "I like robots. Let me know if you would like any changes!",
+    "I like robots. Let me know if you'd like me to shorten it.",
+    "I like robots. Would you like me to adjust the tone?",
+    "I like robots.\n\n(150 words)",
+    "I like robots.\nWord count: 148",
+    "I'm sorry, but I can't assist with that.",
+    "I cannot help with this request.",
+    "Based on the provided résumé, I have three years of Python.",
+    "The profile does not mention a clearance.",
+    "Not specified in the candidate's profile",
+    "Per learnedAnswers, yes.",
+    "I have long admired [Company Name].",
+    "I admire [insert reason] about Acme.",
+    "Sincerely,\n[Your Name]",
+    "Dear [Hiring Manager's Name],",
+    "At [Company], I would build robots.",
+    "Working at {{company}} excites me.",
+    "Working at <Company Name> excites me.",
+    "Sincerely,\n{full name}",
+  ])("catches an answer that gives itself away: %s", (text) => {
+    expect(RE_AI_TELL.test(text)).toBe(true);
+  });
+
+  it.each([
+    "I fine-tuned large language models at Acme.",
+    "Surely the best fit: I built AI tools for 3 years.",
+    "I am an AI engineer at Acme.",
+    "I am an AI/ML developer.",
+    "I'm an AI and robotics student.",
+    "I am an AI, robotics and design student.",
+    "I'm an LLM researcher.",
+    "I am a language model engineer.",
+    "I am an artificial intelligence student.",
+    "As an AI engineer, I shipped two products.",
+    "As an AI intern at Acme I built a chatbot.",
+    "As an AI, ML and data science student, I love statistics.",
+    "As a virtual assistant, I managed three calendars.",
+    "I presented it as an AI assistant I built myself.",
+    "We shipped it as a chatbot, my first product launch.",
+    "I am a virtual assistant.",
+    "I am Claude Example, a nurse.",
+    "I'm Claude, an AI engineer.",
+    "I built an assistant on Claude and ChatGPT.",
+    "My training data was imbalanced, so I resampled it.",
+    "I don't have personal experience with Rust.",
+    "Sure, I can work weekends.",
+    "Absolutely, I am comfortable with travel.",
+    "Certainly. I have a car.",
+    "Of course! I led that project.",
+    "Sure, here is a link to my portfolio: https://example.com",
+    "Here is my portfolio: https://example.com",
+    "Here's the short answer: I love building robots.",
+    "Here is an example: I cut a response time in half.",
+    "Let me know if you would like any references.",
+    "Please let me know if you need any changes to my availability.",
+    "Let me know if you'd like me to expand on any of this.",
+    "Unfortunately, I can't travel in May.",
+    "I'm sorry to be leaving my team.",
+    "I cannot help with heavy lifting.",
+    "I wrote a thesis (9000 words)",
+    "Based on the job description provided, I would fit well.",
+    "Based on the provided data, I redesigned the schema.",
+    "My parser flags it when the resume does not mention a skill.",
+    "Not listed in my resume: I also coach chess.",
+    "I selected elements by [role] and [data-id].",
+    "I read arr[company] and rendered {{ value }} in Vue.",
+    "I designed the /jobs/{company}/roles endpoint and used Map<string, Job>.",
+    "N/A",
+  ])("keeps a genuine answer: %s", (text) => {
+    expect(RE_AI_TELL.test(text)).toBe(false);
   });
 
   it("types em dashes as a person does", () => {

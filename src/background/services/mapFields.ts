@@ -3156,6 +3156,8 @@ export function validateDecisions(fields: FieldDescriptor[], raw: RawDecision[],
     if (d.action === "fill" && d.confidence === "low" && !told)
       d = flag(f.id, r.note || "Low confidence", suggestionOf(r, f));
     if (d.action === "flag" && !d.suggestion && r.action !== "flag") d.suggestion = suggestionOf(r, f);
+    // Not the user's own instruction, which may ask for such words. YOLO guesses the field again.
+    if (!told && d.action === "fill" && RE_AI_TELL.test(d.text ?? "")) d = flag(f.id, "The answer read as AI-written");
     // No suggestion either: it would only be the guess.
     if (!told && guessed(d, f)) d = flag(f.id, NOT_IN_PROFILE);
     out.set(f.id, d);

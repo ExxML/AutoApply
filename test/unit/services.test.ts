@@ -46,6 +46,20 @@ describe("response validation (§10.8.1)", () => {
     expect(out[1]).toMatchObject({ action: "flag", note: "No AI decision" });
   });
 
+  it("flags an answer that reads as an AI's, unless the user's instruction asked for it", () => {
+    const answer = (text: string, told = false) =>
+      validateDecisions(
+        [field("f1")],
+        [{ fieldId: "f1", action: "fill", text, confidence: "high", sources: ["resume"] }],
+        told,
+      )[0];
+    const flagged = answer("As an AI, I have no employer.");
+    expect(flagged).toMatchObject({ action: "flag", note: "The answer read as AI-written" });
+    expect(flagged.suggestion).toBeUndefined();
+    expect(answer("As an AI, I have no employer.", true).action).toBe("fill");
+    expect(answer("As an AI engineer, I shipped two products.").action).toBe("fill");
+  });
+
   it("answers a skipped required 'If …' follow-up with N/A, and flags other skipped required fields", () => {
     const req = (label: string) => field(label, { label, kind: "textarea", required: true });
     const out = validateDecisions(
