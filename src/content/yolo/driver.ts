@@ -8,6 +8,8 @@ import type { NavReply } from "../../background/gemini/schemas";
 import { collapse } from "../../shared/normalize";
 import type { Guess } from "../../shared/yolo";
 import { sleep, waitFor } from "../fill/events";
+import { revealOnScroll } from "../fill/sections";
+import { pressableByPeople } from "../scan/traps";
 import { deepQueryAll } from "../scan/traverse";
 import { isVisible, isVisibleAnyOpacity } from "../scan/visibility";
 import {
@@ -418,6 +420,10 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
         continue;
       }
       let stats = deps.fieldStats();
+      if (!stats.fields) {
+        await revealOnScroll();
+        stats = deps.fieldStats();
+      }
       // A step's Next can show before its questions load (RBC's Workday): pressed then, required ones came back as
       // errors, and optional ones would have been skipped unread. A step with none waits this once.
       if (!stats.fields && findNext()) await waitFor(() => (stats = deps.fieldStats()).fields, 4000);
@@ -604,7 +610,7 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
             const item = await waitFor(
               () =>
                 [...(b.parentElement?.querySelectorAll<HTMLElement>("a,button,[role=menuitem]") ?? [])].find(
-                  (a) => a !== b && isVisible(a) && RE_APPLY.test(labelOf(a)),
+                  (a) => a !== b && RE_APPLY.test(labelOf(a)) && pressableByPeople(a, labelOf(a)),
                 ),
               2000,
             );

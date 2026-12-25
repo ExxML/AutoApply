@@ -17,7 +17,7 @@ import { isOn } from "../fill/verify";
 import { collapse } from "../../shared/normalize";
 import { deepQueryAll } from "../scan/traverse";
 import { pageLayout } from "../scan/cover";
-import { seenBox } from "../scan/traps";
+import { pressableByPeople, seenBox } from "../scan/traps";
 import { isVisible } from "../scan/visibility";
 import { codeInput, headings, visiblePasswords } from "./classify";
 import { alertText, CLICKABLE, findButton, findSubmit, labelOf, press, pressable } from "./nav";
@@ -205,7 +205,7 @@ export async function acceptNotices() {
   }
 
   for (const opener of openers) {
-    if (accepted.has(opener) || !isVisible(opener)) continue;
+    if (accepted.has(opener) || !pressableByPeople(opener, labelOf(opener))) continue;
     accepted.add(opener);
     press(opener);
     await confirmNotice(() => findButton(RE_ACCEPT_BTN));
@@ -434,7 +434,7 @@ export async function awaitReset(): Promise<AuthOutcome | null> {
 function codeBoxes(first: HTMLInputElement, code: string): HTMLInputElement[] {
   let row: HTMLInputElement[] = [];
   for (let p = first.parentElement, i = 0; p && i < 4 && row.length < 2; p = p.parentElement, i++)
-    row = (deepQueryAll("input", p) as HTMLInputElement[]).filter((x) => isVisible(x) && x.type !== "hidden");
+    row = (deepQueryAll("input", p) as HTMLInputElement[]).filter((x) => x.type !== "hidden" && seenBox(x));
   const box = (x: HTMLInputElement) =>
     x.maxLength === 1 || /\bdigit\b|code|otp|pin/i.test(`${x.id} ${x.name} ${x.getAttribute("aria-label") ?? ""}`);
   return row.length > 1 && row.length === code.length && row.every(box) ? row : [first];

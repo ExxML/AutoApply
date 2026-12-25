@@ -7,7 +7,9 @@ import { collapse } from "../../shared/normalize";
 import type { EntryCounts } from "../../shared/types";
 import { shownText } from "../scan/labels";
 import { composedContains, deepQueryAll, parentOf, shadowOf } from "../scan/traverse";
-import { concealed, isVisible } from "../scan/visibility";
+import { pressableByPeople } from "../scan/traps";
+import { concealed, FAINT, isVisible } from "../scan/visibility";
+import { throttled } from "../yolo/frame";
 import { dispatching, holdScroll, isForbiddenClick, setNativeValue, sleep, waitFor } from "./events";
 
 type Kind = keyof EntryCounts;
@@ -104,7 +106,8 @@ function widen(section: Element, head: Element): Element {
 const submitsForm = (b: Element) =>
   b instanceof HTMLButtonElement && b.type === "submit" && !!b.form && !savesRecord(b);
 
-const saveButtons = () => deepQueryAll(`${BUTTONS},a`).filter((b) => isSave(b) && !submitsForm(b) && isVisible(b));
+const saveButtons = () =>
+  deepQueryAll(`${BUTTONS},a`).filter((b) => isSave(b) && !submitsForm(b) && pressableByPeople(b, textOf(b)));
 
 /** The first visible Add button per kind, named by its own text or the nearest heading before it. */
 function findAdders(): Adder[] {
@@ -124,7 +127,7 @@ function findAdders(): Adder[] {
     // Named for screen readers alone, two under one "Profile" heading (Workable's "+ Add", aria-label "Add Education").
     const name = headed ? "" : collapse(el.getAttribute("aria-label") ?? "");
     const kind = headed || (RE_ADD.test(name) && kindOf(name));
-    if (!kind || out.some((a) => a.kind === kind) || !clickable(el, label) || !isVisible(el)) continue;
+    if (!kind || out.some((a) => a.kind === kind) || !clickable(el, label) || !pressableByPeople(el, label)) continue;
     let section: Element | null = parentOf((headed && head) || el);
     while (section && !composedContains(section, el)) section = parentOf(section);
     section ??= document.body;
@@ -142,6 +145,41 @@ function findAdders(): Adder[] {
 /** What a collapsed section hides that the scan or findAdders needs: fields, or its Add button. */
 const CONTROLS = `input:not([type=hidden]),textarea,select,[role=combobox],${BUTTONS}`;
 
+/** The outermost box around a control that a page draws clear or hidden where it stands, its scroll to it awaited. */
+function fadedBox(control: Element): Element | null {
+  let faded: Element | null = null;
+  for (let n = parentOf(control); n && n !== document.body; n = parentOf(n)) {
+    const cs = getComputedStyle(n);
+    // A menu, a dialog or a honeypot, laid over the page or beside it: scrolling shows none.
+    if (/absolute|fixed/.test(cs.position)) return null;
+    if (Number(cs.opacity || 1) <= FAINT || cs.visibility === "hidden") faded = n;
+  }
+  return faded;
+}
+
+/**
+ * Scrolls to the forms a page fades in only once they are scrolled to, as whoever fills them does, and back
+ * (Mariposa Bakery's "revealable" section, 3B Security's Elementor form): clear until then, all their questions were
+ * taken for hidden ones. A page whose first two such boxes stay as they are shows none this way.
+ */
+export async function revealOnScroll(signal?: AbortSignal): Promise<void> {
+  const typed = deepQueryAll("input:not([type=hidden]),select,textarea").filter((c) => c.getClientRects().length);
+  const boxes = new Set(typed.filter((c) => !isVisible(c)).flatMap((c) => fadedBox(c) ?? []));
+  if (!boxes.size) return;
+  const from = { left: scrollX, top: scrollY, behavior: "instant" } as const;
+  let misses = 0;
+  for (const box of boxes) {
+    if (signal?.aborted || misses > 1) break;
+    box.scrollIntoView({ block: "center", behavior: "instant" });
+    if (throttled()) dispatchEvent(new Event("scroll")); // nothing is drawn there, so the browser sends none
+    // Then drawn in full: a question half faded in is hard to tell from its background.
+    if (await waitFor(() => isVisible(box), 3000))
+      await waitFor(() => Number(getComputedStyle(box).opacity) > 0.9, 3000);
+    else misses++;
+  }
+  scrollTo(from);
+}
+
 /**
  * Opens collapsed sections that hide form controls (SuccessFactors shows only its first section; the rest, Add buttons
  * included, are display:none), so the scan and findAdders see them. The ARIA accordion pattern: an aria-expanded
@@ -156,7 +194,7 @@ export async function expandSections(signal: AbortSignal): Promise<void> {
       t.matches(BUTTONS) &&
       !t.hasAttribute("aria-haspopup") &&
       !isForbiddenClick(t) &&
-      isVisible(t) &&
+      pressableByPeople(t, textOf(t)) &&
       // Clipped shut (height 0) too: the scan skips an optional text box no one could see, as it would a honeypot.
       deepQueryAll(CONTROLS, section).some((c) => !composedContains(head, c) && (!isVisible(c) || concealed(c)))
     );

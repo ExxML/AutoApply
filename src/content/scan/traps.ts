@@ -7,14 +7,14 @@
 // add it to test/fixtures/trapCases.ts, which holds both sides, and change the rule until both pass.
 import { RE_HELPER_CLASS } from "../../shared/constants";
 import { normalize } from "../../shared/normalize";
-import { trapControl, trapNamed, trapWords } from "../../shared/trapWords";
+import { trapChoice, trapControl, trapHeading, trapNamed, trapWords } from "../../shared/trapWords";
 import type { FieldDescriptor } from "../../shared/types";
 import { type Layout, pageLayout } from "./cover";
 import { labelShown } from "./groups";
 import { controlLabel, labelElementFor, legendOf, textOf } from "./labels";
 import { camouflage } from "./paint";
 import { deepQueryAll, parentOf } from "./traverse";
-import { concealed, displaced, faint, isVisible, outOfSight, textBox } from "./visibility";
+import { concealed, concealer, displaced, faint, isVisible, outOfSight, rendered, textBox } from "./visibility";
 
 /** Why a control is left alone: shown in the review's page snapshot. */
 export const TRAP = {
@@ -72,10 +72,10 @@ const shortText = (el: Element) => {
 };
 
 /**
- * A field's box, and what stands around it in a form laid out flat, up to the fields beside it. What is between two is
- * the later one's, unless classed as a description of the one before it.
+ * What stands around a field's box in a form laid out flat, up to the fields beside it. What is between two is the later
+ * one's, unless classed as a description of the one before it.
  */
-function around(container: Element): Element[] {
+function beside(container: Element): Element[] {
   const helps = (n: Element) => RE_HELPER_CLASS.test(n.getAttribute("class") ?? "");
   const until = (next: (n: Element) => Element | null): [Element[], boolean] => {
     const out: Element[] = [];
@@ -85,24 +85,29 @@ function around(container: Element): Element[] {
   };
   const [before, follows] = until((n) => n.previousElementSibling);
   const [after, precedes] = until((n) => n.nextElementSibling);
-  return [
-    ...before.reverse().filter((n) => !follows || !helps(n)),
-    container,
-    ...after.filter((n) => !precedes || helps(n)),
-  ];
+  return [...before.reverse().filter((n) => !follows || !helps(n)), ...after.filter((n) => !precedes || helps(n))];
+}
+
+const RE_SEVERAL = /^(?=.{0,300}$)(?=.*\b(?:these|them|following|below|fields|boxes)\b)/is;
+/** Whether the heading over a field says to leave it alone, or a line over it and those beside it: "Leave these blank". */
+function trapHeaded(container: Element, heading: string): boolean {
+  if (trapHeading(heading)) return true;
+  for (let n = container.previousElementSibling; n; n = n.previousElementSibling) {
+    const t = n.textContent ?? "";
+    if (RE_SEVERAL.test(t) && trapHeading(t) && !n.querySelector(NATIVE)) return true;
+  }
+  return false;
 }
 
 /** Whether a control's name, or anything said of it on the page, marks it as a trap: its labels, hint and what is beside it. */
-export function trapWorded(el: HTMLElement, container: Element, said: (string | undefined)[]): boolean {
-  if (trapNamed(el, container)) return true;
+export function trapWorded(el: HTMLElement, container: Element, heading: string, said: string[]): boolean {
+  if (trapNamed(el, container) || trapHeaded(container, heading)) return true;
   const label = labelElementFor(el);
-  return [
-    ...said,
-    el.getAttribute("placeholder"),
-    el.getAttribute("title"),
-    ...around(container).flatMap((n) => [shortText(n), cssText(n), ...altTexts(n)]),
-    label && cssText(label),
-  ].some((t) => !!t && trapWords(t));
+  const texts = (n: Element) => [shortText(n), cssText(n), ...altTexts(n)];
+  const own = [...said, el.getAttribute("placeholder"), el.getAttribute("title"), ...texts(container)];
+  if (label) own.push(cssText(label), label.getAttribute("title"));
+  // What stands beside it may say to leave it alone, but the name of a check there is another box's: "CAPTCHA".
+  return own.some((t) => !!t && trapWords(t)) || beside(container).some((n) => texts(n).some(trapHeading));
 }
 
 // ---------- the control ----------
@@ -121,9 +126,14 @@ const ownWords = (n: Element) =>
 /** The elements holding an element's words, itself among them. */
 const worded = (p: Element) => [p, ...p.querySelectorAll("*")].filter((n) => !/^(SCRIPT|STYLE)$/.test(n.tagName) && ownWords(n)); // prettier-ignore
 
+/** Whether some of an element's words pass a test. So does one that has none: an icon, a star. */
+const words = (el: Element, test: (n: Element) => boolean) => {
+  const all = worded(el);
+  return !all.length || all.some(test);
+};
+
 /** Not drawn at all, or where no one sees it, whatever screen readers are told. */
-const unseen: Hidden = (n) =>
-  !n.getClientRects().length || /hidden|collapse/.test(getComputedStyle(n).visibility) || faint(n) || outOfSight(n);
+const unseen: Hidden = (n) => !rendered(n) || faint(n) || outOfSight(n);
 
 /** Words in place and in a color of their own, as far as can be told. */
 const legible = (n: Element) => !outOfSight(n) && !displaced(n) && camouflage(n) !== true;
@@ -144,52 +154,55 @@ const wordsOf = (m: HTMLElement) => (m instanceof HTMLInputElement && labelEleme
 /** A group's choices less those hidden among shown ones ("I am a bot"): their box, or their words alone. */
 export function choicesSeen(members: HTMLElement[]): HTMLElement[] {
   const shown = members.filter((m) => choiceSeen(m));
-  const readable = shown.filter((m) => {
-    const words = worded(wordsOf(m));
-    return !words.length || words.some(legible);
-  });
+  const readable = shown.filter((m) => words(wordsOf(m), legible) && !trapChoice(textOf(wordsOf(m), "input")));
   // Choices drawn as stars or pictures may hide all their words.
   return readable.length ? readable : shown.length ? shown : members;
 }
 
 const SLIDES = '[class*="scroll" i],[class*="slide" i],[class*="swiper" i],[class*="carousel" i],.ps';
 
-/** Whether a clipped box can be moved to: a carousel's, with its Next or dots, or one with a scroll bar of its own. */
-function canSlideTo(el: Element): boolean {
-  const NEXT = /\b(next|continue|start|begin|get started|ok|suivant|continuer|commencer)\b|[→›»]|slide|step/i;
-  for (let n = parentOf(el); n; n = parentOf(n)) {
-    if (!/hidden|clip/.test(`${getComputedStyle(n).overflowX} ${getComputedStyle(n).overflowY}`)) continue;
-    if (n === document.body || n === document.documentElement) return openDialog(); // the page is locked meanwhile
-    if (n.matches(SLIDES) || n.querySelector(SLIDES)) return true;
-    const near = parentOf(parentOf(n) ?? n) ?? n;
-    return deepQueryAll("button,[role=button],[role=tab],a", near).some(
-      (b) =>
-        !el.contains(b) &&
-        isVisible(b) &&
-        !concealed(b) &&
-        NEXT.test(`${b.textContent} ${b.getAttribute("aria-label")}`),
-    );
-  }
-  return true;
+const NEXT = /\b(next|continue|start|begin|get started|ok|suivant|continuer|commencer)\b|[→›»]|slide|step/i;
+
+/**
+ * Whether people can bring into view what a box clips: once the dialog that locks the page closes, by a scroll bar of
+ * the box's own, or by a carousel's Next or dots. The last two only for what the form insists on (`required`).
+ */
+function reachable(el: Element, clip: Element, required: boolean): boolean {
+  if (clip === document.body || clip === document.documentElement) return openDialog();
+  if (!required || clip === el) return false;
+  if (clip.matches(SLIDES) || clip.querySelector(SLIDES)) return true;
+  const near = parentOf(parentOf(clip) ?? clip) ?? clip;
+  return deepQueryAll("button,[role=button],[role=tab],a", near).some(
+    (b) =>
+      !el.contains(b) && isVisible(b) && !concealed(b) && NEXT.test(`${b.textContent} ${b.getAttribute("aria-label")}`),
+  );
 }
 
 const TYPED = /^(text|email|tel|url|number|textarea|contenteditable)$/;
 
 /** A visible box no pointer or key reaches. */
 const unusable = (el: HTMLElement) => el.tabIndex < 0 && getComputedStyle(el).pointerEvents === "none";
+/** A line, with no room for a letter, or a box that takes none. */
+const tooSmall = (el: HTMLElement) =>
+  Math.min(el.getBoundingClientRect().width, el.getBoundingClientRect().height) < 5 ||
+  (el as HTMLInputElement).maxLength === 0;
 
-/**
- * Whether no one could see or use a control. A required one a bigger box merely clips counts too, unless something
- * could slide it into view.
- */
+/** Out of sight, or clipped by a bigger box for good. */
+const hiddenFrom =
+  (required: boolean): Hidden =>
+  (n) => {
+    const clip = outOfSight(n) ? n : concealer(n);
+    return !!clip && !reachable(n, clip, required);
+  };
+
+/** Whether no one could see or use a control. */
 function controlHidden({ el, members, desc: { kind, required } }: Asked, forced: boolean): boolean {
-  const hidden: Hidden = (n) => outOfSight(n) || (concealed(n) && (!required || forced || !canSlideTo(n)));
+  const hidden = hiddenFrom(required && !forced);
   if (members?.length) return !members.some((m) => choiceSeen(m, hidden));
-  // A line, with no room for a letter.
-  const flat = TYPED.test(kind) && el.getBoundingClientRect().height < 5;
-  const out = flat || hidden(el);
+  const typed = TYPED.test(kind);
+  const out = (typed && tooSmall(el)) || hidden(el);
   if (!out && !unusable(el)) return false;
-  if (out && (forced || TYPED.test(kind))) return true;
+  if (out && (forced || typed)) return true;
   if (kind === "checkbox") return !choiceSeen(el, hidden);
   // A custom widget's own native control: select2 keeps its <select> at 1 px beside the list it draws.
   return !standIn(el, hidden, (p) =>
@@ -199,22 +212,29 @@ function controlHidden({ el, members, desc: { kind, required } }: Asked, forced:
 
 const RE_OPENS_UPLOAD =
   /\b(upload|attach|browse|choose|select|add|import|drop|resume|résumé|cv|cover letter|transcript|files?|documents?|téléverser|joindre|ajouter)\b/i;
-/** A button or label for choosing a file: by its words, or an icon's name for screen readers. */
-function opensUpload(b: Element): boolean {
-  if (!RE_OPENS_UPLOAD.test(`${b.textContent} ${b.getAttribute("aria-label") ?? ""}`) || unseen(b)) return false;
-  const words = worded(b);
-  return !words.length || words.some(legible);
+/** A button or label for choosing a file: by its words, an icon's name for screen readers, or the upload's own (`asked`). */
+function opensUpload(b: Element, asked: string): boolean {
+  const named = RE_OPENS_UPLOAD.test(`${b.textContent} ${b.getAttribute("aria-label") ?? ""}`);
+  return (named || (!!asked && normalize(b.textContent ?? "") === asked)) && !unseen(b) && words(b, legible);
 }
 
 /**
  * Uploads hide their input, or all around it, behind a button elsewhere (Jobvite's menu, Breezy's empty wrapper). A
  * trap's question is laid out like any other, but where no one sees it.
  */
-function uploadHidden({ el, container }: Asked): Trap | Doubt | null {
-  const seen = (box: Element) => worded(box).some(read);
+function uploadHidden({ el, container, desc }: Asked): Trap | Doubt | null {
+  const hidden = hiddenFrom(desc.required);
+  const seen = (n: Element) => read(n) && !hidden(n);
   const asks = labelElementFor(el) ?? container;
-  if (seen(asks) || seen(container) || (isVisible(el) && !outOfSight(el))) return null;
-  if ([...container.querySelectorAll(PRESSED)].some(opensUpload)) return null;
+  const asked = normalize(desc.label);
+  const about = (t: string) => RE_OPENS_UPLOAD.test(t) || (!!normalize(t) && asked.includes(normalize(t)));
+  if (
+    worded(asks).some(seen) ||
+    worded(container).some((n) => about(textOf(n)) && seen(n)) ||
+    (isVisible(el) && !outOfSight(el))
+  )
+    return null;
+  if ([...container.querySelectorAll(PRESSED)].some((b) => opensUpload(b, asked))) return null;
   const r = asks.getBoundingClientRect();
   return r.width > 0 && r.height > 0 && asks.textContent?.trim() ? TRAP.hidden : "upload";
 }
@@ -224,17 +244,19 @@ function uploadHidden({ el, container }: Asked): Trap | Doubt | null {
 /** The elements whose text asks the question, as far as the page shows any. */
 function askers(h: Asked): Element[] {
   const asked = normalize(h.desc.label);
+  // A long question's label is cut short, at either end and mid-word.
+  const core = asked.length > 200 ? asked.slice(20, -20) : null;
+  const says = (t: string) => asked.includes(t) || (!!core && t.includes(core));
   const el = h.searchInput ?? h.el;
   const own = (h.members ?? []).map((m) => labelElementFor(m)).filter((l) => !!l);
-  const roots = new Set([h.container, labelElementFor(el), h.members && legendOf(h.container)]);
   const out = new Set<Element>();
-  for (const root of roots) {
+  for (const root of new Set([h.container, labelElementFor(el), h.members && legendOf(h.container)])) {
     if (!root) continue;
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
       const p = n.parentElement;
       const t = normalize(n.textContent ?? "");
-      if (!p || t.length < 3 || !asked.includes(t) || out.has(p)) continue;
+      if (!p || t.length < 3 || !says(t) || out.has(p)) continue;
       if (p.closest("option,select,textarea,script,style") || (h.members && own.some((l) => l.contains(p)))) continue;
       out.add(p);
     }
@@ -244,9 +266,13 @@ function askers(h: Asked): Element[] {
 
 const RE_NO_CUE = /^\W*((type|enter|write|select|choose|your answer|please)\b.{0,20})?$/i;
 
-/** What a box itself says it is for: a placeholder people can read. */
+/** What a box itself says it is for: a placeholder people can read, or its question as a list's blank choice ("State"). */
 function cue({ el, searchInput, desc }: Asked): string {
   const box = searchInput ?? el;
+  if (box instanceof HTMLSelectElement) {
+    const blank = box.value ? "" : (box.selectedOptions[0]?.text ?? "");
+    return normalize(blank) && normalize(desc.label).includes(normalize(blank)) && !camouflage(box) ? blank : "";
+  }
   if (!desc.placeholder) return "";
   return box.hasAttribute("placeholder") && camouflage(box, undefined, "::placeholder") === true
     ? ""
@@ -257,7 +283,7 @@ function cue({ el, searchInput, desc }: Asked): string {
 function besideIt({ el, members, container }: Asked): boolean {
   const own = [el, ...(members ?? []), ...(members ?? []).map((m) => labelElementFor(m))];
   const PICTURE = "svg,img";
-  const drawn = around(container).flatMap((n) => [
+  const drawn = [container, ...beside(container)].flatMap((n) => [
     ...worded(n),
     ...n.querySelectorAll(PICTURE),
     ...(n.matches(PICTURE) ? [n] : []),
@@ -298,6 +324,7 @@ function judge(h: Asked, forced = false, layout?: Layout): Verdict {
   if (composedClosest(h.el, (n) => n.hasAttribute("inert"))) return "inert";
   // Under a sheet, with its question or alone. A widget is drawn over its own native control, below its question.
   if (question === "seen") return TYPED.test(h.desc.kind) && layout?.blanked(h.el, askers(h)) ? TRAP.hidden : question;
+  if (outOfSight(h.el)) return null; // what is drawn in its place, which people see, lies over it
   const over = layout?.covers(h.el, askers(h));
   return over === "mask" ? "mask" : over ? TRAP.hidden : null;
 }
@@ -344,25 +371,27 @@ export class TrapCheck<H extends Asked> {
   /** The doubtful ones among `fields` (what the scan kept) that are traps, the whole form read. */
   settle(fields: H[]): [H, Trap][] {
     return this.doubts
-      .filter(([h, doubt]) => fields.includes(h) && this.isTrap(doubt, fields))
+      .filter(([h, doubt]) => fields.includes(h) && this.isTrap(h, doubt, fields))
       .map(([h, doubt]) => [h, /picture|page|unasked/.test(doubt) ? TRAP.question : TRAP.hidden]);
   }
 
-  private isTrap(doubt: Doubt, fields: H[]): boolean {
+  private isTrap(h: H, doubt: Doubt, fields: H[]): boolean {
     const few = this.doubts.filter(([, d]) => d === doubt).length <= this.seen;
     // Where the bare page shows other questions, it isn't what these are read on.
     if (doubt === "page") return this.seen > 0;
     // All behind an open dialog is out of use while it is open.
     if (doubt === "inert") return few || (this.seen > 0 && !openDialog());
-    if (doubt === "upload") return !this.uploadButton(fields);
+    if (doubt === "upload") return !this.uploadButton(h, fields);
     return few;
   }
 
   /** A button for an upload hidden whole: one that isn't another upload's own. */
-  private uploadButton(fields: H[]): boolean {
+  private uploadButton(h: H, fields: H[]): boolean {
     const uncertain = this.doubts.map(([h]) => h);
     const others = fields.filter((f) => f.desc.kind === "file" && !uncertain.includes(f)).map((f) => f.container);
-    return deepQueryAll(PRESSED).some((b) => opensUpload(b) && !others.some((c) => c.contains(b)));
+    return deepQueryAll(PRESSED).some(
+      (b) => opensUpload(b, normalize(h.desc.label)) && !others.some((c) => c.contains(b)),
+    );
   }
 }
 
@@ -379,15 +408,11 @@ export function controlUnseen(el: HTMLElement): boolean {
   return concealed(el) || outOfSight(el);
 }
 
-/** Whether a button people see says what it does where they can read it. */
-const readable = (el: HTMLElement) => {
-  const words = worded(el);
-  return !words.length || words.some((n) => camouflage(n) !== true);
-};
+const inked = (n: Element) => camouflage(n) !== true;
 
 /** A button people could see, read and press, and not worded for bots. */
 export const pressableByPeople = (el: HTMLElement, label: string): boolean =>
-  isVisible(el) && !controlUnseen(el) && readable(el) && !trapControl(label);
+  isVisible(el) && !controlUnseen(el) && words(el, inked) && !trapControl(label);
 
 /** Of controls that look alike, the ones people see: a decoy hides beside the real one. All, when none stands out. */
 export function preferSeen(els: HTMLElement[]): HTMLElement[] {
@@ -396,7 +421,7 @@ export function preferSeen(els: HTMLElement[]): HTMLElement[] {
   const seen = els.filter(
     (el) =>
       !controlUnseen(el) &&
-      readable(el) &&
+      words(el, legible) && // an image may stand for a lone button's words, not for one of two alike
       !composedClosest(el, (n) => n.hasAttribute("inert")) &&
       page.covers(el, []) !== true,
   );

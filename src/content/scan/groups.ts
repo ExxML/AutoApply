@@ -5,7 +5,7 @@ import type { FieldKind } from "../../shared/types";
 import { labelElementFor, precedingText, proxiedSelect, textOf } from "./labels";
 import type { Collected } from "./traverse";
 import { parentOf } from "./traverse";
-import { isPainted, isVisible } from "./visibility";
+import { FAINT, isPainted, isVisible } from "./visibility";
 import { isDropdownTrigger, isTextInput, wrapsSingleControl } from "./widgets";
 
 export interface Unit {
@@ -104,7 +104,7 @@ function triggerVisible(el: HTMLElement): boolean {
   const r = el.getBoundingClientRect();
   const cs = getComputedStyle(el);
   return (
-    Number(cs.opacity || 1) <= 0.05 &&
+    Number(cs.opacity || 1) <= FAINT &&
     cs.visibility !== "hidden" &&
     cs.visibility !== "collapse" &&
     cs.pointerEvents !== "none" &&

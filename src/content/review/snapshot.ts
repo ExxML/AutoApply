@@ -1,12 +1,12 @@
 // The page as a person sees it, as text: what the AI review (and YOLO's navigator) reads instead of our scan's
 // field list. Every control on the page gets a ref, scanned or not, so the review can name what the scan missed.
 import { collapse } from "../../shared/normalize";
-import { withoutDemands } from "../../shared/trapWords";
 import { labelElementFor } from "../scan/labels";
 import { HOST_TAG, shadowOf } from "../scan/traverse";
 import { controlUnseen, isHiddenTrap } from "../scan/traps";
-import { stealthy } from "../scan/unread";
-import { faint, outOfSight } from "../scan/visibility";
+import { readByPeople, unread } from "../scan/unread";
+import { faint, rendered } from "../scan/visibility";
+import { shownOptions } from "../scan/widgets";
 
 export interface SnapshotDeps {
   /** The scan's field id for an element (its control, a choice, its search box), if it is one. */
@@ -90,13 +90,6 @@ const RE_CHROME_ACTION = /apply|sign ?in|log ?in|sign ?up|register|account|conti
 
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 const q = (s: string) => `"${clip(collapse(s), 160).replace(/"/g, "'")}"`;
-
-/** Laid out and not hidden by style: `isVisible` without its aria-hidden rule (a modal's aria-hidden app root). */
-function rendered(el: Element): boolean {
-  if (typeof el.checkVisibility === "function")
-    return el.checkVisibility({ visibilityProperty: true, opacityProperty: true } as CheckVisibilityOptions);
-  return el.getClientRects().length > 0;
-}
 
 /** Laid out at all (descendants of an element hidden by visibility can still show). */
 const laidOut = (el: Element) =>
@@ -189,13 +182,11 @@ function ownText(el: HTMLElement): string {
 }
 
 /** Name hints for a control the scan doesn't know: its attributes say what it asks when the text around it doesn't. */
-function hintsOf(el: HTMLElement): string[] {
-  const out: string[] = [];
+function hintsOf(el: HTMLElement): [string, string][] {
+  const out: [string, string][] = [];
   for (const a of ["aria-label", "placeholder", "title", "name"]) {
     const v = el.getAttribute(a);
-    // People read a placeholder, not the rest.
-    const said = v && (a === "placeholder" ? v : withoutDemands(v));
-    if (said && collapse(said)) out.push(`${a}=${q(said)}`);
+    if (v) out.push([a, v]);
   }
   const by = el.getAttribute("aria-labelledby");
   if (by) {
@@ -203,18 +194,18 @@ function hintsOf(el: HTMLElement): string[] {
       .split(/\s+/)
       .map((id) => (el.getRootNode() as Document | ShadowRoot).getElementById?.(id)?.textContent ?? "")
       .join(" ");
-    const said = withoutDemands(t);
-    if (collapse(said)) out.push(`labelledby=${q(said)}`);
+    out.push(["labelledby", t]);
   }
   return out;
 }
 
 export function snapshot(deps: SnapshotDeps, maxChars = 60_000, root: Element | null = document.body): Snapshot {
   // Text people can't see (planted instructions for AI, hidden requirements) never reaches the review.
+  const heard = readByPeople();
   const memo = new Map<Element, boolean>();
   const unseen = (el: Element): boolean => {
     let h = memo.get(el);
-    if (h === undefined) memo.set(el, (h = !rendered(el) || stealthy(el, document.body) || outOfSight(el)));
+    if (h === undefined) memo.set(el, (h = unread(el)));
     return h;
   };
   /** An element's text as shown: its text nodes whose element people can see. */
@@ -255,7 +246,7 @@ export function snapshot(deps: SnapshotDeps, maxChars = 60_000, root: Element | 
   const shownFor = new Set<string>();
 
   const control = (el: HTMLElement, role: string, inChrome: boolean) => {
-    const caption = () => (el instanceof HTMLInputElement ? ownText(el) : seenText(el) || ownText(el));
+    const caption = () => heard(el instanceof HTMLInputElement ? ownText(el) : seenText(el) || ownText(el));
     // A tab can be the way in: CC&L's "Application Form", beside "About the Role".
     const text = /^(button|link|clickable|tab|menuitem)$/.test(role) ? caption() : "";
     if (inChrome && (role === "link" || role === "button") && !RE_CHROME_ACTION.test(text)) {
@@ -294,12 +285,15 @@ export function snapshot(deps: SnapshotDeps, maxChars = 60_000, root: Element | 
         parts.push("unscanned");
         unscanned.push(ref);
       }
-      const v = valueOf(el, role);
+      const v = el.hasAttribute("aria-valuetext") ? heard(valueOf(el, role)) : valueOf(el, role);
       if (v) parts.push(`value=${q(v)}`);
-      parts.push(...hintsOf(el));
+      for (const [name, v] of hintsOf(el)) {
+        const t = collapse(heard(v));
+        if (t) parts.push(`${name}=${q(t)}`);
+      }
     }
     if (el instanceof HTMLSelectElement) {
-      const opts = [...el.options].map((o) => collapse(o.text)).filter(Boolean);
+      const opts = shownOptions(el.options).map((o) => collapse(heard(o.text))).filter(Boolean); // prettier-ignore
       if (!field) parts.push(`options=[${opts.slice(0, 40).map(q).join(", ")}${opts.length > 40 ? ", …" : ""}]`);
     }
     line += ` [${parts.join(" ")}]`;

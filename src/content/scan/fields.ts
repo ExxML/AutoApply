@@ -37,6 +37,7 @@ import {
 import { collect, type Collected, composedContains, parentOf } from "./traverse";
 import { frameHidden } from "./frames";
 import { choicesSeen, TRAP, TrapCheck, trapWorded } from "./traps";
+import { readByPeople } from "./unread";
 import { oneLook } from "./visibility";
 import { findHiddenSelect, isPagedSelect, isTypeaheadInput, nativeOptions } from "./widgets";
 
@@ -277,6 +278,7 @@ function readFields(state: ScanState, root: Element | null): ScanResult {
   // Every choice of a group, or the review took the others for a question the scan missed.
   const exclude = (els: Element[], why: string) => els.forEach((e) => state.excluded.set(e, why));
 
+  const heard = readByPeople();
   const handles: FieldHandle[] = [];
   const traps = new TrapCheck<FieldHandle>(new Layout(collected.order.keys()));
   for (const u of units) {
@@ -362,7 +364,14 @@ function readFields(state: ScanState, root: Element | null): ScanResult {
       continue;
     }
     const hint = hintFor(u.searchInput ?? el, container);
-    if (trapWorded(el, container, [label, pageLabel, hint])) {
+    // A date's own legend ("From") is its question, not the section it sits in ("Work Experience 1").
+    const own = u.sections ? legendOf(u.groupEl ?? null) : null;
+    const section = sectionFor(
+      el,
+      collected.order,
+      own ? collected.headings.filter((x) => x !== own) : collected.headings,
+    );
+    if (trapWorded(el, container, section, [label, pageLabel, hint])) {
       skip(TRAP.worded);
       continue;
     }
@@ -447,13 +456,6 @@ function readFields(state: ScanState, root: Element | null): ScanResult {
       /^(if (yes|no|so|not|other)\b|please (specify|explain|elaborate)\b|if you (answered|selected))/i.test(label)
     )
       d.hint = clip(`Follow-up to the previous question: "${prev.desc.label}"${d.hint ? `. ${d.hint}` : ""}`, 600);
-    // A date's own legend ("From") is its question, not the section it sits in ("Work Experience 1").
-    const own = u.sections ? legendOf(u.groupEl ?? null) : null;
-    const section = sectionFor(
-      el,
-      collected.order,
-      own ? collected.headings.filter((x) => x !== own) : collected.headings,
-    );
     if (section && section !== label) d.section = section;
     const required =
       [el, u.searchInput, u.groupEl, s2for, proxiedSelect(el), ...(members ?? [])].some(
@@ -495,6 +497,13 @@ function readFields(state: ScanState, root: Element | null): ScanResult {
     const component = (el.getRootNode() as ShadowRoot).host;
     if (component && unshown(component)) {
       skip("on a step not shown");
+      continue;
+    }
+    // Named by a demand no one can read ("Include the word banana"), and by nothing else: no question of people's.
+    const { options: _, ...said } = d; // a choice is matched by its text
+    Object.assign(d, heard(said));
+    if (label && !d.label) {
+      skip(TRAP.question);
       continue;
     }
     // Hidden from people: only a bot answers it, and the site then drops the application unseen.

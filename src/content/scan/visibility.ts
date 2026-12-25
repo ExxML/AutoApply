@@ -3,20 +3,21 @@
 import { cutAway, matrixOf } from "./cut";
 import { boxParent, parentOf } from "./traverse";
 
-/** How far the scroll boxes around an element have moved it. */
+/** How far the window and the scroll boxes around an element have moved it: not the window one held to it. */
 function scrolled(el: Element): [number, number] {
-  let [x, y] = [scrollX, scrollY];
-  for (let n = boxParent(el); n; n = boxParent(n)) {
-    if (n === (document.scrollingElement ?? document.documentElement)) continue; // the window's own, counted above
-    x += n.scrollLeft;
-    y += n.scrollTop;
+  let [x, y] = [0, 0];
+  for (let n: Element | null = el; n; n = boxParent(n)) {
+    if (getComputedStyle(n).position === "fixed") return [x, y];
+    const p = boxParent(n);
+    if (!p || p === (document.scrollingElement ?? document.documentElement)) continue; // the window's own, counted below
+    x += p.scrollLeft;
+    y += p.scrollTop;
   }
-  return [x, y];
+  return [x + scrollX, y + scrollY];
 }
 
-/** Whether a test of where an element lies on the page holds, also once the scroll boxes around it are scrolled back. */
-const pastEdge = (el: Element, test: (x: number, y: number) => boolean) =>
-  test(scrollX, scrollY) && test(...scrolled(el));
+/** Whether a test of where an element lies on the page holds, also once all that scrolls is scrolled back. */
+const pastEdge = (el: Element, test: (x: number, y: number) => boolean) => test(0, 0) && test(...scrolled(el));
 
 /** 1 px or less, or left of or above the page: the cheap part of outOfSight, for long lists read again and again. */
 export function offPage(el: Element): boolean {
@@ -31,10 +32,28 @@ export function textBox(el: Element): DOMRect {
   return range.getBoundingClientRect();
 }
 
-/** An element's words drawn off the page, out of its own box (text-indent: -9999px). */
+/** An element's words drawn off the page, cut off by its own box (text-indent, height: 2px), or all on one spot. */
 export function displaced(el: Element): boolean {
   const r = textBox(el);
-  return r.width > 0 && pastEdge(el, (x, y) => r.right + x <= 0 || r.bottom + y <= 0);
+  if (!r.height) return false;
+  if (r.width <= 1) return (el.textContent?.trim().length ?? 0) > 1; // letter-spacing: -1em, a font of blanks
+  if (pastEdge(el, (x, y) => r.right + x <= 0 || r.bottom + y <= 0) || (r.left > innerWidth && farAway(el, r)))
+    return true;
+  const cs = getComputedStyle(el);
+  const box = el.getBoundingClientRect();
+  const half = parseFloat(cs.fontSize) / 2;
+  const cut = (from: number, to: number, size: number) => to - from < Math.min(size, half);
+  return (
+    (/hidden|clip/.test(cs.overflowX) && cut(Math.max(r.left, box.left), Math.min(r.right, box.right), r.width)) ||
+    (/hidden|clip/.test(cs.overflowY) && cut(Math.max(r.top, box.top), Math.min(r.bottom, box.bottom), r.height))
+  );
+}
+
+/** Laid out and not hidden by style, whatever screen readers are told (a modal's aria-hidden app root). */
+export function rendered(el: Element): boolean {
+  if (typeof el.checkVisibility === "function")
+    return el.checkVisibility({ visibilityProperty: true, opacityProperty: true } as CheckVisibilityOptions);
+  return el.getClientRects().length > 0;
 }
 
 export const isVisible = (el: Element): boolean => visible(el, true);
@@ -51,17 +70,19 @@ export function isPainted(el: Element): boolean {
   return (
     !!el.getClientRects().length &&
     !/hidden|collapse/.test(cs.visibility) &&
-    Number(cs.opacity || 1) > 0.05 &&
+    Number(cs.opacity || 1) > FAINT &&
     !concealed(el)
   );
 }
 
+/** The opacity at which a thing can no longer be seen. */
+export const FAINT = 0.1;
 /** Too transparent to see, by itself or with what holds it. */
 export function faint(el: Element): boolean {
   let opacity = 1;
-  for (let n: Element | null = el; n && opacity > 0.05; n = boxParent(n))
+  for (let n: Element | null = el; n && opacity > FAINT; n = boxParent(n))
     opacity *= Number(getComputedStyle(n).opacity || 1);
-  return opacity <= 0.05;
+  return opacity <= FAINT;
 }
 
 function visible(el: Element, byOpacity: boolean): boolean {
@@ -75,22 +96,25 @@ function visible(el: Element, byOpacity: boolean): boolean {
   return !pastEdge(el, (x, y) => r.right + x < -1000 || r.bottom + y < -1000);
 }
 
+export const concealed = (el: Element): boolean => !!concealer(el);
+
 /**
- * A box that passes isVisible yet no one could see or type in: (nearly) zero-size, left of or above the page, or
- * clipped away by an overflow-hidden ancestor. Bot traps (honeypots) hide their inputs this way. What a scroll box
- * holds shows wherever that box does: a consent below the fold of Eightfold's dialog, over a page locked to the window.
+ * What hides a box that passes isVisible yet that no one could see or type in, itself or the box that clips it: (nearly)
+ * zero-size, left of or above the page, or clipped away by an overflow-hidden ancestor. Bot traps (honeypots) hide their
+ * inputs this way. What a scroll box holds shows wherever that box does: a consent below the fold of Eightfold's dialog,
+ * over a page locked to the window.
  */
-export function concealed(el: Element): boolean {
-  if (offPage(el)) return true;
+export function concealer(el: Element): Element | null {
+  if (offPage(el)) return el;
   const r = el.getBoundingClientRect();
   let [across, down] = [r, r];
-  for (const { box: p, hidesX, hidesY, scrollsX, scrollsY } of clippers(el)) {
-    if (hidesX && Math.min(across.right, p.right) - Math.max(across.left, p.left) <= 1) return true;
-    if (hidesY && Math.min(down.bottom, p.bottom) - Math.max(down.top, p.top) <= 1) return true;
+  for (const { n, box: p, hidesX, hidesY, scrollsX, scrollsY } of clippers(el)) {
+    if (hidesX && Math.min(across.right, p.right) - Math.max(across.left, p.left) <= 1) return n;
+    if (hidesY && Math.min(down.bottom, p.bottom) - Math.max(down.top, p.top) <= 1) return n;
     if (scrollsX) across = p;
     if (scrollsY) down = p;
   }
-  return false;
+  return null;
 }
 
 interface Clipper {
@@ -130,7 +154,8 @@ function* clippers(el: Element): Generator<Clipper> {
  */
 function shutIn(el: Element, r: DOMRect): boolean {
   // Too small to use, or to hold what lies wholly outside it: no carousel or scroll box.
-  const shuts = (box: number, size: number, out: boolean) => box <= 1 || box < size / 4 || (out && box < size * 1.5);
+  const shuts = (box: number, size: number, out: boolean) =>
+    box <= 1 || box < size / 4 || (box < 6 && box < size) || (out && box < size * 1.5);
   for (const { n, cs, box: p, hidesX, hidesY } of clippers(el)) {
     if (n === document.body) break;
     if (p.width <= 1 || p.height <= 1) return true;
@@ -153,19 +178,26 @@ export function folded(el: Element): boolean {
   return true;
 }
 
+/** Held to the window, out of it: no scrolling brings it in. */
+function outsideWindow(el: Element): boolean {
+  const r = el.getBoundingClientRect();
+  if (innerWidth < 200 || innerHeight < 200 || !r.width || !r.height) return false;
+  return r.top >= innerHeight || r.left >= innerWidth || r.bottom <= 0 || r.right <= 0;
+}
+
 /** Placed far right of or below everything people look at: `left: 9999px`, `top: 9999px`, `translateY(9999px)`. */
 function farAway(el: Element, r: DOMRect): boolean {
   const root = document.documentElement;
   let right = r.left + scrollX - Math.max(root.clientWidth, 1280);
-  // Past the page's edge at all, on one that won't scroll there.
-  if (right > 0 && [root, document.body].some((n) => /hidden|clip/.test(getComputedStyle(n).overflowX))) right += 200;
+  // At the page's edge or past it, on one that won't scroll there.
+  if (right >= 0 && [root, document.body].some((n) => /hidden|clip/.test(getComputedStyle(n).overflowX))) right += 201;
   for (let n: Element | null = el; n && n !== document.body; n = boxParent(n)) {
     const cs = getComputedStyle(n);
     // Beside a scroll box or carousel's own edge: its next slides sit there, but not thousands of pixels off.
     if (n !== el && right > 200 && /auto|scroll|hidden|clip/.test(cs.overflowX))
       right = r.left - n.getBoundingClientRect().right - 3000;
     const top = () => n!.getBoundingClientRect().top;
-    if (cs.position === "fixed" && innerHeight > 200 && top() > innerHeight + 200) return true;
+    if (cs.position === "fixed" && outsideWindow(n)) return true;
     const transformed = !!cs.transform && cs.transform !== "none" && typeof DOMMatrix !== "undefined";
     const moved =
       cs.position === "absolute" ||
@@ -206,14 +238,14 @@ export function oneLook<T>(read: () => T): T {
 
 function isOutOfSight(el: Element): boolean {
   const r = el.getBoundingClientRect();
-  if (r.width <= 1 || r.height <= 1 || shrunk(el, r)) return true;
+  if (r.width <= 1 || r.height <= 1 || drawnScale(el, r) < 0.3) return true;
   // All but a sliver of it past the page's edge: a hidden label's last letters can reach the margin.
   if (pastEdge(el, (x, y) => r.right + x <= r.width / 4 || r.bottom + y <= r.height / 4)) return true;
   return cutAway(el) || shutIn(el, r) || farAway(el, r);
 }
 
-/** Scaled or zoomed to under a third of its size: too small to read. */
-function shrunk(el: Element, r: DOMRect): boolean {
+/** How large an element is drawn beside the size its style gives it: scaled, or zoomed. */
+export function drawnScale(el: Element, r = el.getBoundingClientRect()): number {
   const { offsetWidth: w = 0, offsetHeight: h = 0, currentCSSZoom: zoom = 1 } = el as HTMLElement & { currentCSSZoom?: number }; // prettier-ignore
-  return zoom < 0.3 || (w * h > 0 && r.width * r.height < w * h * 0.09);
+  return Math.min(zoom, w * h > 0 ? Math.sqrt((r.width * r.height) / (w * h)) : 1);
 }

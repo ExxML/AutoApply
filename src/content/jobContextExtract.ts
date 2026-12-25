@@ -1,8 +1,9 @@
 // §11.7 job context extraction.
 import { canonicalCountry, HUBS, isAtsHost, regionCountry } from "../shared/constants";
 import { collapse, normalize } from "../shared/normalize";
+import { demandsWords } from "../shared/trapWords";
 import type { JobContext, Pay } from "../shared/types";
-import { stealthy } from "./scan/unread";
+import { asShown, stealthy } from "./scan/unread";
 import { isVisible as isRendered } from "./scan/visibility";
 
 /** A posting fetched rather than shown (YOLO skipped its page) is not rendered: all of it counts as shown. */
@@ -27,20 +28,35 @@ function spacedText(root: Node): string {
 
 /** Inline styles that hide text from people: where a posting's HTML (JSON-LD) plants an instruction for AI. */
 const RE_HIDING_STYLE =
-  /display\s*:\s*none|visibility\s*:\s*hidden|opacity\s*:\s*0?(\.0\d*)?\s*(;|$)|font-size\s*:\s*(0|[0-3](\.\d+)?)(px)?\s*(;|$)|(^|;|\s)color\s*:\s*(#fff(fff)?|white|rgba?\(\s*255\s*,\s*255\s*,\s*255\s*(,\s*1(\.0*)?)?\s*\)|transparent|rgba\([^)]*,\s*0(\.0*)?\s*\))|(left|top|text-indent)\s*:\s*-\d{3,}|(^|;|\s)color\s*:\s*#f[a-f\d]f[a-f\d]f[a-f\d]\b|(^|;|\s)(max-)?(width|height)\s*:\s*[01](px)?\s*(;|$)|clip\s*:\s*rect\(\s*[01]|clip-path\s*:\s*inset\(\s*(50|100)%|scale\(\s*0/i;
+  /display\s*:\s*none|visibility\s*:\s*hidden|opacity\s*:\s*0?(\.0\d*)?\s*(;|$)|font-size\s*:\s*(0|[0-3](\.\d+)?)(px)?\s*(;|$)|(^|;|\s)color\s*:\s*(#fff(fff)?|white|rgba?\(\s*255\s*,\s*255\s*,\s*255\s*(,\s*1(\.0*)?)?\s*\)|transparent|rgba\([^)]*,\s*0(\.0*)?\s*\))|(left|top|text-indent)\s*:\s*-\d{3,}|(^|;|\s)color\s*:\s*#f[a-f\d]f[a-f\d]f[a-f\d]\b|(^|;|\s)(max-)?(width|height)\s*:\s*[01](px)?\s*(;|$)|clip\s*:\s*rect\(\s*[01]|clip-path\s*:\s*inset\(\s*(50|100)%|scale\(\s*0|translate[xy]?\(\s*-\d{3,}/i;
 const UNSEEN =
   "script,style,noscript,template,[hidden],[aria-hidden=true],.sr-only,.visually-hidden,.screen-reader-text";
 
+const matching = (root: Element, selector: string): Element[] => {
+  try {
+    return [...root.querySelectorAll(selector.trim())];
+  } catch {
+    return []; // an at-rule, or a selector only a browser's style sheet takes
+  }
+};
+
 /** Drops what people wouldn't see of HTML that is not rendered, as far as its own markup says. */
-function dropUnseen<T extends Element>(root: T): T {
+function dropUnseen<T extends Element>(root: T, css = ""): T {
   for (const el of root.querySelectorAll(`${UNSEEN},[style]`))
     if (el.matches(UNSEEN) || RE_HIDING_STYLE.test(el.getAttribute("style")!)) el.remove();
+  // A style sheet's rules hide much that a script shows later: only a demand they hide is a trap.
+  for (const [, selector, style] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g))
+    if (RE_HIDING_STYLE.test(style))
+      for (const el of matching(root, selector)) if (demandsWords(el.textContent ?? "")) el.remove();
   return root;
 }
 
+const styleText = (doc: Document) => [...doc.querySelectorAll("style")].map((s) => s.textContent).join("\n");
+
 function htmlToText(html: string): string {
-  const body = new DOMParser().parseFromString(html, "text/html").body;
-  if (body) dropUnseen(body);
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  const { body } = doc;
+  if (body) dropUnseen(body, styleText(doc));
   const text = body ? spacedText(body) : "";
   // Brex's JSON-LD escapes its HTML twice ("&lt;div class=&quot;…"): one pass leaves markup behind.
   return /<\/?[a-z][^>]*>/i.test(text) && text !== html ? htmlToText(text) : collapse(text);
@@ -195,7 +211,7 @@ function largestDescriptionBlock(doc: Document): { text: string; form?: boolean 
   return {
     text:
       best.ownerDocument !== document
-        ? collapse(spacedText(dropUnseen(best.cloneNode(true) as HTMLElement))).slice(0, 8000)
+        ? collapse(spacedText(dropUnseen(best.cloneNode(true) as HTMLElement, styleText(doc)))).slice(0, 8000)
         : shownText(best),
     ...(best.querySelectorAll(CONTROLS).length >= 5 ? { form: true } : {}),
   };
@@ -286,7 +302,7 @@ export function extractJobContext(doc: Document = document, loc: Location = loca
   const ld = jsonLdJobPosting(doc);
   const h1 = collapse(doc.querySelector("h1")?.textContent ?? "");
   const { text, form } = ld?.description
-    ? { text: htmlToText(ld.description).slice(0, 8000) }
+    ? { text: (doc === document ? asShown : String)(htmlToText(ld.description)).slice(0, 8000) }
     : largestDescriptionBlock(doc);
   const where = (ld && ldLocation(ld)) || locationText(doc) || underTitle(doc);
   return {

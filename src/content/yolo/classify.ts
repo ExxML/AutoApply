@@ -4,7 +4,7 @@ import type { PageFacts } from "../../shared/messages";
 import { collapse } from "../../shared/normalize";
 import { deepQueryAll } from "../scan/traverse";
 import { seenBox } from "../scan/traps";
-import { isVisible, outOfSight } from "../scan/visibility";
+import { isVisible } from "../scan/visibility";
 import { throttled } from "./frame";
 import { alertText, applyInfo, findApply, findNext, findSend, findSubmit } from "./nav";
 
@@ -49,9 +49,7 @@ const NO_CODE = new Set(["radio", "checkbox", "file", "email", "range", "date", 
 
 /** The box an emailed code goes in. */
 export function codeInput(): HTMLInputElement | null {
-  const boxes = (deepQueryAll("input") as HTMLInputElement[]).filter(
-    (i) => isVisible(i) && !outOfSight(i) && !NO_CODE.has(i.type),
-  );
+  const boxes = (deepQueryAll("input") as HTMLInputElement[]).filter((i) => !NO_CODE.has(i.type) && seenBox(i));
   // Eightfold marks most of its application's boxes one-time-code, to keep the browser from filling them: only a lone
   // one, or a code's one-character boxes, says what it is.
   const marked = boxes.filter((i) => i.autocomplete === "one-time-code");

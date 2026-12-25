@@ -55,6 +55,7 @@ import {
   editInvalidEntries,
   filledEditors,
   expandSections,
+  revealOnScroll,
   removeEntryOf,
   resumeEntries,
   editorEntry,
@@ -1060,6 +1061,7 @@ async function runPipeline(opts: { rerun?: boolean; depth?: number; round?: numb
     report(); // running: the top frame waits for us while we reveal
     if (!TOP && !IN_HOST) scanState.frameHidden = await hiddenFrame();
     if (!TOP && !IN_HOST && rescan().length) await revealFrame();
+    await revealOnScroll(ctrl.signal);
     await expandSections(ctrl.signal);
     if (yolo) await trimEntries(config.entryCounts, oursIn, ctrl.signal);
     const want = { ...config.entryCounts, languages: Math.max(0, config.entryCounts.languages - unlistedLanguages) };

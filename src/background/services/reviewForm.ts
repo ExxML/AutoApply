@@ -3,7 +3,7 @@
 // pass the same profile guards as the mapping's (mapFields.ts) before the page is changed.
 import { RE_SENSITIVE_LABEL } from "../../shared/constants";
 import { matchesProfileConsent } from "../../shared/consents";
-import { plainDashes, RE_AI_TELL } from "../../shared/injection";
+import { plainDashes, RE_AI_TELL } from "../../shared/aiTell";
 import { normalize } from "../../shared/normalize";
 import type { Decision, DocumentMeta, FieldDescriptor, FieldKind, JobContext, Pay, Profile } from "../../shared/types";
 import { BadOutputError } from "../gemini/errors";

@@ -1,6 +1,7 @@
 // What an element is painted with: whether its text can be read on what is behind it, and whether it hides what it covers.
 import { boxParent } from "./traverse";
-import { blends, channels, COLOR, RE_PICTURE, solid } from "./color";
+import { blended, blends, channels, COLOR, filtered, RE_PICTURE, solid, tints } from "./color";
+import { drawnScale } from "./visibility";
 
 const clipsToText = (cs: CSSStyleDeclaration) => /\btext\b/.test(cs.backgroundClip || cs.webkitBackgroundClip || "");
 
@@ -69,10 +70,14 @@ const OWN_WINDOW = window === window.top || /^(chrome-)?extension:/.test(locatio
  */
 export function camouflage(el: Element, root: Element = document.body, pseudo?: string): boolean | "picture" | "page" {
   const own = getComputedStyle(el, pseudo);
-  if (parseFloat(own.fontSize) < 4) return true;
+  if (parseFloat(own.fontSize) * drawnScale(el) < 4) return true;
   let opacity = pseudo ? Number(own.opacity || 1) : 1;
-  for (let n: Element | null = el; n && n !== root.parentElement; n = boxParent(n))
-    if ((opacity *= parseFloat(getComputedStyle(n).opacity || "1")) < 0.1) return true;
+  const tinting: Element[] = [];
+  for (let n: Element | null = el; n && n !== root.parentElement; n = boxParent(n)) {
+    const cs = getComputedStyle(n);
+    if ((opacity *= parseFloat(cs.opacity || "1")) < 0.1) return true;
+    if (tints(cs)) tinting.push(n);
+  }
   let text = [channels(own.webkitTextFillColor || own.color)];
   if ((text[0][3] ?? 1) < 0.1) {
     // Clear letters read by their shadow.
@@ -86,7 +91,6 @@ export function camouflage(el: Element, root: Element = document.body, pseudo?: 
     text = shown;
   }
   if (text.some((t) => t.length < 3)) return false;
-  const lost = (c: number[]) => text.every((t) => blends(t, c, opacity));
   let fill: number[][] | null = [];
   const chain: Element[] = [];
   for (let n: Element | null = el; n; n = boxParent(n)) {
@@ -95,10 +99,24 @@ export function camouflage(el: Element, root: Element = document.body, pseudo?: 
     if (!fill || fill.length) break;
   }
   if (!fill) return "picture";
+  // Those above what paints the background; a tint among them changes the text alone, one further out both.
+  const above = fill.length ? chain.slice(0, -1) : chain;
+  const bare = !fill.length; // nothing there to blend with
+  const lost = (on: number[]) =>
+    text.every((t) => {
+      let [a, b] = [t, on];
+      for (const n of tinting) {
+        const cs = getComputedStyle(n);
+        a = filtered(a, cs);
+        if (above.includes(n)) a = bare ? a : blended(a, on, cs);
+        else b = filtered(b, cs);
+      }
+      return blends(a, b, opacity);
+    });
   if (!(fill.length ? fill : [[255, 255, 255]]).every(lost)) return false;
   // Slower, so only for text that seems hidden: a box from elsewhere may be what it is read on.
   const at = el.getBoundingClientRect();
-  for (const n of fill.length ? chain.slice(0, -1) : chain) {
+  for (const n of above) {
     const c = behind(n, boxParent(n), at);
     if (!c) return "picture";
     if (c.length && !c.every(lost)) return false;

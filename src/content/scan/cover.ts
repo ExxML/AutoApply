@@ -57,7 +57,9 @@ interface Sheet {
 }
 
 const WIDGET = "a,button,input,select,textarea,label,[role],[tabindex],[onclick]";
-const isBlank = (el: Element) => !el.textContent?.trim() && !el.matches(WIDGET) && !el.querySelector(WIDGET);
+/** Another box to type in counts too: people type in the one on top. */
+const isBlank = (el: Element) =>
+  el.matches("input,textarea") || (!el.textContent?.trim() && !el.matches(WIDGET) && !el.querySelector(WIDGET));
 
 const touches = (a: DOMRect, b: DOMRect) =>
   a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
@@ -139,7 +141,9 @@ export class Layout {
   /** The background it was sent behind (z-index: -1): of a box around it that keeps no layers of its own. */
   private sunk(target: Element, r: DOMRect): Sheet[] {
     let level = 0;
-    for (let n = target, p = boxParent(n); p && p !== document.body; n = p, p = boxParent(p)) {
+    // The body's background is the window's, under everything, unless the root has one of its own.
+    const bare = !this.isOpaque(document.documentElement);
+    for (let n = target, p = boxParent(n); p && !(bare && p === document.body); n = p, p = boxParent(p)) {
       const [own, apart] = layer(n);
       level = apart ? own : level < 0 ? level : Math.max(own, level);
       if (level >= 0 || layer(p)[1] || !this.isOpaque(p)) continue;

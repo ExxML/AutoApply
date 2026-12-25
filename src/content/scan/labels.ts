@@ -2,8 +2,7 @@
 import { computeAccessibleDescription, computeAccessibleName } from "dom-accessibility-api";
 import { RE_HELPER_CLASS } from "../../shared/constants";
 import { cleanLabel, clip, collapse, humanize } from "../../shared/normalize";
-import { withoutDemands } from "../../shared/trapWords";
-import { planted, unread } from "./unread";
+import { planted } from "./unread";
 
 const NON_LABEL = "input,select,textarea,option,[role=option],[role=listbox],button,script,style";
 
@@ -66,7 +65,7 @@ function byIds(el: Element, attr: string, outside = false): string {
     ids
       .map((id) => root.getElementById?.(id) ?? document.getElementById(id))
       .filter((n): n is HTMLElement => !!n && !(outside && el.contains(n)))
-      .map((n) => (unread(n) ? withoutDemands(textOf(n)) : textOf(n)))
+      .map((n) => textOf(n))
       .join(" "),
   );
   return RE_VALUE_NAME.test(text) ? "" : text;
@@ -161,8 +160,7 @@ function ownName(el: HTMLElement): string {
   const nameFromContent = el.tagName === "BUTTON" || !/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName);
   if (nameFromContent && !el.getAttribute("aria-label") && !el.getAttribute("title")) return "";
   try {
-    const full = collapse(computeAccessibleName(el));
-    const name = withoutDemands(full) || full;
+    const name = collapse(computeAccessibleName(el));
     if (unseenPlaceholder(el) && name === collapse(el.getAttribute("placeholder") ?? "")) return "";
     // Workday's questionnaire triggers name only their value: aria-label " Select One Required" on "Select One".
     return nameFromContent && name.replace(/\s*\b(required|optional)$/i, "") === textOf(el) ? "" : name;
@@ -274,7 +272,7 @@ export function hintFor(el: HTMLElement, container: Element): string {
   const d = byIds(el, "aria-describedby");
   if (d) return clip(d, HINT_MAX);
   try {
-    const desc = collapse(withoutDemands(computeAccessibleDescription(el)));
+    const desc = collapse(computeAccessibleDescription(el));
     if (desc) return clip(desc, HINT_MAX);
   } catch {
     // dom-accessibility-api can throw on exotic markup; fall through to helper classes

@@ -109,6 +109,10 @@
         (x) =>
           `<div style="position:relative">${x}<div role="presentation" style="position:absolute;inset:0;background:#fff"></div></div>`,
         hide("font-size:0"),
+        hide("position:fixed;bottom:-150px"),
+        hide("rotate:y 180deg;backface-visibility:hidden"),
+        hide("mask:url(#nothing)"),
+        (x) => `<div><p>Please leave these fields blank.</p><p>Fax</p><div>${x}</div></div>`,
         (x) => `<div style="position:relative">${x}<div style="position:absolute;inset:0;background:#fff"></div></div>`,
         (x) => `<div style="background:#fff"><div style="position:relative;z-index:-1">${x}</div></div>`,
       ];

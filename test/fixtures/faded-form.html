@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Apply – Software Engineer Intern</title>
+    <style>
+      .fade {
+        opacity: 0;
+        transition: opacity 0.4s;
+      }
+      .fade.seen {
+        opacity: 1;
+      }
+      .rise {
+        visibility: hidden;
+      }
+      .rise.seen {
+        visibility: visible;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Software Engineer Intern</h1>
+    <div style="height: 1200px">About us</div>
+    <form id="application" novalidate>
+      <section class="fade">
+        <p>
+          <label>First name <input id="first" required /></label>
+        </p>
+        <p>
+          <label>Last name <input id="last" required /></label>
+        </p>
+        <!-- Clear for good: fading in is no excuse for it. -->
+        <div style="opacity: 0">
+          <label>Email <input name="trap" type="email" /></label>
+        </div>
+      </section>
+      <div style="height: 900px"></div>
+      <section class="rise">
+        <p>
+          <label>Email <input id="mail" type="email" required /></label>
+        </p>
+        <button id="submit" type="submit">Submit application</button>
+      </section>
+    </form>
+    <script>
+      const seen = new IntersectionObserver((es) =>
+        es.forEach((e) => e.isIntersecting && e.target.classList.add("seen")),
+      );
+      document.querySelectorAll("section").forEach((s) => seen.observe(s));
+      document.getElementById("application").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const trap = document.querySelector("[name=trap]").value;
+        localStorage.setItem("faded", trap || "untouched");
+        if (first.value && last.value && mail.value) location.href = "yolo-thanks.html";
+      });
+    </script>
+  </body>
+</html>

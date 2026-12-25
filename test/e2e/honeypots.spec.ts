@@ -71,3 +71,21 @@ test("YOLO answers real questions built like honeypots", async ({ sw, page }) =>
   await yolo(sw, `${BASE}honeypot-lookalikes.html`);
   expect(await page.evaluate(() => localStorage.getItem("unanswered"))).toBe("[]");
 });
+
+test("a manual fill answers a form that fades in as it is scrolled to", async ({ sw, page }) => {
+  await seed(sw, { caps: true, settings: { reviewFills: false } });
+  await page.goto(`${BASE}faded-form.html`);
+  await fillPage(page, sw);
+  await waitDone(page);
+  await expect(page.locator("#first")).toHaveValue("Ada");
+  await expect(page.locator("#mail")).toHaveValue("ada@example.com");
+  await expect(page.locator("[name=trap]")).toHaveValue("");
+});
+
+test("YOLO sends a form that fades in as it is scrolled to", async ({ sw, page }) => {
+  await seed(sw, { caps: true });
+  await page.goto(`${BASE}no-form.html`);
+  await page.evaluate(() => localStorage.removeItem("faded"));
+  await yolo(sw, `${BASE}faded-form.html`);
+  expect(await page.evaluate(() => localStorage.getItem("faded"))).toBe("untouched");
+});

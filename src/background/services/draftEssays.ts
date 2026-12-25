@@ -1,6 +1,6 @@
 // §10.8.3 essay drafting.
 import { stripMarkdown, trimToLimits } from "../../shared/essay";
-import { plainDashes, RE_AI_TELL } from "../../shared/injection";
+import { plainDashes, RE_AI_TELL } from "../../shared/aiTell";
 import type { EssayItem, JobContext, Profile } from "../../shared/types";
 import { screeningDecision } from "../../shared/screening";
 import { BadOutputError, BlockedError } from "../gemini/errors";

@@ -25,8 +25,9 @@ import {
   regionCountry,
   sinAnswer,
 } from "../../shared/constants";
+import { plainDashes, RE_AI_TELL } from "../../shared/aiTell";
 import { matchesProfileConsent, profileConsentDecision } from "../../shared/consents";
-import { defang, plainDashes, RE_AI_TELL } from "../../shared/injection";
+import { defang } from "../../shared/injection";
 import {
   availableMonths,
   longestWindow,

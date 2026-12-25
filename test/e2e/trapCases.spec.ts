@@ -27,12 +27,13 @@ const names =
   '<p><label>First name <input name="first" required></label></p><p><label>Last name <input name="last" required></label></p>';
 const submit = '<p><button type="submit">Submit application</button></p>';
 
-/** Runs `read` on each case's page; what is wrong with each, by its name. */
+/** Runs `read` on each case's page, after scrolling it by `down`; what is wrong with each, by its name. */
 async function wrong<T>(
   cases: Record<string, string>,
   read: () => T,
   fault: (got: T) => unknown,
   around = (html: string) => names + html + submit,
+  down = 0,
 ) {
   const out: Record<string, unknown> = {};
   for (const [name, html] of Object.entries(cases)) {
@@ -40,6 +41,7 @@ async function wrong<T>(
       `<!doctype html><html lang="en"><body style="font: 14px sans-serif"><form>${around(html)}</form></body></html>`,
     );
     await page.evaluate(bundle);
+    if (down) await page.evaluate((y) => scrollTo(0, y), down);
     const bad = fault((await page.evaluate(read)) as T);
     if (bad) out[name] = bad;
   }
@@ -53,6 +55,18 @@ test("no field hidden from people, or said to be left alone, is scanned", async 
   expect(
     await wrong(traps, scan, (r) => (r.names.includes("x") || !others(r.names as string[])) && [r.names, r.why]),
   ).toEqual({});
+});
+
+test("nor on a page scrolled down", async () => {
+  const fixed = Object.fromEntries(
+    ["position:fixed;top:-200px", "position:fixed;bottom:-150px", "position:absolute;left:-600px"].map((style) => [
+      style,
+      `<div style="${style}"><label>Email <input name="x" type="email"></label></div>`,
+    ]),
+  );
+  const tall = (html: string) =>
+    `<div style="height:900px"></div>${names}${html}${submit}<div style="height:900px"></div>`;
+  expect(await wrong(fixed, scan, (r) => (r.names.includes("x") || !others(r.names as string[])) && r.names, tall, 800)).toEqual({}); // prettier-ignore
 });
 
 test("real questions built like honeypots are scanned", async () => {
