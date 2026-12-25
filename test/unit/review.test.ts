@@ -612,6 +612,15 @@ describe("reconcile", () => {
     expect(revealable(document.getElementById("s")!)).toBe(false);
   });
 
+  it("takes no link that opens a statement for a checkbox (SuccessFactors)", () => {
+    setBody(`<a role="button" tabindex="0" aria-haspopup="dialog" id="l">Read and accept the statement.</a>
+      <span role="checkbox" tabindex="0" aria-checked="false" id="b">I agree</span>`);
+    const refs = new Map(["l", "b"].map((id) => [id, document.getElementById(id)!]));
+    const m = { question: "Terms of Use", kind: "checkbox" as const, required: true };
+    expect(adoption({ ...m, refs: ["l"] }, refs)).toBeNull();
+    expect(adoption({ ...m, refs: ["b"] }, refs)?.[1]).toMatchObject({ kind: "checkbox", required: true });
+  });
+
   it("scans an adopted control as given, with a stable id", () => {
     setBody(`<div>Authorized?<span id="y" tabindex="0">Yes</span><span id="n" tabindex="0">No</span></div>`);
     const state = newScanState();

@@ -90,7 +90,12 @@ export function adoption(
     if (members.some((b) => !adoptable(b, excluded) || isForbiddenClick(b))) return null;
     return [members[0], { ...base, kind: m.kind, members }];
   }
-  if (m.kind === "checkbox") return [first, { ...base, kind: "checkbox" }];
+  // SuccessFactors' "Read and accept the data privacy statement." opens the statement, accepted there: taken for a box,
+  // it "did not toggle" and stopped the sign-up.
+  if (m.kind === "checkbox")
+    return first.matches('[aria-haspopup="dialog"]:not([role=checkbox])')
+      ? null
+      : [first, { ...base, kind: "checkbox" }];
   if (m.kind === "file") {
     const input =
       first instanceof HTMLInputElement && first.type === "file" ? first : first.querySelector("input[type=file]");
