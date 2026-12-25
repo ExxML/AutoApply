@@ -164,6 +164,13 @@ export function covered<T extends { fields: { fieldId: string }[] }>(r: T, field
   return r;
 }
 
+/** Whether the review gives the policy's own desired pay in digits alone: Paylocity's box refused "$23 USD per hour". */
+const sameAmount = (answer: string | undefined, policy: Decision): boolean =>
+  !!policy.text &&
+  !!policy.sources?.includes("preferences.desiredCompensation") &&
+  /^\d[\d,]*(\.\d+)?$/.test(answer?.trim() ?? "") &&
+  Number(answer!.replace(/,/g, "")) === Number(policy.text.replace(/[^\d.]/g, ""));
+
 export async function reviewForm(ctx: ServiceCtx, input: ReviewInput): Promise<ReviewResult> {
   const { resumeText, learnedAnswers } = input.profile;
   const job = input.job?.location ? jobCountry(input.job.location) : undefined;
@@ -300,7 +307,7 @@ export async function reviewForm(ctx: ServiceCtx, input: ReviewInput): Promise<R
         };
       } else if (fix.verdict !== "needs_user" && policy?.action === "fill") {
         const answer =
-          policy.text ??
+          (sameAmount(fix.answer, policy) ? fix.answer : policy.text) ??
           (policy.optionIndexes && f.options
             ? policy.optionIndexes.map((i) => f.options![i]).join(" | ")
             : policy.intendedAnswer) ??

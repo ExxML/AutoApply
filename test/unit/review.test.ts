@@ -397,6 +397,26 @@ describe("reviewForm", () => {
     });
   });
 
+  it("writes the policy's desired pay the way the page takes it", async () => {
+    const ask = async (answer: string) => {
+      const { ctx } = harness({
+        data: reply([fix({ verdict: "wrong", answer, sources: ["preferences.desiredCompensation"] })]),
+      });
+      const shown = "$90,000 CAD per year";
+      const i = input([field({ question: "Desired annual salary", kind: "text", required: true, shown })]);
+      i.profile.preferences.desiredCompensation = {
+        ...i.profile.preferences.desiredCompensation,
+        amount: "90000",
+        currency: "CAD",
+        period: "year",
+      };
+      return (await reviewForm(ctx, i)).fixes.map((f) => f.answer);
+    };
+    // Paylocity: "Must be a valid currency amount". Another amount is still the policy's to decide.
+    expect(await ask("90000.00")).toEqual(["90000.00"]);
+    expect(await ask("120000")).toEqual([]);
+  });
+
   it("allows a custom dropdown's options to change after the first pass", async () => {
     const { ctx } = harness({
       data: reply([fix({ answer: "British Columbia", sources: ["personal.address.region"] })]),
