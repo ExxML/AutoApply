@@ -461,7 +461,7 @@ const handlers: Handlers = {
     const signal = groupSignal(sender, groupId);
     const r = await tailoredResume(store, job, () => serviceCtx(signal, "write"), fresh);
     if ("error" in r) return { error: { kind: "other", message: r.error } };
-    await yoloNote(sender, r.tailored ? `Résumé tailored: ${r.note}` : `Untailored résumé uploaded: ${r.note}`);
+    if (!r.tailored) await yoloNote(sender, `Untailored résumé uploaded: ${r.note}`);
     return { meta: r.meta, tailored: r.tailored, note: r.note };
   },
 
@@ -551,22 +551,7 @@ const handlers: Handlers = {
         optional: merged.optionalConsents,
       },
     }).finally(() => clearInterval(alive));
-    if (y) {
-      await yoloAlive(sender);
-      // What the review changed, with the application (Applications), so a corrected or found answer is visible.
-      const q = (id: string) => fields.find((f) => f.id === id)?.question.slice(0, 60) ?? id;
-      const fixed = r.fixes.filter((f) => f.verdict !== "needs_user" && f.answer !== undefined);
-      if (fixed.length)
-        await yoloNote(
-          sender,
-          `Review corrected: ${fixed.map((f) => `${q(f.fieldId)} → "${f.answer!.slice(0, 60)}"`).join("; ")}`,
-        );
-      if (r.missed.length)
-        await yoloNote(
-          sender,
-          `Review found fields the scan missed: ${r.missed.map((m) => m.question.slice(0, 60)).join("; ")}`,
-        );
-    }
+    if (y) await yoloAlive(sender);
     return { ...r, usedModel: (await modelName(r.usedModel)) ?? r.usedModel };
   },
 

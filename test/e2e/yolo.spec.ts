@@ -972,11 +972,7 @@ test("logs the user's own submission after a fill, and warns on jobs YOLO applie
   await expect(page.locator("autoapply-root .panel .notice")).toHaveText(/YOLO already applied to this job on/);
 });
 
-test("AI tailor: uploads the résumé tailored for the job, notes it on the application, and frees the hidden page", async ({
-  sw,
-  page,
-  mock,
-}) => {
+test("AI tailor: uploads the résumé tailored for the job and frees the hidden page", async ({ sw, page, mock }) => {
   test.setTimeout(120_000);
   await seed(sw, { caps: true });
   const id = new URL(sw.url()).host;
@@ -986,7 +982,7 @@ test("AI tailor: uploads the résumé tailored for the job, notes it on the appl
   await queue(sw, `${BASE}yolo-job.html`, { resumeUpload: "tailor" });
   await outcome(sw).toBe("submitted");
   const [a] = await storage<Application[]>(sw, "applications");
-  expect(a.notes).toEqual([expect.stringMatching(/^Résumé tailored: \d+ changes? for this job$/)]);
+  expect(a.notes).toEqual([]);
   expect(mock.calls_("tailor")).toHaveLength(1);
   // The saved application keeps the tailored PDF that was uploaded.
   const log = await saved(sw);

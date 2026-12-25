@@ -30,6 +30,17 @@ const item = {
 };
 const policy = (p = {}) => SubmissionReviewSchema.parse({ mode: "matching", ...p });
 
+it("drops an old application's tailoring and review notes, keeping why a résumé went untailored", () => {
+  const untailored = "Untailored résumé uploaded: The tailored résumé didn't compile";
+  const notes = [
+    "Résumé tailored: 5 changes for this job",
+    untailored,
+    'Review corrected: Start date → "May"',
+    "Review found fields the scan missed: Start date",
+  ];
+  expect(ApplicationSchema.parse({ ...item, notes }).notes).toEqual([untailored]);
+});
+
 describe("human submission review", () => {
   it("keeps legacy settings automatic and validates each review setting independently", () => {
     expect(defaultYolo().submissionReview).toEqual({

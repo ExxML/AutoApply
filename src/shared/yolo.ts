@@ -165,6 +165,9 @@ export const QueueItemSchema = z.object({
 });
 export type QueueItem = z.infer<typeof QueueItemSchema>;
 
+/** Notes no longer made, dropped from the applications and exports that still hold them. */
+const RE_OLD_NOTE = /^(Résumé tailored|Review corrected|Review found fields the scan missed): /;
+
 export const ApplicationSchema = QueueItemSchema.omit({
   listing: true,
   postedAt: true,
@@ -196,8 +199,12 @@ export const ApplicationSchema = QueueItemSchema.omit({
   reason: z.string().catch(""),
   /** Answers YOLO made up where the profile had none, for the user to review. */
   guesses: z.array(z.object({ q: z.string(), a: z.string() })).catch([]),
-  /** What else the run did worth knowing: the résumé tailored, or why it wasn't. */
-  notes: z.array(z.string()).catch([]).optional(),
+  /** Why the résumé was uploaded untailored. */
+  notes: z
+    .array(z.string())
+    .catch([])
+    .transform((notes) => notes.filter((x) => !RE_OLD_NOTE.test(x)))
+    .optional(),
   at: z.number().catch(0),
 });
 export type Application = z.infer<typeof ApplicationSchema>;

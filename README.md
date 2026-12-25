@@ -402,7 +402,7 @@ Preparing a review consumes one batch slot; submitting it yourself does not cons
 
 - **Batch**, **Today** and **All time** totals for submitted/attempted applications, failures and pending work; skipped postings are excluded from attempt totals.
 - Search and status filters: **Submitted**, **Blocked**, **Failed**, **Skipped** and **Ready for your review**.
-- Reasons, guessed/screening-policy answers, review reasons, and notes such as résumé-tailoring results.
+- Reasons, guessed/screening-policy answers, review reasons, and why a résumé was uploaded untailored.
 - **Last source check**, with per-source found/new/matched/queued counts, filtering reasons and sign-in/fetch problems.
 
 **Add application** records a job you submitted outside AutoApply; those records always prevent YOLO from applying again. Duplicate detection also uses posting identities, employer links and company/title matching across sources. **Re-apply to jobs I submitted myself** is off by default for submissions detected after manual autofill. **Warn me on jobs already applied to** is on by default.
