@@ -613,6 +613,12 @@ test("parks a background tab at its CAPTCHA, then finishes it in place once the 
   expect(await tabGroups(sw)).toEqual(["AutoApply Blocked"]);
   await collapseGroup(sw);
   const filled = await tab.locator("#fn").inputValue();
+  // The site's own address for the job, reached after the CAPTCHA (SuccessFactors' sign-up): still the same entry.
+  await sw.evaluate(async (url) => {
+    const { yoloParked } = (await chrome.storage.session.get("yoloParked")) as { yoloParked: Record<string, object> };
+    yoloParked[url] = { ...yoloParked[url], atsUrl: "https://boards.greenhouse.io/acme/jobs/123" };
+    await chrome.storage.session.set({ yoloParked });
+  }, url);
   // Opening it (the notification, or Open in Applications) drives the same page on: nothing starts over.
   const id = new URL(sw.url()).host;
   await page.goto(`chrome-extension://${id}/src/popup/index.html`);
@@ -631,6 +637,8 @@ test("parks a background tab at its CAPTCHA, then finishes it in place once the 
   await tab.evaluate(() => document.querySelector("iframe")?.remove());
   await outcome(sw).toBe("submitted");
   await expect.poll(() => tab.isClosed(), { timeout: 10_000 }).toBe(true);
+  const apps = (await storage(sw, "applications")) as { key: string }[];
+  expect(apps.map((x) => x.key)).toEqual([url]);
 });
 
 test("a resumed run stuck on a page waits in its tab, then carries on there once the user presses Continue YOLO", async ({

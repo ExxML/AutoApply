@@ -866,9 +866,13 @@ const showContinue = (run: Run, text: string) =>
 async function outcome(run: Run, r: YoloResult): Promise<Application> {
   const { item } = run;
   const previousKey = run.reviewKey ?? run.resumeKey;
-  const previous = previousKey ? (await store.get("applications")).find((a) => a.key === previousKey) : undefined;
+  const apps = await store.get("applications");
+  const previous = previousKey ? apps.find((a) => a.key === previousKey) : undefined;
+  // One continued by the user keeps its entry, whatever address it goes on to: Ontario Energy Board's stayed Blocked
+  // beside its result.
+  const kept = previous ?? (resumed(run) ? apps.find((a) => a.key === item.key) : undefined);
   return {
-    key: previous?.key ?? (run.atsUrl ? jobKey(run.atsUrl) : item.key),
+    key: kept?.key ?? (run.atsUrl ? jobKey(run.atsUrl) : item.key),
     alt: item.alt,
     url: run.atsUrl ?? applyUrl(item.url),
     company: item.company,
