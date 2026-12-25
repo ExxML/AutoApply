@@ -519,7 +519,8 @@ async function pickOne(h: FieldHandle, text: string, within?: string): Promise<s
   const search = searchBoxOf(h, c);
   if (!el && search) ({ box: c, hit: el } = await searchList(h, c, search, text, find));
   if (!el) {
-    const all = await collectOptions(c, h.el, match);
+    // Once its search found nothing, not to the end of a slow list: Xerox's 472 places, 20 a page, outlasted YOLO's 3 min.
+    const all = await collectOptions(c, h.el, match, search ? Date.now() + 2 * PAGE_MAX_MS : Infinity);
     const k = all && [...all.keys()].find(match);
     el = k ? all.get(k) : undefined;
   }
