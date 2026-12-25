@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { installChromeMock } from "./chromeMock";
-import { emptyProfile, ExperienceSchema, ProjectSchema } from "../../src/shared/profileSchema";
+import { emptyProfile, ExperienceSchema, ProjectSchema, ReferenceSchema } from "../../src/shared/profileSchema";
 import { defaultSettings } from "../../src/shared/settings";
 import { createStorage, LOCAL_SCHEMAS } from "../../src/shared/storage";
 import { ApplicationSchema, defaultYolo, QueueItemSchema } from "../../src/shared/yolo";
@@ -158,6 +158,23 @@ describe("selective import planning", () => {
     expect(plan.changes[0].kind).toBe("order");
     await applyImportPlan(plan, all(plan), store);
     expect((await store.get("profile")).experience).toEqual([b, a, a]);
+  });
+
+  it("tells apart two references with the same job, and reads references once kept as text as none", async () => {
+    const [a, b] = ["Alan Turing", "Grace Hopper"].map((name) =>
+      ReferenceSchema.parse({ name, title: "Engineer", company: "Acme Labs" }),
+    );
+    const withReferences = (references: unknown) => ({
+      ...emptyProfile(),
+      referral: { ...emptyProfile().referral, references },
+    });
+    await store.set({ profile: withReferences([a, b]) as ReturnType<typeof emptyProfile> });
+    const changed = { ...b, email: "grace@example.com" };
+    const plan = await planFor(data({ profile: withReferences([changed, a]) }));
+    expect(plan.changes.filter((c) => c.kind === "item").map((c) => [c.before, c.after])).toEqual([[b, changed]]);
+    const old = await planFor(data({ profile: withReferences("Alan Turing, former manager") }));
+    await applyImportPlan(old, all(old), store);
+    expect((await store.get("profile")).referral.references).toEqual([]);
   });
 
   it("lets individual tags be added, kept, removed or reordered", async () => {

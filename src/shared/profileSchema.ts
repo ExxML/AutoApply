@@ -118,6 +118,14 @@ export const ExtracurricularSchema = o({
   current: z.boolean().catch(false),
   description: s(),
 });
+export const ReferenceSchema = o({
+  name: s(),
+  relationship: s(),
+  title: s(),
+  company: s(),
+  email: s(),
+  phone: s(),
+});
 
 /** Profiles and exports from before the month and length pickers: `availableTerms`, and lengths typed in as text. */
 const readCoop = (v: unknown) => {
@@ -261,7 +269,7 @@ export const ProfileSchema = o({
     consentToJobOpportunities: yn(),
     consentToMarketing: yn(),
   }),
-  referral: o({ howDidYouHearDefault: s(), referrerName: s(), references: s() }),
+  referral: o({ howDidYouHearDefault: s(), referrerName: s(), references: arr(ReferenceSchema) }),
   demographics: o({
     gender: s(),
     transgender: ynd(),

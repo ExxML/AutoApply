@@ -97,6 +97,7 @@ const ENTRY_KEY: Record<string, string[]> = {
   extracurriculars: ["organization", "role"],
   "skills.languages": ["language"],
   "skills.certifications": ["name"],
+  "referral.references": ["name"],
 };
 const norm = (v: unknown) =>
   String(v ?? "")

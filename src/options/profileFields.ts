@@ -6,6 +6,7 @@ import {
   ExtracurricularSchema,
   PROGRAMMING_LANGUAGES,
   ProjectSchema,
+  ReferenceSchema,
   WorkAuthEntrySchema,
 } from "../shared/profileSchema";
 import type { Profile } from "../shared/types";
@@ -620,7 +621,8 @@ export const PROFILE_GROUPS: GroupSpec[] = [
   {
     id: "referral",
     title: "Referral and references",
-    intro: "How you usually find jobs, and who can speak for you.",
+    intro:
+      "How you usually find jobs, and who can speak for you. References are filled only where a form asks for them, in this order: Reference 1 goes into a form's first.",
     items: [
       pick(
         "referral.howDidYouHearDefault",
@@ -634,13 +636,18 @@ export const PROFILE_GROUPS: GroupSpec[] = [
         "Leave empty if you have no referrer; referral fields are then skipped.",
       ),
       {
-        ...t(
-          "referral.references",
-          "References",
-          "Filled only where a form asks for references. One per line, e.g. Grace Hopper, former manager, Engineering Lead at Acme Labs, grace@example.com, 604-555-0142.",
-          "textarea",
-        ),
-        wide: true,
+        card: true,
+        path: "referral.references",
+        title: "Reference",
+        make: () => ReferenceSchema.parse({}),
+        fields: [
+          t("name", "Name", "Full name, e.g. Grace Hopper."),
+          t("relationship", "Relationship", "Who they are to you, e.g. Former manager."),
+          t("title", "Job title", "Their job title, e.g. Engineering Lead."),
+          t("company", "Company", "Where they work, e.g. Acme Labs."),
+          t("email", "Email", "e.g. grace@example.com.", "email"),
+          t("phone", "Phone", "e.g. 604-555-0142.", "phone"),
+        ],
       },
     ],
   },

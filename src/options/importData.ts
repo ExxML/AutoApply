@@ -288,10 +288,11 @@ function entryIdentity(value: unknown): string | undefined {
   if (typeof v.id === "string") return `id:${v.id}`;
   if (typeof v.key === "string") return `key:${v.key}`;
   for (const fields of [
+    // Before company and title, which two references can share.
+    ["name"],
     ["school", "degree"],
     ["company", "title"],
     ["organization", "role"],
-    ["name"],
     ["country"],
     ["language"],
     ["url"],

@@ -15,7 +15,7 @@ import { BadOutputError } from "../../src/background/gemini/errors";
 import type { Gemini } from "../../src/background/gemini/client";
 import type { DocumentMeta, FieldDescriptor, FieldKind, JobContext } from "../../src/shared/types";
 import { defaultSettings } from "../../src/shared/settings";
-import { emptyProfile, ExperienceSchema } from "../../src/shared/profileSchema";
+import { emptyProfile, ExperienceSchema, ReferenceSchema } from "../../src/shared/profileSchema";
 import { todayIso } from "../../src/shared/time";
 import { sinAnswer } from "../../src/shared/constants";
 
@@ -4107,8 +4107,41 @@ describe("mapFields chunking and splitting (§10.7)", () => {
       ask("What is your favorite language?", "Reference 1"),
     ])
       expect(d?.action).not.toBe("flag");
-    profile.referral.references = "Alan Turing, former manager, Acme Labs, alan@example.com, 604-555-0142";
+    profile.referral.references = [ReferenceSchema.parse({})];
+    for (const d of asked()) expect(d).toMatchObject({ action: "flag" });
+    const alan = { name: "Alan Turing", relationship: "Former manager", title: "Lead", company: "Acme Labs", email: "alan@example.com", phone: "604-555-0142" }; // prettier-ignore
+    profile.referral.references = [alan];
     for (const d of asked()) expect(d?.action).not.toBe("flag");
+  });
+
+  it("fills a numbered reference's boxes from that reference alone", () => {
+    const profile = emptyProfile();
+    const alan = { name: "Alan Turing", relationship: "Former manager", title: "Lead", company: "Acme Labs", email: "alan@example.com", phone: "604-555-0142" }; // prettier-ignore
+    profile.referral.references = [alan, ReferenceSchema.parse({ name: "Grace Hopper", email: "grace@example.com" })];
+    const ask = (label: string, section = "", more: Partial<FieldDescriptor> = {}) => {
+      const fields = [field("a", { label, section, ...more })];
+      return localDecisions({ fields, profile, documents: [], job: null }).get("a");
+    };
+    const labels = ["Full Name", "Relationship To You", "Job Title", "Company", "Email Address", "Phone Number"];
+    expect(labels.map((l) => ask(l, "Internship | Reference 1")?.text)).toEqual(Object.values(alan));
+    expect(ask("Email", "Professional Reference 2")?.text).toBe("grace@example.com");
+    // The label's number over the section's.
+    expect(ask("Reference #2 - Name (required)", "References 1")?.text).toBe("Grace Hopper");
+    expect(ask("Reference 1's email")?.text).toBe("alan@example.com");
+    for (const d of [ask("Phone", "Reference 2"), ask("Email", "Reference 3"), ask("First Name", "Reference 3")])
+      expect(d).toMatchObject({ action: "flag", note: expect.stringMatching(/Reference [23]/) });
+    // The AI's: no number, another kind of reference, part of a name, a phone in the form's own format, any other wording.
+    for (const d of [
+      ask("Email", "References"),
+      ask("Please provide two professional references", "", { kind: "textarea" }),
+      ask("Email", "Academic Reference 1"),
+      ask("First Name", "Reference 1"),
+      ask("Phone (XXX-XXX-XXXX)", "Reference 1"),
+      ask("Phone", "Reference 1", { placeholder: "(###) ###-####" }),
+      ask("Company phone", "Reference 1"),
+      ask("Reference number"),
+    ])
+      expect(d).toBeUndefined();
   });
 
   it("never guesses a phone number that isn't in the data", async () => {

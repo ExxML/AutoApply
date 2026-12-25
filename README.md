@@ -170,7 +170,7 @@ Fields with known answers are picked from a list rather than typed. Long ones (c
 | Skills              | Technical/soft skills and their levels, languages with proficiency and certifications                                                                                                                            |
 | Preferences         | Relocation, locations, work arrangements, availability, full-time start, compensation, travel, notice, employment types, hours, weekends and shifts                                                              |
 | Background          | Driving/vehicle access, background/drug checks, criminal record, company ties, contacting employers, restrictions, deadlines, outside activities, government ties and communication/recording/AI-review consents |
-| Referral            | Default source, an actual referrer's name and your references                                                                                                                                                    |
+| Referral            | Default source, an actual referrer's name and your references (name, relationship, job title, company, email, phone)                                                                                             |
 | Self-identification | Voluntary demographic, disability, veteran and related answers, including decline-to-answer choices                                                                                                              |
 | Essay guidance      | Bio, goals, strengths, tone, things to avoid and a cover letter template                                                                                                                                         |
 

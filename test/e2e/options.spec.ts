@@ -220,6 +220,35 @@ test("profile answers are picked from lists, keep what was typed before them, an
   await expect.poll(() => stored("demographics.raceEthnicity")).toEqual(["South Asian"]);
 });
 
+test("each reference has its own boxes, in the order a form gets them", async ({ sw, page }) => {
+  // The text box from before the cards is read as no references.
+  await seed(sw, { profile: { referral: { referrerName: "Ada Lovelace", references: "Alan Turing, manager" } } });
+  const stored = () =>
+    sw.evaluate(async () => {
+      const { profile } = await chrome.storage.local.get("profile");
+      return (profile as { referral: { references: unknown } }).referral.references;
+    });
+  await page.goto(`chrome-extension://${new URL(sw.url()).host}/src/options/index.html#/profile/referral`);
+  await expect(page.getByLabel("Referrer name")).toHaveValue("Ada Lovelace");
+  await expect(page.locator(".card")).toHaveCount(0);
+  const alan = { name: "Alan Turing", relationship: "Former manager", title: "Lead", company: "Acme Labs", email: "alan@example.com", phone: "604-555-0142" }; // prettier-ignore
+  const grace = { name: "Grace Hopper", relationship: "Professor", title: "Dean", company: "Example University", email: "grace@example.com", phone: "604-555-0143" }; // prettier-ignore
+  const labels = ["Name", "Relationship", "Job title", "Company", "Email", "Phone"];
+  for (const [i, r] of [alan, grace].entries()) {
+    await page.getByRole("button", { name: "+ Add reference" }).click();
+    const card = page.locator(".card").nth(i);
+    await expect(card.getByText(`Reference ${i + 1}`, { exact: true })).toBeVisible();
+    for (const [j, v] of Object.values(r).entries()) await card.getByLabel(labels[j], { exact: true }).fill(v);
+  }
+  await expect.poll(stored).toEqual([alan, grace]);
+  await page.getByRole("button", { name: "Move up" }).last().click();
+  await expect.poll(stored).toEqual([grace, alan]);
+  await page.getByRole("button", { name: "Remove" }).first().click();
+  await expect.poll(stored).toEqual([alan]);
+  await page.reload();
+  await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Alan Turing");
+});
+
 async function launch(dir: string) {
   const mock = new MockGemini();
   const context = await chromium.launchPersistentContext(dir, {

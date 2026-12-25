@@ -2763,7 +2763,7 @@ function unsetFactDecision(f: FieldDescriptor, p: Profile): Decision | null {
   const l = f.label;
   const title = /^(title|prefix|salutation|(name|courtesy) (title|prefix))$/i.test(l.trim());
   const facts: [asked: boolean, said: string, note: string][] = [
-    [asksReference(f), p.referral.references, "References in Referral and references"],
+    [asksReference(f), p.referral.references.map((r) => r.name).join(""), "References in Referral and references"],
     [title && !!f.options?.some((o) => /^(mr|ms|mrs|mx)\b/i.test(o.trim())), p.personal.title, "Title in Personal"],
     [
       /\b(identify|consider|are you)\b[^?]*\bneuro-?(diver|atypical)/i.test(l) && !/\bdisab/i.test(l),
@@ -2788,6 +2788,40 @@ function unsetFactDecision(f: FieldDescriptor, p: Profile): Decision | null {
   ];
   const unset = facts.find(([asked, said]) => asked && !said);
   return unset ? flag(f.id, `Set ${unset[2]} in your Profile`) : null;
+}
+
+/** "Reference 2", "Professional Reference #1", "Reference 1 of 2's"; an academic or character one may not be the Nth listed. */
+const RE_NTH_REFERENCE =
+  /(?<!\b(?:academic|character|personal|peer) )(?:\b(?:professional|work) )?\b(?:references?|referees?) ?#? ?([1-9])\b(?: of \d)?(?:['’]s)?/i;
+/** What a reference's box asks, by its whole label: "Company phone" or "First name" is none of these. */
+const REFERENCE_BOXES: [RegExp, keyof Profile["referral"]["references"][number], string][] = [
+  [/^(full |contact )?name$/i, "name", "name"],
+  [/^relation(ship)?( (to|with) (you|(the )?(applicant|candidate)))?$/i, "relationship", "relationship"],
+  [/^((job|current) )?title$|^position( title)?$/i, "title", "job title"],
+  [/^(company|organi[sz]ation|employer)( name)?$/i, "company", "company"],
+  [/^e-?mail( address)?$/i, "email", "email"],
+  [/^(tele|(cell|mobile|work) )?phone( number)?$/i, "phone", "phone"],
+];
+const RE_PHONE_FORMAT = /[x#_\d]{3}/i;
+
+/** A numbered reference's box, from that entry of the Profile alone: never another's, nor one the model makes up. */
+function referenceDecision(f: FieldDescriptor, references: Profile["referral"]["references"]): Decision | null {
+  if (!asksReference(f)) return null;
+  const nth = RE_NTH_REFERENCE.exec(f.label) ?? RE_NTH_REFERENCE.exec(f.section ?? "");
+  if (!nth) return null;
+  const reference = references[Number(nth[1]) - 1];
+  if (!reference?.name.trim()) return flag(f.id, `Add Reference ${nth[1]} in Referral and references in your Profile`);
+  const asked = f.label
+    .replace(RE_NTH_REFERENCE, "")
+    .replace(/\((optional|required|[^()]*[x#_\d]{3}[^()]*)\)/gi, "")
+    .replace(/^[^a-z]+|[^a-z]+$/gi, "");
+  const box = REFERENCE_BOXES.find(([re]) => re.test(asked));
+  if (!box) return null;
+  const text = reference[box[1]].trim();
+  if (!text) return flag(f.id, `Add the ${box[2]} of Reference ${nth[1]} in your Profile`);
+  // A stated format ("XXX-XXX-XXXX"): the AI writes the number that way.
+  if (box[1] === "phone" && RE_PHONE_FORMAT.test(`${f.label} ${f.hint ?? ""} ${f.placeholder ?? ""}`)) return null;
+  return { fieldId: f.id, action: "fill", text, confidence: "high", sources: ["referral.references"] };
 }
 
 /**
@@ -3358,6 +3392,7 @@ export function localDecisions(input: MapInput): Map<string, Decision> {
     const excluding = /\b(excluding|not including|other than|besides)\b[^?]*\b(internships?|co-?ops?)\b/i.test(f.label);
     const d =
       unsetFactDecision(f, input.profile) ??
+      referenceDecision(f, input.profile.referral.references) ??
       profileConsentDecision(f, input.profile.background) ??
       schoolEmailDecision(f, input.profile.personal.schoolEmail) ??
       exerciseDecision(f) ??
