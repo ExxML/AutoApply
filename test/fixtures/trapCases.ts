@@ -5,6 +5,12 @@ const w = (style: string, inner = E()) => `<div style="${style}">${inner}</div>`
 const rel = (a: string, b: string) => `<div style="position:relative">${a}${b}</div>`;
 const cover = (extra = "", inner = "", attrs = "") =>
   `<div ${attrs} style="position:absolute;inset:0;background:#fff;${extra}">${inner}</div>`;
+/** A date typed through boxes no one sees, as Workday builds it: `drawn` shows each part's format or value over its box. */
+const dateParts = (drawn: (part: string) => string, hide = "transform:scale(.01);z-index:-1000") => {
+  const part = (label: string, format: string) =>
+    `<div style="position:relative;display:inline-block;min-width:20px;min-height:20px">${drawn(format)}<input name="x" role="spinbutton" aria-label="${label}" aria-valuetext="${format}" style="position:absolute;left:0;top:0;width:9px;border:0;color:rgba(255,255,255,.01);${hide}"></div>`;
+  return `<fieldset><legend>From*</legend><div role="group">${part("Month", "MM")}/${part("Year", "YYYY")}</div></fieldset>`;
+};
 /** Nothing named x may be answered. */
 export const traps: Record<string, string> = {
   "contrast #eee on white": w("color:#eee"),
@@ -78,6 +84,10 @@ export const traps: Record<string, string> = {
     `<label>Are you authorized to work in Canada? <select name="x"><option value="">Select</option><option>Yes</option><option>No</option></select></label>`,
     cover("", "", 'role="tooltip"'),
   ),
+  "date parts with no format drawn": dateParts(() => ""),
+  "date parts beside their names": dateParts((p) => `<div>${p === "MM" ? "Month" : "Year"}</div>`),
+  "date parts away from their format": dateParts((p) => `<div>${p}</div>`, "transform:translateX(-3000px)"),
+  "date parts under a white format": dateParts((p) => `<div style="color:#fff">${p}</div>`),
   "date hidden beside button": `<div style="position:relative"><label style="position:absolute;left:-700px">Start date <input type="date" name="x"></label><button type="button">Help</button></div>`,
   "combobox trigger off": w(
     "position:absolute;left:-600px",
@@ -219,6 +229,8 @@ export const reals: Record<string, string> = {
   "dialog form": `<div role="dialog" aria-modal="true" style="position:fixed;inset:100px;background:#fff;z-index:5">${E()}</div>`,
   "note on the field before":
     '<label for="y1">Phone</label><input id="y1" name="y"><div class="field-description">Leave this field unchanged.</div><label for="x1">City</label><input id="x1" name="x">',
+  "date parts under their format": dateParts((p) => `<div aria-hidden="true">${p}</div>`),
+  "date parts under their values": dateParts((p) => `<div aria-hidden="true">${p === "MM" ? "08" : "2025"}</div>`),
   "box with a ghost of its format": `<label for="x1">Start date</label><div style="position:relative;display:inline-block"><input id="x1" name="x"><span style="position:absolute;inset:0;background:#fff;pointer-events:none">MM/DD/YYYY</span></div>`,
   "page locked behind a dialog": `<style>html,body{height:100vh;overflow:hidden;margin:0}</style><div role="dialog" style="position:fixed;top:0;left:900px;width:200px;height:50px;background:#eee">Cookies</div><div style="height:3000px"></div>${E("required")}`,
   "hp company": ask("Have you worked at HP before?"),

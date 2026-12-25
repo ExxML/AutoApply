@@ -33,6 +33,8 @@ export interface Asked {
   el: HTMLElement;
   members?: HTMLElement[];
   searchInput?: HTMLInputElement;
+  /** A date's separate Month / Day / Year boxes. */
+  sections?: HTMLInputElement[];
   /** The box around the control and its question. */
   container: Element;
   desc: Pick<FieldDescriptor, "kind" | "label" | "required" | "placeholder">;
@@ -195,8 +197,18 @@ const hiddenFrom =
     return !!clip && !reachable(n, clip, required);
   };
 
+/** A date part's format or value as drawn, in any language: "MM", "JJJJ", "08", "2025". Not its name ("Month"). */
+const RE_DATE_PART = /^(\d{1,4}|(\p{L})\2{0,3})$/u;
+/** Whether a hidden date box lies under its part, drawn for people to click and type through (Workday's). */
+const partDrawn = (box: HTMLElement, hidden: Hidden) =>
+  standIn(box, hidden, (p) => {
+    const [r, over] = [box.getBoundingClientRect(), p.getBoundingClientRect()];
+    const inside = r.left >= over.left && r.right <= over.right && r.top >= over.top && r.bottom <= over.bottom;
+    return inside && worded(p).some((n) => RE_DATE_PART.test(textOf(n)) && read(n) && !hidden(n));
+  });
+
 /** Whether no one could see or use a control. */
-function controlHidden({ el, members, desc: { kind, required } }: Asked, forced: boolean): boolean {
+function controlHidden({ el, members, sections, desc: { kind, required } }: Asked, forced: boolean): boolean {
   const hidden = hiddenFrom(required && !forced);
   if (members?.length) return !members.some((m) => choiceSeen(m, hidden));
   const typed = TYPED.test(kind);
@@ -204,6 +216,7 @@ function controlHidden({ el, members, desc: { kind, required } }: Asked, forced:
   if (!out && !unusable(el)) return false;
   if (out && (forced || typed)) return true;
   if (kind === "checkbox") return !choiceSeen(el, hidden);
+  if (sections) return !sections.every((s) => partDrawn(s, hidden));
   // A custom widget's own native control: select2 keeps its <select> at 1 px beside the list it draws.
   return !standIn(el, hidden, (p) =>
     [...p.querySelectorAll(WIDGET)].some((w) => w !== el && !w.contains(el) && isVisible(w) && !hidden(w)),
