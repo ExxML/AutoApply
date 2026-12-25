@@ -11,7 +11,7 @@ import type { FieldHandle } from "../scan/fields";
 import { deepQueryAll, shadowOf } from "../scan/traverse";
 import { isVisible, offPage } from "../scan/visibility";
 import { isTextInput, markPagedSelect } from "../scan/widgets";
-import { dispatching, focus, key, realClick, setNativeValue, sleep, typeText, waitFor } from "./events";
+import { blur, dispatching, focus, key, realClick, setNativeValue, sleep, typeText, waitFor } from "./events";
 import type { FillResult } from "./native";
 import { dropdownText, isOn, sameValue } from "./verify";
 import { throttled } from "../yolo/frame";
@@ -246,7 +246,11 @@ export async function settle(c: HTMLElement) {
 
 export async function closeDropdown(h: FieldHandle, c: HTMLElement | null) {
   if (h.listbox || !c) return;
-  key(h.searchInput ?? triggerOf(h), "Escape");
+  const box = h.searchInput ?? triggerOf(h);
+  // Left once its list has closed, SuccessFactors' box saves what it shows: "" from one only opened to be read. Its
+  // résumé parser then filled the box in, and that "" was still what it sent ("Field is required").
+  if (listCombobox(h) && !(box as HTMLInputElement).value) blur(box);
+  key(box, "Escape");
   await sleep(30);
   // A modal menu (MUI's Popover) hears Escape from inside it, and a click on the invisible backdrop covering the
   // page, not on the body beneath: left open, the backdrop took the form's Submit (Dover).

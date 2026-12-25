@@ -413,6 +413,29 @@ describe("remote dropdowns (Select2 AJAX)", () => {
     expect(listCombobox(scan(newScanState()).handles[0])).toBe(true);
   });
 
+  it("leaves no answer behind in a picklist only opened to be read (SuccessFactors)", async () => {
+    setBody(`<label for="p">Present Employer</label><div><input id="p" role="combobox" aria-label="Present Employer"
+      aria-controls="l" aria-expanded="false"><button type="button" aria-label="Present Employer"></button></div>
+      <ul id="l" role="listbox" style="display:none"><li role="option">current</li><li role="option">prior</li></ul>`);
+    const input = document.querySelector("input")!;
+    const list = document.getElementById("l")!;
+    const show = (on: boolean) => {
+      list.style.display = on ? "block" : "none";
+      input.setAttribute("aria-expanded", String(on));
+    };
+    input.addEventListener("click", () => show(true));
+    document.querySelector("button")!.addEventListener("click", () => show(true));
+    input.addEventListener("keydown", (e) => e.key === "Escape" && show(false));
+    // As the site does: what the box shows is the answer once focus leaves it, unless its list is still open.
+    const saved: string[] = [];
+    input.addEventListener("blur", () => list.style.display === "none" && saved.push(input.value));
+    const h = scan(newScanState()).handles[0];
+    expect(await harvestOptions(h)).toEqual(["current", "prior"]);
+    input.blur();
+    expect(saved).toEqual([]);
+    expect(list.style.display).toBe("none");
+  });
+
   it("never reads another picklist's re-rendered list as this one's suggestions (SuccessFactors)", async () => {
     // Both boxes in one table, as SuccessFactors lays out a language row's fields.
     setBody(`<table><tr><td><label for="a">Language</label></td><td><input id="a" role="combobox" aria-controls="la"></td></tr>
