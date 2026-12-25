@@ -2739,6 +2739,14 @@ function schoolEmailDecision(f: FieldDescriptor, email: string): Decision | null
   return flag(f.id, "Add your school email to your Profile");
 }
 
+/** Someone to vouch for the candidate, by the part of the form ("Internship | Reference 1") or the question. */
+const asksReference = (f: FieldDescriptor): boolean =>
+  /^(text|textarea|email|tel)$/.test(f.kind) &&
+  (/\b(references?|referees?)\b(?! (number|code|id)\b)/i.test(f.section ?? "")
+    ? /\b(name|e-?mail|phone|telephone|relation\w*|title|position|company|organi[sz]ation|employer|contact|references?)\b/i
+    : /\breference (#? ?\d|name|contact)|\b(professional|academic|work|character|provide|list)\b[^?]*\breferences\b/i
+  ).test(f.label);
+
 /**
  * Facts only the Profile states, with what to set when it doesn't: never drawn from its other answers (Mr. from the
  * gender, neurodivergent from the disability answer, an advisor's address from the school's name).
@@ -2747,6 +2755,7 @@ function unsetFactDecision(f: FieldDescriptor, p: Profile): Decision | null {
   const l = f.label;
   const title = /^(title|prefix|salutation|(name|courtesy) (title|prefix))$/i.test(l.trim());
   const facts: [asked: boolean, said: string, note: string][] = [
+    [asksReference(f), p.referral.references, "References in Referral and references"],
     [title && !!f.options?.some((o) => /^(mr|ms|mrs|mx)\b/i.test(o.trim())), p.personal.title, "Title in Personal"],
     [
       /\b(identify|consider|are you)\b[^?]*\bneuro-?(diver|atypical)/i.test(l) && !/\bdisab/i.test(l),

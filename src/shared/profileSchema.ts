@@ -261,7 +261,7 @@ export const ProfileSchema = o({
     consentToJobOpportunities: yn(),
     consentToMarketing: yn(),
   }),
-  referral: o({ howDidYouHearDefault: s(), referrerName: s() }),
+  referral: o({ howDidYouHearDefault: s(), referrerName: s(), references: s() }),
   demographics: o({
     gender: s(),
     transgender: ynd(),

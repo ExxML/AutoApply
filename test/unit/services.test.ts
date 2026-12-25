@@ -4081,6 +4081,27 @@ describe("mapFields chunking and splitting (§10.7)", () => {
     expect(decide(label)).toBeUndefined();
   });
 
+  it("asks the Profile who the candidate's references are", () => {
+    const profile = emptyProfile();
+    profile.coop.advisorName = "Grace Hopper";
+    const ask = (label: string, section = "", kind: FieldDescriptor["kind"] = "text") =>
+      localDecisions({ fields: [field("a", { label, section, kind })], profile, documents: [], job: null }).get("a");
+    // Emerson Collective's two: the advisor was named as one, whom the candidate never chose.
+    const asked = () => [
+      ...["Full Name", "Relationship To You", "Email", "Phone (XXX-XXX-XXXX)"].map((l) => ask(l, "Reference 1")),
+      ask("Please provide two professional references", "", "textarea"),
+    ];
+    for (const d of asked()) expect(d).toMatchObject({ action: "flag", note: expect.stringContaining("References") });
+    for (const d of [
+      ask("Reference number"),
+      ask("I consent to a reference check", "References", "checkbox"),
+      ask("What is your favorite language?", "Reference 1"),
+    ])
+      expect(d?.action).not.toBe("flag");
+    profile.referral.references = "Alan Turing, former manager, Acme Labs, alan@example.com, 604-555-0142";
+    for (const d of asked()) expect(d?.action).not.toBe("flag");
+  });
+
   it("never guesses a phone number that isn't in the data", async () => {
     const guess = async (text: string) => {
       const gemini = {

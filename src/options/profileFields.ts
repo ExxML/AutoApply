@@ -619,8 +619,8 @@ export const PROFILE_GROUPS: GroupSpec[] = [
   },
   {
     id: "referral",
-    title: "Referral",
-    intro: "How you usually find jobs.",
+    title: "Referral and references",
+    intro: "How you usually find jobs, and who can speak for you.",
     items: [
       pick(
         "referral.howDidYouHearDefault",
@@ -633,6 +633,15 @@ export const PROFILE_GROUPS: GroupSpec[] = [
         "Referrer name",
         "Leave empty if you have no referrer; referral fields are then skipped.",
       ),
+      {
+        ...t(
+          "referral.references",
+          "References",
+          "Filled only where a form asks for references. One per line, e.g. Grace Hopper, former manager, Engineering Lead at Acme Labs, grace@example.com, 604-555-0142.",
+          "textarea",
+        ),
+        wide: true,
+      },
     ],
   },
   {
