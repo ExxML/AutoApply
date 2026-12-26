@@ -37,6 +37,15 @@ const PATHS: Record<DetKey, string> = {
   dateOfBirth: "personal.dateOfBirth",
 };
 
+/** The Profile fields a DetResult's path needs: "personal.firstName + lastName" both, a location its city. */
+export function profileFields(path: string): string[] {
+  if (path === PATHS.location) return [PATHS.city];
+  const [first, ...rest] = path.split(" + ");
+  const group = first.slice(0, first.lastIndexOf(".") + 1);
+  const paths = [first, ...rest.map((r) => group + r)];
+  return paths.map((p) => (p === PATHS.phone ? PATHS.phoneNational : p === PATHS.countryCode ? PATHS.country : p));
+}
+
 /** Format digits into a placeholder such as "(555) 555-5555" or "###-###-####". */
 export function formatPhone(number: string, placeholder?: string): string {
   const d = digitsOnly(number);

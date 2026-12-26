@@ -85,7 +85,7 @@ export function TextInput(props: {
 /** Yes / No / Unset segmented control, plus Decline where allowed; or the few `options` given. */
 export function TriState(props: {
   label: string;
-  help?: string;
+  help?: ComponentChildren;
   value: string;
   decline?: boolean;
   options?: [string, string][];
@@ -97,10 +97,13 @@ export function TriState(props: {
     ...(props.decline ? ([["decline", "Decline"]] as [string, string][]) : []),
     ["", "Unset"],
   ];
+  const id = useId();
   return (
     <div class="field">
-      <span class="label">{props.label}</span>
-      <div class="seg" role="radiogroup" aria-label={props.label}>
+      <span class="label" id={id}>
+        {props.label}
+      </span>
+      <div class="seg" role="radiogroup" aria-labelledby={id}>
         {opts.map(([v, t]) => (
           <button
             type="button"
@@ -166,7 +169,7 @@ export function Picks(props: {
 /** The options in order of preference: each click gives one the next place, or takes its place away. */
 export function Rank(props: {
   label: string;
-  help?: string;
+  help?: ComponentChildren;
   value: string[];
   options: [string, string][];
   columns: number;
@@ -223,7 +226,7 @@ export function Rank(props: {
 
 export function TagInput(props: {
   label: string;
-  help?: string;
+  help?: ComponentChildren;
   value: string[];
   onChange: (v: string[]) => void;
   extra?: ComponentChildren;
@@ -328,7 +331,7 @@ const OTHER = "\0other";
 /** `other`: the text of a last option that opens a box for an answer the list lacks. */
 export function SelectInput(props: {
   label: string;
-  help?: string;
+  help?: ComponentChildren;
   value: string;
   options: Options;
   same?: Same;
@@ -380,7 +383,7 @@ export function SelectInput(props: {
 /** A long list searched by typing; only a listed answer is taken, or with `other`, one confirmed as typed. */
 export function Combobox(props: {
   label: string;
-  help?: string;
+  help?: ComponentChildren;
   value: string;
   options: Options;
   same?: Same;
@@ -506,7 +509,7 @@ function ComboOption(props: {
 /** Any number of listed choices. `other` adds a box for ones the list lacks; `decline`, a choice that replaces the rest. */
 export function Checks(props: {
   label: string;
-  help?: string;
+  help?: ComponentChildren;
   value: string[];
   options: Options;
   other?: boolean;
@@ -560,8 +563,10 @@ export function Cards<T>(props: {
   title: string;
   items: T[];
   make: () => T;
+  /** Under the Add button. */
+  help?: ComponentChildren;
   onChange: (items: T[]) => void;
-  render: (item: T, update: (fn: (t: T) => void) => void) => ComponentChildren;
+  render: (item: T, update: (fn: (t: T) => void) => void, index: number) => ComponentChildren;
 }) {
   const { items, onChange } = props;
   const move = (i: number, d: number) => {
@@ -601,16 +606,21 @@ export function Cards<T>(props: {
               </button>
             </span>
           </div>
-          {props.render(it, (fn) => {
-            const next = structuredClone(items);
-            fn(next[i]);
-            onChange(next);
-          })}
+          {props.render(
+            it,
+            (fn) => {
+              const next = structuredClone(items);
+              fn(next[i]);
+              onChange(next);
+            },
+            i,
+          )}
         </div>
       ))}
       <button type="button" class="btn" onClick={() => onChange([...items, props.make()])}>
         + Add {props.title.toLowerCase()}
       </button>
+      {props.help && <p class="help">{props.help}</p>}
     </section>
   );
 }

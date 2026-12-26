@@ -504,6 +504,52 @@ label.inline {
   margin-top: 3px;
   color: var(--warn);
 }
+/* A blank Profile field that can block YOLO: a dot on its label (or a list's Add button), explained by its tip. */
+.blank-dot::before,
+:is(.field, .cards):has(> .help > .blank-tip) > :is(label, .label, legend, .btn)::after,
+.field:has(> .help > .blank-tip) > .picks-head > .label::after {
+  content: "" / "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin: 0 5px 1px;
+  border-radius: 50%;
+  background: var(--warn);
+}
+.blank-dot::before {
+  margin-left: 0;
+}
+.subnav .blank-dot {
+  margin-left: 6px;
+  color: var(--warn);
+}
+.subnav + .blank-dot {
+  margin: -8px 0 12px;
+}
+:is(.field, .cards):has(> .help > .blank-tip) {
+  position: relative;
+}
+.field:has(> .help > .blank-tip) > :is(label, .label, legend) {
+  width: fit-content;
+}
+.blank-tip {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 0;
+  z-index: 10;
+  width: max-content;
+  max-width: min(280px, 100%);
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--fg);
+  color: var(--panel);
+  visibility: hidden;
+  pointer-events: none;
+}
+.field:has(> :is(label, .label, legend):hover, > .picks-head > .label:hover, :focus-visible) > .help > .blank-tip,
+.cards:has(> .btn:is(:hover, :focus-visible)) > .help > .blank-tip {
+  visibility: visible;
+}
 .tags {
   display: flex;
   flex-wrap: wrap;

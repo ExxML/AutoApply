@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Apply – Developer Intern at Acme</title>
+  </head>
+  <body>
+    <h1>Developer Intern at Acme</h1>
+    <form>
+      <p><label for="fn">First name *</label> <input id="fn" required /></p>
+      <p><label for="ln">Last name *</label> <input id="ln" required /></p>
+      <p><label for="notice">How much notice must you give? *</label> <input id="notice" required /></p>
+      <p><label for="weekends">Can you work Saturdays?</label> <input id="weekends" /></p>
+      <p>
+        <input type="checkbox" id="check" required />
+        <label for="check">I consent to a background check *</label>
+      </p>
+      <button type="submit">Submit application</button>
+    </form>
+    <script>
+      document.querySelector("form").addEventListener("submit", (e) => {
+        e.preventDefault();
+        location.href = "yolo-thanks.html";
+      });
+    </script>
+  </body>
+</html>

@@ -24,6 +24,7 @@ import { VALIDATION_PROMPT } from "./gemini/prompts";
 import { VALIDATION_SCHEMA, ValidationZ } from "./gemini/schemas";
 import { adoptPosting, getJobContext, getJobPay, setJobContext, setJobPay } from "./jobContext";
 import { currentJob, jobCountry, mapFields, type ServiceCtx } from "./services/mapFields";
+import { unsetFields } from "./services/unsetFields";
 import { navigate } from "./services/navigate";
 import { reviewForm } from "./services/reviewForm";
 import { chooseOptions } from "./services/chooseOptions";
@@ -354,6 +355,9 @@ const handlers: Handlers = {
         noCanadianPermitNeeded: needsNoCanadianPermit(s.profile.workAuthorization.entries),
         currentCompany: currentJob(s.profile.experience)?.company ?? "",
       },
+      ...(y && {
+        unset: [...unsetFields({ ...s.profile, personal: { ...s.profile.personal, email: y.email } }).keys()],
+      }),
       entryCounts: entryCounts(s.profile),
       documentsIndex: s.documentsIndex,
       tailorReady: !!s.tailorResume,

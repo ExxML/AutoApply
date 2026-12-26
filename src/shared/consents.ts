@@ -44,7 +44,7 @@ export function profileConsentDecision(f: FieldDescriptor, prefs: ProfileConsent
   if (consentBoxes(f, prefs)) return { ...base, action: "consent" };
   const answer = profileConsentAnswer(`${f.label} ${f.hint ?? ""}`, prefs);
   const flag = (note: string): Decision => ({ ...base, action: "flag", note });
-  if (!answer) return flag("Consent not set in your Profile");
+  if (!answer) return { ...flag("Consent not set in your Profile"), unset: true };
   if (f.kind === "checkbox") return { ...base, action: "fill", checked: answer === "yes" };
   if (!f.options && (f.kind === "dropdown" || f.kind === "typeahead"))
     return { ...base, action: "fill", intendedAnswer: answer === "yes" ? "Yes" : "No" };

@@ -4154,7 +4154,7 @@ describe("mapFields chunking and splitting (§10.7)", () => {
       } as unknown as Gemini;
       const profile = emptyProfile();
       profile.personal.phone.number = "604-555-0142";
-      const fields = [field("a", { label: "Phone", section: "Reference 1", required: true })];
+      const fields = [field("a", { label: "Supervisor's phone", required: true })];
       const input = { fields, profile, documents: [], job: null, yolo: true };
       return (await mapFields({ ai: gemini, settings: defaultSettings(), model: "m", fallback: null }, input)).decisions[0].text; // prettier-ignore
     };

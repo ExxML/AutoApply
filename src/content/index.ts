@@ -39,6 +39,7 @@ import {
   isFreeText,
   matchLearned,
   misparsed,
+  profileFields,
   RE_CITY_FIELD,
   shoutedName,
 } from "./match/deterministic";
@@ -123,6 +124,8 @@ interface FieldState {
   learnable?: boolean;
   /** Field value when the status was last set; a different value later means the user changed it. */
   value?: string;
+  /** Asks for what a blank Profile field holds: a required one blocks YOLO (yoloFill). */
+  unset?: boolean;
 }
 
 const BADGE: Partial<Record<Status, [BadgeColor, string]>> = {
@@ -370,6 +373,7 @@ function setStatus(h: FieldHandle, status: Status, note?: string, tooltip?: stri
   s.status = status;
   s.note = note;
   s.tooltip = tooltip;
+  s.unset = false;
   if (note === NOT_LISTED) unlisted.add(h.id);
   if (status === "needs" || status === "failed") s.learnable = true;
   if (status !== "pending" && status !== "working") s.value = readValue(h);
@@ -783,6 +787,7 @@ function handleConsent(h: FieldHandle, d: Decision | undefined, ctrl: AbortContr
     if (decision.action !== "consent") {
       const op = decision.action === "fill" ? opFromDecision(h, decision) : null;
       if (op) jobs.push(doFill(h, op, "ai", "Profile consent preference", ctrl));
+      else if (decision.unset) needsProfile(h, decision.note);
       else setStatus(h, "needs", decision.note ?? "Needs your confirmation");
       return;
     }
@@ -906,6 +911,11 @@ interface LocalEnv {
   force?: boolean;
 }
 
+const RE_CHECK_CONSENTS: [RegExp, string][] = [
+  [/\bbackground\b/i, "background.consentToBackgroundCheck"],
+  [/\bdrug\b/i, "background.consentToDrugTest"],
+];
+
 /** PHASE A for one field: deterministic and learned answers, no AI. False: the AI is to map it. */
 function localFill(h: FieldHandle, env: LocalEnv): boolean {
   const { det, cityField, usedLearned, ctrl, jobs, groupId } = env;
@@ -948,6 +958,9 @@ function localFill(h: FieldHandle, env: LocalEnv): boolean {
     return true;
   }
   if (h.consent) {
+    // A box consenting to a check the Profile says nothing on: the AI tells whether that is what it asks.
+    if (h.desc.required && RE_CHECK_CONSENTS.some(([re, p]) => re.test(h.desc.label) && config.unset?.includes(p)))
+      return false;
     handleConsent(h, undefined, ctrl, jobs);
     return true;
   }
@@ -980,7 +993,9 @@ function localFill(h: FieldHandle, env: LocalEnv): boolean {
     const op: FillOp = d.query
       ? { type: "intended", answer: d.value, query: d.query }
       : { type: "text", value: d.value };
-    if (d.value) jobs.push(doFill(h, op, "filled", d.path, ctrl));
+    // In YOLO a name or place missing a part ("Ada" for a full name) isn't sent either.
+    if (h.desc.required && profileFields(d.path).some((p) => config.unset?.includes(p))) needsProfile(h);
+    else if (d.value) jobs.push(doFill(h, op, "filled", d.path, ctrl));
     // An optional box the profile leaves empty (Fivetran's "Address Line 2") needs nothing.
     else if (h.desc.required) setStatus(h, "needs", "Not set in your Profile");
     else skipOrClear(h, ctrl, jobs);
@@ -1004,6 +1019,15 @@ function localFill(h: FieldHandle, env: LocalEnv): boolean {
   return false;
 }
 
+/** Left to the user, for a question only their Profile can answer. */
+function needsProfile(h: FieldHandle, note = "Not set in your Profile", suggestion?: string) {
+  setStatus(h, "needs", note, suggestion);
+  states.get(h.id)!.unset = true;
+}
+
+/** YOLO: required fields asking for what the Profile leaves blank. Nothing else may answer them, the review included. */
+const unsetRequired = () => (yolo ? unfilledRequired().filter((h) => states.get(h.id)?.unset) : []);
+
 /** A mapping decision applied to its field; an essay to draft is added to `essays`. */
 function applyDecision(
   h: FieldHandle,
@@ -1016,7 +1040,9 @@ function applyDecision(
   asked = false,
 ) {
   const suggestion = d.suggestion ? `Suggested: ${d.suggestion}` : undefined;
-  if (d.action === "fill" && h.desc.kind === "file" && d.documentId === TAILOR_PLACEHOLDER)
+  // Mapped only to see whether a blank Profile field owns it (localFill).
+  if (h.consent && !asked && !d.unset) handleConsent(h, undefined, ctrl, jobs);
+  else if (d.action === "fill" && h.desc.kind === "file" && d.documentId === TAILOR_PLACEHOLDER)
     jobs.push(tailoredUpload(h, groupId, ctrl));
   else if (d.action === "fill") {
     const op = opFromDecision(h, d);
@@ -1034,6 +1060,7 @@ function applyDecision(
     else setStatus(h, "needs", "Write this yourself");
   } else if (d.action === "consent") handleConsent(h, d, ctrl, jobs);
   else if (d.action === "skip") skipOrClear(h, ctrl, jobs);
+  else if (d.unset) needsProfile(h, d.note, suggestion);
   else setStatus(h, "needs", d.note ?? "AI could not answer", suggestion);
 }
 
@@ -1283,7 +1310,8 @@ async function runPipeline(opts: { rerun?: boolean; depth?: number; round?: numb
       if (fresh.some((h) => !states.has(h.id))) queued ??= { rerun: false, depth: depth + 1, round: opts.round };
     }
     // The AI review (content/review): the page as shown, read once nothing more is queued for this trigger.
-    if (!queued && !ctrl.signal.aborted && !lastError && config.settings.reviewFills)
+    // Not a page that won't be sent: Continue YOLO fills and reviews it once the Profile is complete.
+    if (!queued && !ctrl.signal.aborted && !lastError && config.settings.reviewFills && !unsetRequired().length)
       for (let round = opts.round ?? 0; round < MAX_REVIEW_ROUNDS && !ctrl.signal.aborted; round++) {
         // Opened again by the answers just put back: the page under it reads as empty, every field as missed.
         if (yolo) await dismissAlerts();
@@ -1965,16 +1993,19 @@ async function yoloFill(): Promise<FillReport> {
       };
     }
     if (yoloFatal) return { unfilled: [], fatal: yoloFatal };
+    // Every one at once, so the Profile is filled in one go.
+    const unset = unsetRequired().map(whyUnfilled);
+    if (unset.length) return { unfilled: [], fatal: `Missing from your Profile: ${unset.join("; ")}` };
     if (!unfilledRequired().length) break;
     if (await dropUnlistedLanguages()) continue;
     if (pass >= 1) break;
   }
-  return {
-    unfilled: unfilledRequired().map((h) => {
-      const note = states.get(h.id)?.note;
-      return `${h.desc.label || "(unlabeled field)"}${note ? ` (${note})` : ""}`;
-    }),
-  };
+  return { unfilled: unfilledRequired().map(whyUnfilled) };
+}
+
+function whyUnfilled(h: FieldHandle): string {
+  const note = states.get(h.id)?.note;
+  return `${h.desc.label || "(unlabeled field)"}${note ? ` (${note})` : ""}`;
 }
 
 /**

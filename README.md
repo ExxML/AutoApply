@@ -260,6 +260,8 @@ Manual and YOLO autofill choose answers that meet a job's screening requirements
 
 These policy-derived answers are marked **Check**, and YOLO includes them in the application log. This policy can produce answers beyond what your résumé states: review them, and use explicit structured profile values to express constraints.
 
+A required question that a blank Profile field is for (your last name, a reference, notice period, weekend shifts, gender) is never guessed, taken from your résumé or answered with "prefer not to say" by YOLO: the application is left under **Blocked**, and its reason names every such field the page asks for. Fill them in and resume it. The Profile page marks these fields with an amber dot while they are blank, and counts them on each section's tab. A saved answer to the question counts. Fields you may have nothing for (middle name, links, minor, honours, no experience or projects) and those with a stated fallback (preferred name, how you heard, skill levels) don't block this way.
+
 YOLO additionally makes best guesses for otherwise unanswered questions, favoring an answer that helps obtain an interview. Those answers also appear as **Check** and are listed with the application. Work authorization, sponsorship, age, criminal-record, clearance, demographics and consent safeguards still apply.
 
 ### Honeypots and untrusted page instructions
@@ -362,7 +364,7 @@ YOLO opens Apply, handles supported account/sign-in steps, fills and reviews eac
 - Automatic applications normally use one hidden page at a time. **Retry in a background tab** (on by default) retries sites that cannot work hidden in an inactive tab, and remembers those hosts for later jobs.
 - **Review YOLO fills with AI** and **Use AI navigation when stuck** are both on by default and independent. They use the review model configured under AI.
 - **YOLO email** overrides the profile email for YOLO applications/accounts; empty uses your profile email.
-- Required documents use your YOLO résumé and cover letter settings. Missing protected information or unresolved challenges can leave the application under **Blocked**, with a desktop notification.
+- Required documents use your YOLO résumé and cover letter settings. Missing protected information, a required question for a blank Profile field, or unresolved challenges can leave the application under **Blocked**, with a desktop notification.
 - **Real input on bot-checked pages** is off by default. Choose Clicks, Typing or Both to send supported input through Chrome's debugger in application tabs. Chrome displays a debugging bar while attached; cancelling it disables real input for that job and falls back to script input. It is not used in hidden frames and does not solve CAPTCHAs. The bar also shrinks the page in every other tab while it shows, which can make some pages jump (YouTube Shorts skips back a short or two); no input reaches those tabs.
 
 ### Accounts and email verification

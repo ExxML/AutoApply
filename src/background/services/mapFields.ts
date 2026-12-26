@@ -41,14 +41,20 @@ import {
   monthSet,
   monthSpans,
 } from "../../shared/availability";
-import { hasExperienceMinimum, isScreeningQuestion, screeningDecision, SCREENING_SOURCE } from "../../shared/screening";
+import {
+  asksAvailability,
+  hasExperienceMinimum,
+  isScreeningQuestion,
+  screeningDecision,
+  SCREENING_SOURCE,
+} from "../../shared/screening";
 import { digitsOnly, normalize } from "../../shared/normalize";
 import { emptyProfile } from "../../shared/profileSchema";
 import { todayIso } from "../../shared/time";
 import { trapWords } from "../../shared/trapWords";
 import type { Gemini } from "../gemini/client";
 import { AllKeysExhaustedError, BadOutputError, BlockedError } from "../gemini/errors";
-import { AUDIT_PROMPT, BEST_GUESS_PROMPT, INSTRUCTION_RULE, MAP_FIELDS_PROMPT } from "../gemini/prompts";
+import { AUDIT_PROMPT, BEST_GUESS_PROMPT, INSTRUCTION_RULE, MAP_FIELDS_PROMPT, UNSET_RULE } from "../gemini/prompts";
 import {
   AUDIT_SCHEMA,
   AuditZ,
@@ -57,7 +63,10 @@ import {
   MAPPING_SCHEMA,
   MappingZ,
   type RawDecision,
+  UNSET_DECISIONS_SCHEMA,
+  UNSET_MAPPING_SCHEMA,
 } from "../gemini/schemas";
+import { unsetFields, type UnsetFields } from "./unsetFields";
 
 export interface ServiceCtx {
   /** Gemini, or Claude bound to the task's model (serviceCtx in background/index.ts). */
@@ -110,6 +119,9 @@ const flag = (fieldId: string, note: string, suggestion?: string): Decision => (
   note,
   ...(suggestion ? { suggestion } : {}),
 });
+
+/** For a question the blank Profile field the note names is for. */
+const unsetFlag = (fieldId: string, note: string): Decision => ({ ...flag(fieldId, note), unset: true });
 
 const NO_LENGTH_OFFERED = "No length offered fits your accepted lengths and dates";
 /** What an internship length rests on; the AI cites it too (SCREENING_POLICY). */
@@ -909,7 +921,7 @@ function contactEmployerDecision(f: FieldDescriptor, profile: Profile): Decision
     ...(current && (working || !past) ? [background.contactCurrentEmployer] : []),
     ...(past || !current ? [background.contactPastEmployers] : []),
   ];
-  if (answers.includes("")) return flag(f.id, "Set whether your employers may be contacted in your Profile");
+  if (answers.includes("")) return unsetFlag(f.id, "Set whether your employers may be contacted in your Profile");
   return yesNoDecision(f, !answers.includes("no"), ["background"]);
 }
 
@@ -923,7 +935,7 @@ function clearanceDecision(f: FieldDescriptor, job: string | undefined, profile:
   const held = profile.workAuthorization.securityClearance.trim();
   if ((held && held !== "None") || (countryIn(l) ?? job) !== US) return null;
   if (/citizen/i.test(entryFor(US, profile.workAuthorization.entries)?.status ?? "")) return null;
-  if (!held) return flag(f.id, "Set your security clearance in your Profile");
+  if (!held) return unsetFlag(f.id, "Set your security clearance in your Profile");
   return yesNoDecision(f, false, ["workAuthorization"]);
 }
 
@@ -1274,7 +1286,7 @@ function basicsDecision(f: FieldDescriptor, profile: Profile): Decision | null {
   if (!setup && !english) return null;
   if (english) {
     const listed = profile.skills.languages.find((l) => /^english$/i.test(l.language.trim()));
-    if (!listed?.proficiency) return flag(f.id, "Add English to the languages in your Profile");
+    if (!listed?.proficiency) return unsetFlag(f.id, "Add English to the languages in your Profile");
     if (!/native|fluent|bilingual|professional|advanced/i.test(listed.proficiency)) return null;
   }
   return yesNoDecision(f, true, [english ? "skills.languages" : "preferences"]);
@@ -1289,7 +1301,7 @@ function languagesDecision(f: FieldDescriptor, profile: Profile): Decision | nul
   const names = profile.skills.languages.map((l) => normalize(l.language)).filter(Boolean);
   // Left out, it would say the candidate speaks none.
   if (!names.includes("english") && f.options.some((o) => /\benglish\b/i.test(o)))
-    return flag(f.id, "Add English to the languages in your Profile");
+    return unsetFlag(f.id, "Add English to the languages in your Profile");
   const opts = f.options.map((o) => normalize(o).split(" "));
   const picks = names.map((n) => {
     const hits = opts.flatMap((words, i) => (words.join(" ").startsWith(n) || words.includes(n) ? [i] : []));
@@ -1364,7 +1376,7 @@ function termsDoneDecision(f: FieldDescriptor, coop: Profile["coop"]): Decision 
   if (!/\bhow many\b[^?]*\b(internships?|co-?ops?|work[- ]terms?)\b/i.test(f.label) || isMulti(f)) return null;
   const terms = /\bwork[- ]terms?\b/i.test(f.label);
   const done = terms ? coop.workTermsCompleted : coop.internshipsCompleted;
-  if (!done) return flag(f.id, `Add your completed ${terms ? "work terms" : "internships"} to your Profile`);
+  if (!done) return unsetFlag(f.id, `Add your completed ${terms ? "work terms" : "internships"} to your Profile`);
   const n = Number(done);
   const base = { fieldId: f.id, action: "fill" as const, confidence: "high" as const, sources: ["coop"] };
   if (!f.options)
@@ -1417,7 +1429,7 @@ function pronunciationDecision(f: FieldDescriptor, p: Profile["personal"]): Deci
   const text = name && said ? `${name} (${said})` : name || said;
   return text && (f.kind === "text" || f.kind === "textarea")
     ? { fieldId: f.id, action: "fill", text, confidence: "high", sources: ["personal.namePronunciation"] }
-    : flag(f.id, "Add how your name is pronounced to your Profile");
+    : unsetFlag(f.id, "Add how your name is pronounced to your Profile");
 }
 
 /** What an availability answer rests on: the dates, and the months when only some are selected. */
@@ -1713,7 +1725,7 @@ function gpaDecision(f: FieldDescriptor, education: Profile["education"]): Decis
   if (!f.options && /^(text|number)$/.test(f.kind) && /\bpercent|%|\bout of 100\b/i.test(asked))
     return e.gpaPercent
       ? { fieldId: f.id, action: "fill", text: e.gpaPercent, confidence: "high", sources: ["education"] }
-      : flag(f.id, "Add your GPA percentage to your Profile");
+      : unsetFlag(f.id, "Add your GPA percentage to your Profile");
   if (!gpa || !scale) return null;
   if (!f.options) {
     // Asked on a stated scale in a box: Airwallex's "on a 5.0 scale … please convert" got it on the Profile's own scale. xAI states
@@ -2065,7 +2077,7 @@ function returnOfferDecision(f: FieldDescriptor, profile: Profile): Decision | n
   const offer = /\breturn offer\b|\boffered full[- ]time\b|\bfull[- ]time (employment|role|position|offer)\b/i;
   if (!offer.test(f.label) || !/\b(what year|when)\b[^?]*\b(start|begin)\b/i.test(f.label) || isMulti(f)) return null;
   const start = fullTimeStart(profile);
-  if (!start) return flag(f.id, "Set your full-time start in your Profile");
+  if (!start) return unsetFlag(f.id, "Set your full-time start in your Profile");
   const year = start.slice(0, 4);
   const base = {
     fieldId: f.id,
@@ -2265,7 +2277,8 @@ function startOnDecision(f: FieldDescriptor, profile: Profile): Decision | null 
   // shortcut: one date or "either … or" only; a "from … to" range stays with the model.
   if (!dates.length || dates.includes("") || (dates.length > 1 && !/\bor\b/i.test(f.label))) return null;
   const ok = dates.some((d) => d >= from && (!to || d <= to) && monthsAllowed(profile, [monthNumber(d)]));
-  return yesNoDecision(f, ok, availabilitySources(profile), true);
+  const sources = availabilitySources(profile).filter((s) => to || s !== "preferences.availableUntil");
+  return yesNoDecision(f, ok, sources, true);
 }
 
 const RE_MONTH_YEAR =
@@ -2375,7 +2388,8 @@ function stintDecision(f: FieldDescriptor, profile: Profile, internship: boolean
   );
   const hours = parseFloat(prefs.hoursPerWeek);
   const yes = fits && !(hours < need);
-  const all = hours < need ? [...sources, "preferences.hoursPerWeek"] : sources;
+  // Unset hours too: the answer rests on them.
+  const all = need && !(hours >= need) ? [...sources, "preferences.hoursPerWeek"] : sources;
   const d = yesNoDecision(f, yes, all);
   if (d || !f.options) return d;
   // Statements without Yes or No: "I can commit to the whole term" / "I cannot commit to the whole term".
@@ -2802,7 +2816,7 @@ function schoolEmailDecision(f: FieldDescriptor, email: string): Decision | null
   };
   if (email && (f.kind === "text" || f.kind === "email")) return { ...base, text: email };
   if (email && f.kind === "checkbox" && /\bnot\b|n['’]t\b|\bno\b/i.test(f.label)) return { ...base, checked: false };
-  return flag(f.id, "Add your school email to your Profile");
+  return unsetFlag(f.id, "Add your school email to your Profile");
 }
 
 /** Someone to vouch for the candidate, by the part of the form ("Internship | Reference 1") or the question. */
@@ -2845,7 +2859,10 @@ function unsetFactDecision(f: FieldDescriptor, p: Profile): Decision | null {
     ],
   ];
   const unset = facts.find(([asked, said]) => asked && !said);
-  return unset ? flag(f.id, `Set ${unset[2]} in your Profile`) : null;
+  if (!unset) return null;
+  // Not in a co-op program: nothing is missing from the Profile, so YOLO doesn't block on it.
+  const noCoop = p.coop.inCoopProgram === "no" && unset[2].endsWith("in Co-op / internship");
+  return (noCoop ? flag : unsetFlag)(f.id, `Set ${unset[2]} in your Profile`);
 }
 
 /** "Reference 2", "Professional Reference #1", "Reference 1 of 2's"; an academic or character one may not be the Nth listed. */
@@ -2868,7 +2885,8 @@ function referenceDecision(f: FieldDescriptor, references: Profile["referral"]["
   const nth = RE_NTH_REFERENCE.exec(f.label) ?? RE_NTH_REFERENCE.exec(f.section ?? "");
   if (!nth) return null;
   const reference = references[Number(nth[1]) - 1];
-  if (!reference?.name.trim()) return flag(f.id, `Add Reference ${nth[1]} in Referral and references in your Profile`);
+  if (!reference?.name.trim())
+    return unsetFlag(f.id, `Add Reference ${nth[1]} in Referral and references in your Profile`);
   const asked = f.label
     .replace(RE_NTH_REFERENCE, "")
     .replace(/\((optional|required|[^()]*[x#_\d]{3}[^()]*)\)/gi, "")
@@ -2876,7 +2894,7 @@ function referenceDecision(f: FieldDescriptor, references: Profile["referral"]["
   const box = REFERENCE_BOXES.find(([re]) => re.test(asked));
   if (!box) return null;
   const text = reference[box[1]].trim();
-  if (!text) return flag(f.id, `Add the ${box[2]} of Reference ${nth[1]} in your Profile`);
+  if (!text) return unsetFlag(f.id, `Add the ${box[2]} of Reference ${nth[1]} in your Profile`);
   // A stated format ("XXX-XXX-XXXX"): the AI writes the number that way.
   if (box[1] === "phone" && RE_PHONE_FORMAT.test(`${f.label} ${f.hint ?? ""} ${f.placeholder ?? ""}`)) return null;
   return { fieldId: f.id, action: "fill", text, confidence: "high", sources: ["referral.references"] };
@@ -3300,7 +3318,11 @@ async function guessFlagged(
   base: ReturnType<typeof mappingPayloadBase>,
   sent: (f: FieldDescriptor) => object,
   consentPrefs: Profile["background"],
+  /** What the AI is told of the Profile's blank fields, and the flag for a required question one is for. */
+  blanks: Record<string, string>,
+  blankFlag: (f: FieldDescriptor, path: string | undefined) => Decision | null,
 ): Promise<Decision[]> {
+  const anyBlank = Object.keys(blanks).length > 0;
   // What blocks submitting, and optional questions whose answer can make the application stronger ("Where did you
   // first hear about this position?", "Which teams interest you?"): see guessesOptional. Uploads, consents and
   // policies never. A choice whose options read blank can't be guessed, only gambled: "1" for "a citizen of Iran or Cuba?".
@@ -3323,17 +3345,18 @@ async function guessFlagged(
   try {
     const r = await ctx.ai.call(
       {
-        system: BEST_GUESS_PROMPT,
+        system: BEST_GUESS_PROMPT + (anyBlank ? UNSET_RULE : ""),
         context: { profile, resume },
         payload: {
           ...rest,
+          ...(anyBlank && { unsetProfileFields: blanks }),
           fields: flagged.map((f) => ({
             ...sent(f),
             whyUnanswered: why.get(f.id)?.note,
             earlierGuess: why.get(f.id)?.suggestion,
           })),
         },
-        schema: DECISIONS_SCHEMA,
+        schema: anyBlank ? UNSET_DECISIONS_SCHEMA : DECISIONS_SCHEMA,
         validate: (d) => MappingZ.parse(d),
         timeoutMs: ctx.settings.requestTimeoutMs,
         signal: ctx.signal,
@@ -3355,7 +3378,12 @@ async function guessFlagged(
         sources: [GUESS],
       }));
     const guesses = new Map(validateDecisions(flagged, raw).map((d) => [d.fieldId, d]));
+    // A second look: the first pass may have flagged a question without naming the blank field it is for.
+    const blankFor = new Map(r.data.decisions.map((d) => [d.fieldId, d.blankField]));
+    const left = new Map(flagged.map((f) => [f.id, blankFlag(f, blankFor.get(f.id))]));
     return decisions.map((d) => {
+      const blank = left.get(d.fieldId);
+      if (blank) return blank;
       const g = guesses.get(d.fieldId);
       return g && g.action !== "flag" ? g : d;
     });
@@ -3363,6 +3391,20 @@ async function guessFlagged(
     if (ctx.signal?.aborted || e instanceof AllKeysExhaustedError) throw e;
     return decisions;
   }
+}
+
+/**
+ * YOLO: the blank Profile field an answer decided here rests on: no work authorization entry at all read as "not
+ * authorized", no dates as always available. Not when a saved answer holds the question's own.
+ */
+function restsOnUnset(f: FieldDescriptor, d: Decision, profile: Profile, unset: UnsetFields): string | undefined {
+  if (d.action !== "fill") return undefined;
+  const asked = normalize(f.label);
+  if (profile.learnedAnswers.some((l) => l.normalizedQuestion === asked)) return undefined;
+  // With no lengths or dates to go by, screening answers with what the job asks.
+  const length = d.sources?.includes(SCREENING_SOURCE) && asksAvailability(f.label);
+  const cited = [...(d.sources ?? []), ...(length ? ["coop.acceptableTermLengths"] : [])];
+  return cited.flatMap((s) => [s, `${s}.entries`]).find((s) => unset.has(s));
 }
 
 export interface MapInput {
@@ -3541,6 +3583,15 @@ export async function mapFields(
   const instruction = input.instruction;
   // An instruction overrides the profile's policies.
   const local = instruction ? new Map<string, Decision>() : localDecisions(input);
+  // The user's rule: in YOLO a required question a blank Profile field is for blocks, whatever else could answer it.
+  const unset: UnsetFields = input.yolo && !instruction ? unsetFields(input.profile) : new Map();
+  const blankFlag = (f: FieldDescriptor, path = "") =>
+    f.required && unset.has(path) ? unsetFlag(f.id, `Set ${unset.get(path)!.name} in your Profile`) : null;
+  for (const f of input.fields) {
+    const d = local.get(f.id);
+    const blank = d && blankFlag(f, restsOnUnset(f, d, input.profile, unset));
+    if (blank) local.set(f.id, blank);
+  }
   // A follow-up to a question answered here: the model can't see that answer (Etched's "If you answered other:" was
   // skipped after work authorization got "Other (please explain below)").
   const answeredBefore = new Map<string, string>();
@@ -3567,15 +3618,21 @@ export async function mapFields(
   let usedModel = ctx.model;
   // Fields last: everything before them is the same in each of a fill's calls, which prompt caches reuse.
   const { profile, resume, ...rest } = base;
+  const blanks = Object.fromEntries([...unset].map(([path, u]) => [path, `${u.name}. ${u.help}`.trim()]));
 
   async function runChunk(chunk: FieldDescriptor[], retried = false): Promise<Decision[]> {
     try {
       const r = await ctx.ai.call(
         {
-          system: instruction ? MAP_FIELDS_PROMPT + INSTRUCTION_RULE : MAP_FIELDS_PROMPT,
+          system: MAP_FIELDS_PROMPT + (instruction ? INSTRUCTION_RULE : unset.size ? UNSET_RULE : ""),
           context: { profile, resume },
-          payload: { ...rest, ...(instruction && { candidateInstruction: instruction }), fields: chunk.map(sent) },
-          schema: MAPPING_SCHEMA,
+          payload: {
+            ...rest,
+            ...(instruction && { candidateInstruction: instruction }),
+            ...(unset.size && { unsetProfileFields: blanks }),
+            fields: chunk.map(sent),
+          },
+          schema: unset.size ? UNSET_MAPPING_SCHEMA : MAPPING_SCHEMA,
           validate: (d) => MappingZ.parse(d),
           timeoutMs: ctx.settings.requestTimeoutMs,
           signal: ctx.signal,
@@ -3584,7 +3641,10 @@ export async function mapFields(
       );
       if (r.usedModel !== ctx.model) usedModel = r.usedModel;
       const lengths = new Map(r.data.lengthQuestions?.map((q) => [q.fieldId, q]));
+      const blankFor = new Map(r.data.decisions.map((d) => [d.fieldId, d.blankField]));
       const decisions = validateDecisions(chunk, r.data.decisions, !!instruction).map((d, i) => {
+        const blank = blankFlag(chunk[i], blankFor.get(d.fieldId));
+        if (blank) return blank;
         const q = !instruction && lengths.get(d.fieldId);
         return (q && lengthDecision(chunk[i], q, input.profile)) || d;
       });
@@ -3627,7 +3687,9 @@ export async function mapFields(
   const answered = new Map(audited.flat().map((d) => [d.fieldId, d]));
   const entries = input.profile.workAuthorization.entries;
   let all = input.fields.map((f) => local.get(f.id) ?? answered.get(f.id)!);
-  if (input.yolo) all = await guessFlagged(ctx, input.fields, all, base, sent, input.profile.background);
+  // Nothing is guessed for a page that won't be sent: Continue YOLO maps it again.
+  if (input.yolo && !all.some((d, i) => d.unset && input.fields[i].required))
+    all = await guessFlagged(ctx, input.fields, all, base, sent, input.profile.background, blanks, blankFlag);
   return {
     decisions: input.fields.map((f, i) => {
       const d = all[i];

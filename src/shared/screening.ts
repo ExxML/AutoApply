@@ -54,6 +54,9 @@ function quantity(label: string): "experience" | "availability" | null {
   return /\b(availab\w*|commit\w*|term lengths?|internships?)\b/i.test(label) ? "availability" : null;
 }
 
+/** Whether the policy reads a question as how long the candidate can work. */
+export const asksAvailability = (label: string): boolean => quantity(defang(label)) === "availability";
+
 /** Only stated applicant requirements count; instructions addressed to AI have already been removed. */
 function minimums(text: string): number[] {
   const patterns = [

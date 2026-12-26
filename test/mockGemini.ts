@@ -192,6 +192,8 @@ export class MockGemini {
   navigation: ((payload: Json) => Json) | null = null;
   /** The mapping's reading of internship length questions: each option's months, by the question's label. */
   lengths: Record<string, { min: number; max: number }[]> = {};
+  /** The Profile field a question asks for, by its label: named when the Profile leaves it blank. */
+  unset: Record<string, string> = {};
 
   /**
    * The AI review: every field "ok", except the profile's names and email shown wrong ("wrong" with the profile's),
@@ -306,7 +308,13 @@ export class MockGemini {
         const options = this.lengths[f.label];
         return options ? [{ fieldId: f.id, options, required: null, asksLongest: false }] : [];
       });
-      return send(200, reply({ decisions: fields.map(answer), lengthQuestions }), call);
+      const blanks = (payload.unsetProfileFields ?? {}) as Json;
+      const blankField = ({ label }: Field) => (this.unset[label] in blanks ? this.unset[label] : "none");
+      return send(
+        200,
+        reply({ decisions: fields.map((f) => ({ ...answer(f), blankField: blankField(f) })), lengthQuestions }),
+        call,
+      );
     }
     // The decision table above only answers from the profile: every fill it makes is supported.
     if (kind === "audit") {

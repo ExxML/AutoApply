@@ -44,6 +44,8 @@ export interface Decision {
   note?: string;
   /** Best guess kept for the tooltip when a decision is downgraded to flag. */
   suggestion?: string;
+  /** Asks for what a blank Profile field holds: YOLO leaves a required one to the user, never to a guess. */
+  unset?: boolean;
 }
 
 export interface DocumentMeta {
@@ -240,6 +242,8 @@ export type EntryCounts = Record<
 export interface RuntimeConfig {
   settings: Settings;
   profileSnapshotForDeterministic: DeterministicProfile;
+  /** YOLO: paths of the Profile's blank fields (background/services/unsetFields.ts). */
+  unset?: string[];
   entryCounts: EntryCounts;
   documentsIndex: DocumentMeta[];
   /** A LaTeX résumé for AI tailoring is uploaded (and compiled). */

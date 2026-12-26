@@ -68,6 +68,31 @@ export const MAPPING_SCHEMA = {
   required: ["decisions", "lengthQuestions"],
 };
 
+const { fieldId, ...ANSWER_PROPS } = DECISION_PROPS;
+const UNSET_PROPS = { fieldId, blankField: { type: "STRING" }, ...ANSWER_PROPS };
+/**
+ * YOLO with blank Profile fields: each decision first names the one its question is for (UNSET_RULE). Required, and in
+ * the decision: as a list of its own after them, two seeds of three came back empty.
+ */
+export const UNSET_DECISIONS_SCHEMA = {
+  ...DECISIONS_SCHEMA,
+  properties: {
+    decisions: {
+      type: "ARRAY",
+      items: {
+        type: "OBJECT",
+        properties: UNSET_PROPS,
+        propertyOrdering: Object.keys(UNSET_PROPS),
+        required: ["fieldId", "blankField", "action", "confidence"],
+      },
+    },
+  },
+};
+export const UNSET_MAPPING_SCHEMA = {
+  ...MAPPING_SCHEMA,
+  properties: { ...MAPPING_SCHEMA.properties, ...UNSET_DECISIONS_SCHEMA.properties },
+};
+
 export const AUDIT_SCHEMA = {
   type: "OBJECT",
   properties: {
@@ -140,6 +165,7 @@ export const MappingZ = z.object({
   decisions: z.array(
     z.object({
       fieldId: z.string(),
+      blankField: opt(z.string()),
       action: z.enum(["fill", "essay", "consent", "skip", "flag"]),
       text: opt(z.string()),
       optionIndexes: opt(z.array(z.number())),
