@@ -138,6 +138,14 @@ test("a full export restores accounts and saved responses after Reset everything
   await expect(page.getByText("Selected changes imported.", { exact: true })).toBeVisible();
   expect(await send({ type: "YOLO_REVEAL", site })).toEqual({ password: account.password });
   expect((await sw.evaluate(() => chrome.storage.local.get("saved:job")))["saved:job"]).toEqual(saved);
+
+  // Imported again, the login now here is kept, and the preview says so.
+  await page
+    .getByLabel("Import JSON file")
+    .setInputFiles({ name: "full.json", mimeType: "application/json", buffer: file });
+  await page.getByText("1 site account skipped: this browser already has a login for it", { exact: true }).click();
+  await expect(page.locator(".import-preview li", { hasText: site })).toBeVisible();
+  await expect(page.getByText("There is nothing to import.", { exact: true })).toBeVisible();
 });
 
 test("cancel, invalid files, and stale previews do not import data", async ({ sw, page }) => {

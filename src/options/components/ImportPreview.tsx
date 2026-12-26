@@ -265,6 +265,7 @@ export function ImportPreview({
   useEffect(() => heading.current?.focus(), []);
   const choices = importSelection(plan, selected);
   const changes = plan.changes;
+  const skipped = plan.skippedLogins;
   const counts = changes.reduce<Record<string, number>>((out, c) => {
     const action = importAction(c);
     out[action] = (out[action] ?? 0) + 1;
@@ -326,6 +327,20 @@ export function ImportPreview({
       </p>
       {changes.some((c) => c.key === "yolo") && (
         <p class="help">Importing YOLO preferences turns YOLO off until you turn it on again.</p>
+      )}
+      {skipped.length > 0 && (
+        <details class="help">
+          <summary>
+            {skipped.length} site {skipped.length === 1 ? "account" : "accounts"} skipped: this browser already has{" "}
+            {skipped.length === 1 ? "a login for it" : "logins for them"}
+          </summary>
+          <p>To use the file’s login, forget the site under YOLO Mode → Site accounts, then choose the file again.</p>
+          <ul>
+            {skipped.map((site) => (
+              <li key={site}>{site}</li>
+            ))}
+          </ul>
+        </details>
       )}
       <div class="import-counts" aria-label="Import changes">
         {["Add", "Replace", "Remove", "Reorder"].map((action) => (
@@ -457,7 +472,7 @@ export function ImportPreview({
           ))}
         </>
       ) : (
-        <p role="status">This file matches your current data. There is nothing to import.</p>
+        <p role="status">{!skipped.length && "This file matches your current data. "}There is nothing to import.</p>
       )}
       <div class="import-footer">
         {error && (

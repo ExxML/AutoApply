@@ -339,6 +339,7 @@ describe("saved responses, site accounts and Gmail", () => {
   it("offers only accounts this browser has no login for, and leaves them to the background", async () => {
     await store.set({ vault: { "kept.test": { email: "ada@example.com", iv: "", ct: "", createdAt: 1 } } });
     const plan = await planFor(data({ accounts: { "kept.test": { login }, "new.test": { login } }, gmail: "token" }));
+    expect(plan.skippedLogins).toEqual(["kept.test"]);
     expect(plan.changes.map((c) => c.label)).toEqual(["new.test", "Gmail connection"]);
     expect(selectedSecrets(plan, all(plan))).toEqual({ accounts: { "new.test": { login } }, gmail: "token" });
     expect(selectedSecrets(plan, new Set())).toEqual({ accounts: {}, gmail: undefined });

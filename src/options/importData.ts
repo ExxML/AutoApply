@@ -116,6 +116,8 @@ export interface ImportPlan {
   changes: ImportChange[];
   collections: Collection[];
   snapshot: ImportSnapshot;
+  /** Sites whose login in the file is skipped, as this browser has its own. */
+  skippedLogins: string[];
 }
 
 /** `savedKeys`: the applications whose saved answers and files to read, as they can be large. */
@@ -342,7 +344,7 @@ export function importEntryLabel(value: unknown): string {
 }
 
 export function buildImportPlan(data: Export, snapshot: ImportSnapshot): ImportPlan {
-  const plan: ImportPlan = { changes: [], collections: [], snapshot };
+  const plan: ImportPlan = { changes: [], collections: [], snapshot, skippedLogins: [] };
   const add = (key: LocalKey, path: string[], before: unknown, after: unknown, extra: Partial<ImportChange> = {}) => {
     if (equalImportValues(before, after) && extra.kind !== "order") return;
     plan.changes.push({
@@ -455,7 +457,10 @@ export function buildImportPlan(data: Export, snapshot: ImportSnapshot): ImportP
   }
   for (const [site, account] of Object.entries(data.accounts ?? {})) {
     // Kept, as importAccounts (background/yolo/accounts.ts) does: the file's password may be from before a reset.
-    if (current.vault[site]) continue;
+    if (current.vault[site]) {
+      if (account.login) plan.skippedLogins.push(site);
+      continue;
+    }
     const state = current.accountState[site];
     add("vault", [site], state && { state }, account, { label: site });
   }
