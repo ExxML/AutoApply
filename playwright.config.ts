@@ -14,7 +14,9 @@ export default defineConfig({
     reuseExistingServer: true,
   },
   projects: [
-    { name: "e2e", testIgnore: /live\.spec\.ts/ },
+    { name: "e2e", testIgnore: /(live|perf)\.spec\.ts/ },
+    // Timing budgets, run alone after the rest: beside other browsers they time the runner, not the scan.
+    { name: "perf", testMatch: /perf\.spec\.ts/ },
     { name: "live", testMatch: /live\.spec\.ts/ },
   ],
 });

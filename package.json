@@ -8,7 +8,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
-    "test:e2e": "npm run build && playwright test --project=e2e",
+    "test:e2e": "npm run build && playwright test --project=e2e && playwright test --project=perf",
     "test:live": "npm run build && playwright test --project=live",
     "lint": "eslint . && prettier --check ."
   },

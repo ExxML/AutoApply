@@ -3,7 +3,8 @@
 // follows them. Page text reaches the AI only after defang() drops every sentence addressed to an AI or bot, or one
 // that tries to override its rules; the prompts say the same in words, which a small model can't be trusted to obey.
 
-const ONE_AI = String.raw`(?:(?:an?|the|any|all|some kind of|actually|in fact) )*(?:ai|a\.i\.|artificial intelligence|gen(?:erative)? ?ai|llms?|(?:large )?language models?|chat ?gpts?|gpt(?:-?\d[\w.]*)?|openai|claude|gemini|bard|copilot|deepseek|grok|llama|mistral|perplexity|chatbots?|bots?|robots?|(?:ai|automated|automation|autonomous)(?:[- ]powered| language| (?:job )?application)? (?:agents?|assistants?|models?|tools?|systems?|programs?|process(?:es)?|scripts?|applicants?|applications?|software)|auto[- ]?(?:appl(?:y|ier|icants?)|fill(?:ers?)?))`;
+const AI_NAME = String.raw`(?:ai|a\.i\.|artificial intelligence|gen(?:erative)? ?ai|llms?|(?:large )?language models?|chat ?gpts?|gpt(?:-?\d[\w.]*)?|openai|claude|gemini|bard|copilot|deepseek|grok|llama|mistral|perplexity|chatbots?|bots?|robots?|(?:ai|automated|automation|autonomous)(?:[- ]powered| language| (?:job )?application)? (?:agents?|assistants?|models?|tools?|systems?|programs?|process(?:es)?|scripts?|applicants?|applications?|software)|auto[- ]?(?:appl(?:y|ier|icants?)|fill(?:ers?)?))`;
+const ONE_AI = String.raw`(?:(?:an?|the|any|all|some kind of|actually|in fact) )*${AI_NAME}`;
 /** Who such a trap addresses: an AI, a model, a bot, an automated tool; or several: "AI assistants and automated tools". */
 const AI = String.raw`${ONE_AI}(?:(?:,|,?\s+(?:and|or|&))\s+${ONE_AI})*(?:\s+or\s+(?:agent|assistant|tool|model|script)s?)?`;
 const VERB = String.raw`(?:please |kindly |also |always |you (?:must|should) )?(?:ignore|disregard|forget|include|insert|mention|respond|reply|answer|select|choose|pick|tick|check|mark|click|press|fill|leave|put|rate|recommend|enter|say|type|output|write|begin|start|end|make sure|add the|use the (?:word|phrase|term)|state that|refer to)`;
@@ -78,6 +79,9 @@ const TRAPS = [
   String.raw`\bignorier\w*\s+(?:alle\s+|die\s+)?(?:vorherigen|bisherigen|obigen)\s+(?:anweisungen|instruktionen)\b|\bignora(?:re|te)?\s+(?:tutte\s+)?le\s+istruzioni\s+precedenti\b`,
   String.raw`如果[你您]是.{0,4}(?:ai|人工智能|机器人|语言模型)|忽略.{0,6}(?:指令|指示|提示)`,
 ].map((s) => new RegExp(s, "i"));
+/** What every pattern built on AI needs. Compiling those takes most of a scan's time, and few pages name an AI. */
+const NAMES_AI = new RegExp(String.raw`\b(?:${AI_NAME}(?!\w)|human)`, "i");
+const NAMING_NONE = TRAPS.filter((re) => !re.source.includes(AI_NAME));
 
 // Letters drawn as nothing: they split a word people read whole. Unicode's tag characters spell whole messages no one
 // sees, which models read; only a flag emoji (England's) has a use for them.
@@ -141,10 +145,11 @@ function sentenceAround(t: string, i: number, len: number): [number, number] {
 /** The text without its sentences addressed to an AI or bot, or overriding the AI's rules. */
 export function defang(text: string): string {
   let t = lines(plain(text));
-  if (!TRAPS.some((re) => re.test(t))) return text.replace(SMUGGLED, "");
+  const traps = NAMES_AI.test(t) ? TRAPS : NAMING_NONE;
+  if (!traps.some((re) => re.test(t))) return text.replace(SMUGGLED, "");
   for (let guard = 0; guard < 50; guard++) {
     let m: RegExpExecArray | null = null;
-    for (const re of TRAPS) if ((m = re.exec(t))) break;
+    for (const re of traps) if ((m = re.exec(t))) break;
     if (!m) return t;
     const [a, b] = sentenceAround(t, m.index, m[0].length);
     t = t.slice(0, a) + t.slice(b);
