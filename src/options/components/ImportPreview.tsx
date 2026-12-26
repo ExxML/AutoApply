@@ -1,5 +1,14 @@
+import type { ComponentChildren } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import { importEntryLabel, importLabel, importSelection, type ImportChange, type ImportPlan } from "../importData";
+import type { SavedApplication } from "../../shared/storage";
+import {
+  importEntryLabel,
+  importLabel,
+  importSelection,
+  isAccountSecret,
+  type ImportChange,
+  type ImportPlan,
+} from "../importData";
 
 function Selection({
   label,
@@ -50,6 +59,35 @@ function download(base64: string, fileName: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+function Download({ base64, fileName, children }: { base64: string; fileName: string; children: ComponentChildren }) {
+  const [error, setError] = useState("");
+  return (
+    <>
+      <button
+        class="btn small"
+        type="button"
+        onClick={() => {
+          try {
+            download(base64, fileName);
+          } catch {
+            setError("This file’s contents could not be downloaded.");
+          }
+        }}
+      >
+        {children}
+      </button>
+      {error && (
+        <p class="err" role="alert">
+          {error}
+        </p>
+      )}
+    </>
+  );
+}
+
+/** Values hidden until "Show sensitive values", and never searched. */
+const isSecret = (c: ImportChange) => c.key === "apiKeys" || c.path.includes("gmailClientSecret") || isAccountSecret(c);
+
 function sourceText(base64: unknown): string {
   try {
     return new TextDecoder().decode(Uint8Array.from(atob(String(base64)), (c) => c.charCodeAt(0)));
@@ -60,32 +98,29 @@ function sourceText(base64: unknown): string {
 
 /** Values are rendered as text, including imported prompts and HTML; imported content is never executed. */
 function Value({ value, kind, revealed }: { value: unknown; kind: ImportChange["kind"]; revealed: boolean }) {
-  const [error, setError] = useState("");
   if (empty(value)) return <span class="muted">{Array.isArray(value) ? "Empty list" : "Not set"}</span>;
   if (kind === "document" && isRecord(value) && isRecord(value.meta))
     return (
       <>
         <Value value={value.meta} kind="value" revealed={revealed} />
-        <button
-          class="btn small"
-          type="button"
-          onClick={() => {
-            try {
-              download(String(value.base64), String((value.meta as Record<string, unknown>).fileName));
-            } catch {
-              setError("This file’s contents could not be downloaded.");
-            }
-          }}
-        >
+        <Download base64={String(value.base64)} fileName={String(value.meta.fileName)}>
           Download file to inspect
-        </button>
-        {error && (
-          <p class="err" role="alert">
-            {error}
-          </p>
-        )}
+        </Download>
       </>
     );
+  if (kind === "saved") {
+    const { files, ...rest } = value as SavedApplication;
+    return (
+      <>
+        <Value value={rest} kind="value" revealed={revealed} />
+        {files.map((f, i) => (
+          <Download key={i} base64={f.base64} fileName={f.name}>
+            Download {f.name}
+          </Download>
+        ))}
+      </>
+    );
+  }
   if (kind === "tailor" && isRecord(value)) {
     const info = isRecord(value.info) ? value.info : {};
     return (
@@ -95,19 +130,9 @@ function Value({ value, kind, revealed }: { value: unknown; kind: ImportChange["
           <summary>LaTeX source</summary>
           <pre class="import-text">{sourceText(value.tex)}</pre>
         </details>
-        <button
-          class="btn small"
-          type="button"
-          onClick={() => {
-            try {
-              download(String(value.tex), String(info.fileName ?? "resume.tex"));
-            } catch {
-              setError("This file’s contents could not be downloaded.");
-            }
-          }}
-        >
+        <Download base64={String(value.tex)} fileName={String(info.fileName ?? "resume.tex")}>
           Download LaTeX source
-        </button>
+        </Download>
         {(
           [
             ["pdf", "Untailored PDF", "resume.pdf"],
@@ -115,26 +140,10 @@ function Value({ value, kind, revealed }: { value: unknown; kind: ImportChange["
           ] as const
         ).map(([key, label, name]) =>
           value[key] ? (
-            <button
-              key={key}
-              class="btn small"
-              type="button"
-              onClick={() => {
-                try {
-                  download(String(value[key]), name);
-                } catch {
-                  setError("This file’s contents could not be downloaded.");
-                }
-              }}
-            >
+            <Download key={key} base64={String(value[key])} fileName={name}>
               Download {label}
-            </button>
+            </Download>
           ) : null,
-        )}
-        {error && (
-          <p class="err" role="alert">
-            {error}
-          </p>
         )}
       </>
     );
@@ -183,7 +192,7 @@ function Change({
   onChange: (checked: boolean) => void;
 }) {
   const [revealed, setRevealed] = useState(false);
-  const secret = change.key === "apiKeys" || change.path.includes("gmailClientSecret");
+  const secret = isSecret(change);
   const action = importAction(change);
   return (
     <article class={`import-change${selected ? " selected" : ""}`}>
@@ -273,7 +282,7 @@ export function ImportPreview({
           `${c.page} ${c.section} ${c.label} ${
             c.kind === "document"
               ? importEntryLabel(c.after ?? c.before)
-              : c.kind === "tailor" || c.key === "apiKeys" || c.path.includes("gmailClientSecret")
+              : c.kind === "tailor" || c.kind === "saved" || isSecret(c)
                 ? ""
                 : JSON.stringify([c.before, c.after])
           }`.toLocaleLowerCase(),

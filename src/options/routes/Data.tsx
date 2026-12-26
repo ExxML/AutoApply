@@ -5,6 +5,7 @@ import {
   CARRIED,
   ExportSchema,
   readImportSnapshot,
+  selectedSecrets,
   type Export,
   type ImportPlan,
 } from "../importData";
@@ -15,6 +16,9 @@ import { markSaved, store } from "../store";
 export function Data() {
   const [withKeys, setWithKeys] = useState(true);
   const [withDocs, setWithDocs] = useState(true);
+  const [withSaved, setWithSaved] = useState(true);
+  const [withAccounts, setWithAccounts] = useState(true);
+  const [withGmail, setWithGmail] = useState(true);
   const [pending, setPending] = useState<{ plan: ImportPlan; fileName: string } | null>(null);
   const [selected, setSelected] = useState(new Set<string>());
   const [busy, setBusy] = useState(false);
@@ -26,6 +30,16 @@ export function Data() {
   const [resetStep, setResetStep] = useState(0);
 
   const doExport = async () => {
+    setMsg("");
+    setError("");
+    try {
+      await buildExport();
+    } catch (e) {
+      setError(`Could not export your data: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  };
+
+  const buildExport = async () => {
     const {
       profile,
       settings,
@@ -63,6 +77,14 @@ export function Data() {
     ]);
     const { batchAt, queueOnlyBatch } = await store.get("yoloState");
     local.yoloState = { batchAt, queueOnlyBatch };
+    const saved: NonNullable<Export["saved"]> = {};
+    if (withSaved)
+      for (const key of Object.keys(await store.get("savedIndex"))) {
+        const record = await store.getSaved(key);
+        if (record) saved[key] = record;
+      }
+    const secrets = withAccounts || withGmail ? await send({ type: "YOLO_SECRETS" }) : null;
+    if (secrets && "error" in secrets) throw new Error(secrets.error.message);
     const data: Export = {
       app: "autoapply",
       version: 1,
@@ -76,11 +98,18 @@ export function Data() {
       local,
       ...(withDocs ? { documents, tailorResume } : {}),
       ...(withKeys ? { apiKeys } : {}),
+      ...(withSaved ? { saved } : {}),
+      ...(withAccounts && secrets ? { accounts: secrets.accounts } : {}),
+      ...(withGmail && secrets?.gmail ? { gmail: secrets.gmail } : {}),
     };
     const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
     const a = Object.assign(document.createElement("a"), { href: url, download: "autoapply-export.json" });
     a.click();
     URL.revokeObjectURL(url);
+    if (withAccounts && secrets?.unreadable.length)
+      setError(
+        `Exported without these site accounts, whose passwords can't be read: ${secrets.unreadable.join(", ")}.`,
+      );
   };
 
   const readImport = async (file: File) => {
@@ -93,7 +122,7 @@ export function Data() {
       const r = ExportSchema.safeParse(JSON.parse(await file.text()));
       if (version !== readVersion.current) return;
       if (!r.success) return setError("That file is not an AutoApply export.");
-      const plan = buildImportPlan(r.data, await readImportSnapshot(store));
+      const plan = buildImportPlan(r.data, await readImportSnapshot(store, Object.keys(r.data.saved ?? {})));
       if (version !== readVersion.current) return;
       setSelected(new Set(plan.changes.map((c) => c.id)));
       setPending({ plan, fileName: file.name });
@@ -117,6 +146,14 @@ export function Data() {
           keyState: values.keyState,
           recoverInFlight: Object.hasOwn(values, "yoloInFlight"),
         }).catch(() => undefined);
+      const secrets = selectedSecrets(pending.plan, selected);
+      if (secrets.gmail || Object.keys(secrets.accounts).length) {
+        const r = await send({ type: "YOLO_IMPORT_SECRETS", ...secrets }).catch(() => null);
+        if (!r || "error" in r)
+          throw new Error(
+            "Site accounts and the Gmail connection could not be imported; the other selected changes were. Choose the file again to retry.",
+          );
+      }
       markSaved();
       setPending(null);
       setMsg("Selected changes imported.");
@@ -131,7 +168,7 @@ export function Data() {
   const reset = async () => {
     if (resetStep < 2) return setResetStep(resetStep + 1);
     await chrome.storage.local.clear();
-    indexedDB.deleteDatabase("autoapply-vault"); // the site passwords' key (background/yolo/vault.ts)
+    await send({ type: "YOLO_DELETE_KEY" }).catch(() => undefined);
     markSaved();
     setResetStep(0);
     setMsg("Everything was reset.");
@@ -142,15 +179,26 @@ export function Data() {
       <h1>Data</h1>
       <div class="panel-box">
         <h2>Export</h2>
-        <p>Profile, settings, models, site rules, documents and YOLO's applications and queue as one JSON file.</p>
+        <p>Profile, settings, models, site rules and YOLO's applications and queue as one JSON file. Also include:</p>
         <label class="inline">
-          <input type="checkbox" checked={withKeys} onChange={(e) => setWithKeys(e.currentTarget.checked)} /> Include
-          API keys
+          <input type="checkbox" checked={withKeys} onChange={(e) => setWithKeys(e.currentTarget.checked)} /> API keys
         </label>
         <label class="inline">
-          <input type="checkbox" checked={withDocs} onChange={(e) => setWithDocs(e.currentTarget.checked)} /> Include
-          documents
+          <input type="checkbox" checked={withDocs} onChange={(e) => setWithDocs(e.currentTarget.checked)} /> Documents
         </label>
+        <label class="inline">
+          <input type="checkbox" checked={withSaved} onChange={(e) => setWithSaved(e.currentTarget.checked)} /> Saved
+          application data
+        </label>
+        <label class="inline">
+          <input type="checkbox" checked={withAccounts} onChange={(e) => setWithAccounts(e.currentTarget.checked)} />{" "}
+          Site accounts
+        </label>
+        <label class="inline">
+          <input type="checkbox" checked={withGmail} onChange={(e) => setWithGmail(e.currentTarget.checked)} /> Gmail
+          connection
+        </label>
+        <p class="help">API keys, passwords and the Gmail connection are readable in the file: keep it private.</p>
         <div class="row">
           <button type="button" class="btn" onClick={() => void doExport()}>
             Export JSON

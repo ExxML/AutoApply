@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import { installChromeMock } from "./chromeMock";
+import { installChromeMock, installIndexedDbMock } from "./chromeMock";
 import {
   altKey,
   applyUrl,
@@ -1054,16 +1054,7 @@ describe("Gmail sign-in", () => {
     const chrome = installChromeMock();
     const saved = { fetch: globalThis.fetch, indexedDB: globalThis.indexedDB };
     onTestFinished(() => void Object.assign(globalThis, saved));
-    // The vault's IndexedDB, in memory: one object store, get and put.
-    const keys = new Map<string, unknown>();
-    const req = (result: unknown) => {
-      const r = { result } as { result: unknown; onsuccess?: () => void };
-      queueMicrotask(() => r.onsuccess?.());
-      return r;
-    };
-    const os = { get: (k: string) => req(keys.get(k)), put: (v: unknown, k: string) => req(keys.set(k, v)) };
-    const db = { transaction: () => ({ objectStore: () => os }) };
-    (globalThis as unknown as { indexedDB: unknown }).indexedDB = { open: () => req(db) };
+    installIndexedDbMock();
     let url = "";
     Object.assign(chrome, {
       identity: {

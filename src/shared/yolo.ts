@@ -288,6 +288,14 @@ export const AccountStateSchema = z.object({
 });
 export type AccountState = z.infer<typeof AccountStateSchema>;
 
+/** A site account in an export: its password readable, as the key that encrypts the vault never leaves its browser. */
+export const AccountBackupSchema = z.object({
+  /** Absent for a site only something is known about (it said the address has an account). */
+  login: z.object({ email: z.string(), password: z.string(), createdAt: z.number().catch(0) }).optional(),
+  state: AccountStateSchema.optional(),
+});
+export type AccountBackup = z.infer<typeof AccountBackupSchema>;
+
 export const YoloStateSchema = z.object({
   reviewUpdatedAt: z.number().catch(0),
   lastCheckAt: z.number().catch(0),

@@ -78,6 +78,68 @@ test("import preview groups settings, compares all values, and only imports chec
     expect(after[key]).toEqual(current[key]);
 });
 
+test("a full export restores accounts and saved responses after Reset everything", async ({ sw, page }) => {
+  await seed(sw);
+  const saved = {
+    at: 1,
+    answers: [{ q: "Why us?", a: "Curious" }],
+    resume: ["Tailored (ada.pdf)"],
+    letter: [],
+    files: [{ name: "ada.pdf", base64: Buffer.from("PDF contents").toString("base64") }],
+  };
+  await sw.evaluate(async (saved) => {
+    const job = { key: "job", url: "https://jobs.example.test/1", company: "Example", title: "Engineer" };
+    await chrome.storage.local.set({
+      applications: [{ ...job, status: "submitted", at: 10 }],
+      "saved:job": saved,
+      savedIndex: { job: JSON.stringify(saved).length },
+    });
+  }, saved);
+  await page.goto(`chrome-extension://${new URL(sw.url()).host}/src/options/index.html#/data`);
+  const send = (msg: object) => page.evaluate((m) => chrome.runtime.sendMessage(m), msg);
+  const account = { company: "Example", email: "ada@example.com", password: "made-up-1" };
+  expect(await send({ type: "YOLO_ADD_ACCOUNT", url: "https://jobs.example.test/login", ...account })).toEqual({
+    ok: true,
+  });
+  const [{ site }] = (await send({ type: "YOLO_ACCOUNTS" })) as { site: string }[];
+
+  const exported = async () => {
+    const download = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Export JSON", exact: true }).click();
+    const chunks: Buffer[] = [];
+    for await (const c of await (await download).createReadStream()) chunks.push(c as Buffer);
+    return Buffer.concat(chunks);
+  };
+  const file = await exported();
+  expect(JSON.parse(file.toString())).toMatchObject({
+    saved: { job: saved },
+    accounts: { [site]: { login: { email: account.email, password: account.password } } },
+  });
+  const boxes = ["Saved application data", "Site accounts", "Gmail connection"];
+  for (const name of boxes) await page.getByRole("checkbox", { name }).uncheck();
+  const without = JSON.parse((await exported()).toString()) as object;
+  for (const key of ["saved", "accounts", "gmail"]) expect(without).not.toHaveProperty(key);
+
+  for (const name of ["Reset everything", /Are you sure/, /cannot be undone/])
+    await page.getByRole("button", { name }).click();
+  await expect(page.getByText("Everything was reset.", { exact: true })).toBeVisible();
+  expect(await send({ type: "YOLO_ACCOUNTS" })).toEqual([]);
+
+  await page
+    .getByLabel("Import JSON file")
+    .setInputFiles({ name: "full.json", mimeType: "application/json", buffer: file });
+  await page.getByRole("button", { name: "Expand all", exact: true }).click();
+  const row = page.locator(".import-change", { hasText: site });
+  await expect(row).not.toContainText(account.password);
+  await row.getByRole("button", { name: "Show sensitive values", exact: true }).click();
+  await expect(row).toContainText(account.password);
+  await expect(page.getByRole("button", { name: "Download ada.pdf", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: /^Import \d+ selected changes$/ }).click();
+  await expect(page.getByText("Selected changes imported.", { exact: true })).toBeVisible();
+  expect(await send({ type: "YOLO_REVEAL", site })).toEqual({ password: account.password });
+  expect((await sw.evaluate(() => chrome.storage.local.get("saved:job")))["saved:job"]).toEqual(saved);
+});
+
 test("cancel, invalid files, and stale previews do not import data", async ({ sw, page }) => {
   await seed(sw);
   const current = await sw.evaluate(() => chrome.storage.local.get());

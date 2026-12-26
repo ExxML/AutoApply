@@ -18,7 +18,7 @@ import type {
   RuntimeConfig,
   Settings,
 } from "./types";
-import type { FORGETTABLE, Guess, REAL_INPUT, RESUMABLE, YoloStatus } from "./yolo";
+import type { AccountBackup, FORGETTABLE, Guess, REAL_INPUT, RESUMABLE, YoloStatus } from "./yolo";
 
 /** What a YOLO driver reads off its page; the background decides what kind of step that is (yolo/classify.ts). */
 export interface PageFacts {
@@ -213,6 +213,12 @@ export type Message =
   | { type: "YOLO_DELETE_ACCOUNT"; site: string }
   /** A site account the user created themselves, so YOLO signs in rather than signing up again. */
   | { type: "YOLO_ADD_ACCOUNT"; url: string; company: string; email: string; password: string }
+  /** For an export: every site account and the Gmail refresh token, decrypted. Options page only. */
+  | { type: "YOLO_SECRETS" }
+  /** The same from an export, to encrypt with this browser's key. A site with a login here keeps it. */
+  | { type: "YOLO_IMPORT_SECRETS"; accounts: Record<string, AccountBackup>; gmail?: string }
+  /** Reset everything: forgets the key the site passwords are encrypted with. */
+  | { type: "YOLO_DELETE_KEY" }
   /** An export was just imported: its API keys' states, and the job its browser was mid-application on. */
   | { type: "IMPORTED"; keyState?: Record<string, KeyState>; recoverInFlight?: boolean }
   | { type: "CHOOSE_OPTIONS"; items: ChooseItem[]; groupId: string }
@@ -449,6 +455,10 @@ export interface Responses {
   YOLO_REVEAL: { password: string } | Err;
   YOLO_DELETE_ACCOUNT: Ok;
   YOLO_ADD_ACCOUNT: Ok | Err;
+  /** `unreadable`: sites whose password this browser can't decrypt. `gmail`: "" when not connected. */
+  YOLO_SECRETS: { accounts: Record<string, AccountBackup>; unreadable: string[]; gmail: string } | Err;
+  YOLO_IMPORT_SECRETS: Ok | Err;
+  YOLO_DELETE_KEY: Ok | Err;
   IMPORTED: Ok;
 }
 

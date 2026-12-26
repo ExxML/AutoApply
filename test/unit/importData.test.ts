@@ -10,6 +10,7 @@ import {
   ExportSchema,
   importSelection,
   readImportSnapshot,
+  selectedSecrets,
   type Export,
   type ImportChange,
 } from "../../src/options/importData";
@@ -40,7 +41,7 @@ const data = (patch: Partial<Export> = {}): Export => ({
   ...patch,
 });
 async function planFor(incoming: Export) {
-  return buildImportPlan(incoming, await readImportSnapshot(store));
+  return buildImportPlan(incoming, await readImportSnapshot(store, Object.keys(incoming.saved ?? {})));
 }
 const pick = (plan: ReturnType<typeof buildImportPlan>, fn: (c: ImportChange) => boolean) =>
   new Set(plan.changes.filter(fn).map((c) => c.id));
@@ -288,6 +289,70 @@ describe("selective import planning", () => {
     expect((await store.get("profile")).personal.firstName).toBe("Incoming");
     expect(await store.get("selectedModel")).toBe("chosen meanwhile");
     expect((await store.get("yoloState")).batchAt).toBe(123);
+  });
+});
+
+describe("saved responses, site accounts and Gmail", () => {
+  const app = ApplicationSchema.parse({
+    key: "job",
+    url: "https://jobs.example.test/1",
+    company: "Example",
+    title: "Engineer",
+    status: "submitted",
+    at: 10,
+  });
+  const record = (a: string) => ({
+    at: 1,
+    answers: [{ q: "Why us?", a }],
+    resume: ["Tailored (resume.pdf)"],
+    letter: [],
+    files: [{ name: "resume.pdf", base64: btoa("pdf") }],
+  });
+  const login = { email: "ada@example.com", password: "made-up-1", createdAt: 5 };
+
+  it("restores an application's saved responses, and only with an application to show them under", async () => {
+    const saved = { job: record("Curious"), gone: record("No such application") };
+    const incoming = data({ applications: [app], saved });
+    const plan = await planFor(incoming);
+    const responses = pick(plan, (c) => c.kind === "saved");
+    expect(responses.size).toBe(1);
+    await expect(applyImportPlan(plan, responses, store)).rejects.toThrow("matching application");
+    expect(await store.getSaved("job")).toBe(null);
+    await applyImportPlan(plan, all(plan), store);
+    expect(await store.getSaved("job")).toEqual(saved.job);
+    expect(await store.get("savedIndex")).toEqual({ job: JSON.stringify(saved.job).length });
+    const again = await planFor(incoming);
+    expect(again.changes).toEqual([]);
+  });
+
+  it("refuses saved responses that changed during the preview, and never removes any", async () => {
+    await store.set({ applications: [app], savedIndex: { job: 1 } });
+    await mock.storage.local.set({ "saved:job": record("Old") });
+    expect((await planFor(data({ applications: [app], saved: {} }))).changes).toEqual([]);
+    const incoming = data({ applications: [app], saved: { job: record("New") } });
+    const plan = await planFor(incoming);
+    await mock.storage.local.set({ "saved:job": record("Now") });
+    await expect(applyImportPlan(plan, all(plan), store)).rejects.toThrow("Your data changed");
+    expect(await store.getSaved("job")).toEqual(record("Now"));
+  });
+
+  it("offers only accounts this browser has no login for, and leaves them to the background", async () => {
+    await store.set({ vault: { "kept.test": { email: "ada@example.com", iv: "", ct: "", createdAt: 1 } } });
+    const plan = await planFor(data({ accounts: { "kept.test": { login }, "new.test": { login } }, gmail: "token" }));
+    expect(plan.changes.map((c) => c.label)).toEqual(["new.test", "Gmail connection"]);
+    expect(selectedSecrets(plan, all(plan))).toEqual({ accounts: { "new.test": { login } }, gmail: "token" });
+    expect(selectedSecrets(plan, new Set())).toEqual({ accounts: {}, gmail: undefined });
+    const before = await mock.storage.local.get();
+    await applyImportPlan(plan, all(plan), store);
+    expect(await mock.storage.local.get()).toEqual(before);
+  });
+
+  it("keeps a working Gmail connection unless the file's client ID is another", async () => {
+    await store.set({ yoloState: { ...(await store.get("yoloState")), gmailConnected: true } });
+    const offered = async (patch: Partial<Export>) =>
+      (await planFor(data({ gmail: "token", ...patch }))).changes.some((c) => c.key === "gmailRefresh");
+    expect(await offered({})).toBe(false);
+    expect(await offered({ yolo: { ...defaultYolo(), gmailClientId: "other" } })).toBe(true);
   });
 });
 

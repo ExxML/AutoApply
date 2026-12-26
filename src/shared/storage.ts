@@ -142,11 +142,11 @@ export const LOCAL_SCHEMAS = {
   employerBoards: rec(z.string()),
   /** Validators of each source URL's last response, for conditional requests. */
   feedCache: rec(z.object({ etag: z.string().catch(""), modified: z.string().catch("") })),
-  /** Site accounts YOLO created, passwords encrypted with a device key (yolo/vault.ts). Never exported. */
+  /** Site accounts YOLO created, passwords encrypted with a device key (yolo/vault.ts). Exported decrypted. */
   vault: rec(VaultEntrySchema),
-  /** Passwords refused, resets asked for and accounts left alone (yolo/accounts.ts), by vault key. Never exported. */
+  /** Passwords refused, resets asked for and accounts left alone (yolo/accounts.ts), by vault key. */
   accountState: rec(AccountStateSchema),
-  /** Google's refresh token for the YOLO inbox, encrypted like the vault (yolo/gmail.ts). Never exported. */
+  /** Google's refresh token for the YOLO inbox, encrypted like the vault (yolo/gmail.ts). Exported decrypted. */
   gmailRefresh: z.object({ iv: z.string(), ct: z.string() }).nullable().catch(null),
   /**
    * The LaTeX résumé for AI tailoring: its source in doc:tailor-tex and its untailored PDF (the fallback) in

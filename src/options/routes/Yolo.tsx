@@ -189,7 +189,8 @@ function SiteAccounts(props: { email: string }) {
         </button>
       </div>
       <p class="intro">
-        Passwords are encrypted with a key that never leaves this browser, and not included in exports.
+        Passwords are encrypted with a key that never leaves this browser. Exports include them, readable, unless you
+        clear that checkbox on the Data page.
       </p>
       {adding ? (
         <AddAccount

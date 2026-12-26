@@ -6,13 +6,15 @@ import {
   createStorage,
   DocumentMetaSchema,
   LOCAL_SCHEMAS,
+  SavedApplicationSchema,
   type LocalKey,
   type LocalValues,
+  type SavedApplication,
 } from "../shared/storage";
-import { migrateYoloReview } from "../shared/yolo";
+import { AccountBackupSchema, migrateYoloReview, type AccountBackup } from "../shared/yolo";
 import { PROFILE_GROUPS, type FieldSpec } from "./profileFields";
 
-/** Browser-specific connections, passwords, logs and run state are deliberately excluded. */
+/** Browser-specific connections, logs and run state are deliberately excluded. */
 export const CARRIED = [
   "modelCatalog",
   "modelListFetchedAt",
@@ -47,6 +49,12 @@ export const ExportSchema = z.object({
     })
     .nullable()
     .optional(),
+  /** Site accounts by vault key, decrypted. */
+  accounts: z.record(z.string(), AccountBackupSchema).optional(),
+  /** Gmail's refresh token, decrypted; it works with the client ID and secret in `yolo`. */
+  gmail: z.string().optional(),
+  /** Each application's answers and files, by application key. */
+  saved: z.record(z.string(), SavedApplicationSchema).optional(),
 });
 export type Export = z.infer<typeof ExportSchema>;
 type Storage = ReturnType<typeof createStorage>;
@@ -64,6 +72,10 @@ const IMPORT_KEYS = [
   "yoloState",
   "tailorResume",
   "resumeTexts",
+  "savedIndex",
+  "vault",
+  "accountState",
+  "gmailRefresh",
   ...CARRIED,
 ] as const;
 type Values = Pick<LocalValues, (typeof IMPORT_KEYS)[number]>;
@@ -73,6 +85,8 @@ export interface ImportSnapshot {
   values: Values;
   documents: Document[];
   tailorResume: Export["tailorResume"];
+  /** What is kept here for the applications asked for. */
+  saved: Record<string, SavedApplication | null>;
 }
 
 export interface ImportChange {
@@ -84,7 +98,7 @@ export interface ImportChange {
   label: string;
   before: unknown;
   after: unknown;
-  kind: "value" | "item" | "order" | "document" | "tailor";
+  kind: "value" | "item" | "order" | "document" | "tailor" | "saved";
   collection?: string;
   oldIndex?: number;
   newIndex?: number;
@@ -104,7 +118,8 @@ export interface ImportPlan {
   snapshot: ImportSnapshot;
 }
 
-export async function readImportSnapshot(store: Storage): Promise<ImportSnapshot> {
+/** `savedKeys`: the applications whose saved answers and files to read, as they can be large. */
+export async function readImportSnapshot(store: Storage, savedKeys: string[] = []): Promise<ImportSnapshot> {
   const values = await store.getMany([...IMPORT_KEYS]);
   const documents = await Promise.all(
     values.documentsIndex.map(async (meta) => ({
@@ -119,7 +134,10 @@ export async function readImportSnapshot(store: Storage): Promise<ImportSnapshot
     pdf: (await store.getDoc("tailor-pdf")) ?? "",
     fallbackPdf: (await store.getDoc("tailor-fallback-pdf")) ?? undefined,
   };
-  return { values, documents, tailorResume };
+  const saved = Object.fromEntries(
+    await Promise.all(savedKeys.map(async (k) => [k, await store.getSaved(k)] as const)),
+  );
+  return { values, documents, tailorResume, saved };
 }
 
 export function equalImportValues(a: unknown, b: unknown): boolean {
@@ -277,6 +295,9 @@ function location(key: LocalKey, path: string[]): { page: string; section: strin
     yoloRejected: ["YOLO Mode", "Search history", "AI rejections"],
     yoloTabHosts: ["YOLO Mode", "Applying", "Sites needing a background tab"],
     employerBoards: ["YOLO Mode", "Sources", "Company board lookups"],
+    savedIndex: ["Applications", "Saved responses and documents", "Saved responses"],
+    vault: ["YOLO Mode", "Site accounts", "Site account"],
+    gmailRefresh: ["YOLO Mode", "Gmail", "Gmail connection"],
   };
   const group = groups[key] ?? ["Data", "Other data", importLabel(key)];
   return { page: group[0], section: group[1], label: path.length ? `${group[2]} › ${label}` : group[2] };
@@ -420,9 +441,27 @@ export function buildImportPlan(data: Export, snapshot: ImportSnapshot): ImportP
   walk("settings", current.settings, settings);
   for (const key of ["selectedModel", "fallbackModel", "reviewModel"] as const)
     if (data[key] !== undefined) walk(key, current[key], data[key]);
-  if (data.yolo) walk("yolo", current.yolo, { ...migrateYoloReview(data.yolo, settings.reviewFills), enabled: false });
-  if (data.applications)
-    walk("applications", current.applications, LOCAL_SCHEMAS.applications.parse(data.applications));
+  const yolo = data.yolo ? { ...migrateYoloReview(data.yolo, settings.reviewFills), enabled: false } : current.yolo;
+  walk("yolo", current.yolo, yolo);
+  const applications = LOCAL_SCHEMAS.applications.parse(data.applications);
+  if (data.applications) walk("applications", current.applications, applications);
+  for (const a of applications) {
+    const saved = data.saved?.[a.key];
+    if (saved)
+      add("savedIndex", [a.key], snapshot.saved[a.key], saved, {
+        kind: "saved",
+        label: `Saved responses: ${importEntryLabel(a)}`,
+      });
+  }
+  for (const [site, account] of Object.entries(data.accounts ?? {})) {
+    // Kept, as importAccounts (background/yolo/accounts.ts) does: the file's password may be from before a reset.
+    if (current.vault[site]) continue;
+    const state = current.accountState[site];
+    add("vault", [site], state && { state }, account, { label: site });
+  }
+  // A connection that works is kept, unless the file's client ID is another: a token works only with its own.
+  if (data.gmail && (!current.yoloState.gmailConnected || yolo.gmailClientId !== current.yolo.gmailClientId))
+    add("gmailRefresh", [], current.gmailRefresh && "Saved connection", data.gmail);
   if (data.apiKeys) walk("apiKeys", current.apiKeys, data.apiKeys);
   for (const key of [...CARRIED, ...(data.apiKeys ? ["keyState" as const] : [])])
     if (data.local && Object.hasOwn(data.local, key)) {
@@ -452,6 +491,20 @@ export function buildImportPlan(data: Export, snapshot: ImportSnapshot): ImportP
     add("tailorResume", [], snapshot.tailorResume, after, { kind: "tailor" });
   }
   return plan;
+}
+
+/** Site accounts and the Gmail token: shown masked, and stored by the background, encrypted with this browser's key. */
+export const isAccountSecret = (c: ImportChange) => c.key === "vault" || c.key === "gmailRefresh";
+
+/** The selected ones, for the background (YOLO_IMPORT_SECRETS). */
+export function selectedSecrets(plan: ImportPlan, selected: ReadonlySet<string>) {
+  const picked = plan.changes.filter((c) => selected.has(c.id));
+  return {
+    accounts: Object.fromEntries(
+      picked.filter((c) => c.key === "vault").map((c) => [c.path[0], c.after as AccountBackup]),
+    ),
+    gmail: picked.find((c) => c.key === "gmailRefresh")?.after as string | undefined,
+  };
 }
 
 /** Importing any YOLO preference also stops YOLO, as the original importer did. Show that coupled change. */
@@ -497,28 +550,40 @@ export function importSnapshotChanged(
     (changes.some((c) => c.key === "yolo") && plan.snapshot.values.yolo.enabled !== latest.values.yolo.enabled) ||
     (changes.some((c) => c.key === "documentsIndex") &&
       !equalImportValues(plan.snapshot.documents, latest.documents)) ||
-    (changes.some((c) => c.kind === "tailor") && !equalImportValues(plan.snapshot.tailorResume, latest.tailorResume))
+    (changes.some((c) => c.kind === "tailor") && !equalImportValues(plan.snapshot.tailorResume, latest.tailorResume)) ||
+    changes.some(
+      (c) => c.kind === "saved" && !equalImportValues(plan.snapshot.saved[c.path[0]], latest.saved[c.path[0]]),
+    )
   );
 }
 
-/** All validation and selection happen before the first write. Unselected roots and document blobs are untouched. */
+/**
+ * All validation and selection happen before the first write. Unselected roots and document blobs are untouched, and
+ * site accounts and the Gmail token are left to the background (selectedSecrets).
+ */
 export async function applyImportPlan(
   plan: ImportPlan,
   selected: ReadonlySet<string>,
   store: Storage,
 ): Promise<Partial<LocalValues>> {
   const choices = importSelection(plan, selected);
-  const changes = plan.changes.filter((c) => choices.has(c.id));
+  const changes = plan.changes.filter((c) => choices.has(c.id) && !isAccountSecret(c));
   if (!changes.length) return {};
-  const latest = await readImportSnapshot(store);
+  const saved = changes.filter((c) => c.kind === "saved");
+  const latest = await readImportSnapshot(
+    store,
+    saved.map((c) => c.path[0]),
+  );
   if (importSnapshotChanged(plan, choices, latest))
     throw new Error("Your data changed while you were reviewing. Reload the file to review the latest values.");
   const next: Record<string, unknown> = {};
   for (const c of changes)
     if (!Object.hasOwn(next, c.key)) next[c.key] = structuredClone(latest.values[c.key as keyof Values]);
   for (const c of changes.filter((v) => !v.collection && v.kind !== "tailor")) {
-    if (c.path.length) put(next[c.key] as Record<string, unknown>, c.path, c.after);
-    else next[c.key] = structuredClone(c.after);
+    // The index holds each record's size (background savedStore.ts); the record is written below.
+    const after = c.kind === "saved" ? JSON.stringify(c.after).length : c.after;
+    if (c.path.length) put(next[c.key] as Record<string, unknown>, c.path, after);
+    else next[c.key] = structuredClone(after);
   }
   let documents: Document[] | undefined;
   for (const c of plan.collections) {
@@ -540,6 +605,12 @@ export async function applyImportPlan(
     if (changes.some((c) => c.key === "keyState" && c.after !== undefined && !ids.has(c.path[0])))
       throw new Error("Select the matching API key before importing its status.");
   }
+  if (saved.length) {
+    const apps = (next.applications ?? latest.values.applications) as LocalValues["applications"];
+    const keys = new Set(apps.map((a) => a.key));
+    if (saved.some((c) => !keys.has(c.path[0])))
+      throw new Error("Select the matching application before importing its saved responses.");
+  }
   if (documents) {
     if (documents.some((d) => ["tailor-tex", "tailor-pdf", "tailor-fallback-pdf"].includes(d.meta.id)))
       throw new Error("A document in this file uses a reserved résumé ID. Choose a different export file.");
@@ -553,6 +624,7 @@ export async function applyImportPlan(
   // Validate before changing any files. Reuse the existing schemas and migrations.
   for (const key of Object.keys(next) as LocalKey[]) next[key] = LOCAL_SCHEMAS[key].parse(next[key]);
   const writes: Record<string, unknown> = { ...next };
+  for (const c of saved) writes[`saved:${c.path[0]}`] = c.after;
   const remove = new Set<string>();
   if (documents) {
     const texts = Object.fromEntries(

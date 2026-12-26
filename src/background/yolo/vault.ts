@@ -1,5 +1,6 @@
 // Site accounts YOLO creates. Passwords are AES-GCM encrypted with a key generated non-extractable and kept in
-// IndexedDB: copied storage or an export can't be decrypted, yet runs need no passphrase after a browser restart.
+// IndexedDB: copied storage can't be decrypted, yet runs need no passphrase after a browser restart. An export the user
+// asks for holds them decrypted (accounts.ts exportAccounts), as another browser can't have this key.
 import { RE_SF_HOST } from "../../shared/constants";
 import { normalize } from "../../shared/normalize";
 import { createStorage } from "../../shared/storage";
@@ -35,6 +36,12 @@ export function deviceKey(): Promise<CryptoKey> {
   })());
 }
 
+/** Reset everything. Here, not by deleting the database from the options page: this worker holds the key and it open. */
+export async function deleteDeviceKey() {
+  cached = undefined;
+  await idb((s) => s.delete("vault"), "readwrite");
+}
+
 export async function encrypt(key: CryptoKey, plain: string): Promise<{ iv: string; ct: string }> {
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(plain));
@@ -68,9 +75,9 @@ export async function getAccount(site: string): Promise<{ email: string; passwor
   return e ? { email: e.email, password: await decrypt(await deviceKey(), e) } : null;
 }
 
-async function saveAccount(site: string, email: string, password: string) {
+export async function saveAccount(site: string, email: string, password: string, createdAt = Date.now()) {
   const vault = await store.get("vault");
-  vault[site] = { email, ...(await encrypt(await deviceKey(), password)), createdAt: Date.now() };
+  vault[site] = { email, ...(await encrypt(await deviceKey(), password)), createdAt };
   await store.set({ vault });
 }
 

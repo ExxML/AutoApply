@@ -12,4 +12,4 @@ test/fixtures/vendor/
 PROMPT.md
 TODO.md
 AutoApply.zip
-autoapply-export.json
+autoapply-export*.json

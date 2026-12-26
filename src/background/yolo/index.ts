@@ -95,6 +95,8 @@ import {
   connectGmail,
   GmailAuthError,
   gmailToken,
+  importRefreshToken,
+  refreshToken,
   siteOfUrl,
   waitForEmail,
   waitForFeedCode,
@@ -126,8 +128,26 @@ import {
   type Run,
 } from "./runner";
 import { deleteSaved, isYoloDoc, saveResponses, yoloDoc } from "./savedStore";
-import { accountStates, clearAccount, heldFor, jobWaits, LOCK_MS, RESET_MS, updateAccount } from "./accounts";
-import { accountKey, accountSite, addAccount, createAccount, deleteAccount, getAccount } from "./vault";
+import {
+  accountStates,
+  clearAccount,
+  exportAccounts,
+  heldFor,
+  importAccounts,
+  jobWaits,
+  LOCK_MS,
+  RESET_MS,
+  updateAccount,
+} from "./accounts";
+import {
+  accountKey,
+  accountSite,
+  addAccount,
+  createAccount,
+  deleteAccount,
+  deleteDeviceKey,
+  getAccount,
+} from "./vault";
 
 const store = createStorage("background");
 const CHECK = "yolo";
@@ -1411,6 +1431,20 @@ const USED_CODES = "yoloUsedCodes";
 /** Counts the inbox waits, and the steps that end them. */
 let emailWait = 0;
 
+/** Asks Gmail whether its saved sign-in still works, and keeps the answer in yoloState. */
+async function updateGmailState() {
+  try {
+    // Read now: an import's client ID may not have reached `yolo` yet.
+    await checkGmail(await store.get("yolo"));
+    await setState({ gmailNeedsAuth: false, gmailConnected: true });
+  } catch (e) {
+    // A network error says nothing about the sign-in: keep the last known state.
+    if (!(e instanceof GmailAuthError)) return;
+    const { gmailConnected, gmailNeedsAuth } = await store.get("yoloState");
+    await setState({ gmailConnected: false, gmailNeedsAuth: gmailNeedsAuth || gmailConnected });
+  }
+}
+
 export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
   async YOLO_STATUS() {
     const [apps, queue, state, run, alarm, check, accounts] = await Promise.all([
@@ -1727,15 +1761,7 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
   },
 
   async YOLO_GMAIL_CHECK() {
-    try {
-      await checkGmail(yolo);
-      await setState({ gmailNeedsAuth: false, gmailConnected: true });
-    } catch (e) {
-      // A network error says nothing about the sign-in: keep the last known state.
-      if (!(e instanceof GmailAuthError)) return { ok: true };
-      const { gmailConnected, gmailNeedsAuth } = await store.get("yoloState");
-      await setState({ gmailConnected: false, gmailNeedsAuth: gmailNeedsAuth || gmailConnected });
-    }
+    await updateGmailState();
     return { ok: true };
   },
 
@@ -1776,6 +1802,25 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
       return fail(`An account for ${site} is already saved: forget it first to replace it.`);
     await clearAccount(site);
     void pump();
+    return { ok: true };
+  },
+
+  async YOLO_SECRETS(_m, sender) {
+    if (!sender.url?.startsWith(chrome.runtime.getURL("src/options/"))) throw new Error("Only for the options page");
+    return { ...(await exportAccounts()), gmail: await refreshToken() };
+  },
+
+  async YOLO_IMPORT_SECRETS({ accounts, gmail }) {
+    await importAccounts(accounts);
+    if (gmail) {
+      await importRefreshToken(gmail);
+      await updateGmailState();
+    }
+    return { ok: true };
+  },
+
+  async YOLO_DELETE_KEY() {
+    await deleteDeviceKey();
     return { ok: true };
   },
 

@@ -3,7 +3,8 @@
 // that only the user can fix is left alone, the queue's other jobs for it waiting. Dayforce, one account for all its
 // employers, locked it after three jobs had each tried a password it had refused (2026-12-23).
 import { createStorage } from "../../shared/storage";
-import type { AccountState, QueueItem } from "../../shared/yolo";
+import type { AccountBackup, AccountState, QueueItem } from "../../shared/yolo";
+import { getAccount, saveAccount } from "./vault";
 
 const store = createStorage("background");
 const HOUR = 3600_000;
@@ -23,6 +24,38 @@ export async function updateAccount(key: string, patch: Partial<AccountState>) {
 export async function clearAccount(key: string) {
   const { [key]: old, ...rest } = await accountStates();
   if (old) await store.set({ accountState: rest });
+}
+
+/** Every site account for an export, and the sites left out because this browser can't decrypt their password. */
+export async function exportAccounts() {
+  const [vault, states] = [await store.get("vault"), await accountStates()];
+  const accounts: Record<string, AccountBackup> = {};
+  const unreadable: string[] = [];
+  for (const site of new Set([...Object.keys(vault), ...Object.keys(states)])) {
+    const login = await getAccount(site).catch(() => null);
+    if (vault[site] && !login) unreadable.push(site);
+    else
+      accounts[site] = {
+        ...(login ? { login: { ...login, createdAt: vault[site].createdAt } } : {}),
+        ...(states[site] ? { state: states[site] } : {}),
+      };
+  }
+  return { accounts, unreadable };
+}
+
+/**
+ * An export's accounts, each with what was known against it, so a password refused there isn't tried here. A site with
+ * a login here keeps it: the export's may be from before a password reset, and trying it could lock the account.
+ */
+export async function importAccounts(accounts: Record<string, AccountBackup>) {
+  const vault = await store.get("vault");
+  for (const [site, { login, state }] of Object.entries(accounts)) {
+    if (vault[site]) continue;
+    // Its state first: no run may see the password without what is known against it.
+    await clearAccount(site);
+    if (state) await updateAccount(site, state);
+    if (login) await saveAccount(site, login.email, login.password, login.createdAt);
+  }
 }
 
 /** Why the account is left alone for now, else "". `user`: the user started this run, so it goes on unless it's locked. */

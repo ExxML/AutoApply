@@ -64,16 +64,24 @@ export async function connectGmail(c: Client, email: string): Promise<void> {
   await tokenRequest(c, { grant_type: "authorization_code", code, code_verifier: verifier, redirect_uri: redirect });
 }
 
+/** The saved refresh token, decrypted; "" when there is none or the device key was deleted (Reset everything). */
+export async function refreshToken(): Promise<string> {
+  const saved = await store.get("gmailRefresh");
+  return saved ? decrypt(await deviceKey(), saved).catch(() => "") : "";
+}
+
+/** Connects with an export's refresh token, which works with the client ID and secret it was granted to. */
+export async function importRefreshToken(token: string): Promise<void> {
+  await store.set({ gmailRefresh: await encrypt(await deviceKey(), token) });
+  await session.remove("gmailToken");
+}
+
 /** An access token for the YOLO inbox, renewed with the saved refresh token; GmailAuthError when that can't work. */
 export async function gmailToken(c: Client): Promise<string> {
   const cached = await session.get<{ token: string; exp: number }>("gmailToken");
   if (cached && cached.exp > Date.now() + 60_000) return cached.token;
-  const saved = await store.get("gmailRefresh");
-  if (!saved || !c.gmailClientId || !c.gmailClientSecret) throw new GmailAuthError("Gmail isn't connected");
-  // Undecryptable: the device key was deleted (Reset everything).
-  const refresh = await decrypt(await deviceKey(), saved).catch(() => {
-    throw new GmailAuthError("Gmail isn't connected");
-  });
+  const refresh = await refreshToken();
+  if (!refresh || !c.gmailClientId || !c.gmailClientSecret) throw new GmailAuthError("Gmail isn't connected");
   return tokenRequest(c, { grant_type: "refresh_token", refresh_token: refresh });
 }
 

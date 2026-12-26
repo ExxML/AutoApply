@@ -419,7 +419,7 @@ Preparing a review consumes one batch slot; submitting it yourself does not cons
 | **Forget**                                 | Remove a history entry so the job may become eligible again                                                                                  |
 | **Forget all**                             | After confirmation, remove all Failed, Blocked or Skipped entries of the selected status, including filtered-out rows                        |
 
-Every application AutoApply fills, in YOLO or by hand (once you submit it), keeps its answers and the résumé and cover letter it went with: open **Saved responses and documents** under its row to read the answers or download the tailored résumé and generated cover letter. They are kept until you delete them: the page shows how much storage they use, and **Delete saved data** removes the selected applications' saved data while keeping the applications themselves. Forgetting an application deletes its saved data too. Saved data stays on this device and is not part of JSON exports.
+Every application AutoApply fills, in YOLO or by hand (once you submit it), keeps its answers and the résumé and cover letter it went with: open **Saved responses and documents** under its row to read the answers or download the tailored résumé and generated cover letter. They are kept until you delete them: the page shows how much storage they use, and **Delete saved data** removes the selected applications' saved data while keeping the applications themselves. Forgetting an application deletes its saved data too. JSON exports include saved data unless you clear its checkbox.
 
 ## Saved answers and backups
 
@@ -431,11 +431,13 @@ Under **Saved Answers**, search by question, answer or host, edit an answer, vie
 
 ### Export, import and reset
 
-**Data → Export JSON** backs up your profile, saved answers, settings, models, documents, application history, queue and supported discovery state. **Include API keys** and **Include documents** are both checked by default; clear either to omit those items. Included tailoring documents cover the source, compiled original and separate fallback PDF.
+**Data → Export JSON** backs up your profile, saved answers, settings, models, documents, application history, queue and supported discovery state. Checkboxes, all on by default, choose whether to include API keys, documents, applications' saved answers and files, site accounts (emails and passwords) and the Gmail connection. Included tailoring documents cover the source, compiled original and separate fallback PDF.
 
 **Import** validates an AutoApply JSON export and shows a searchable before/after preview grouped by page and section. Select individual values/list entries or groups of changes, inspect downloadable documents, and leave unchecked values untouched. Identical values are omitted and secrets stay masked until revealed. Importing YOLO preferences turns scheduled YOLO off until you enable it again.
 
-Browser-specific connection state, active review tabs and saved application responses are not transferable backups; reconnect Claude/Gmail and rebuild lost review forms when needed. Site-account passwords and their encryption key are not exported.
+Site-account passwords and the Gmail token are decrypted for the file and encrypted again with the importing browser's own key. An account that browser already has a login for is kept, since the file's password may be older: forget it under **YOLO Mode → Site accounts** first to take the file's. A working Gmail connection is kept too, unless the file's client ID differs.
+
+Active review tabs, browser sign-ins (Jobright, Indeed) and the Claude bridge and CAPTCHA helper setup can't be exported: set those up again in a new browser.
 
 **Reset everything** clears extension data and the local password-vault key after repeated confirmation. Uninstalling or clearing extension storage also loses local data, so keep an export and copies of important documents.
 
@@ -451,7 +453,7 @@ To answer questions, AutoApply sends relevant profile information, résumé text
 
 Local matching, PDF text extraction, résumé-variant selection and LaTeX compilation happen locally. Job sites receive the values and documents you enter/upload; YOLO contacts enabled discovery sources and, when needed, verification-email services.
 
-API keys are kept out of content scripts and page code, masked in settings after entry and never logged. JSON exports **include them by default** unless you clear the checkbox; YOLO OAuth client settings may also be included, so treat backups as private.
+API keys are kept out of content scripts and page code, masked in settings after entry and never logged. JSON exports **include them by default**, along with site-account passwords and the Gmail connection, all readable, unless you clear their checkboxes; YOLO OAuth client settings may also be included, so treat backups as private.
 
 The extension requests broad site access because applications can be hosted anywhere. Storage, tabs, alarms, offscreen pages, notifications, tab groups and request-rule permissions support autofill/YOLO; identity supports Gmail. The debugger permission supports optional real input and is declared at installation even when that setting is off. **Native messaging** is requested when connecting Claude or testing the CAPTCHA helper.
 

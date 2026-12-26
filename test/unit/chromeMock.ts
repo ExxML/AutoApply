@@ -1,6 +1,23 @@
 // Minimal in-memory chrome.storage / chrome.runtime mock for unit tests.
 type Listener = (changes: Record<string, chrome.storage.StorageChange>, area: string) => void;
 
+/** The vault's IndexedDB (background/yolo/vault.ts), in memory: one object store. */
+export function installIndexedDbMock() {
+  const keys = new Map<string, unknown>();
+  const req = (result: unknown) => {
+    const r = { result } as { result: unknown; onsuccess?: () => void };
+    queueMicrotask(() => r.onsuccess?.());
+    return r;
+  };
+  const os = {
+    get: (k: string) => req(keys.get(k)),
+    put: (v: unknown, k: string) => req(keys.set(k, v)),
+    delete: (k: string) => req(void keys.delete(k)),
+  };
+  const db = { transaction: () => ({ objectStore: () => os }) };
+  (globalThis as unknown as { indexedDB: unknown }).indexedDB = { open: () => req(db) };
+}
+
 export function installChromeMock() {
   const listeners: Listener[] = [];
   const area = (name: string) => {
