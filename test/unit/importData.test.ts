@@ -177,6 +177,23 @@ describe("selective import planning", () => {
     expect((await store.get("profile")).referral.references).toEqual([]);
   });
 
+  it("imports the preferred internship length and its ranking under their own names", async () => {
+    const withCoop = (coop: object) => {
+      const p = emptyProfile();
+      Object.assign(p.coop, { acceptableTermLengths: ["4 months", "8 months"], ...coop });
+      return p;
+    };
+    await store.set({ profile: withCoop({ termLengthRanking: ["8 months", "4 months"] }) });
+    const coop = { preferredTermLength: "ranking", termLengthRanking: ["4 months", "8 months"] };
+    const plan = await planFor(data({ profile: withCoop(coop) }));
+    expect(plan.changes.map((c) => c.label)).toEqual([
+      "Preferred internship length",
+      "Rank your internship lengths: list order",
+    ]);
+    await applyImportPlan(plan, all(plan), store);
+    expect((await store.get("profile")).coop).toMatchObject(coop);
+  });
+
   it("lets individual tags be added, kept, removed or reordered", async () => {
     const profile = emptyProfile();
     profile.skills.technical = ["TypeScript", "Python"];

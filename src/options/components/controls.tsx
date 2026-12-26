@@ -82,15 +82,16 @@ export function TextInput(props: {
   );
 }
 
-/** Yes / No / Unset segmented control, plus Decline where allowed. */
+/** Yes / No / Unset segmented control, plus Decline where allowed; or the few `options` given. */
 export function TriState(props: {
   label: string;
   help?: string;
   value: string;
   decline?: boolean;
+  options?: [string, string][];
   onChange: (v: string) => void;
 }) {
-  const opts: [string, string][] = [
+  const opts: [string, string][] = props.options ?? [
     ["yes", "Yes"],
     ["no", "No"],
     ...(props.decline ? ([["decline", "Decline"]] as [string, string][]) : []),
@@ -158,6 +159,64 @@ export function Picks(props: {
         </div>
       )}
       {props.help && <p class="help">{props.help}</p>}
+    </div>
+  );
+}
+
+/** The options in order of preference: each click gives one the next place, or takes its place away. */
+export function Rank(props: {
+  label: string;
+  help?: string;
+  value: string[];
+  options: [string, string][];
+  columns: number;
+  /** Shown in place of the order: with no options, and with none ranked. */
+  empty: string;
+  unranked: string;
+  onChange: (v: string[]) => void;
+}) {
+  const id = useId();
+  const { options, value } = props;
+  const text = new Map(options);
+  // Ranked once but not an option now: keeps its place for when it is again.
+  const order = value.filter((v) => text.has(v));
+  return (
+    <div class="field picks" role="group" aria-labelledby={id}>
+      <div class="picks-head">
+        <span class="label" id={id}>
+          {props.label}
+        </span>
+        {order.length > 0 && (
+          <button type="button" onClick={() => props.onChange([])}>
+            Clear
+          </button>
+        )}
+      </div>
+      <div class="picks-grid" style={{ gridTemplateColumns: `repeat(${props.columns}, 1fr)` }}>
+        {options.map(([v, t]) => {
+          const place = order.indexOf(v) + 1;
+          return (
+            <button
+              type="button"
+              aria-label={place ? `${v}, ranked ${place}` : v}
+              aria-pressed={place > 0}
+              class={place ? "on" : ""}
+              onClick={() => props.onChange(place ? value.filter((x) => x !== v) : [...value, v])}
+            >
+              {t}
+              {place > 0 && <sup>{place}</sup>}
+            </button>
+          );
+        })}
+      </div>
+      <p class="help" role="status">
+        {!options.length
+          ? props.empty
+          : order.length
+            ? `Order: ${order.map((v) => text.get(v)).join(", ")}`
+            : props.unranked}
+      </p>
+      {props.help && options.length > 0 && <p class="help">{props.help}</p>}
     </div>
   );
 }

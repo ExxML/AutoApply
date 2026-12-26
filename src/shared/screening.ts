@@ -1,4 +1,4 @@
-import { availableMonths, monthSet } from "./availability";
+import { asksMost, availableMonths, monthSet } from "./availability";
 import { defang } from "./injection";
 import { todayIso } from "./time";
 import type { Decision, FieldDescriptor, JobContext, Profile } from "./types";
@@ -221,6 +221,14 @@ export function screeningDecision(
   };
   // Negated questions need semantic mapping, rather than assuming Yes means eligible.
   const negated = /\bnot\b|n['’]t\b|\b(?:less|fewer) than\b/i.test(label.replace(/\bno (?:less|fewer) than\b/gi, ""));
+  const yesNo = /^(?:do|are|can|will|would|have)\b/i.test(label.trim()) && label.includes("?");
+  // Which length they'd rather, for a candidate with a preference: not the longest, this rule's answer.
+  const prefers =
+    kind === "availability" &&
+    !!profile.coop.preferredTermLength &&
+    !yesNo &&
+    f.kind !== "checkbox" &&
+    !asksMost(label);
   if (f.options?.length) {
     const options = f.options.map(defang);
     const yes = options.findIndex((s, i) => s === f.options![i] && /^yes\W*$/i.test(s.trim()));
@@ -231,7 +239,7 @@ export function screeningDecision(
       return { ...base, optionIndexes: [i], intendedAnswer: f.options[i] };
     }
     // Qualified yes/no answers and proficiency labels need the semantic mapper.
-    if (!options.some((s) => bounds(s, unit))) return null;
+    if (prefers || !options.some((s) => bounds(s, unit))) return null;
     const fits = options
       .flatMap((s, i) => {
         // Never select an option whose original text contained a trap.
@@ -250,17 +258,16 @@ export function screeningDecision(
         : [fits[0].i];
     return { ...base, optionIndexes: picks, intendedAnswer: picks.map((i) => f.options![i]).join(", ") };
   }
-  if (negated) return null;
+  if (prefers || negated) return null;
   if (f.kind === "checkbox") return { ...base, checked: meets };
   // Open-ended availability (no end date) states the requirement; a partial year is rounded down, never up.
   const months = Number.isFinite(target) ? target : minimum;
   const years = months / 12;
-  const text =
-    /^(?:do|are|can|will|would|have)\b/i.test(label.trim()) && label.includes("?")
-      ? meets
-        ? "Yes"
-        : "No"
-      : String(/year/i.test(unit) ? (Number.isInteger(years) ? years : Math.floor(years * 10) / 10) : months);
+  const text = yesNo
+    ? meets
+      ? "Yes"
+      : "No"
+    : String(/year/i.test(unit) ? (Number.isInteger(years) ? years : Math.floor(years * 10) / 10) : months);
   if (f.maxLength && text.length > f.maxLength) return screeningFlag(f.id, "Screening answer exceeds field limit");
   if (["dropdown", "select", "typeahead"].includes(f.kind)) return { ...base, intendedAnswer: text, searchQuery: text };
   if (!["text", "number", "textarea", "contenteditable"].includes(f.kind)) return null;

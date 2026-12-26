@@ -20,7 +20,8 @@ const DECISION_PROPS = {
   note: nullableStr,
 };
 
-export const MAPPING_SCHEMA = {
+/** What BEST_GUESS_PROMPT returns; MAPPING_SCHEMA adds the reading of length questions. */
+export const DECISIONS_SCHEMA = {
   type: "OBJECT",
   properties: {
     decisions: {
@@ -36,6 +37,35 @@ export const MAPPING_SCHEMA = {
     },
   },
   required: ["decisions"],
+};
+
+const MONTHS = {
+  type: "OBJECT",
+  properties: { min: { type: "INTEGER" }, max: { type: "INTEGER" } },
+  required: ["min", "max"],
+};
+export const MAPPING_SCHEMA = {
+  type: "OBJECT",
+  properties: {
+    ...DECISIONS_SCHEMA.properties,
+    // The AI only reads these; code picks by the candidate's preference (lengthDecision), which the model often got wrong.
+    lengthQuestions: {
+      type: "ARRAY",
+      items: {
+        type: "OBJECT",
+        properties: {
+          fieldId: { type: "STRING" },
+          options: { type: "ARRAY", items: MONTHS },
+          required: { ...MONTHS, nullable: true },
+          asksLongest: { type: "BOOLEAN" },
+        },
+        propertyOrdering: ["fieldId", "options", "required", "asksLongest"],
+        required: ["fieldId", "options", "asksLongest"],
+      },
+    },
+  },
+  propertyOrdering: ["decisions", "lengthQuestions"],
+  required: ["decisions", "lengthQuestions"],
 };
 
 export const AUDIT_SCHEMA = {
@@ -96,7 +126,17 @@ export const VALIDATION_SCHEMA = {
 const opt = <T extends z.ZodType>(t: T) => t.nullish().transform((v) => v ?? undefined);
 const Confidence = z.enum(["high", "medium", "low"]);
 
+const MonthsZ = z.object({ min: z.number(), max: z.number() });
+const LengthQuestionZ = z.object({
+  fieldId: z.string(),
+  options: z.array(MonthsZ),
+  required: opt(MonthsZ),
+  asksLongest: z.boolean(),
+});
+export type LengthQuestion = z.infer<typeof LengthQuestionZ>;
+
 export const MappingZ = z.object({
+  lengthQuestions: opt(z.array(LengthQuestionZ)).catch(undefined),
   decisions: z.array(
     z.object({
       fieldId: z.string(),

@@ -190,6 +190,8 @@ export class MockGemini {
   /** The résumé tailor's edit operations; by default, the first bullet group reversed and its first bullet reworded. */
   tailorOps: ((payload: Json) => Json) | null = null;
   navigation: ((payload: Json) => Json) | null = null;
+  /** The mapping's reading of internship length questions: each option's months, by the question's label. */
+  lengths: Record<string, { min: number; max: number }[]> = {};
 
   /**
    * The AI review: every field "ok", except the profile's names and email shown wrong ("wrong" with the profile's),
@@ -298,7 +300,14 @@ export class MockGemini {
     const told = payload.candidateInstruction as string | undefined;
     const answer = (f: Field) =>
       told ? { fieldId: f.id, action: "fill", text: told, confidence: "high", sources: ["instruction"] } : decide(f);
-    if (kind === "map") return send(200, reply({ decisions: (payload.fields as Field[]).map(answer) }), call);
+    if (kind === "map") {
+      const fields = payload.fields as Field[];
+      const lengthQuestions = fields.flatMap((f) => {
+        const options = this.lengths[f.label];
+        return options ? [{ fieldId: f.id, options, required: null, asksLongest: false }] : [];
+      });
+      return send(200, reply({ decisions: fields.map(answer), lengthQuestions }), call);
+    }
     // The decision table above only answers from the profile: every fill it makes is supported.
     if (kind === "audit") {
       const verdicts = (payload.items as { fieldId: string }[]).map((i) => ({ fieldId: i.fieldId, supported: true }));

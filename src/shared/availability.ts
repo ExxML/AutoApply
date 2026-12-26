@@ -3,6 +3,11 @@
 import type { Profile } from "./profileSchema";
 import { todayIso } from "./time";
 
+interface Availability {
+  coop: Profile["coop"];
+  preferences: Pick<Profile["preferences"], "earliestStartDate" | "availableUntil">;
+}
+
 export const MONTH_NAMES = [
   "January",
   "February",
@@ -85,7 +90,7 @@ export function readLengths(v: unknown): unknown {
 }
 
 /** The months the candidate can intern in (0 is January); null when any month will do. */
-export function monthSet(profile: Profile): Set<number> | null {
+export function monthSet(profile: Pick<Profile, "coop">): Set<number> | null {
   const months = profile.coop.availableMonths.map((m) => MONTH_NAMES.indexOf(m)).filter((i) => i >= 0);
   return months.length ? new Set(months) : null;
 }
@@ -94,6 +99,43 @@ export function monthSet(profile: Profile): Set<number> | null {
 export function monthsAllowed(profile: Profile, months: number[]): boolean {
   const set = monthSet(profile);
   return !set || months.every((m) => set.has(m % 12));
+}
+
+/** The lengths to rank: the accepted ones, or each of the 24 under All. */
+export const acceptedLengths = ({ acceptableTermLengths: said }: Profile["coop"]): string[] =>
+  said.some(isAll) ? LENGTHS : LENGTHS.filter((l) => said.includes(l));
+
+/** How good a length in months is by the candidate's preference: less is better. Unranked ones last, longest first. */
+export function lengthRank({ preferredTermLength: mode, termLengthRanking }: Profile["coop"]): (m: number) => number {
+  const order = mode === "ranking" ? termLengthRanking.map((l) => parseInt(l)) : [];
+  return (m) => (mode === "shortest" ? m : order.includes(m) ? order.indexOf(m) : 1000 - m);
+}
+
+/** "How long are you available?" gets the longest accepted length, whichever the candidate would rather. */
+export const asksMost = (label: string) => /\bavailab/i.test(label) && !/\bprefer/i.test(label);
+
+/**
+ * The accepted lengths there is time for, in months, best first; null when none are set.
+ * shortcut: All is 1 to 24 months, add longer ones if a form ever offers only those.
+ */
+export function lengthsBestFirst(profile: Availability): number[] | null {
+  const accepted = acceptedLengths(profile.coop).map((l) => parseInt(l));
+  if (!accepted.length) return null;
+  const cap = availableMonths(profile);
+  const rank = lengthRank(profile.coop);
+  return accepted.filter((m) => !(m > cap)).sort((a, b) => rank(a) - rank(b));
+}
+
+/** The co-op section as the AI gets it: the lengths in order (SCREENING_POLICY), not the settings that order them. */
+export function coopForAi(profile: Availability): Partial<Profile["coop"]> & { internshipLengthsBestFirst?: string[] } {
+  const { acceptableTermLengths: accepted, preferredTermLength: mode, termLengthRanking: _, ...coop } = profile.coop;
+  const lengths = lengthsBestFirst(profile);
+  if (!lengths) return coop;
+  const cap = availableMonths(profile);
+  // Not all 24 from the longest: a box would get "24 months" for want of an end date.
+  const any = !mode && accepted.some(isAll) && lengths.length;
+  const said = any ? [cap <= 24 ? `any, up to ${monthsText(cap)}` : "any"] : lengths.map(monthsText);
+  return { ...coop, internshipLengthsBestFirst: said.length ? said : ["none"] };
 }
 
 /** An ISO date's year × 12 + month. */
@@ -126,7 +168,7 @@ function monthsIn({ from, to }: Window): number {
  * The longest stretch the candidate can intern for: from the earliest start (or today) to available-until, within
  * the selected months.
  */
-export function longestWindow(profile: Profile): Window {
+export function longestWindow(profile: Availability): Window {
   const { earliestStartDate, availableUntil } = profile.preferences;
   const today = todayIso();
   const from = earliestStartDate && earliestStartDate > today ? earliestStartDate : today;
@@ -152,7 +194,7 @@ export function longestWindow(profile: Profile): Window {
 }
 
 /** Months in the longest window; Infinity without an end, NaN when a date is invalid. */
-export const availableMonths = (profile: Profile): number => monthsIn(longestWindow(profile));
+export const availableMonths = (profile: Availability): number => monthsIn(longestWindow(profile));
 
 const and = (items: string[]) => new Intl.ListFormat("en").format(items);
 const day = (d: string) =>

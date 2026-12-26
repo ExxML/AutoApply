@@ -212,6 +212,10 @@ export const ProfileSchema = o({
       // Full month names, or "All"; lengths are "4 months", or "All" (availability.ts).
       availableMonths: strs(),
       acceptableTermLengths: strs(),
+      /** Which accepted length to give when a job leaves it open; "" is the longest (availability.ts). */
+      preferredTermLength: z.enum(["", "shortest", "ranking"]).catch(""),
+      /** "4 months", best first. Lengths no longer accepted stay, unused, for when they are again. */
+      termLengthRanking: strs(),
       studentNumber: s(),
     }),
   ),
@@ -312,8 +316,11 @@ export const emptyProfile = (): Profile => ProfileSchema.parse({});
 /** Empty profile as compact JSON example for the résumé-parsing prompt (Appendix A.4). */
 export function profileExampleJson(): string {
   const { learnedAnswers: _l, resumeText: _r, ...rest } = emptyProfile();
+  // Preferences no résumé states.
+  const { preferredTermLength: _p, termLengthRanking: _t, ...coop } = rest.coop;
   const ex = {
     ...rest,
+    coop,
     education: [EducationSchema.parse({})],
     experience: [ExperienceSchema.parse({})],
     projects: [ProjectSchema.parse({})],

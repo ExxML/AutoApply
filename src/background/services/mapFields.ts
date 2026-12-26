@@ -29,7 +29,11 @@ import { plainDashes, RE_AI_TELL } from "../../shared/aiTell";
 import { matchesProfileConsent, profileConsentDecision } from "../../shared/consents";
 import { defang } from "../../shared/injection";
 import {
+  asksMost,
   availableMonths,
+  coopForAi,
+  lengthRank,
+  lengthsBestFirst,
   longestWindow,
   monthNumber,
   monthsAllowed,
@@ -45,7 +49,15 @@ import { trapWords } from "../../shared/trapWords";
 import type { Gemini } from "../gemini/client";
 import { AllKeysExhaustedError, BadOutputError, BlockedError } from "../gemini/errors";
 import { AUDIT_PROMPT, BEST_GUESS_PROMPT, INSTRUCTION_RULE, MAP_FIELDS_PROMPT } from "../gemini/prompts";
-import { AUDIT_SCHEMA, AuditZ, MAPPING_SCHEMA, MappingZ, type RawDecision } from "../gemini/schemas";
+import {
+  AUDIT_SCHEMA,
+  AuditZ,
+  DECISIONS_SCHEMA,
+  type LengthQuestion,
+  MAPPING_SCHEMA,
+  MappingZ,
+  type RawDecision,
+} from "../gemini/schemas";
 
 export interface ServiceCtx {
   /** Gemini, or Claude bound to the task's model (serviceCtx in background/index.ts). */
@@ -98,6 +110,10 @@ const flag = (fieldId: string, note: string, suggestion?: string): Decision => (
   note,
   ...(suggestion ? { suggestion } : {}),
 });
+
+const NO_LENGTH_OFFERED = "No length offered fits your accepted lengths and dates";
+/** What an internship length rests on; the AI cites it too (SCREENING_POLICY). */
+const LENGTH_SOURCE = "coop.internshipLengthsBestFirst";
 
 const NOT_IN_PROFILE = "Not in your profile";
 const SINGLE_CHOICE = new Set<FieldKind>(["select", "radio_group", "dropdown"]);
@@ -1513,17 +1529,21 @@ function termsDecision(f: FieldDescriptor, profile: Profile, job: JobContext | n
 
 /** An option's length in months: "4 months", "8-month term", "12 months (3 terms)". */
 const monthsIn = (o: string) => Number(o.match(/\b(\d{1,2})[- ]?months?\b/i)?.[1]) || null;
+/** "4-6 months", "Less than 4 months", "9 months +": not one length. */
+const RE_NOT_ONE_LENGTH =
+  /(?<!\d)\d{1,2}\s*(?:[-–—]|to|or)\s*\d{1,2}[- ]?months?\b|[<>≤≥+]|\b(?:less|more|longer|under|over|up to|at least|at most|min\w*|max\w*)\b/i;
 
 /**
  * "Which work term lengths are you available for? (select all that apply)": each length among the profile's
  * acceptable ones ("All" for any). The AI ticked only the posting's own 8 months for a candidate open to all. Asked
  * for one, with two or more that suit, the list's "Either": JazzHR's got "Jan–Aug 2027 (8 months)". Else, of lengths
- * that suit and fit the availability dates, the one the posting names, else the longest: the strongest offer (Analytic
- * Partners' "6 months" / "8 months" for a candidate open to any got the shorter).
+ * that suit and fit the availability dates, the one the posting names, else the best by the profile's preference
+ * (Analytic Partners' "6 months" / "8 months" for a candidate open to any got the shorter, not the longest).
+ * Only for plain "N months" lists: every other wording is the AI's to read (SCREENING_POLICY), not a pattern to add.
  */
 function termLengthsDecision(f: FieldDescriptor, profile: Profile, job: JobContext | null): Decision | null {
   const lengths = profile.coop.acceptableTermLengths.map((t) => t.trim()).filter(Boolean);
-  if (!f.options || !lengths.length) return null;
+  if (!f.options || !lengths.length || f.options.some((o) => RE_NOT_ONE_LENGTH.test(o))) return null;
   // Bare lengths ("4 months", "8 months") answer any wording: Kepler's "indicate your availability for the internship".
   const bare = f.options.every((o) => /^\d{1,2}[- ]?months?$/i.test(o.trim()));
   if (
@@ -1559,7 +1579,8 @@ function termLengthsDecision(f: FieldDescriptor, profile: Profile, job: JobConte
     );
     const stated = within.filter((i) => named.has(months[i]!));
     const pool = stated.length ? stated : within;
-    return pool.length ? [pool.reduce((a, b) => (months[b]! > months[a]! ? b : a))] : [];
+    const rank = asksMost(f.label) ? (m: number) => -m : lengthRank(profile.coop);
+    return pool.length ? [pool.reduce((a, b) => (rank(months[b]!) < rank(months[a]!) ? b : a))] : [];
   };
   const picks = isMulti(f)
     ? months.includes(null)
@@ -1579,6 +1600,43 @@ function termLengthsDecision(f: FieldDescriptor, profile: Profile, job: JobConte
       "coop.acceptableTermLengths",
       ...(some || (!isMulti(f) && Number.isFinite(cap)) ? availabilitySources(profile) : []),
     ],
+  };
+}
+
+/**
+ * An internship length question in any wording, from the AI's reading of its options in months: the option for the
+ * best accepted length, by the job's requirement and then the profile's preference. Null when the reading doesn't
+ * match the list, or no accepted lengths are set: the AI's own answer stands.
+ */
+function lengthDecision(f: FieldDescriptor, q: LengthQuestion, profile: Profile): Decision | null {
+  const accepted = lengthsBestFirst(profile);
+  if (!accepted || !f.options?.length || q.options.length !== f.options.length) return null;
+  const open = q.options.flatMap((o, i) => (o.min <= 0 && o.max >= 99 ? [i] : []));
+  const covers = (i: number, m: number) => !open.includes(i) && q.options[i].min <= m && m <= q.options[i].max;
+  const offered = q.options.flatMap((_, i) =>
+    termAllowed(profile, f.options![i]) && accepted.some((m) => covers(i, m)) ? [i] : [],
+  );
+  if (!offered.length) return { ...flag(f.id, NO_LENGTH_OFFERED), sources: [SCREENING_SOURCE] };
+  const { min, max } = q.required ?? { min: 0, max: Infinity };
+  const asked = (m: number) => m >= min && m <= max;
+  const best = [...(q.asksLongest ? [...accepted].sort((a, b) => b - a) : accepted)]
+    .sort((a, b) => Number(asked(b)) - Number(asked(a)))
+    .find((m) => offered.some((i) => covers(i, m)))!;
+  const width = (i: number) => q.options[i].max - q.options[i].min;
+  // "Flexible" beside one accepted length would claim the others too.
+  const either = offered.length > 1 ? open.slice(0, 1) : [];
+  const picks = isMulti(f)
+    ? offered
+    : either.length
+      ? either
+      : [offered.filter((i) => covers(i, best)).reduce((a, b) => (width(b) < width(a) ? b : a))];
+  return {
+    fieldId: f.id,
+    action: "fill",
+    optionIndexes: picks,
+    intendedAnswer: picks.map((i) => f.options![i]).join(", "),
+    confidence: "high",
+    sources: [LENGTH_SOURCE],
   };
 }
 
@@ -3139,6 +3197,8 @@ async function auditFills(
       !workAuthAnswer(f, answer ?? "") &&
       !heardOther(f, answer ?? "") &&
       !openChoice(f, answer ?? "", profile) &&
+      // The audit called a listed length an unstated preference ("8 months" for "Which co-op term …?").
+      !d.sources?.includes(LENGTH_SOURCE) &&
       d.text !== NOT_APPLICABLE &&
       // An unticked box claims nothing (Airbnb's "I decline to answer the following questions.").
       !(f.kind === "checkbox" && d.checked === false)
@@ -3273,7 +3333,7 @@ async function guessFlagged(
             earlierGuess: why.get(f.id)?.suggestion,
           })),
         },
-        schema: MAPPING_SCHEMA,
+        schema: DECISIONS_SCHEMA,
         validate: (d) => MappingZ.parse(d),
         timeoutMs: ctx.settings.requestTimeoutMs,
         signal: ctx.signal,
@@ -3328,8 +3388,11 @@ export interface MapInput {
 export const numbered = (options: string[]) => options.map((o, i) => `${i}: ${o}`);
 
 /** The profile without what only essays use: tone, emphasis, things to avoid and the (often long) cover letter template. */
-export const withoutEssayStyle = <P extends Pick<Profile, "essayGuidance">>(p: P) => ({
+export const withoutEssayStyle = <P extends Pick<Profile, "essayGuidance"> & Parameters<typeof coopForAi>[0]>(
+  p: P,
+) => ({
   ...p,
+  coop: coopForAi(p),
   essayGuidance: { aboutMe: p.essayGuidance.aboutMe, careerGoals: p.essayGuidance.careerGoals },
 });
 
@@ -3520,7 +3583,11 @@ export async function mapFields(
         { model: ctx.model, fallback: ctx.fallback },
       );
       if (r.usedModel !== ctx.model) usedModel = r.usedModel;
-      const decisions = validateDecisions(chunk, r.data.decisions, !!instruction);
+      const lengths = new Map(r.data.lengthQuestions?.map((q) => [q.fieldId, q]));
+      const decisions = validateDecisions(chunk, r.data.decisions, !!instruction).map((d, i) => {
+        const q = !instruction && lengths.get(d.fieldId);
+        return (q && lengthDecision(chunk[i], q, input.profile)) || d;
+      });
       // The model sometimes drops fields from long batches; ask once more for just those.
       const answered = new Set(r.data.decisions.map((d) => d.fieldId));
       const missing = chunk.filter((f) => !answered.has(f.id));

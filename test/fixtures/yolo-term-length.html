@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Apply – Developer Intern at Acme</title>
+  </head>
+  <body>
+    <h1>Developer Intern at Acme</h1>
+    <form>
+      <p><label for="fn">First name *</label> <input id="fn" required /></p>
+      <p>
+        <label for="len">How much time would you like to spend with us?</label>
+        <select id="len">
+          <option value="">Select…</option>
+          <option>One quarter</option>
+          <option>Two quarters</option>
+          <option>Longer</option>
+        </select>
+      </p>
+      <button type="submit">Submit application</button>
+    </form>
+    <script>
+      if (location.search.includes("required")) document.getElementById("len").required = true;
+      document.querySelector("form").addEventListener("submit", (e) => {
+        e.preventDefault();
+        sessionStorage.setItem("length", document.getElementById("len").value);
+        location.href = "yolo-thanks.html";
+      });
+    </script>
+  </body>
+</html>

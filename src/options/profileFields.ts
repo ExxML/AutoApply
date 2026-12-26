@@ -1,5 +1,5 @@
 // Declarative layout of the profile editor: one sub-page per top-level §7 group.
-import { LENGTHS, MONTH_NAMES } from "../shared/availability";
+import { acceptedLengths, LENGTHS, MONTH_NAMES } from "../shared/availability";
 import {
   EducationSchema,
   ExperienceSchema,
@@ -25,6 +25,10 @@ export type FieldSpec = {
   | { k: "text" | "email" | "url" | "date" | "month" | "textarea" | "yn" | "ynd" | "tags" | "bool" | Format }
   /** "picks": a grid of on/off buttons this many wide, plus All; each option's own text is its spoken name. */
   | { k: "picks"; options: [string, string][]; columns: number }
+  /** One of a few answers, side by side. */
+  | { k: "choice"; options: [string, string][] }
+  /** The same buttons, clicked in order of preference. */
+  | { k: "rank"; options: (p: Profile) => [string, string][]; columns: number; empty: string; unranked: string }
   /** `other`: the text of the option that opens a box for an answer not listed, held to `format`. */
   | { k: "select"; options: c.Options; same?: c.Same; other?: string; format?: Format | "date" }
   /** A long list, searched by typing. Options may depend on the profile; with none, it is typed in. */
@@ -296,9 +300,31 @@ export const PROFILE_GROUPS: GroupSpec[] = [
         k: "picks",
         path: "coop.acceptableTermLengths",
         label: "Acceptable internship lengths",
-        help: "In months. Select every length you would accept, e.g. 4 and 8. All also accepts longer ones.",
+        help: "In months. Select every length you would accept, e.g. 4 and 8. All also accepts longer ones. A question that offers none of them is left for you if it's required, and blank if it's optional.",
         options: LENGTHS.map((l) => [l, String(parseInt(l))]),
         columns: 8,
+      },
+      {
+        k: "choice",
+        path: "coop.preferredTermLength",
+        label: "Preferred internship length",
+        help: "Which of your acceptable lengths to give when a job leaves it open; a length the job asks for comes first. Employers typically prefer the longest internship length available.",
+        options: [
+          ["", "Longest"],
+          ["shortest", "Shortest"],
+          ["ranking", "Ranking"],
+        ],
+      },
+      {
+        k: "rank",
+        path: "coop.termLengthRanking",
+        label: "Rank your internship lengths",
+        help: "Click lengths in the order you prefer, and again to remove one. The rest come last, longest first.",
+        options: (p) => acceptedLengths(p.coop).map((l) => [l, String(parseInt(l))]),
+        columns: 8,
+        empty: "Select acceptable internship lengths first.",
+        unranked: "No order yet: longest first.",
+        when: (p) => p.coop.preferredTermLength === "ranking",
       },
       t("coop.advisorName", "Advisor's name", "Your co-op advisor or coordinator, e.g. Grace Hopper."),
       t("coop.advisorEmail", "Advisor's email", "Filled only where your co-op advisor's contact is asked.", "email"),

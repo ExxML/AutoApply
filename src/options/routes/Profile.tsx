@@ -8,6 +8,7 @@ import {
   Meter,
   NumberInput,
   Picks,
+  Rank,
   SelectInput,
   TagInput,
   TextInput,
@@ -79,6 +80,21 @@ function renderField(f: FieldSpec, obj: object, change: (path: string, v: unknow
           value={(v as string[]) ?? []}
           options={f.options}
           columns={f.columns}
+          onChange={set}
+        />
+      );
+    case "choice":
+      return <TriState label={f.label} help={f.help} value={(v as string) ?? ""} options={f.options} onChange={set} />;
+    case "rank":
+      return (
+        <Rank
+          label={f.label}
+          help={f.help}
+          value={(v as string[]) ?? []}
+          options={f.options(obj as ProfileData)}
+          columns={f.columns}
+          empty={f.empty}
+          unranked={f.unranked}
           onChange={set}
         />
       );

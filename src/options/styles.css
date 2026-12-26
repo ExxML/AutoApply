@@ -494,6 +494,11 @@ label.inline {
   background: var(--accent);
   color: var(--accent-fg);
 }
+.picks sup {
+  margin-left: 2px;
+  font-size: 10px;
+  line-height: 0;
+}
 .help-warn {
   display: block;
   margin-top: 3px;
