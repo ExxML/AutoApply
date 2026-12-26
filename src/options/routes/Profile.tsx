@@ -7,7 +7,6 @@ import {
   Cards,
   Checks,
   Combobox,
-  Meter,
   NumberInput,
   Picks,
   Rank,
@@ -19,7 +18,7 @@ import {
 } from "../components/controls";
 import { regionsOf, sameCountry } from "../choices";
 import { PROFILE_GROUPS, type CardSpec, type FieldSpec } from "../profileFields";
-import { completeness, getPath, save, setPath, useProfile, useStored } from "../store";
+import { getPath, save, setPath, useProfile, useStored } from "../store";
 
 /** In a field's help, this also puts a dot on its label (styles.css): blank, and YOLO won't answer for it. */
 function BlankTip() {
@@ -175,12 +174,7 @@ export function Profile({ group }: { group: string }) {
   return (
     <section>
       <h1>{spec.title}</h1>
-      <Meter label="Profile completeness" value={completeness(profile)} />
       <p class="intro">{spec.intro}</p>
-      <p class="intro">
-        Filled-in fields are sent to the AI you chose (Gemini with your key, or Claude with your plan) when a form needs
-        AI.
-      </p>
       <nav class="subnav" aria-label="Profile sections">
         {PROFILE_GROUPS.map((g) => (
           <a href={`#/profile/${g.id}`} aria-current={g.id === spec.id ? "page" : undefined}>

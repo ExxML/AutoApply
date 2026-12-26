@@ -624,16 +624,3 @@ export function Cards<T>(props: {
     </section>
   );
 }
-
-export function Meter(props: { value: number; label: string }) {
-  return (
-    <div class="meter">
-      <div class="meter-label">
-        {props.label}: <b>{props.value}%</b>
-      </div>
-      <div class="meter-bar" role="progressbar" aria-valuenow={props.value} aria-valuemin={0} aria-valuemax={100}>
-        <span style={{ width: `${props.value}%` }} />
-      </div>
-    </div>
-  );
-}

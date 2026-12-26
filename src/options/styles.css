@@ -749,20 +749,6 @@ label.inline {
 .badge.preview {
   color: var(--warn);
 }
-.meter {
-  margin: 8px 0 16px;
-}
-.meter-bar {
-  height: 8px;
-  background: var(--line);
-  border-radius: 4px;
-  overflow: hidden;
-}
-.meter-bar span {
-  display: block;
-  height: 100%;
-  background: var(--accent);
-}
 .steps {
   display: flex;
   gap: 8px;
