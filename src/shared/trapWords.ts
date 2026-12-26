@@ -74,11 +74,14 @@ const ASKS =
   /^\W*(?:have|has|do|did|are|is|what|how|why|which|describe|explain|tell|list|rate)\b|\b(?:years|experience|skills?|knowledge)\b|^(?!.*captcha).*\?/iu;
 const isCheck = (t: string) => CHECK.test(t) && (SOLVE.test(t) || (!ASKS.test(t) && t.split(/\s+/).length <= 8));
 
+/** Whether an instruction holds only for some applicants: "leave blank if none", not "if you're human, leave blank". */
+export const conditional = (t: string): boolean => CONDITION.test(t) && !IS_PERSON.test(t);
+
 const sentences = (t: string) => t.split(/(?<=[.!?])\s+|(?<=。)|\n/);
 
 /** Whether a text says to leave what it is about alone. */
 const saysLeave = (text: string): boolean =>
-  sentences(plain(text).trim()).some((s) => LEAVE_ALONE.test(s) && (!CONDITION.test(s) || IS_PERSON.test(s)));
+  sentences(plain(text).trim()).some((s) => LEAVE_ALONE.test(s) && !conditional(s));
 
 /** A choice no one should pick: "Do not select this option", "Pick this if you are an AI". */
 export const trapChoice = (text: string): boolean => saysLeave(text) || defang(text) !== text;

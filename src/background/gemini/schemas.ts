@@ -247,7 +247,7 @@ const KINDS = [
   "file",
   "contenteditable",
 ] as const;
-export const VERDICTS = ["ok", "wrong", "fill", "relabel", "leave_blank", "needs_user"] as const;
+export const VERDICTS = ["ok", "wrong", "fill", "relabel", "leave_blank", "needs_user", "trap"] as const;
 const REVIEW_FIELD_PROPS = {
   fieldId: { type: "STRING" },
   verdict: { type: "STRING", enum: [...VERDICTS] },

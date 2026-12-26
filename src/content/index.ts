@@ -210,6 +210,8 @@ let yoloFatal: string | undefined;
 let unlistedLanguages = 0;
 /** Fields whose answer their whole list was read without (NOT_LISTED), though a later note replaced that one. */
 const unlisted = new Set<string>();
+/** Fields the AI review took for bot traps by their words, which the scan's own rules missed: never filled again. */
+const traps = new Set<string>();
 /** Résumés and cover letters uploaded per field, for the overlay to preview. */
 const uploads = new Map<string, UploadedDoc>();
 /** Fields whose upload took a file, of any kind: many empty their box then. */
@@ -728,6 +730,23 @@ async function doFill(h: FieldHandle, op: FillOp, okStatus: Status, tooltip: str
   else setStatus(h, "needs", ctrl.signal.aborted ? "Stopped" : r.note);
 }
 
+/**
+ * A field the AI review took for a trap: emptied if we filled it, never if the page did. Required, or holding what we
+ * couldn't take out, it is the user's to look at, and a YOLO application isn't sent.
+ */
+async function markTrap(h: FieldHandle, words: string, ctrl: AbortController) {
+  traps.add(h.id);
+  const note = `Looks like a trap for bots: "${clip(words, 120)}"`;
+  const ours = applied.has(h.id);
+  const clear = ours && readValue(h) ? opForAnswer(h, "") : null;
+  if (clear) await doFill(h, clear, "skipped", note, ctrl);
+  const holds = !!readValue(h) || uploaded.has(h.id);
+  if (holds ? ours : h.desc.required) {
+    setStatus(h, "needs", note);
+    if (yolo) yoloFatal = `${clip(h.desc.label, 80)}: ${note}`;
+  } else setStatus(h, "skipped", note);
+}
+
 const RE_COUNTRY_FIELD =
   /^(country|country\/region|country or region|country\/territory|(country )?phone (country )?code)$/i;
 const RE_ADDRESS_COUNTRY = /^(country|country\/region|country or region|country\/territory)$/i;
@@ -1076,7 +1095,7 @@ async function runPipeline(opts: { rerun?: boolean; depth?: number; round?: numb
     mark("scan");
     const shouldFill = (h: FieldHandle) => {
       const s = states.get(h.id);
-      if (s?.userOwned) return false;
+      if (s?.userOwned || traps.has(h.id)) return false;
       if (!s || s.status === "pending") return true;
       // A YOLO pass re-tries only what it couldn't fill: its guesses ("check") stand, unless the page emptied them (a
       // province guessed from the states listed before the country changed).
@@ -1345,6 +1364,7 @@ function reviewField(h: FieldHandle): ReviewField {
     (!!options && isConsent({ ...h.desc, options })) ||
     RE_POLICY_NOTE.test(s?.note ?? "") ||
     screened.has(h.id) ||
+    traps.has(h.id) ||
     (h.desc.kind === "file" && (!!shown || s?.status === "filled"));
   return {
     id: h.id,
@@ -1431,6 +1451,10 @@ async function reviewPage(groupId: string, ctrl: AbortController): Promise<"none
       const h = handles.get(fix.fieldId);
       const s = h && states.get(h.id);
       if (!h || s?.userOwned) continue;
+      if (fix.verdict === "trap") {
+        if (!traps.has(h.id)) jobs.push(markTrap(h, fix.reason, ctrl));
+        continue;
+      }
       let relabeled = false;
       if (fix.verdict === "relabel" && fix.question && fix.question !== h.desc.label) {
         scanState.relabeled.set(h.el, fix.question);
@@ -1782,6 +1806,7 @@ const OUTCOME: Partial<Record<Status, string>> = {
  */
 async function fillOne(h: FieldHandle, instruction: string): Promise<string> {
   if (running || current) return "AutoApply is busy on this page. Try again when it's done.";
+  traps.delete(h.id); // the user picked it
   haltFill(false);
   lastError = null as ApiError | null; // read again after the awaits below set it
   clearTimeout(retryTimer);

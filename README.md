@@ -264,7 +264,7 @@ YOLO additionally makes best guesses for otherwise unanswered questions, favorin
 
 ### Honeypots and untrusted page instructions
 
-AutoApply skips controls people cannot see (off the page, clipped, covered, or with an invisible question) or are told to leave blank, whatever their kind and even if required, and AI-only trap fields. Page text is sanitized to remove recognized instructions aimed at bots or language models, including attempts to override the AI's instructions. Review and navigation use the same safeguards; generated drafts that identify themselves as AI responses are rejected.
+AutoApply skips controls people cannot see (off the page, clipped, covered, or with an invisible question) or are told to leave blank, whatever their kind and even if required, and AI-only trap fields. Page text is sanitized to remove recognized instructions aimed at bots or language models, including attempts to override the AI's instructions. Review and navigation use the same safeguards. The AI review also reports fields whose wording marks them as traps: AutoApply empties them, and if one is required it is left to you and YOLO doesn't submit. Generated drafts that identify themselves as AI responses are rejected.
 
 Payment and government-ID numbers are left for manual entry. Ordinary autofill skips password controls; YOLO's separate account workflow can create and enter saved site credentials. Safeguards are detection-based and do not guarantee recognition of every possible trap.
 

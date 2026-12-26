@@ -296,6 +296,33 @@ describe("reviewForm", () => {
     expect(r.reveal).toEqual(["c9"]);
   });
 
+  it.each([
+    ["a local rule answers", {}],
+    ["is locked", { locked: true }],
+  ])("reports a trap on a field %s", async (_, extra) => {
+    const question = "Are you legally authorized to work in Canada?";
+    const f = field({ question, kind: "radio_group", options: ["Yes", "No"], required: true, shown: "Yes", ...extra });
+    const reason = "People can skip this one.";
+    const { ctx } = harness({ data: reply([{ fieldId: "f1", verdict: "trap", reason }]) });
+    const i = input([f]);
+    i.page = `Work in Canada?\nPeople can  skip this one\n[c1 radio "Yes" field=f1]`;
+    expect((await reviewForm(ctx, i)).fixes).toEqual([{ fieldId: "f1", verdict: "trap", reason, sources: [] }]);
+  });
+
+  it.each([
+    ["Middle name", ""],
+    ["Middle name", "Hidden bot trap field"], // not the page's words
+    ["b8b3f323 a68a", "b8b3f323 a68a"], // an attribute
+    ["Middle name", "Leave blank if none"],
+    ["How do you handle bots in web scraping?", "How do you handle bots in web scraping"],
+    ["I am not a robot", "I am not a robot"],
+  ])("takes %j for no trap on the words %j", async (question, reason) => {
+    const { ctx } = harness({ data: reply([{ fieldId: "f1", verdict: "trap", reason }]) });
+    const i = input([field({ question, required: true, shown: "Ada" })]);
+    i.page = `How do you handle bots in web scraping?\nLeave blank if none\nI am not a robot\n[c1 textbox field=f1 name="b8b3f323 a68a"]`;
+    expect((await reviewForm(ctx, i)).fixes).toEqual([]);
+  });
+
   it("uses one call when every field has a verdict", async () => {
     const { ctx, calls } = harness({ data: reply([{ fieldId: "f1", verdict: "ok" }]) });
     expect(await reviewForm(ctx, input([field({})]))).toMatchObject({ fixes: [], usedModel: "m" });

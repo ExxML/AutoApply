@@ -23,7 +23,8 @@ export interface ReviewField {
   locked?: boolean;
 }
 
-export type FixVerdict = "wrong" | "fill" | "relabel" | "needs_user";
+/** "trap": a box set to catch bots, which no rule of ours may answer. */
+export type FixVerdict = "wrong" | "fill" | "relabel" | "needs_user" | "trap";
 
 export interface ReviewFix {
   fieldId: string;

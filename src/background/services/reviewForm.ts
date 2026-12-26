@@ -27,7 +27,7 @@ import {
 import type { ReviewField, ReviewFix, ReviewResult } from "../../shared/review";
 import { todayIso } from "../../shared/time";
 import { isScreeningQuestion } from "../../shared/screening";
-import { trapWords } from "../../shared/trapWords";
+import { conditional, trapWords } from "../../shared/trapWords";
 
 export interface ReviewInput {
   page: string;
@@ -164,6 +164,20 @@ export function covered<T extends { fields: { fieldId: string }[] }>(r: T, field
   return r;
 }
 
+/** A question, or a box to confirm one is a person ("I am not a robot"): ordinary ones, by the user's choice. */
+const RE_ASKS = /\?|^(?!.*\bif\b).*\b(i am|i['’]m|you are|you['’]re)\b.*\b(human|person|(ro)?bot)\b/i;
+/**
+ * Whether `quote` tells people to leave a field alone, in words they can read by it. The review took for traps boxes
+ * named only by a random id (a control's brackets hold its attributes, no words of the page), questions that mention
+ * bots ("How do you handle bots in web scraping?"), and "Leave blank if none".
+ */
+function tellsOff(page: string, f: ReviewField, quote = ""): boolean {
+  const said = normalize(quote);
+  if (!said || conditional(quote) || (RE_ASKS.test(f.question) && normalize(f.question).includes(said))) return false;
+  const read = [page.replace(/\[[^\]]*\]/g, " "), f.hint, f.placeholder];
+  return read.some((t) => normalize(t ?? "").includes(said));
+}
+
 /** Whether the review gives the policy's own desired pay in digits alone: Paylocity's box refused "$23 USD per hour". */
 const sameAmount = (answer: string | undefined, policy: Decision): boolean =>
   !!policy.text &&
@@ -263,6 +277,12 @@ export async function reviewForm(ctx: ServiceCtx, input: ReviewInput): Promise<R
     const f = byId.get(v.fieldId);
     if (!f || seen.has(f.id) || v.verdict === "ok") continue;
     seen.add(f.id);
+    // Ahead of every rule and lock below: they decide how a question is answered, and this is none.
+    if (v.verdict === "trap") {
+      if (tellsOff(input.page, f, v.reason))
+        fixes.push({ fieldId: f.id, verdict: "trap", reason: v.reason!, sources: [] });
+      continue;
+    }
     // "Leave it empty" about a field that holds a value means empty it (an optional box, list or tick only).
     if (v.verdict === "leave_blank") {
       if (!f.shown || f.required || !CLEARABLE.has(f.kind)) continue;
