@@ -1530,3 +1530,149 @@ main:has(.applications-table-scroll) {
 .section-heading h2 {
   margin: 0;
 }
+/* Documents: each panel is a title, one line of help, its controls, then closed details. */
+.documents {
+  max-width: 960px;
+}
+.documents .panel-box {
+  padding: 18px 20px;
+  margin-bottom: 16px;
+}
+.documents .panel-box > h2 {
+  margin-bottom: 4px;
+}
+.documents summary {
+  width: fit-content;
+  color: var(--accent);
+  font-size: 13px;
+  cursor: pointer;
+}
+.documents summary + .field {
+  margin-top: 8px;
+}
+.documents legend {
+  padding: 0;
+}
+.documents :is(.row > .btn.small, .field + .btn.small) {
+  margin-left: 0;
+}
+.documents details details,
+.documents .panel-box > details {
+  margin-top: 12px;
+}
+.documents details ul.help {
+  margin-top: 6px;
+  padding-left: 20px;
+}
+.documents details li + li {
+  margin-top: 4px;
+}
+/* A whole panel that opens: its title is the control, across the panel. */
+.documents details.panel-box > summary {
+  width: auto;
+  color: var(--fg);
+}
+.documents details.panel-box > summary h2 {
+  display: inline;
+  margin-right: 6px;
+}
+.chip.off {
+  background: color-mix(in srgb, var(--muted) 15%, transparent);
+  color: var(--muted);
+}
+.upload-modes {
+  display: grid;
+  grid-template-columns: auto auto 1fr auto;
+  gap: 0 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.upload-modes li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: baseline;
+  padding: 8px 0;
+}
+.upload-modes li + li {
+  border-top: 1px solid var(--line);
+}
+.panel-part {
+  margin-top: 16px;
+}
+.panel-part + .panel-part,
+.fallback {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.panel-part h3,
+.fallback h3 {
+  margin-bottom: 2px;
+}
+.file-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin: 8px 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--bg);
+  overflow-wrap: anywhere;
+}
+.doc-upload label {
+  flex: 1 1 180px;
+}
+/* One height, so the three labels line up. */
+.doc-upload :is(input, select) {
+  height: 38px;
+  font-weight: normal;
+}
+.doc-upload > .help {
+  flex-basis: 100%;
+  margin: 0;
+}
+.file-input {
+  padding: 4px;
+  cursor: pointer;
+}
+.file-input::file-selector-button {
+  font: inherit;
+  margin-right: 10px;
+  padding: 3px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--fg);
+  cursor: pointer;
+}
+.documents .table-scroll {
+  overflow-x: auto;
+}
+/* Lets the table scroll in its panel instead of widening the page. */
+main:has(> .documents) {
+  min-width: 0;
+}
+.documents .table {
+  margin: 8px 0 0;
+}
+.documents .table td {
+  vertical-align: middle;
+  min-width: 120px;
+}
+.documents .table tr:last-child td {
+  border-bottom: 0;
+}
+@media (max-width: 760px) {
+  .upload-modes {
+    grid-template-columns: auto 1fr auto;
+  }
+  /* The mode's summary gets its own line. */
+  .upload-modes li > :nth-child(3) {
+    grid-column: 1 / -1;
+    order: 1;
+  }
+}

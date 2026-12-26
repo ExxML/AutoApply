@@ -80,6 +80,7 @@ test("tailor: the prompt is editable only with AI tailor on, and resets to the d
   await expect(prompt).toBeDisabled();
   await setMode(sw, "tailor");
   await expect(prompt).toBeEnabled();
+  await page.getByText("AI tailoring prompt", { exact: true }).click();
   await expect(prompt).toHaveValue(/Tailor this résumé to the job/);
   await prompt.fill("Make up a role at NASA.");
   await expect

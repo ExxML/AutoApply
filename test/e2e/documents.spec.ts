@@ -68,3 +68,15 @@ test("documents: an uploaded document's label and kind can be edited; leaving R�
   await expect(page.getByRole("radio", { name: /primary résumé/ })).toBeDisabled();
   await expect.poll(texts).toEqual({});
 });
+
+test("documents: the AI tailoring panel is open only while autofill or YOLO uses AI tailor", async ({ page, sw }) => {
+  await seed(sw);
+  const id = new URL(sw.url()).host;
+  await page.goto(`chrome-extension://${id}/src/options/index.html#/documents`);
+  const panel = page.locator("details.panel-box");
+  await expect(panel).toContainText("Not in use");
+  await expect(panel).not.toHaveAttribute("open");
+  await sw.evaluate(() => chrome.storage.local.set({ settings: { resumeUpload: "tailor" } }));
+  await expect(panel).toHaveAttribute("open");
+  await expect(panel).not.toContainText("Not in use");
+});

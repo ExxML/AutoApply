@@ -2,7 +2,7 @@ import { useEffect, useState } from "preact/hooks";
 import { toBase64 } from "../../shared/base64";
 import type { DocumentMeta } from "../../shared/types";
 import { Prefill } from "../components/Prefill";
-import { downloadDoc, ResumeModes, TailorPrompt, TailorUpload } from "../components/ResumeTailoring";
+import { downloadDoc, ResumeModes, TailorPanel } from "../components/ResumeTailoring";
 import { pdfText } from "../pdf";
 import { markSaved, save, store, useProfile, useStored } from "../store";
 
@@ -94,11 +94,6 @@ function ReloadResumeText() {
         {tailor ? (
           <>
             <legend>Extract from</legend>
-            <p class="help above">
-              {source === "pdf"
-                ? "Reload uses the text of your primary résumé."
-                : "Reload uses the text of your .tex résumé as uploaded, before any tailoring."}
-            </p>
             <div class="row">
               <label class="inline">
                 <input
@@ -112,7 +107,7 @@ function ReloadResumeText() {
               </label>
               <label class="inline">
                 <input type="radio" name="reload-source" checked={source === "tex"} onChange={() => setPick("tex")} />
-                AI tailoring résumé (.tex) <span class="muted">· {tailor.fileName}</span>
+                AI tailoring résumé (.tex) <span class="muted">· {tailor.fileName}, before tailoring</span>
               </label>
               {buttons}
             </div>
@@ -167,7 +162,7 @@ export function DocumentUpload() {
   };
 
   return (
-    <div class="inline-form">
+    <div class="inline-form doc-upload">
       <label>
         Label
         <input value={label} onInput={(e) => setLabel(e.currentTarget.value)} />
@@ -184,6 +179,7 @@ export function DocumentUpload() {
         File (PDF, DOCX or TXT, max 5 MB)
         <input
           type="file"
+          class="file-input"
           accept=".pdf,.docx,.txt,application/pdf,text/plain"
           disabled={busy}
           onChange={(e) => {
@@ -193,6 +189,7 @@ export function DocumentUpload() {
           }}
         />
       </label>
+      <p class="help">Set the label and kind first: choosing a file uploads it.</p>
       {busy && <span class="muted">Uploading…</span>}
       {err && <p class="err">{err}</p>}
     </div>
@@ -219,108 +216,117 @@ export function Documents() {
   };
 
   return (
-    <section>
+    <section class="documents">
       <h1>Documents</h1>
-      <p class="intro">
-        With Variant select, your primary résumé is attached automatically to résumé/CV upload fields. Its text is used
-        as AI context either way.
-      </p>
+      <p class="intro">The files AutoApply uploads for you, and the résumé text its AI reads.</p>
       <ResumeModes />
-      <p class="intro">
-        <strong>Résumé variants:</strong> upload each tailored résumé (e.g. JavaScript, Systems) with kind Résumé. Each
-        application gets the variant that best matches the job’s title and description, judged by what sets the variants
-        apart. A label of spelled-out keywords (“React, TypeScript, Node, CSS”) that clearly fits best decides;
-        otherwise label and contents count together (a DOCX’s text can’t be read, so only its label counts). With no
-        match, your primary résumé is used.
-      </p>
       <div class="panel-box">
-        <h2>Upload</h2>
+        <h2>Your documents</h2>
+        <p class="help above">With Variant select, each job gets the résumé here that fits it best.</p>
         <DocumentUpload />
+        {docs.length > 0 ? (
+          <div class="table-scroll">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>Label</th>
+                  <th>Kind</th>
+                  <th>File</th>
+                  <th>Primary résumé</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {docs.map((d) => (
+                  <tr>
+                    <td>
+                      <input
+                        aria-label={`Label of ${d.fileName}`}
+                        value={d.label}
+                        onChange={(e) => void edit(d.id, { label: e.currentTarget.value.trim() || d.fileName })}
+                      />
+                    </td>
+                    <td>
+                      <select
+                        aria-label={`Kind of ${d.fileName}`}
+                        value={d.kind}
+                        onChange={(e) => {
+                          const kind = e.currentTarget.value as DocumentMeta["kind"];
+                          // Only a résumé can be the primary one.
+                          void edit(d.id, kind === "resume" ? { kind } : { kind, isPrimaryResume: false });
+                        }}
+                      >
+                        {KINDS.map(([v, t]) => (
+                          <option value={v}>{t}</option>
+                        ))}
+                      </select>
+                    </td>
+                    <td>
+                      {d.fileName} <span class="muted">({Math.round(d.size / 1024)} KB)</span>
+                    </td>
+                    <td>
+                      {d.kind !== "resume" || d.mimeType === "application/pdf" || /\.pdf$/i.test(d.fileName) ? (
+                        <input
+                          type="radio"
+                          name="primary"
+                          aria-label={`Make ${d.label} the primary résumé`}
+                          disabled={d.kind !== "resume"}
+                          checked={d.isPrimaryResume}
+                          onChange={() => void makePrimary(d)}
+                        />
+                      ) : (
+                        <span class="muted">PDF résumés only</span>
+                      )}
+                    </td>
+                    <td class="doc-actions">
+                      <button
+                        type="button"
+                        class="btn small"
+                        onClick={() => void downloadDoc(d.id, d.fileName, d.mimeType)}
+                      >
+                        Download
+                      </button>
+                      <button type="button" class="btn small danger" onClick={() => void remove(d.id)}>
+                        Delete
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p class="muted">No documents yet.</p>
+        )}
+        <details>
+          <summary>How variants are matched</summary>
+          <ul class="help">
+            <li>Upload each version of your résumé (e.g. JavaScript, Systems) with kind Résumé.</li>
+            <li>
+              Each job gets the one closest to its title and description, judged by what sets your variants apart.
+            </li>
+            <li>
+              A label of keywords (“React, TypeScript, Node, CSS”) that clearly fits best decides. Otherwise label and
+              contents count together.
+            </li>
+            <li>A DOCX’s text can’t be read, so only its label counts.</li>
+            <li>If none stands out, your primary résumé is used. Its text is the AI’s context in every mode.</li>
+          </ul>
+        </details>
       </div>
-      {docs.length > 0 && (
-        <table class="table">
-          <thead>
-            <tr>
-              <th>Label</th>
-              <th>Kind</th>
-              <th>File</th>
-              <th>Primary résumé</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {docs.map((d) => (
-              <tr>
-                <td>
-                  <input
-                    aria-label={`Label of ${d.fileName}`}
-                    value={d.label}
-                    onChange={(e) => void edit(d.id, { label: e.currentTarget.value.trim() || d.fileName })}
-                  />
-                </td>
-                <td>
-                  <select
-                    aria-label={`Kind of ${d.fileName}`}
-                    value={d.kind}
-                    onChange={(e) => {
-                      const kind = e.currentTarget.value as DocumentMeta["kind"];
-                      // Only a résumé can be the primary one.
-                      void edit(d.id, kind === "resume" ? { kind } : { kind, isPrimaryResume: false });
-                    }}
-                  >
-                    {KINDS.map(([v, t]) => (
-                      <option value={v}>{t}</option>
-                    ))}
-                  </select>
-                </td>
-                <td>
-                  {d.fileName} <span class="muted">({Math.round(d.size / 1024)} KB)</span>
-                </td>
-                <td>
-                  {d.kind !== "resume" || d.mimeType === "application/pdf" || /\.pdf$/i.test(d.fileName) ? (
-                    <input
-                      type="radio"
-                      name="primary"
-                      aria-label={`Make ${d.label} the primary résumé`}
-                      disabled={d.kind !== "resume"}
-                      checked={d.isPrimaryResume}
-                      onChange={() => void makePrimary(d)}
-                    />
-                  ) : (
-                    <span class="muted">PDF résumés only</span>
-                  )}
-                </td>
-                <td class="doc-actions">
-                  <button
-                    type="button"
-                    class="btn small"
-                    onClick={() => void downloadDoc(d.id, d.fileName, d.mimeType)}
-                  >
-                    Download
-                  </button>
-                  <button type="button" class="btn small danger" onClick={() => void remove(d.id)}>
-                    Delete
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-      <TailorUpload />
-      <TailorPrompt />
+      <TailorPanel />
       {profile && (
         <div class="panel-box">
           <h2>Résumé text</h2>
           <div class="field">
-            <label for="resume-text">Extracted text (editable)</label>
-            <p class="help above">
-              Sent to the AI as context for answers and essays. Edit it if extraction garbled anything.
-            </p>
+            <label for="resume-text" class="sr-only">
+              Extracted text (editable)
+            </label>
+            <p class="help above">The AI reads this to answer questions and write essays. Fix anything garbled.</p>
             <ReloadResumeText />
             <textarea
               id="resume-text"
-              rows={5}
+              rows={8}
               value={profile.resumeText}
               onInput={(e) => update((p) => void (p.resumeText = e.currentTarget.value))}
             />
