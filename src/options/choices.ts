@@ -115,6 +115,7 @@ export const VETERAN = same([
 ]);
 
 export const WORK_STATUSES: Options = [
+  ["None", "None (not authorized to work there)"],
   ["Citizen", "Citizen"],
   ["Permanent resident", "Permanent resident (green card in the US)"],
   ...same([

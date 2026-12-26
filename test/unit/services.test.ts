@@ -10,6 +10,7 @@ import {
 import { chooseOptions, validateChoices } from "../../src/background/services/chooseOptions";
 import { draftEssays } from "../../src/background/services/draftEssays";
 import { pickResume } from "../../src/background/services/pickResume";
+import { unsetFields } from "../../src/background/services/unsetFields";
 import { parseEssayLimits, stripMarkdown, trimToLimits, wordCount } from "../../src/shared/essay";
 import { BadOutputError } from "../../src/background/gemini/errors";
 import type { Gemini } from "../../src/background/gemini/client";
@@ -452,25 +453,34 @@ describe("mapFields chunking and splitting (§10.7)", () => {
       { ...emptyProfile().workAuthorization.entries[0], country: "Canada", authorized: "yes", status: "Citizen" },
     ];
     const asked = "What is your work authorization status in the United States?";
-    const r = await mapFields(
-      { ai: gemini, settings: defaultSettings(), model: "m", fallback: null },
-      {
-        fields: [
-          field("s", {
-            label: asked,
-            kind: "radio_group",
-            options: ["US Citizen or Permanent Resident", "H1B", "TN", "Other (please explain below)"],
-          }),
-          field("o", { label: "If you answered other:", hint: `Follow-up to the previous question: "${asked}"` }),
-        ],
-        profile,
-        documents: [],
-        job: null,
-      },
-    );
-    expect(r.decisions.map((d) => d.intendedAnswer ?? d.text)).toEqual([
+    const ask = async () => {
+      const r = await mapFields(
+        { ai: gemini, settings: defaultSettings(), model: "m", fallback: null },
+        {
+          fields: [
+            field("s", {
+              label: asked,
+              kind: "radio_group",
+              options: ["US Citizen or Permanent Resident", "H1B", "TN", "Other (please explain below)"],
+            }),
+            field("o", { label: "If you answered other:", hint: `Follow-up to the previous question: "${asked}"` }),
+          ],
+          profile,
+          documents: [],
+          job: null,
+        },
+      );
+      return r.decisions.map((d) => d.intendedAnswer ?? d.text);
+    };
+    expect(await ask()).toEqual([
       "Other (please explain below)",
       "Citizen of Canada. I would need employer sponsorship to work in the United States.",
+    ]);
+    // "None" is no status to name.
+    profile.workAuthorization.entries[0].status = "None";
+    expect(await ask()).toEqual([
+      "Other (please explain below)",
+      "Authorized to work in Canada. I would need employer sponsorship to work in the United States.",
     ]);
   });
 
@@ -2911,8 +2921,8 @@ describe("mapFields chunking and splitting (§10.7)", () => {
       "A protected individual",
       "Other",
     ];
-    const ask = async () => {
-      const f = field("a", { label: "Are you any of the following?", kind: "dropdown", options });
+    const ask = async (label = "Are you any of the following?", choices = options) => {
+      const f = field("a", { label, kind: "dropdown", options: choices });
       const r = await mapFields(
         { ai: gemini, settings: defaultSettings(), model: "m", fallback: null },
         { fields: [f], profile, documents: [], job: null },
@@ -2930,6 +2940,18 @@ describe("mapFields chunking and splitting (§10.7)", () => {
     expect(await ask()).toBe("A lawful permanent resident (Greencard holder)");
     profile.workAuthorization.entries = [{ ...entry, country: "USA", status: "Citizen" }];
     expect(await ask()).toBe("A United States Citizen");
+    // "None" is an answer; blank isn't.
+    for (const [status, listed, yesNo] of [
+      ["None", "Other", "No"],
+      ["", "flag", "flag"],
+    ]) {
+      profile.workAuthorization.entries = [
+        { ...entry, country: "United States", authorized: "no", requiresSponsorshipNow: "yes", status },
+      ];
+      expect(await ask()).toBe(listed);
+      expect(await ask("Are you a U.S. citizen or permanent resident?", ["Yes", "No"])).toBe(yesNo);
+      expect(unsetFields(profile).has("workAuthorization.entries.0.status")).toBe(!status);
+    }
     const other = "Other (e.g. PEP, ONE Pass or other)";
     options.splice(0, options.length, "Singapore Citizen", "Singapore Permanent Resident", other);
     expect(await ask()).toBe(other);

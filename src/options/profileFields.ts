@@ -256,7 +256,12 @@ export const PROFILE_GROUPS: GroupSpec[] = [
             "decimal",
           ),
           t("honors", "Honours / awards", "Dean's list, scholarships, etc."),
-          t("relevantCourses", "Relevant courses", "Press Enter after each course.", "tags"),
+          t(
+            "relevantCourses",
+            "Relevant courses",
+            "Press Enter after each course. Use names, not codes, e.g. Databases.",
+            "tags",
+          ),
         ],
       },
       t("highSchool.name", "High school", "Asked by some internship forms; kept apart from your degrees."),

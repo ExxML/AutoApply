@@ -42,6 +42,7 @@ describe("profile option lists", () => {
     expect(of("man", c.GENDERS, c.sameGender)).toBe("Male");
     expect(of("Straight", c.ORIENTATIONS, c.sameOrientation)).toBe("Heterosexual");
     expect(of("citizen", c.WORK_STATUSES)).toBe("Citizen");
+    expect(of("none", c.WORK_STATUSES)).toBe("None");
     // Nothing readable isn't "Unset".
     expect(of("???", [...c.UNSET, ...c.WORK_STATUSES])).toBeUndefined();
   });

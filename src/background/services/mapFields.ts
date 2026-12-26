@@ -538,7 +538,9 @@ function otherStatusDecision(
   if (!/\b(authori[sz]ation|visa|immigration|citizenship)\b/i.test(prev.label)) return null;
   const title = (s: string) => s.replace(/\b\w/g, (c) => c.toUpperCase());
   const held = entries.filter((e) => e.country && e.authorized === "yes");
-  const parts = held.map((e) => (e.status ? `${e.status} of ${e.country}.` : `Authorized to work in ${e.country}.`));
+  const parts = held.map((e) =>
+    e.status && e.status !== "None" ? `${e.status} of ${e.country}.` : `Authorized to work in ${e.country}.`,
+  );
   const there = countries.get(prev.id);
   const e = there && entryFor(there, entries);
   if (there && (!e || e.authorized !== "yes" || e.requiresSponsorshipNow === "yes"))
