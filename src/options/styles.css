@@ -523,9 +523,6 @@ label.inline {
   margin-left: 6px;
   color: var(--warn);
 }
-.subnav + .blank-dot {
-  margin: -8px 0 12px;
-}
 :is(.field, .cards):has(> .help > .blank-tip) {
   position: relative;
 }
@@ -546,8 +543,8 @@ label.inline {
   visibility: hidden;
   pointer-events: none;
 }
-.field:has(> :is(label, .label, legend):hover, > .picks-head > .label:hover, :focus-visible) > .help > .blank-tip,
-.cards:has(> .btn:is(:hover, :focus-visible)) > .help > .blank-tip {
+.field:has(> :is(label, .label, legend):hover, > .picks-head > .label:hover) > .help > .blank-tip,
+.cards:has(> .btn:hover) > .help > .blank-tip {
   visibility: visible;
 }
 .tags {

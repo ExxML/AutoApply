@@ -34,7 +34,7 @@ function BlankTip() {
   }, []);
   return (
     <span class="blank-tip" role="tooltip" id={id} ref={tip}>
-      Blank. If an application requires this, YOLO marks it Blocked instead of guessing.
+      This field is blank. If an application requires this, YOLO marks it Blocked instead of guessing.
     </span>
   );
 }
@@ -194,7 +194,6 @@ export function Profile({ group }: { group: string }) {
           </a>
         ))}
       </nav>
-      {blanksIn(spec.id) > 0 && <p class="help blank-dot">Can block YOLO if left blank</p>}
       <div class="form">
         {spec.items.map((item) =>
           "card" in item ? (
