@@ -217,8 +217,6 @@ export type Message =
   | { type: "YOLO_SECRETS" }
   /** The same from an export, to encrypt with this browser's key. A site with a login here keeps it. */
   | { type: "YOLO_IMPORT_SECRETS"; accounts: Record<string, AccountBackup>; gmail?: string }
-  /** Reset everything: forgets the key the site passwords are encrypted with. */
-  | { type: "YOLO_DELETE_KEY" }
   /** An export was just imported: its API keys' states, and the job its browser was mid-application on. */
   | { type: "IMPORTED"; keyState?: Record<string, KeyState>; recoverInFlight?: boolean }
   | { type: "CHOOSE_OPTIONS"; items: ChooseItem[]; groupId: string }
@@ -458,7 +456,6 @@ export interface Responses {
   /** `unreadable`: sites whose password this browser can't decrypt. `gmail`: "" when not connected. */
   YOLO_SECRETS: { accounts: Record<string, AccountBackup>; unreadable: string[]; gmail: string } | Err;
   YOLO_IMPORT_SECRETS: Ok | Err;
-  YOLO_DELETE_KEY: Ok | Err;
   IMPORTED: Ok;
 }
 

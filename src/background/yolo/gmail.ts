@@ -64,7 +64,7 @@ export async function connectGmail(c: Client, email: string): Promise<void> {
   await tokenRequest(c, { grant_type: "authorization_code", code, code_verifier: verifier, redirect_uri: redirect });
 }
 
-/** The saved refresh token, decrypted; "" when there is none or the device key was deleted (Reset everything). */
+/** The saved refresh token, decrypted; "" when there is none or the device key is gone. */
 export async function refreshToken(): Promise<string> {
   const saved = await store.get("gmailRefresh");
   return saved ? decrypt(await deviceKey(), saved).catch(() => "") : "";

@@ -12,7 +12,6 @@ export function installIndexedDbMock() {
   const os = {
     get: (k: string) => req(keys.get(k)),
     put: (v: unknown, k: string) => req(keys.set(k, v)),
-    delete: (k: string) => req(void keys.delete(k)),
   };
   const db = { transaction: () => ({ objectStore: () => os }) };
   (globalThis as unknown as { indexedDB: unknown }).indexedDB = { open: () => req(db) };

@@ -36,12 +36,6 @@ export function deviceKey(): Promise<CryptoKey> {
   })());
 }
 
-/** Reset everything. Here, not by deleting the database from the options page: this worker holds the key and it open. */
-export async function deleteDeviceKey() {
-  cached = undefined;
-  await idb((s) => s.delete("vault"), "readwrite");
-}
-
 export async function encrypt(key: CryptoKey, plain: string): Promise<{ iv: string; ct: string }> {
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(plain));

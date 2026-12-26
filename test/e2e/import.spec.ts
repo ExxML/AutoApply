@@ -78,7 +78,7 @@ test("import preview groups settings, compares all values, and only imports chec
     expect(after[key]).toEqual(current[key]);
 });
 
-test("a full export restores accounts and saved responses after Reset everything", async ({ sw, page }) => {
+test("a full export restores accounts and saved responses to cleared storage", async ({ sw, page }) => {
   await seed(sw);
   const saved = {
     at: 1,
@@ -120,9 +120,7 @@ test("a full export restores accounts and saved responses after Reset everything
   const without = JSON.parse((await exported()).toString()) as object;
   for (const key of ["saved", "accounts", "gmail"]) expect(without).not.toHaveProperty(key);
 
-  for (const name of ["Reset everything", /Are you sure/, /cannot be undone/])
-    await page.getByRole("button", { name }).click();
-  await expect(page.getByText("Everything was reset.", { exact: true })).toBeVisible();
+  await sw.evaluate(() => chrome.storage.local.clear());
   expect(await send({ type: "YOLO_ACCOUNTS" })).toEqual([]);
 
   await page

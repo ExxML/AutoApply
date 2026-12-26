@@ -27,7 +27,6 @@ export function Data() {
   const readVersion = useRef(0);
   const applying = useRef(false);
   const [msg, setMsg] = useState("");
-  const [resetStep, setResetStep] = useState(0);
 
   const doExport = async () => {
     setMsg("");
@@ -165,15 +164,6 @@ export function Data() {
     }
   };
 
-  const reset = async () => {
-    if (resetStep < 2) return setResetStep(resetStep + 1);
-    await chrome.storage.local.clear();
-    await send({ type: "YOLO_DELETE_KEY" }).catch(() => undefined);
-    markSaved();
-    setResetStep(0);
-    setMsg("Everything was reset.");
-  };
-
   return (
     <section>
       <h1>Data</h1>
@@ -243,18 +233,6 @@ export function Data() {
           <p class="err" role="alert">
             {error}
           </p>
-        )}
-      </div>
-      <div class="panel-box danger-zone">
-        <h2>Reset everything</h2>
-        <p>Deletes your profile, documents, saved answers, keys and settings from this browser.</p>
-        <button type="button" class="btn danger" disabled={busy} onClick={() => void reset()}>
-          {["Reset everything", "Are you sure? Click again", "This cannot be undone — click to reset"][resetStep]}
-        </button>
-        {resetStep > 0 && (
-          <button type="button" class="btn" onClick={() => setResetStep(0)}>
-            Cancel
-          </button>
         )}
       </div>
       {msg && (

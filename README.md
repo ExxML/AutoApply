@@ -429,7 +429,7 @@ Enable **Behavior → Offer to save my answers** to be prompted after answering 
 
 Under **Saved Answers**, search by question, answer or host, edit an answer, view when it was saved or delete it. Explicit profile constraints and screening/sensitive-field policies still take precedence where applicable.
 
-### Export, import and reset
+### Export and import
 
 **Data → Export JSON** backs up your profile, saved answers, settings, models, documents, application history, queue and supported discovery state. Checkboxes, all on by default, choose whether to include API keys, documents, applications' saved answers and files, site accounts (emails and passwords) and the Gmail connection. Included tailoring documents cover the source, compiled original and separate fallback PDF.
 
@@ -439,7 +439,7 @@ Site-account passwords and the Gmail token are decrypted for the file and encryp
 
 Active review tabs, browser sign-ins (Jobright, Indeed) and the Claude bridge and CAPTCHA helper setup can't be exported: set those up again in a new browser.
 
-**Reset everything** clears extension data and the local password-vault key after repeated confirmation. Uninstalling or clearing extension storage also loses local data, so keep an export and copies of important documents.
+Uninstalling or clearing extension storage loses local data, so keep an export and copies of important documents.
 
 ## Privacy and permissions
 

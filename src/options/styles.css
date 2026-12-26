@@ -1196,9 +1196,6 @@ main:has(.applications-table-scroll) {
   font-size: 18px;
   margin: 0 0 8px;
 }
-.danger-zone {
-  border-color: color-mix(in srgb, var(--bad) 40%, var(--line));
-}
 .field .field.toggle {
   margin: 6px 0 0;
 }

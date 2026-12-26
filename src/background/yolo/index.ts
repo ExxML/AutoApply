@@ -139,15 +139,7 @@ import {
   RESET_MS,
   updateAccount,
 } from "./accounts";
-import {
-  accountKey,
-  accountSite,
-  addAccount,
-  createAccount,
-  deleteAccount,
-  deleteDeviceKey,
-  getAccount,
-} from "./vault";
+import { accountKey, accountSite, addAccount, createAccount, deleteAccount, getAccount } from "./vault";
 
 const store = createStorage("background");
 const CHECK = "yolo";
@@ -1816,11 +1808,6 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
       await importRefreshToken(gmail);
       await updateGmailState();
     }
-    return { ok: true };
-  },
-
-  async YOLO_DELETE_KEY() {
-    await deleteDeviceKey();
     return { ok: true };
   },
 

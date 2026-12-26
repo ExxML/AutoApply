@@ -1,15 +1,30 @@
 // Site accounts and the Gmail token through an export: decrypted by one browser, encrypted by another with its own key.
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { installChromeMock, installIndexedDbMock } from "./chromeMock";
-import { accountStates, exportAccounts, importAccounts, updateAccount } from "../../src/background/yolo/accounts";
-import { importRefreshToken, refreshToken } from "../../src/background/yolo/gmail";
-import { deleteDeviceKey, getAccount, saveAccount } from "../../src/background/yolo/vault";
+
+let accountStates: typeof import("../../src/background/yolo/accounts").accountStates;
+let exportAccounts: typeof import("../../src/background/yolo/accounts").exportAccounts;
+let importAccounts: typeof import("../../src/background/yolo/accounts").importAccounts;
+let updateAccount: typeof import("../../src/background/yolo/accounts").updateAccount;
+let importRefreshToken: typeof import("../../src/background/yolo/gmail").importRefreshToken;
+let refreshToken: typeof import("../../src/background/yolo/gmail").refreshToken;
+let getAccount: typeof import("../../src/background/yolo/vault").getAccount;
+let saveAccount: typeof import("../../src/background/yolo/vault").saveAccount;
+
+/** An empty key database, and a restarted worker: vault.ts holds the key in memory. */
+async function loseKey() {
+  installIndexedDbMock();
+  vi.resetModules();
+  ({ accountStates, exportAccounts, importAccounts, updateAccount } =
+    await import("../../src/background/yolo/accounts"));
+  ({ importRefreshToken, refreshToken } = await import("../../src/background/yolo/gmail"));
+  ({ getAccount, saveAccount } = await import("../../src/background/yolo/vault"));
+}
 
 /** A new browser: empty storage and no key. */
 async function newBrowser() {
   installChromeMock();
-  installIndexedDbMock();
-  await deleteDeviceKey();
+  await loseKey();
 }
 beforeEach(newBrowser);
 
@@ -48,7 +63,7 @@ describe("account backups", () => {
 
   it("names the sites whose password can't be decrypted instead of exporting them without it", async () => {
     await saveAccount("a.test", "ada@example.com", "made-up-1");
-    await deleteDeviceKey();
+    await loseKey();
     expect(await exportAccounts()).toEqual({ accounts: {}, unreadable: ["a.test"] });
   });
 });
