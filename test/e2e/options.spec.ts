@@ -14,6 +14,9 @@ test("manual review, YOLO review and YOLO navigation controls save independently
   await page.goto(`${options}#/behavior`);
   const manual = page.getByRole("checkbox", { name: "Double-check answers with AI", exact: true });
   await expect(manual).toBeChecked();
+  // Only the switch itself is clickable, not its text.
+  await page.getByText("Double-check answers with AI", { exact: true }).click();
+  await expect(manual).toBeChecked();
   await manual.click();
   await expect(manual).not.toBeChecked();
   await page.goto(`${options}#/yolo`);

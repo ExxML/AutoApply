@@ -276,6 +276,7 @@ export function TagInput(props: {
   );
 }
 
+/** An on/off switch. Its text names it but isn't a <label>, so only a click on the switch itself changes it. */
 export function Toggle(props: {
   label: string;
   help?: string;
@@ -287,13 +288,15 @@ export function Toggle(props: {
   return (
     <div class="field toggle">
       <input
-        id={id}
         type="checkbox"
+        aria-labelledby={id}
         checked={props.checked}
         disabled={props.disabled}
         onChange={(e) => props.onChange(e.currentTarget.checked)}
       />
-      <label for={id}>{props.label}</label>
+      <span class="label" id={id}>
+        {props.label}
+      </span>
       {props.help && <p class="help">{props.help}</p>}
     </div>
   );
