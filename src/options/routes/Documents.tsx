@@ -217,7 +217,7 @@ export function Documents() {
   };
 
   return (
-    <section class="documents">
+    <section class="panels">
       <h1>Documents</h1>
       <p class="intro">The files AutoApply uploads or writes for you, and the résumé text its AI reads.</p>
       <ResumeModes />

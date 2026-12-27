@@ -192,7 +192,7 @@ Uploads are matched to the requested document kind and accepted file types. A st
 
 ### Résumé upload modes
 
-Manual autofill and YOLO have separate **Upload résumés** settings in **Behavior** and **YOLO Mode → Applying**.
+Manual autofill and YOLO have separate **Upload résumés** settings in **Behavior** and **YOLO Mode → Filling applications**.
 
 | Mode                          | Behavior                                                                                                                                                                                                                                |
 | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -362,20 +362,20 @@ These jobs bypass discovery filters and retain duplicate checks and submission-r
 YOLO opens Apply, handles supported account/sign-in steps, fills and reviews each page, advances through the application and submits unless a human-review rule holds it.
 
 - Automatic applications normally use one hidden page at a time. **Retry in a background tab** (on by default) retries sites that cannot work hidden in an inactive tab, and remembers those hosts for later jobs.
-- **Review YOLO fills with AI** and **Use AI navigation when stuck** are both on by default and independent. They use the review model configured under AI.
+- **Double-check answers with AI** (under YOLO Mode → Filling applications) and **Use AI navigation when stuck** are both on by default and independent. They use the review model configured under AI.
 - **YOLO email** overrides the profile email for YOLO applications/accounts; empty uses your profile email.
 - Required documents use your YOLO résumé and cover letter settings. Missing protected information, a required question for a blank Profile field, or unresolved challenges can leave the application under **Blocked**, with a desktop notification.
 - **Real input on bot-checked pages** is off by default. Choose Clicks, Typing or Both to send supported input through Chrome's debugger in application tabs. Chrome displays a debugging bar while attached; cancelling it disables real input for that job and falls back to script input. It is not used in hidden frames and does not solve CAPTCHAs. The bar also shrinks the page in every other tab while it shows, which can make some pages jump (YouTube Shorts skips back a short or two); no input reaches those tabs.
 
 ### Accounts and email verification
 
-YOLO generates and saves passwords when a site requires account creation, and reuses saved credentials on later visits. Under **YOLO Mode → Site accounts**, reveal/delete credentials or **Add account** for an account you created yourself. Workday accounts are scoped per company.
+YOLO generates and saves passwords when a site requires account creation, and reuses saved credentials on later visits. Under **YOLO Mode → Accounts and email → Site accounts**, reveal/delete credentials or **Add account** for an account you created yourself. Workday accounts are scoped per company.
 
 YOLO never tries a password a site has refused a second time, so accounts don't get locked: it asks for one password reset by email instead. If that can't be finished, or the site locked the account, its other queued jobs wait; the popup says which account. Finish the blocked job yourself, or add the right password under **Site accounts**, and they go on.
 
-Passwords are encrypted with a key held in this browser and are not included in JSON exports.
+Passwords are encrypted with a key held in this browser. JSON exports include them, readable, unless you clear that checkbox on the Data page.
 
-**Use emailed access codes** and **Open job verification links** are on by default, but need a suitable Gmail connection:
+**Use emailed access codes** and **Open emailed verification links** are on by default, but need a suitable Gmail connection:
 
 - Codes can be read from the YOLO address's Gmail inbox when it is signed in to this browser.
 - Verification links require the read-only Gmail API connection. The settings page provides setup instructions for your OAuth client ID, client secret and the exact redirect URI. The secret allows the connection to survive extension reloads/browser restarts.

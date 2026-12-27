@@ -1244,15 +1244,52 @@ main:has(.applications-table-scroll) {
 /* Unstretched cells keep a toggle's help under its label, and toggles level with neighbors' labels. */
 .yolo .form {
   align-items: start;
+  /* Two columns in a panel, so settings sit in pairs; one when narrow. */
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
 }
-.yolo .ai-controls {
-  grid-column: 1 / -1;
+.yolo .panel-box > .form:last-child > .field:last-child,
+.yolo .panel-part > .form:last-child > .field:last-child {
+  margin-bottom: 0;
 }
-.yolo .field .row {
-  margin: 8px 0 0;
+.yolo .form + .help {
+  margin-top: 0;
+}
+.yolo .panel-box > :is(.form, details, .review-summary) ~ .panel-part {
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.yolo .review-summary {
+  margin: 0;
+  background: var(--bg);
+}
+.yolo .intro-details {
+  margin: -8px 0 16px;
+}
+.yolo .panel-part > h3:not(:has(+ .help)) {
+  margin-bottom: 10px;
+}
+.yolo .help + details,
+.yolo .panel-part > details + details {
+  margin-top: 8px;
+}
+.yolo .boards {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+}
+/* Level with the switch's text. */
+.yolo .boards .err {
+  margin: -6px 0 12px 40px;
+  font-size: 12px;
+}
+.yolo .add-account input {
+  flex-basis: 150px;
+}
+.yolo details ol.help {
+  margin: 6px 0 12px;
+  padding-left: 20px;
+  overflow-wrap: anywhere;
 }
 .yolo .order {
-  margin: 6px 0 0;
+  margin: 0 0 12px;
   padding-left: 20px;
 }
 .yolo .order li {
@@ -1455,21 +1492,17 @@ main:has(.applications-table-scroll) {
   }
 }
 /* Human review controls use native checkboxes and the existing form rhythm. */
-.review-rules fieldset {
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 16px;
-  margin: 0 0 20px;
+.review-sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
 }
-.review-rules legend {
-  font-weight: 600;
-  padding: 0 6px;
-}
-.review-check {
+.review-sources > .review-check {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin: 10px 0;
+  margin: 0;
+  font-weight: normal;
   cursor: pointer;
 }
 .review-check input {
@@ -1569,7 +1602,7 @@ main:has(.applications-table-scroll) {
   gap: 16px;
   margin: 0 0 8px;
 }
-.section-heading h2 {
+.section-heading :is(h2, h3) {
   margin: 0;
 }
 .behavior .form + h2,
@@ -1603,49 +1636,49 @@ main:has(.applications-table-scroll) {
   margin-top: 6px;
   padding-left: 20px;
 }
-/* Documents: each panel is a title, one line of help, its controls, then closed details. */
-.documents {
+/* Documents and YOLO: each panel is a title, one line of help, its controls, then closed details. */
+.panels {
   max-width: 960px;
 }
-.documents .panel-box {
+.panels .panel-box {
   padding: 18px 20px;
   margin-bottom: 16px;
 }
-.documents .panel-box > h2 {
+.panels .panel-box > h2 {
   margin-bottom: 4px;
 }
-.documents summary {
+.panels summary {
   width: fit-content;
   color: var(--accent);
   font-size: 13px;
   cursor: pointer;
 }
-.documents summary + .field {
+.panels summary + .field {
   margin-top: 8px;
 }
-.documents legend {
+.panels legend {
   padding: 0;
 }
-.documents :is(.row > .btn.small, .field + .btn.small) {
+.panels :is(.row > .btn.small, .field + .btn.small) {
   margin-left: 0;
 }
-.documents details details,
-.documents .panel-box > details {
+.panels details details,
+.panels .panel-box > details {
   margin-top: 12px;
 }
-.documents details ul.help {
+.panels details ul.help {
   margin-top: 6px;
   padding-left: 20px;
 }
-.documents details li + li {
+.panels details li + li {
   margin-top: 4px;
 }
 /* A whole panel that opens: its title is the control, across the panel. */
-.documents details.panel-box > summary {
+.panels details.panel-box > summary {
   width: auto;
   color: var(--fg);
 }
-.documents details.panel-box > summary h2 {
+.panels details.panel-box > summary h2 {
   display: inline;
   margin-right: 6px;
 }
@@ -1722,21 +1755,21 @@ main:has(.applications-table-scroll) {
   color: var(--fg);
   cursor: pointer;
 }
-.documents .table-scroll {
+.panels .table-scroll {
   overflow-x: auto;
 }
 /* Lets the table scroll in its panel instead of widening the page. */
-main:has(> .documents) {
+main:has(> .panels) {
   min-width: 0;
 }
-.documents .table {
+.panels .table {
   margin: 8px 0 0;
 }
-.documents .table td {
+.panels .table td {
   vertical-align: middle;
   min-width: 120px;
 }
-.documents .table tr:last-child td {
+.panels .table tr:last-child td {
   border-bottom: 0;
 }
 @media (max-width: 760px) {

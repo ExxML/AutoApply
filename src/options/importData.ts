@@ -211,7 +211,7 @@ const SETTINGS_GROUPS: [string, string, string[]][] = [
 const YOLO_GROUPS: [string, string[]][] = [
   ["Schedule", ["enabled", "intervalMin", "batchSize"]],
   [
-    "Search",
+    "Jobs to find",
     [
       "queries",
       "locations",
@@ -223,12 +223,12 @@ const YOLO_GROUPS: [string, string[]][] = [
       "aiRejectDays",
     ],
   ],
-  [
-    "Sources",
-    ["boards", "feeds", "jobright", "careerSites", "queueSort", "queueBySource", "addedPlacement", "sourceOrder"],
-  ],
+  ["Where to look", ["boards", "feeds", "jobright", "careerSites"]],
+  ["Queue order", ["queueSort", "addedPlacement", "queueBySource", "sourceOrder"]],
+  ["Filling applications", ["resumeUpload", "optionalCoverLetters", "reviewFills", "aiNavigation"]],
   ["Review before submission", ["submissionReview"]],
-  ["Already applied", ["reapplyManual", "warnOnYoloApplied"]],
+  ["Accounts and email", ["email", "emailCodes", "verifyLinks", "gmailClientId", "gmailClientSecret"]],
+  ["Advanced", ["tabFallback", "realInput", "reapplyManual", "warnOnYoloApplied"]],
 ];
 const LABELS: Record<string, string> = {
   "settings.overwritePrefilled": "Overwrite pre-filled fields",
@@ -250,22 +250,31 @@ const LABELS: Record<string, string> = {
   "settings.coverLetterOnePage": "Keep generated cover letters to one page",
   "settings.tailorOnePage": "Keep the tailored résumé to one page",
   "yolo.enabled": "Turn YOLO off after import",
-  "yolo.intervalMin": "Apply batch every (minutes)",
+  "yolo.intervalMin": "Run a batch every (minutes)",
   "yolo.batchSize": "Applications per batch",
   "yolo.queries": "Search queries",
+  "yolo.postedWithinDays": "Posted within (days)",
   "yolo.remoteOk": "Include remote jobs",
   "yolo.excludeTitleWords": "Skip titles with",
   "yolo.aiRelevanceCheck": "Check matches with AI",
   "yolo.aiRejectDays": "Remember AI rejections (days)",
   "yolo.feeds": "GitHub job lists",
   "yolo.careerSites": "Company career sites",
+  "yolo.boards": "Job boards",
+  "yolo.queueSort": "Apply order",
+  "yolo.addedPlacement": "Jobs you queue",
+  "yolo.queueBySource": "Rank by source first",
+  "yolo.sourceOrder": "Source order",
+  "yolo.realInput": "Real input on bot-checked pages",
+  "yolo.gmailClientId": "Gmail OAuth client ID",
+  "yolo.gmailClientSecret": "Gmail OAuth client secret",
   "yolo.email": "YOLO email",
   "yolo.emailCodes": "Use emailed access codes",
-  "yolo.verifyLinks": "Open job verification links",
+  "yolo.verifyLinks": "Open emailed verification links",
   "yolo.tabFallback": "Retry in a background tab",
   "yolo.optionalCoverLetters": "Write optional cover letters",
   "yolo.resumeUpload": "Upload résumés",
-  "yolo.reviewFills": "Review YOLO fills with AI",
+  "yolo.reviewFills": "Double-check answers with AI",
   "yolo.aiNavigation": "Use AI navigation when stuck",
   "yolo.reapplyManual": "Re-apply to jobs I submitted myself",
   "yolo.warnOnYoloApplied": "Warn me on jobs already applied to",
@@ -288,7 +297,7 @@ function location(key: LocalKey, path: string[]): { page: string; section: strin
   if (key === "yolo")
     return {
       page: "YOLO Mode",
-      section: YOLO_GROUPS.find(([, keys]) => keys.includes(first))?.[0] ?? "Applying",
+      section: YOLO_GROUPS.find(([, keys]) => keys.includes(first))?.[0] ?? "Advanced",
       label,
     };
   const groups: Partial<Record<LocalKey, [string, string, string]>> = {
@@ -307,12 +316,12 @@ function location(key: LocalKey, path: string[]): { page: string; section: strin
     yoloInFlight: ["Applications", "Queued jobs", "Interrupted job (recovered into the queue or history)"],
     yoloState: ["Applications", "Current batch", "Current batch"],
     yoloSourceCheck: ["Applications", "Source check", "Source check"],
-    yoloRejected: ["YOLO Mode", "Search history", "AI rejections"],
-    yoloTabHosts: ["YOLO Mode", "Applying", "Sites needing a background tab"],
-    employerBoards: ["YOLO Mode", "Sources", "Company board lookups"],
+    yoloRejected: ["YOLO Mode", "Jobs to find", "AI rejections"],
+    yoloTabHosts: ["YOLO Mode", "Advanced", "Sites needing a background tab"],
+    employerBoards: ["YOLO Mode", "Where to look", "Company board lookups"],
     savedIndex: ["Applications", "Saved responses and documents", "Saved responses"],
-    vault: ["YOLO Mode", "Site accounts", "Site account"],
-    gmailRefresh: ["YOLO Mode", "Gmail", "Gmail connection"],
+    vault: ["YOLO Mode", "Accounts and email", "Site account"],
+    gmailRefresh: ["YOLO Mode", "Accounts and email", "Gmail connection"],
   };
   const group = groups[key] ?? ["Data", "Other data", importLabel(key)];
   return { page: group[0], section: group[1], label: path.length ? `${group[2]} › ${label}` : group[2] };

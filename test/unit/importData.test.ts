@@ -87,6 +87,9 @@ describe("selective import planning", () => {
     const yolo = {
       ...defaultYolo(),
       batchSize: 9,
+      queueSort: "random" as const,
+      verifyLinks: false,
+      realInput: "both" as const,
       submissionReview: { ...defaultYolo().submissionReview, mode: "all" as const },
     };
     const plan = await planFor(data({ profile, settings, yolo }));
@@ -103,6 +106,9 @@ describe("selective import planning", () => {
         ["AI", "Models", "Claude › Fill › Model"],
         ["Behavior", "Filling", "Overwrite pre-filled fields"],
         ["YOLO Mode", "Schedule", "Applications per batch"],
+        ["YOLO Mode", "Queue order", "Apply order"],
+        ["YOLO Mode", "Accounts and email", "Open emailed verification links"],
+        ["YOLO Mode", "Advanced", "Real input on bot-checked pages"],
         ["YOLO Mode", "Review before submission", "Submission Review › Mode"],
       ]),
     );

@@ -20,7 +20,7 @@ test("manual review, YOLO review and YOLO navigation controls save independently
   await manual.click();
   await expect(manual).not.toBeChecked();
   await page.goto(`${options}#/yolo`);
-  const yolo = page.getByRole("checkbox", { name: "Review YOLO fills with AI", exact: true });
+  const yolo = page.getByRole("checkbox", { name: "Double-check answers with AI", exact: true });
   const navigation = page.getByRole("checkbox", { name: "Use AI navigation when stuck", exact: true });
   await expect(yolo).toBeChecked();
   await expect(navigation).toBeChecked();
@@ -46,6 +46,124 @@ test("manual review, YOLO review and YOLO navigation controls save independently
   await expect(navigation).not.toBeChecked();
   await page.setViewportSize({ width: 800, height: 900 });
   expect((await navigation.boundingBox())!.y).toBeGreaterThan((await yolo.boundingBox())!.y);
+});
+
+test("every YOLO setting saves what its control says, and rare ones start closed", async ({ sw, page }) => {
+  await seed(sw);
+  await page.goto(`chrome-extension://${new URL(sw.url()).host}/src/options/index.html#/yolo`);
+  const saved = () => sw.evaluate(async () => (await chrome.storage.local.get("yolo")).yolo as Record<string, unknown>);
+  const box = (name: string) => page.getByRole("checkbox", { name, exact: true });
+  const field = (name: string) => page.getByLabel(name, { exact: true });
+  const tag = async (name: string, value: string) => {
+    await field(name).fill(value);
+    await field(name).press("Enter");
+    await expect(page.getByRole("button", { name: `Remove ${value}`, exact: true })).toBeVisible();
+  };
+  await expect(field("Search queries")).toBeVisible();
+  await expect(box("Retry in a background tab")).toBeHidden();
+  await expect(field("Gmail OAuth client ID")).toBeHidden();
+  await expect(page.getByText("Not set up (optional)")).toBeVisible();
+  await page.locator("summary", { hasText: "Advanced" }).click();
+  await page.getByText("Set up Gmail (once, about 5 minutes)").click();
+
+  await sw.evaluate(async () => {
+    const { yolo } = await chrome.storage.local.get("yolo");
+    await chrome.storage.local.set({ yolo: { ...(yolo as object), excludeTitleWords: [], feeds: [] } });
+  });
+  await tag("Search queries", "software intern");
+  await tag("Locations", "Canada");
+  await tag("Skip titles with", "senior");
+  await tag("Skip companies", "Acme");
+  await tag("GitHub job lists", "https://example.com/listings.json");
+  await tag("Company career sites", "https://jobs.example.com/search?q={q}");
+  for (const [name, value] of [
+    ["Run a batch every (minutes)", "60"],
+    ["Applications per batch", "5"],
+    ["Posted within (days)", "7"],
+    ["Remember AI rejections (days)", "30"],
+  ]) {
+    await field(name).fill(value);
+    await field(name).press("Tab");
+  }
+  await expect(page.getByText("At most 120 a day on this schedule.")).toBeVisible();
+  await field("YOLO email").fill("ada@example.com");
+  await field("Gmail OAuth client ID").fill("1234-abc.apps.googleusercontent.com");
+  await field("Gmail OAuth client secret").fill("made-up");
+  await expect(page.getByRole("button", { name: "Connect Gmail" })).toBeEnabled();
+  await field("Apply order").selectOption("oldest");
+  await field("Jobs you queue").selectOption("end");
+  await field("Upload résumés").selectOption("tailor");
+  await field("Real input on bot-checked pages").selectOption("clicks");
+  for (const name of [
+    "Include remote jobs",
+    "Check matches with AI",
+    "LinkedIn",
+    "Double-check answers with AI",
+    "Use AI navigation when stuck",
+    "Use emailed access codes",
+    "Open emailed verification links",
+    "Retry in a background tab",
+    "Warn me on jobs already applied to",
+  ])
+    await box(name).uncheck();
+  for (const name of [
+    "Jobright",
+    "Rank by source first",
+    "Write optional cover letters",
+    "Re-apply to jobs I submitted myself",
+  ])
+    await box(name).check();
+  await page.getByRole("button", { name: "Move GitHub job lists up" }).click();
+  await field("Require my review").selectOption("matching");
+  await field("Maximum pending reviews").fill("4");
+  await field("Maximum pending reviews").press("Tab");
+  await page.locator(".review-sources").getByRole("checkbox", { name: "Glassdoor" }).check();
+  await field("Company ranking").selectOption("500");
+  await tag("Also review these companies", "Globex");
+  await box("Review whenever YOLO guesses an answer").check();
+
+  await expect.poll(saved).toEqual({
+    enabled: false,
+    intervalMin: 60,
+    batchSize: 5,
+    queries: ["software intern"],
+    locations: ["Canada"],
+    remoteOk: false,
+    postedWithinDays: 7,
+    excludeTitleWords: ["senior"],
+    skipCompanies: ["Acme"],
+    aiRelevanceCheck: false,
+    aiRejectDays: 30,
+    boards: ["indeed", "glassdoor", "ziprecruiter"],
+    feeds: ["https://example.com/listings.json"],
+    jobright: ["recommendations"],
+    careerSites: ["https://jobs.example.com/search?q={q}"],
+    queueSort: "oldest",
+    queueBySource: true,
+    addedPlacement: "end",
+    sourceOrder: ["feeds", "careers", "linkedin", "indeed", "glassdoor", "ziprecruiter", "jobright", "added"],
+    email: "ada@example.com",
+    gmailClientId: "1234-abc.apps.googleusercontent.com",
+    gmailClientSecret: "made-up",
+    emailCodes: false,
+    verifyLinks: false,
+    reapplyManual: true,
+    warnOnYoloApplied: false,
+    tabFallback: false,
+    realInput: "clicks",
+    optionalCoverLetters: true,
+    resumeUpload: "tailor",
+    reviewFills: false,
+    aiNavigation: false,
+    submissionReview: {
+      mode: "matching",
+      sources: ["glassdoor"],
+      fortune: "500",
+      companies: ["Globex"],
+      guessedAnswers: true,
+      maxPending: 4,
+    },
+  });
 });
 
 test("Behavior keeps its technical numbers closed and explains the chosen résumé mode", async ({ sw, page }) => {

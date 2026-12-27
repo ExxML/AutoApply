@@ -1,11 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { Field, NumberInput, SelectInput, TagInput, TextInput, Toggle } from "../components/controls";
+import { NumberInput, SelectInput, TagInput, TextInput, Toggle } from "../components/controls";
 import { save, useStored } from "../store";
 import { isErr, send, type Responses } from "../../shared/messages";
 import { SubmissionReview } from "../components/SubmissionReview";
 import { formatDateTime } from "../../shared/time";
 import {
-  BOARDS,
   MAX_BATCH_APPLICATIONS,
   SOURCE_NAMES,
   type AddedPlacement,
@@ -21,6 +20,8 @@ const BOARD_NAMES: Record<Board, string> = {
   glassdoor: "Glassdoor",
   ziprecruiter: "ZipRecruiter",
 };
+/** As shown: the boards that need no sign-in first. */
+const BOARD_ORDER: Board[] = ["linkedin", "glassdoor", "ziprecruiter", "indeed"];
 const SORT_NAMES: [QueueSort, string][] = [
   ["newest", "Newest posted first"],
   ["oldest", "Oldest posted first"],
@@ -37,54 +38,58 @@ function QueueOrder(props: { y: YoloConfig; set: (p: Partial<YoloConfig>) => voi
     set({ sourceOrder: o });
   };
   return (
-    <div>
-      <SelectInput
-        label="Apply order"
-        help="Which queued job YOLO applies to next. Newest first gets you in among the early applicants. Jobs whose source gives no posting date count as posted when found."
-        value={y.queueSort}
-        options={SORT_NAMES}
-        onChange={(v) => set({ queueSort: v as QueueSort })}
-      />
-      <Toggle
-        label="Rank by source first"
-        help="Applies to every job from the top source, in the order above, before any from the next."
-        checked={y.queueBySource}
-        onChange={(queueBySource) => set({ queueBySource })}
-      />
-      {y.queueBySource && (
-        <ol class="order">
-          {y.sourceOrder.map((g, i) => (
-            <li>
-              <span>{SOURCE_NAMES[g]}</span>
-              <button
-                type="button"
-                class="btn small"
-                disabled={i === 0}
-                aria-label={`Move ${SOURCE_NAMES[g]} up`}
-                onClick={() => move(i, i - 1)}
-              >
-                ↑
-              </button>
-              <button
-                type="button"
-                class="btn small"
-                disabled={i === y.sourceOrder.length - 1}
-                aria-label={`Move ${SOURCE_NAMES[g]} down`}
-                onClick={() => move(i, i + 1)}
-              >
-                ↓
-              </button>
-            </li>
-          ))}
-        </ol>
-      )}
-      <SelectInput
-        label="Jobs you queue"
-        help="Where jobs you add under Applications › Queued jobs go. Jobs YOLO must retry still run first."
-        value={y.addedPlacement}
-        options={PLACEMENT_NAMES}
-        onChange={(v) => set({ addedPlacement: v as AddedPlacement })}
-      />
+    <div class="panel-box">
+      <h2>Queue order</h2>
+      <p class="help above">Which waiting job YOLO applies to next. Jobs it must retry always go first.</p>
+      <div class="form">
+        <SelectInput
+          label="Apply order"
+          help="Newest first gets you in early. Jobs with no posting date count as posted when found."
+          value={y.queueSort}
+          options={SORT_NAMES}
+          onChange={(v) => set({ queueSort: v as QueueSort })}
+        />
+        <SelectInput
+          label="Jobs you queue"
+          help="Where jobs you add under Applications › Queued jobs go."
+          value={y.addedPlacement}
+          options={PLACEMENT_NAMES}
+          onChange={(v) => set({ addedPlacement: v as AddedPlacement })}
+        />
+        <Toggle
+          label="Rank by source first"
+          help="Applies to every job from your top source before any from the next. Turn on to set the order."
+          checked={y.queueBySource}
+          onChange={(queueBySource) => set({ queueBySource })}
+        />
+        {y.queueBySource && (
+          <ol class="order" aria-label="Source order">
+            {y.sourceOrder.map((g, i) => (
+              <li>
+                <span>{SOURCE_NAMES[g]}</span>
+                <button
+                  type="button"
+                  class="btn small"
+                  disabled={i === 0}
+                  aria-label={`Move ${SOURCE_NAMES[g]} up`}
+                  onClick={() => move(i, i - 1)}
+                >
+                  ↑
+                </button>
+                <button
+                  type="button"
+                  class="btn small"
+                  disabled={i === y.sourceOrder.length - 1}
+                  aria-label={`Move ${SOURCE_NAMES[g]} down`}
+                  onClick={() => move(i, i + 1)}
+                >
+                  ↓
+                </button>
+              </li>
+            ))}
+          </ol>
+        )}
+      </div>
     </div>
   );
 }
@@ -171,7 +176,7 @@ function SiteAccounts(props: { email: string }) {
   return (
     <>
       <div class="section-heading">
-        <h2>Site accounts</h2>
+        <h3>Site accounts</h3>
         <button
           type="button"
           class="btn small"
@@ -188,9 +193,9 @@ function SiteAccounts(props: { email: string }) {
           Add account
         </button>
       </div>
-      <p class="intro">
+      <p class="help above">
         Passwords are encrypted with a key that never leaves this browser. Exports include them, readable, unless you
-        clear that checkbox on the Data page.
+        clear that checkbox on the <a href="#/data">Data</a> page.
       </p>
       {adding ? (
         <AddAccount
@@ -221,52 +226,54 @@ function Accounts() {
   useEffect(load, []);
   if (!rows.length) return <p class="muted">None yet. YOLO creates one when a site requires it (Workday does).</p>;
   return (
-    <table class="table">
-      <thead>
-        <tr>
-          <th>Site</th>
-          <th>Email</th>
-          <th>Created</th>
-          <th>Password</th>
-          <th />
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((a) => (
+    <div class="table-scroll">
+      <table class="table">
+        <thead>
           <tr>
-            <td>{a.site.replace("|", " · ")}</td>
-            <td>{a.email}</td>
-            <td class="muted">{formatDateTime(a.createdAt)}</td>
-            <td>
-              {a.refused && <p class="muted">The site refused it. YOLO will reset it, or add the right one above.</p>}
-              {shown[a.site] ? (
-                <code>{shown[a.site]}</code>
-              ) : (
+            <th>Site</th>
+            <th>Email</th>
+            <th>Created</th>
+            <th>Password</th>
+            <th />
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((a) => (
+            <tr>
+              <td>{a.site.replace("|", " · ")}</td>
+              <td>{a.email}</td>
+              <td class="muted">{formatDateTime(a.createdAt)}</td>
+              <td>
+                {a.refused && <p class="muted">The site refused it. YOLO will reset it, or add the right one above.</p>}
+                {shown[a.site] ? (
+                  <code>{shown[a.site]}</code>
+                ) : (
+                  <button
+                    type="button"
+                    class="btn small"
+                    onClick={async () => {
+                      const r = await send({ type: "YOLO_REVEAL", site: a.site });
+                      setShown({ ...shown, [a.site]: isErr(r) ? r.error.message : r.password });
+                    }}
+                  >
+                    Reveal
+                  </button>
+                )}
+              </td>
+              <td>
                 <button
                   type="button"
-                  class="btn small"
-                  onClick={async () => {
-                    const r = await send({ type: "YOLO_REVEAL", site: a.site });
-                    setShown({ ...shown, [a.site]: isErr(r) ? r.error.message : r.password });
-                  }}
+                  class="btn small danger"
+                  onClick={() => void send({ type: "YOLO_DELETE_ACCOUNT", site: a.site }).then(load)}
                 >
-                  Reveal
+                  Forget
                 </button>
-              )}
-            </td>
-            <td>
-              <button
-                type="button"
-                class="btn small danger"
-                onClick={() => void send({ type: "YOLO_DELETE_ACCOUNT", site: a.site }).then(load)}
-              >
-                Forget
-              </button>
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
@@ -281,48 +288,7 @@ function Gmail(props: { y: YoloConfig; set: (p: Partial<YoloConfig>) => void }) 
   }, []);
   const status = error || (state?.gmailNeedsAuth ? "Gmail needs to be reconnected." : "");
   return (
-    <div class="field wide">
-      <TextInput
-        label="Gmail OAuth client ID"
-        value={props.y.gmailClientId}
-        onInput={(v) => props.set({ gmailClientId: v.trim() })}
-        placeholder="1234-abc.apps.googleusercontent.com"
-        help="Optional. Lets YOLO read (read-only) the verification emails job sites send when it creates accounts for you. Without it, emailed codes still work if the YOLO email's Gmail is signed in to this browser, but sites that email a verification link are left for you to finish."
-      />
-      <TextInput
-        label="Gmail OAuth client secret"
-        type="password"
-        value={props.y.gmailClientSecret}
-        onInput={(v) => props.set({ gmailClientSecret: v.trim() })}
-        placeholder="GOCSPX-…"
-        help="From the same client. With it, YOLO stays connected through extension reloads and browser restarts."
-      />
-      <details class="help">
-        <summary>Set up the client (once, about 5 minutes)</summary>
-        <ol>
-          <li>In Google Cloud Console, create a project and enable the Gmail API.</li>
-          <li>OAuth consent screen: External.</li>
-          <li>
-            Branding: any app name; any email for the support and developer contacts (it doesn't matter: no one but you
-            can use this app, since it needs your client ID and secret); no logo (a logo needs Google's review);
-            homepage <code>https://exxml.github.io/AutoApply</code>; privacy policy{" "}
-            <code>https://exxml.github.io/AutoApply/PRIVACY</code>.
-          </li>
-          <li>
-            Audience → Publish app: while it's in Testing, Google ends the sign-in every 7 days. Skip verification.
-            Google calls the app unverified when you sign in: Advanced → Go to (your app).
-          </li>
-          <li>
-            Credentials → Create OAuth client ID → Web application, with this authorized redirect URI:{" "}
-            <code>{redirect}</code>
-          </li>
-          <li>
-            Paste the client ID and secret above, then press Connect and sign in with the Gmail account the YOLO email
-            arrives in.
-          </li>
-          <li>If this extension's folder moves, its redirect URI changes: update it in the client.</li>
-        </ol>
-      </details>
+    <>
       <div class="row">
         <button
           type="button"
@@ -334,71 +300,91 @@ function Gmail(props: { y: YoloConfig; set: (p: Partial<YoloConfig>) => void }) 
           }}
         >
           Connect Gmail
-        </button>{" "}
-        <span class={status ? "err" : "ok"} role="status">
-          {status || (state?.gmailConnected ? "Connected." : "")}
+        </button>
+        <span class={status ? "err" : state?.gmailConnected ? "ok" : "muted"} role="status">
+          {status || (state?.gmailConnected ? "Connected." : ready ? "" : "Not set up (optional)")}
         </span>
       </div>
-    </div>
-  );
-}
-
-/** What each choice does, and what it costs. */
-const REAL_CHOICES: [YoloConfig["realInput"], string, string][] = [
-  [
-    "off",
-    "Off",
-    "Script input only. No permission, no debugging bar, fastest. Bot checks can tell script events from a person’s, so graded sites may score the application lower.",
-  ],
-  [
-    "clicks",
-    "Clicks",
-    "Real mouse movement over the form and real Next/Submit clicks. Covers what score checks weigh most (the submit click and the pointer before it) for little cost: the bar shows for about 3–5 seconds per press.",
-  ],
-  [
-    "typing",
-    "Typing",
-    "Real keystrokes into text answers (long answers are pasted in one go, as a person would). Adds about 60 ms per character of short answers, and the bar shows while the page is filled. Clicks stay script-made.",
-  ],
-  [
-    "both",
-    "Both",
-    "Real typing and real clicks: the most human-looking, and the slowest, with the bar showing for the whole fill and submit.",
-  ],
-];
-
-function RealInput(props: { y: YoloConfig; set: (p: Partial<YoloConfig>) => void }) {
-  return (
-    <Field
-      label="Real input on bot-checked pages"
-      help="Only on pages a bot check grades (an invisible CAPTCHA or bot-detection service), and only in a tab (never the hidden frame). AutoApply drives Chrome’s debugger there, so the check sees a person’s events, not a script’s. While it does, Chrome shows “AutoApply started debugging this browser” on every window; it closes 3 s after the last click or key. Pressing Cancel on that bar stops it for that job (script input from then on)."
-      extra={
+      <p class="help">
+        Read-only. Verification links need it. Without it, codes still work if the YOLO email’s Gmail is signed in to
+        this browser.
+      </p>
+      <details>
+        <summary>How emailed links are opened</summary>
         <ul class="help">
-          {REAL_CHOICES.map(([, name, text]) => (
-            <li>
-              <b>{name}:</b> {text}
-            </li>
-          ))}
+          <li>Only when an account or a submitted application won’t go through until the link is opened.</li>
+          <li>
+            Only links to the job’s own sites, or a mail service’s click-tracking link that lands there. It needs Gmail
+            connected.
+          </li>
         </ul>
-      }
-    >
-      {(id) => (
-        <select
-          id={id}
-          value={props.y.realInput}
-          onChange={(e) => {
-            const realInput = e.currentTarget.value as YoloConfig["realInput"];
-            props.set({ realInput });
-          }}
-        >
-          {REAL_CHOICES.map(([v, name]) => (
-            <option value={v}>{name}</option>
-          ))}
-        </select>
-      )}
-    </Field>
+      </details>
+      <details>
+        <summary>Set up Gmail (once, about 5 minutes)</summary>
+        <ol class="help">
+          <li>In Google Cloud Console, create a project and enable the Gmail API.</li>
+          <li>OAuth consent screen: External.</li>
+          <li>
+            Branding: any app name, and any email for the support and developer contacts (only you can use this app, as
+            it needs your client ID and secret). No logo: that needs Google’s review. Homepage{" "}
+            <code>https://exxml.github.io/AutoApply</code>; privacy policy{" "}
+            <code>https://exxml.github.io/AutoApply/PRIVACY</code>.
+          </li>
+          <li>
+            Audience → Publish app: while it’s in Testing, Google ends the sign-in every 7 days. Skip verification.
+          </li>
+          <li>
+            Credentials → Create OAuth client ID → Web application, with this authorized redirect URI:{" "}
+            <code>{redirect}</code>
+          </li>
+          <li>
+            Paste the client ID and secret below, press Connect Gmail and sign in with the account the YOLO email
+            arrives in. Google calls the app unverified: choose Advanced → Go to (your app).
+          </li>
+          <li>If this extension’s folder moves, its redirect URI changes: update it in the client.</li>
+        </ol>
+        <div class="form">
+          <TextInput
+            label="Gmail OAuth client ID"
+            value={props.y.gmailClientId}
+            onInput={(v) => props.set({ gmailClientId: v.trim() })}
+            placeholder="1234-abc.apps.googleusercontent.com"
+          />
+          <TextInput
+            label="Gmail OAuth client secret"
+            type="password"
+            value={props.y.gmailClientSecret}
+            onInput={(v) => props.set({ gmailClientSecret: v.trim() })}
+            placeholder="GOCSPX-…"
+            help="Keeps YOLO connected through extension reloads and browser restarts."
+          />
+        </div>
+      </details>
+    </>
   );
 }
+
+const RESUME_HELP: Record<YoloConfig["resumeUpload"], string> = {
+  variants: "The résumé in Documents that best fits the job. Fast, no AI.",
+  tailor:
+    "Your LaTeX résumé, tailored to the job. Slower, uses AI. If tailoring fails, the untailored version is sent.",
+};
+
+const REAL_INPUT_NAMES: [YoloConfig["realInput"], string][] = [
+  ["off", "Off"],
+  ["clicks", "Clicks"],
+  ["typing", "Typing"],
+  ["both", "Both"],
+];
+/** What each choice does, and what it costs. */
+const REAL_INPUT_HELP: Record<YoloConfig["realInput"], string> = {
+  off: "Fastest, with no debugging bar. Bot checks can tell, and may score the application lower.",
+  clicks:
+    "Real mouse movement and Next/Submit clicks: what bot checks weigh most. Chrome’s debugging bar shows about 3–5 seconds per press.",
+  typing:
+    "Real keystrokes in text answers, about 60 ms per character. Chrome’s debugging bar shows while the page is filled. Clicks stay script-made.",
+  both: "Real typing and clicks. The most human-looking and the slowest: Chrome’s debugging bar shows for the whole fill and submit.",
+};
 
 export function Yolo() {
   const y = useStored("yolo");
@@ -406,172 +392,246 @@ export function Yolo() {
   if (!y) return <p>Loading…</p>;
   const set = (patch: Partial<YoloConfig>) => void save({ yolo: { ...y, ...patch } });
   const urls = (v: string[]) => v.filter((u) => /^https?:\/\//i.test(u));
+  const indeed = y.boards.includes("indeed");
   return (
-    <section class="yolo">
+    <section class="yolo panels">
       <h1>YOLO Mode</h1>
       <p class="intro">
-        While on, AutoApply runs a batch on a timer: it checks your searches and applies to new matching jobs by itself:
-        it creates site accounts when needed, fills every field (with its best guess where your profile has no answer),
-        and submits unless your review rules hold the final step for you. Automatic submissions use a hidden page;
-        applications that may need your review use inactive tabs. Everything it does is listed under Applications, with
-        the answers it guessed. Turn it on or off from the toolbar popup.
+        Finds new jobs that match your searches and applies to them for you. Turn it on or off in the toolbar popup, and
+        see everything it did in <a href="#/applications">Applications</a>.
       </p>
-      <h2>Schedule</h2>
-      <div class="form">
-        <NumberInput
-          label="Apply batch every (minutes)"
-          value={y.intervalMin}
-          min={5}
-          max={1440}
-          onChange={(intervalMin) => set({ intervalMin })}
-        />
-        <NumberInput
-          label="Applications per batch"
-          help={`Each batch prepares for review or submits up to this many, in your queue order. With this schedule, at most ${Math.floor(1440 / y.intervalMin) * y.batchSize} a day. Higher numbers mean more AI usage, a bigger chance a job site flags or bans your account, and more bad submissions before you notice a mistake. 0 finds jobs without applying.`}
-          value={y.batchSize}
-          min={0}
-          max={MAX_BATCH_APPLICATIONS}
-          onChange={(batchSize) => set({ batchSize })}
-        />
+      <details class="intro-details">
+        <summary>How YOLO works</summary>
+        <ul class="help">
+          <li>On a timer, it checks your sources for new jobs, then applies to the next ones in the queue.</li>
+          <li>It creates site accounts when needed, fills every field and submits, unless you ask to review first.</li>
+          <li>Where your profile has no answer, it makes its best guess. Applications lists the answers it guessed.</li>
+          <li>It works in a hidden page. Applications that may need your review use inactive tabs.</li>
+        </ul>
+      </details>
+
+      <div class="panel-box">
+        <h2>Schedule</h2>
+        <p class="help above">Each batch checks for new jobs, then applies to some of them.</p>
+        <div class="form">
+          <NumberInput
+            label="Run a batch every (minutes)"
+            value={y.intervalMin}
+            min={5}
+            max={1440}
+            onChange={(intervalMin) => set({ intervalMin })}
+          />
+          <NumberInput
+            label="Applications per batch"
+            help={`At most ${Math.floor(1440 / y.intervalMin) * y.batchSize} a day on this schedule. 0 finds jobs without applying.`}
+            value={y.batchSize}
+            min={0}
+            max={MAX_BATCH_APPLICATIONS}
+            onChange={(batchSize) => set({ batchSize })}
+          />
+        </div>
+        <p class="help">
+          Higher numbers use more AI, make it likelier that a job site flags or bans your account, and send more bad
+          applications before you notice a mistake.
+        </p>
       </div>
-      <h2>Search</h2>
-      <div class="form">
-        <TagInput
-          label="Search queries"
-          help='A job matches a query when its title contains every word of it, in any order (plurals and synonyms count: "intern" matches "Internship" and "Co-op"). A job needs to match only one query, so add one query per role, e.g. "software intern" and "data intern". Each query is searched separately on every job board.'
-          value={y.queries}
-          onChange={(queries) => set({ queries })}
-        />
-        <TagInput
-          label="Locations"
-          help={`Countries, regions or cities, e.g. "Canada", "Ontario", "Seattle". Empty: anywhere. A country includes its regions and cities ("Canada" matches "Kelowna"). "London" matches every London; enter "London, ON" or "London, UK" for one. Can miss: small towns listed alone, jobs listing just "London" when you entered "London, ON" (a bare name means its biggest namesake), and jobs naming only a country when you entered a city. Prefer full names over codes like "CA".`}
-          value={y.locations}
-          onChange={(locations) => set({ locations })}
-        />
-        <Toggle label="Include remote jobs" checked={y.remoteOk} onChange={(remoteOk) => set({ remoteOk })} />
-        <NumberInput
-          label="Posted within (days)"
-          value={y.postedWithinDays}
-          min={1}
-          max={90}
-          onChange={(postedWithinDays) => set({ postedWithinDays })}
-        />
-        <TagInput
-          label="Skip titles with"
-          value={y.excludeTitleWords}
-          onChange={(excludeTitleWords) => set({ excludeTitleWords })}
-        />
-        <TagInput label="Skip companies" value={y.skipCompanies} onChange={(skipCompanies) => set({ skipCompanies })} />
-        <Toggle
-          label="Check matches with AI"
-          help="After the filters above, one AI call per check (up to 60 jobs) screens each job's title, company and location against your queries, education, work authorization, country and relocation preference. It drops a job at a different level than your queries (e.g. a full-time role on an intern search), or one that rules you out: a degree you aren't pursuing (PhD- or MBA-only), a class year or graduation window you don't fit, or a citizenship or clearance requirement you don't meet. It doesn't read job descriptions, so it only catches what those fields show. When unsure, or if the AI call fails, it keeps the job. A dropped job is skipped without asking the AI again for the days set below. Turning this off stops new checks, but jobs already dropped stay skipped until those days pass."
-          checked={y.aiRelevanceCheck}
-          onChange={(aiRelevanceCheck) => set({ aiRelevanceCheck })}
-        />
-        <NumberInput
-          label="Remember AI rejections (days)"
-          help="How long a job the AI dropped is skipped before the AI is asked about it again (if it's still posted). Fewer days give a dropped job another chance sooner, at the cost of more AI usage. Changes apply from the next check, to jobs already dropped too."
-          value={y.aiRejectDays}
-          min={1}
-          max={365}
-          onChange={(aiRejectDays) => set({ aiRejectDays })}
-        />
+
+      <div class="panel-box">
+        <h2>Jobs to find</h2>
+        <p class="help above">A job must match one search query and pass every filter.</p>
+        <div class="form">
+          <TagInput
+            label="Search queries"
+            help="One per role, e.g. “software intern”. The job’s title must contain every word."
+            value={y.queries}
+            onChange={(queries) => set({ queries })}
+          />
+          <TagInput
+            label="Locations"
+            help="Countries, regions or cities, e.g. Canada, Ontario, Seattle. Empty: anywhere."
+            value={y.locations}
+            onChange={(locations) => set({ locations })}
+          />
+          <TagInput
+            label="Skip titles with"
+            help="Whole words or phrases, e.g. senior."
+            value={y.excludeTitleWords}
+            onChange={(excludeTitleWords) => set({ excludeTitleWords })}
+          />
+          <TagInput
+            label="Skip companies"
+            help="Each company’s full name."
+            value={y.skipCompanies}
+            onChange={(skipCompanies) => set({ skipCompanies })}
+          />
+          <NumberInput
+            label="Posted within (days)"
+            value={y.postedWithinDays}
+            min={1}
+            max={90}
+            onChange={(postedWithinDays) => set({ postedWithinDays })}
+          />
+          <Toggle label="Include remote jobs" checked={y.remoteOk} onChange={(remoteOk) => set({ remoteOk })} />
+        </div>
+        <details>
+          <summary>How matching works</summary>
+          <ul class="help">
+            <li>
+              Word order doesn’t matter. Plurals and synonyms count: “intern” matches “Internship” and “Co-op”. Each
+              query is searched separately on every job board.
+            </li>
+            <li>A country includes its regions and cities: “Canada” matches “Kelowna”.</li>
+            <li>
+              “London” matches every London. For one, enter “London, ON” or “London, UK”. Use full names rather than
+              codes like “CA”.
+            </li>
+            <li>
+              Can be missed: small towns listed alone; jobs listing just “London” when you entered “London, ON” (a bare
+              name means its biggest namesake); jobs naming only a country when you entered a city.
+            </li>
+          </ul>
+        </details>
+        <div class="panel-part">
+          <div class="form">
+            <Toggle
+              label="Check matches with AI"
+              help="Drops jobs at the wrong level, or that your education or work authorization rules out. Uses one AI call per check."
+              checked={y.aiRelevanceCheck}
+              onChange={(aiRelevanceCheck) => set({ aiRelevanceCheck })}
+            />
+            <NumberInput
+              label="Remember AI rejections (days)"
+              help="How long a job the AI dropped is skipped before it’s checked again. Fewer days use more AI."
+              value={y.aiRejectDays}
+              min={1}
+              max={365}
+              onChange={(aiRejectDays) => set({ aiRejectDays })}
+            />
+          </div>
+          <details>
+            <summary>What the AI check looks at</summary>
+            <ul class="help">
+              <li>
+                It compares each job’s title, company and location with your queries, education, work authorization,
+                country and relocation preference. It doesn’t read job descriptions. One call covers up to 60 jobs.
+              </li>
+              <li>
+                It drops jobs at another level (a full-time role on an intern search), for a degree you aren’t pursuing
+                (PhD- or MBA-only), for a class year or graduation window you don’t fit, or with a citizenship or
+                clearance requirement you don’t meet.
+              </li>
+              <li>When it’s unsure, or the AI call fails, the job is kept.</li>
+              <li>
+                Turning it off stops new checks, but jobs already dropped stay skipped until their days pass. A new
+                number of days applies to them too, from the next check.
+              </li>
+            </ul>
+          </details>
+        </div>
       </div>
-      <h2>Sources</h2>
-      <div class="form">
-        <div>
-          {BOARDS.map((b) => (
-            <>
+
+      <div class="panel-box">
+        <h2>Where to look</h2>
+        <div class="panel-part">
+          <h3>Job boards</h3>
+          <div class="form boards">
+            {BOARD_ORDER.map((b) => (
+              <div>
+                <Toggle
+                  label={BOARD_NAMES[b]}
+                  help={
+                    b === "indeed" ? "Needs you signed in to indeed.com. May ask you to pass a bot check." : undefined
+                  }
+                  checked={y.boards.includes(b)}
+                  onChange={(on) => set({ boards: on ? [...y.boards, b] : y.boards.filter((x) => x !== b) })}
+                />
+                {b === "indeed" && indeed && state?.indeedSignedOut && (
+                  <p class="err" role="status">
+                    Indeed answered as signed out at the last check. Sign in to indeed.com in this browser to get its
+                    jobs.
+                  </p>
+                )}
+                {b === "indeed" && indeed && !state?.indeedSignedOut && state?.indeedBlocked && (
+                  <p class="err" role="status">
+                    Indeed showed a bot check at the last check, so it added no jobs. Tick it on indeed.com in this
+                    browser, and YOLO reads Indeed at the next check.
+                  </p>
+                )}
+              </div>
+            ))}
+            <div>
               <Toggle
-                label={BOARD_NAMES[b]}
-                help={
-                  b === "indeed"
-                    ? "Searches Indeed as you, so it needs you signed in to indeed.com in this browser. When Indeed asks for a bot check, YOLO opens that search in a tab in front, notifies you, and holds off applying until you tick it there (up to 10 minutes)."
-                    : undefined
-                }
-                checked={y.boards.includes(b)}
-                onChange={(on) => set({ boards: on ? [...y.boards, b] : y.boards.filter((x) => x !== b) })}
+                label="Jobright"
+                help="Your recommendations there. Needs you signed in to jobright.ai."
+                checked={y.jobright.length > 0}
+                onChange={(on) => set({ jobright: on ? ["recommendations"] : [] })}
               />
-              {b === "indeed" && y.boards.includes("indeed") && state?.indeedSignedOut && (
+              {y.jobright.length > 0 && state?.jobrightSignedOut && (
                 <p class="err" role="status">
-                  Indeed answered as signed out at the last check. Sign in to indeed.com in this browser to get its
+                  Jobright answered as signed out at the last check. Sign in to jobright.ai in this browser to get its
                   jobs.
                 </p>
               )}
-              {b === "indeed" && y.boards.includes("indeed") && !state?.indeedSignedOut && state?.indeedBlocked && (
-                <p class="err" role="status">
-                  Indeed showed a bot check instead of results at the last check, so it added no jobs. YOLO doesn't
-                  solve these; tick it on indeed.com in this browser and YOLO reads Indeed at the next check.
-                </p>
-              )}
-            </>
-          ))}
-          <Toggle
-            label="Jobright"
-            help="Reads your Jobright recommendations (jobright.ai/jobs/recommend), filtered by the roles and places in your Jobright preferences rather than your queries. Needs you signed in to jobright.ai in this browser; the other filters here still apply."
-            checked={y.jobright.length > 0}
-            onChange={(on) => set({ jobright: on ? ["recommendations"] : [] })}
-          />
-          {y.jobright.length > 0 && state?.jobrightSignedOut && (
-            <p class="err" role="status">
-              Jobright answered as signed out at the last check. Sign in to jobright.ai in this browser to get its jobs.
-            </p>
-          )}
+            </div>
+          </div>
+          <details>
+            <summary>About Indeed and Jobright</summary>
+            <ul class="help">
+              <li>
+                <strong>Indeed</strong> is searched as you. When it asks for a bot check, YOLO opens that search in a
+                tab in front, notifies you, and holds off applying until you tick it there (up to 10 minutes).
+              </li>
+              <li>
+                <strong>Jobright</strong> gives the jobs at jobright.ai/jobs/recommend, chosen by the roles and places
+                in your Jobright preferences instead of your search queries. Your other filters still apply.
+              </li>
+            </ul>
+          </details>
         </div>
-        <TagInput
-          label="GitHub job lists"
-          help="Raw URLs of a listings.json (SimplifyJobs format) or a README with a job table."
-          value={y.feeds}
-          onChange={(v) => set({ feeds: urls(v) })}
-        />
-        <TagInput
-          label="Company career sites"
-          help='Enter the exact page that lists jobs, not a homepage. Workday, Greenhouse, Lever, Ashby and SmartRecruiters board URLs are read through their APIs. Any other page is opened once in a hidden page and its job links are read off it; it does not click through or page. For those, use a search results URL, with "{q}" where the query goes (e.g. https://jobs.example.com/search?q={q}).'
-          value={y.careerSites}
-          onChange={(v) => set({ careerSites: urls(v) })}
-        />
-        <QueueOrder y={y} set={set} />
+        <div class="panel-part">
+          <h3>Your own sources</h3>
+          <div class="form">
+            <TagInput
+              label="GitHub job lists"
+              help="Raw links to a listings.json (SimplifyJobs format) or a README with a job table."
+              value={y.feeds}
+              onChange={(v) => set({ feeds: urls(v) })}
+            />
+            <TagInput
+              label="Company career sites"
+              help="Links to the exact page that lists a company’s jobs, not its homepage."
+              value={y.careerSites}
+              onChange={(v) => set({ careerSites: urls(v) })}
+            />
+          </div>
+          <details>
+            <summary>Which career sites work</summary>
+            <ul class="help">
+              <li>Workday, Greenhouse, Lever, Ashby and SmartRecruiters job pages are read in full.</li>
+              <li>
+                Any other page is opened once in a hidden page, and the job links on it are read. YOLO doesn’t click
+                through it or go to its next pages.
+              </li>
+              <li>
+                For those, use a search results link with <code>{"{q}"}</code> where the query goes, e.g.{" "}
+                <code>{"https://jobs.example.com/search?q={q}"}</code>.
+              </li>
+            </ul>
+          </details>
+        </div>
       </div>
-      <SubmissionReview y={y} set={set} />
-      <h2>Applying</h2>
-      <div class="form">
-        <TextInput
-          label="YOLO email"
-          type="email"
-          value={y.email}
-          onInput={(email) => set({ email: email.trim() })}
-          help="Used for site accounts and on applications YOLO sends. Empty: your profile's email."
-        />
-        <Gmail y={y} set={set} />
-        <Toggle
-          label="Use emailed access codes"
-          help="When a site won't go on until you type a code it emailed to the YOLO email, YOLO reads it from Gmail and types it. Off: those applications are left for you."
-          checked={y.emailCodes}
-          onChange={(emailCodes) => set({ emailCodes })}
-        />
-        <Toggle
-          label="Open job verification links"
-          help="When an account or a submitted application won't go through until you open a link a site emailed, YOLO opens it. Only links to the job's own sites (or a mail service's click-tracking link that lands there), and only when the application is blocked on it. Needs the Gmail client ID above. Off: those applications are left for you."
-          checked={y.verifyLinks}
-          onChange={(verifyLinks) => set({ verifyLinks })}
-        />
-        <Toggle
-          label="Retry in a background tab"
-          help="Sites that refuse to work hidden or show a CAPTCHA there are retried in an inactive tab (in an “AutoApply” tab group), closed when done. Their later jobs start in one. Tabs waiting for you, such as at a CAPTCHA, move to an “AutoApply Blocked” group. Both groups stay expanded: the browser freezes the pages in a collapsed one."
-          checked={y.tabFallback}
-          onChange={(tabFallback) => set({ tabFallback })}
-        />
-        <RealInput y={y} set={set} />
-        <Toggle
-          label="Write optional cover letters"
-          help="Required cover-letter uploads always get a PDF written for the job when Documents has none. On: optional ones do too."
-          checked={y.optionalCoverLetters}
-          onChange={(optionalCoverLetters) => set({ optionalCoverLetters })}
-        />
-        <div class="form ai-controls">
+
+      <QueueOrder y={y} set={set} />
+
+      <div class="panel-box">
+        <h2>Filling applications</h2>
+        <p class="help above">
+          For YOLO’s applications only. The ones you fill yourself follow <a href="#/behavior">Behavior</a>.
+        </p>
+        <div class="form">
           <SelectInput
             label="Upload résumés"
-            help="YOLO always uploads a résumé. Variant select: the résumé PDF in Documents that best fits the job (fast, no AI). AI tailor: your LaTeX résumé, tailored to the job by the AI (slower, uses tokens); if tailoring fails, the untailored version is uploaded."
+            help={RESUME_HELP[y.resumeUpload]}
             value={y.resumeUpload}
             options={[
               ["variants", "Variant select"],
@@ -580,35 +640,135 @@ export function Yolo() {
             onChange={(v) => set({ resumeUpload: v as YoloConfig["resumeUpload"] })}
           />
           <Toggle
-            label="Review YOLO fills with AI"
-            help="Checks each filled page and corrects mistakes before continuing. Adds time and AI usage; choose the review model under AI. Off: skips the review after filling."
+            label="Write optional cover letters"
+            help="When Documents has none, AI writes the cover letters a job requires. On: optional ones too."
+            checked={y.optionalCoverLetters}
+            onChange={(optionalCoverLetters) => set({ optionalCoverLetters })}
+          />
+          <Toggle
+            label="Double-check answers with AI"
+            help="Corrects mistakes on each filled page before going on. Slower, and uses more AI."
             checked={y.reviewFills}
             onChange={(reviewFills) => set({ reviewFills })}
           />
           <Toggle
             label="Use AI navigation when stuck"
-            help="Uses AI to find the next step when standard navigation gets stuck, such as an unfamiliar Apply or Next button. Adds time and AI usage; uses the review model under AI. Off: uses standard navigation only."
+            help="AI finds the next step when YOLO can’t, such as an unusual Apply button. Slower, and uses more AI."
             checked={y.aiNavigation}
             onChange={(aiNavigation) => set({ aiNavigation })}
           />
         </div>
+        <p class="help">
+          Double-checking and navigation use the review model under <a href="#/ai">AI</a>.
+        </p>
       </div>
-      <h2>Already applied</h2>
-      <div class="form">
-        <Toggle
-          label="Re-apply to jobs I submitted myself"
-          help="Off: YOLO skips jobs you applied to after an AutoApply fill. Jobs you add on the Applications page are always skipped."
-          checked={y.reapplyManual}
-          onChange={(reapplyManual) => set({ reapplyManual })}
-        />
-        <Toggle
-          label="Warn me on jobs already applied to"
-          help="When you fill a posting YOLO already submitted, or one you added on the Applications page, the AutoApply panel says so."
-          checked={y.warnOnYoloApplied}
-          onChange={(warnOnYoloApplied) => set({ warnOnYoloApplied })}
-        />
+
+      <SubmissionReview y={y} set={set} />
+
+      <div class="panel-box">
+        <h2>Accounts and email</h2>
+        <p class="help above">Many sites want an account or a verified email before you can apply.</p>
+        <div class="form">
+          <TextInput
+            label="YOLO email"
+            type="email"
+            value={y.email}
+            onInput={(email) => set({ email: email.trim() })}
+            help="For site accounts and YOLO’s applications. Empty: your profile’s email."
+          />
+        </div>
+        <div class="panel-part">
+          <h3>Email verification</h3>
+          <div class="form">
+            <Toggle
+              label="Use emailed access codes"
+              help="Reads a code the site emailed and types it in. Off: those applications are left for you."
+              checked={y.emailCodes}
+              onChange={(emailCodes) => set({ emailCodes })}
+            />
+            <Toggle
+              label="Open emailed verification links"
+              help="Only when the application is blocked on one, and only links to the job’s own sites. Off: left for you."
+              checked={y.verifyLinks}
+              onChange={(verifyLinks) => set({ verifyLinks })}
+            />
+          </div>
+          <Gmail y={y} set={set} />
+        </div>
+        <div class="panel-part">
+          <SiteAccounts email={y.email} />
+        </div>
       </div>
-      <SiteAccounts email={y.email} />
+
+      <details class="panel-box">
+        <summary>
+          <h2>Advanced</h2>
+          <span class="muted">Bot checks and jobs already applied to</span>
+        </summary>
+        <p class="help above">The defaults suit most people.</p>
+        <div class="panel-part">
+          <h3>Bot checks</h3>
+          <div class="form">
+            <Toggle
+              label="Retry in a background tab"
+              help="When a site doesn’t work in YOLO’s hidden page or shows a CAPTCHA there, tries again in an inactive tab."
+              checked={y.tabFallback}
+              onChange={(tabFallback) => set({ tabFallback })}
+            />
+            <SelectInput
+              label="Real input on bot-checked pages"
+              help={REAL_INPUT_HELP[y.realInput]}
+              value={y.realInput}
+              options={REAL_INPUT_NAMES}
+              onChange={(v) => set({ realInput: v as YoloConfig["realInput"] })}
+            />
+          </div>
+          <details>
+            <summary>How background tabs work</summary>
+            <ul class="help">
+              <li>
+                They open in an “AutoApply” tab group and close when done. Later jobs on those sites start in one.
+              </li>
+              <li>Tabs waiting for you, such as at a CAPTCHA, move to an “AutoApply Blocked” group.</li>
+              <li>Both groups stay expanded, as the browser freezes the pages in a collapsed one.</li>
+            </ul>
+          </details>
+          <details>
+            <summary>How real input works</summary>
+            <ul class="help">
+              <li>
+                It’s used only on pages a bot check grades (an invisible CAPTCHA or bot-detection service), and only in
+                a tab, never the hidden page.
+              </li>
+              <li>
+                AutoApply drives Chrome’s debugger there, so the check sees a person’s events, not a script’s. Long
+                answers are pasted in one go, as a person would.
+              </li>
+              <li>
+                Chrome shows “AutoApply started debugging this browser” on every window meanwhile, until 3 seconds after
+                the last click or key. Pressing Cancel on that bar stops real input for that job.
+              </li>
+            </ul>
+          </details>
+        </div>
+        <div class="panel-part">
+          <h3>Already applied</h3>
+          <div class="form">
+            <Toggle
+              label="Re-apply to jobs I submitted myself"
+              help="Off: YOLO skips jobs you applied to after an AutoApply fill. Jobs you add on the Applications page are always skipped."
+              checked={y.reapplyManual}
+              onChange={(reapplyManual) => set({ reapplyManual })}
+            />
+            <Toggle
+              label="Warn me on jobs already applied to"
+              help="The AutoApply panel says so when you fill a job YOLO submitted, or one you added on the Applications page."
+              checked={y.warnOnYoloApplied}
+              onChange={(warnOnYoloApplied) => set({ warnOnYoloApplied })}
+            />
+          </div>
+        </div>
+      </details>
     </section>
   );
 }
