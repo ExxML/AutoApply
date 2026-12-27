@@ -3,7 +3,7 @@ import { namesPosting } from "../../background/yolo/jobKey";
 import { send, type Responses } from "../../shared/messages";
 import { normalize } from "../../shared/normalize";
 import { formatDateTime } from "../../shared/time";
-import { FORGETTABLE, isResumable, RESUMABLE, sourceName, type Application } from "../../shared/yolo";
+import { awaitsReview, FORGETTABLE, isResumable, RESUMABLE, sourceName, type Application } from "../../shared/yolo";
 import { readPosting } from "../posting";
 import { useStored } from "../store";
 import { QueuedJobs } from "../components/QueuedJobs";
@@ -207,7 +207,7 @@ export function Applications() {
     else next.delete(key);
     setSelected(next);
   };
-  const pending = apps.filter((a) => a.review && ["review", "blocked", "failed"].includes(a.status)).length;
+  const pending = apps.filter(awaitsReview).length;
   return (
     <section>
       <div class="applications-heading">
@@ -468,7 +468,7 @@ export function Applications() {
                       target="_blank"
                       rel="noreferrer"
                       onClick={(e) => {
-                        if (a.review && ["review", "blocked", "failed"].includes(a.status)) {
+                        if (awaitsReview(a)) {
                           e.preventDefault();
                           void applicationAction("YOLO_REVIEW_OPEN", a.key);
                         }
@@ -508,7 +508,7 @@ export function Applications() {
                       role="group"
                       aria-label={`Actions for ${a.company} – ${a.title || "(untitled)"}`}
                     >
-                      {a.review && ["review", "blocked", "failed"].includes(a.status) ? (
+                      {awaitsReview(a) ? (
                         <div class="review-actions">
                           <button
                             type="button"
@@ -595,7 +595,7 @@ export function Applications() {
                           </div>
                         )
                       )}
-                      {!(a.review && ["review", "blocked", "failed"].includes(a.status)) && (
+                      {!awaitsReview(a) && (
                         <button
                           type="button"
                           class="btn small danger forget"

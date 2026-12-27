@@ -12,10 +12,14 @@ test("a dot marks each blank field that can block YOLO, and goes once it is fill
   // Filled in, or blank for want of one: no mark.
   for (const l of ["First name", "Middle name", "LinkedIn URL"]) await expect(tip(l)).toHaveCount(0);
 
+  // The field's own help shows as it is filled in, the warning only on pointing at its label.
+  const help = field("Last name").getByText("Your legal last name / surname.");
+  await expect(help).toBeHidden();
   // Explained on hovering the label, never on selecting the field, and to a screen reader.
   await expect(tip("Last name")).toBeHidden();
   await page.getByText("Last name", { exact: true }).hover();
   await expect(tip("Last name")).toBeVisible();
+  await expect(help).toBeVisible();
   await page.mouse.move(0, 0);
   await expect(tip("Last name")).toBeHidden();
   await page.getByLabel("Last name").click();
@@ -24,15 +28,16 @@ test("a dot marks each blank field that can block YOLO, and goes once it is fill
   await page.keyboard.press("Tab");
   await expect(page.getByLabel("Last name")).toBeFocused();
   await expect(tip("Last name")).toBeHidden();
+  await expect(help).toBeVisible();
   await expect(page.getByLabel("Last name")).toHaveAccessibleDescription(
-    /^This field is blank\. If an application requires this/,
+    /^Your legal last name \/ surname\. This field is blank\. If an application requires this/,
   );
 
   const before = await count("Personal");
   await page.keyboard.type("Lovelace");
   await expect(tip("Last name")).toHaveCount(0);
   await expect.poll(() => count("Personal")).toBe(before - 1);
-  await expect(page.getByLabel("Last name")).toHaveAccessibleDescription("");
+  await expect(page.getByLabel("Last name")).toHaveAccessibleDescription("Your legal last name / surname.");
 
   // An empty list is marked on its Add button; a section with nothing blank has no count.
   await tab("Referral and references").click();

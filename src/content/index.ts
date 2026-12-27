@@ -775,7 +775,7 @@ const profileConsent = (d: FieldDescriptor) =>
   matchesProfileConsent(d, config.profileSnapshotForDeterministic.consents);
 
 /**
- * Profile owns matching questions and individual boxes in mixed groups. Only other consents use Behaviour settings.
+ * Profile owns matching questions and individual boxes in mixed groups. Only other consents use Autofill settings.
  */
 function handleConsent(h: FieldHandle, d: Decision | undefined, ctrl: AbortController, jobs: Promise<void>[]) {
   const text = `${h.desc.label} ${h.desc.hint ?? ""}`;
@@ -892,7 +892,7 @@ async function shareJobContext() {
   if (TOP || jc.text) await send({ type: "SET_JOB_CONTEXT", ctx: jc });
 }
 
-/** Variant select: which of several résumés to upload for this job. */
+/** Best-fitting résumé: which of several résumés to upload for this job. */
 async function pickResumeVariant() {
   resumeId =
     config.settings.resumeUpload === "variants" && config.documentsIndex.filter((d) => d.kind === "resume").length > 1
@@ -966,7 +966,7 @@ function localFill(h: FieldHandle, env: LocalEnv): boolean {
   }
   if (isResumeUpload(h) && config.settings.resumeUpload !== "variants") {
     if (config.settings.resumeUpload === "tailor") jobs.push(tailoredUpload(h, groupId, ctrl));
-    else setStatus(h, "needs", "Upload your résumé (Flag for me)");
+    else setStatus(h, "needs", "Upload your résumé (Leave for me)");
     return true;
   }
   if (h.desc.kind === "file") {
@@ -1210,7 +1210,7 @@ async function runPipeline(opts: { rerun?: boolean; depth?: number; round?: numb
             const options = harvested.get(h.id);
             return options ? { ...h.desc, options, optionsKnown: true } : h.desc;
           });
-          // Late-discovered consent choices use Behaviour only when Profile does not own the question.
+          // Late-discovered consent choices use Autofill settings only when Profile does not own the question.
           const consents = new Set(fields.filter((f) => isConsent(f) || profileConsent(f)).map((f) => f.id));
           for (const h of chunk) if (consents.has(h.id)) handleConsent(h, undefined, ctrl, jobs);
           maps.push(

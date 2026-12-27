@@ -391,6 +391,9 @@ export function Combobox(props: {
   options: Options;
   same?: Same;
   other?: boolean;
+  placeholder?: string;
+  /** What typing lists, in place of the options whose text matches. */
+  find?: (query: string) => Options;
   onChange: (v: string) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -398,7 +401,7 @@ export function Combobox(props: {
   const [query, setQuery] = useState<string | null>(null);
   const [active, setActive] = useState(-1);
   const found = optionFor(props.value, props.options, props.same);
-  const hits = searchOptions(query ?? "", props.options, props.same);
+  const hits = props.find?.(query ?? "") ?? searchOptions(query ?? "", props.options, props.same);
   const typed = query?.trim();
   if (props.other && typed && !optionFor(typed, props.options, props.same)) hits.push([typed, `Use “${typed}”`]);
 
@@ -443,7 +446,7 @@ export function Combobox(props: {
             aria-expanded={open}
             aria-controls={`${id}-list`}
             aria-activedescendant={open && hits[active] ? `${id}-${active}` : undefined}
-            placeholder="Type to search"
+            placeholder={props.placeholder ?? "Type to search"}
             value={query ?? found?.[1] ?? props.value}
             onFocus={(e) => e.currentTarget.select()}
             onClick={show}

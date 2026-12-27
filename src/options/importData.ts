@@ -196,19 +196,19 @@ for (const group of PROFILE_GROUPS) {
 }
 
 /** Page and subsection names mirror the settings UI, including settings stored on a different storage key. */
-const SETTINGS_GROUPS: [string, string, string[]][] = [
+export const SETTINGS_GROUPS: [string, string, string[]][] = [
   ["Profile", "Essay guidance", ["essayDefaultWords"]],
   ["Documents", "Cover letters", ["coverLetterDefaultWords", "coverLetterOnePage"]],
-  ["Documents", "AI tailoring prompt", ["tailorPrompt", "tailorOnePage"]],
+  ["Documents", "AI tailoring", ["tailorPrompt", "tailorOnePage"]],
   ["AI", "Provider", ["aiProvider", "geminiFill"]],
   ["AI", "Models", ["claude", "reviewTimeoutMs"]],
-  ["Behavior", "Filling", ["overwritePrefilled", "reviewFills", "showBadges", "learnPrompts"]],
-  ["Behavior", "Documents and essays", ["resumeUpload", "coverLetterPdfs", "draftEssays"]],
-  ["Behavior", "Consents", ["autoAcceptAcknowledgements", "optionalConsents"]],
-  ["Behavior", "Sites and CAPTCHAs", ["excludedHosts", "captchaTakeover"]],
-  ["Behavior", "Advanced", ["maxFieldsPerRequest", "requestTimeoutMs", "maxConcurrentRequests"]],
+  ["Autofill", "Filling", ["overwritePrefilled", "reviewFills", "showBadges", "learnPrompts"]],
+  ["Autofill", "Documents and essays", ["resumeUpload", "coverLetterPdfs", "draftEssays"]],
+  ["Autofill", "Consents", ["autoAcceptAcknowledgements", "optionalConsents"]],
+  ["Autofill", "Sites and CAPTCHAs", ["excludedHosts", "captchaTakeover"]],
+  ["Autofill", "Advanced", ["maxFieldsPerRequest", "requestTimeoutMs", "maxConcurrentRequests"]],
 ];
-const YOLO_GROUPS: [string, string[]][] = [
+export const YOLO_GROUPS: [string, string[]][] = [
   ["Schedule", ["enabled", "intervalMin", "batchSize"]],
   [
     "Jobs to find",
@@ -230,7 +230,7 @@ const YOLO_GROUPS: [string, string[]][] = [
   ["Accounts and email", ["email", "emailCodes", "verifyLinks", "gmailClientId", "gmailClientSecret"]],
   ["Advanced", ["tabFallback", "realInput", "reapplyManual", "warnOnYoloApplied"]],
 ];
-const LABELS: Record<string, string> = {
+export const LABELS: Record<string, string> = {
   "settings.overwritePrefilled": "Overwrite pre-filled fields",
   "settings.autoAcceptAcknowledgements": "Auto-accept required consents",
   "settings.optionalConsents": "Optional consents",
@@ -253,6 +253,8 @@ const LABELS: Record<string, string> = {
   "yolo.intervalMin": "Run a batch every (minutes)",
   "yolo.batchSize": "Applications per batch",
   "yolo.queries": "Search queries",
+  "yolo.locations": "Locations",
+  "yolo.skipCompanies": "Skip companies",
   "yolo.postedWithinDays": "Posted within (days)",
   "yolo.remoteOk": "Include remote jobs",
   "yolo.excludeTitleWords": "Skip titles with",
@@ -265,7 +267,7 @@ const LABELS: Record<string, string> = {
   "yolo.addedPlacement": "Jobs you queue",
   "yolo.queueBySource": "Rank by source first",
   "yolo.sourceOrder": "Source order",
-  "yolo.realInput": "Real input on bot-checked pages",
+  "yolo.realInput": "Human-like input on bot-checked pages",
   "yolo.gmailClientId": "Gmail OAuth client ID",
   "yolo.gmailClientSecret": "Gmail OAuth client secret",
   "yolo.email": "YOLO email",
@@ -292,7 +294,7 @@ function location(key: LocalKey, path: string[]): { page: string; section: strin
   }
   if (key === "settings") {
     const group = SETTINGS_GROUPS.find(([, , keys]) => keys.includes(first));
-    return { page: group?.[0] ?? "Behavior", section: group?.[1] ?? "Advanced", label };
+    return { page: group?.[0] ?? "Autofill", section: group?.[1] ?? "Advanced", label };
   }
   if (key === "yolo")
     return {

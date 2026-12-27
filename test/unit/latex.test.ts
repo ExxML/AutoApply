@@ -147,7 +147,7 @@ describe("upload checks", () => {
 });
 
 describe("Upload résumés", () => {
-  it("defaults to Variant select and the default prompt, for autofill and YOLO", () => {
+  it("defaults to Best-fitting résumé and the default prompt, for autofill and YOLO", () => {
     expect(SettingsSchema.parse({})).toMatchObject({ resumeUpload: "variants", tailorPrompt: DEFAULT_TAILOR_PROMPT });
     expect(SettingsSchema.parse({ resumeUpload: "bogus" }).resumeUpload).toBe("variants");
     expect(YoloSchema.parse({}).resumeUpload).toBe("variants");
@@ -156,7 +156,7 @@ describe("Upload résumés", () => {
   it("blocks a mode without its résumé", () => {
     expect(resumeProblem("tailor", [{ kind: "resume" }], false)).toMatch(/AI tailor is selected for Autofill/);
     expect(resumeProblem("variants", [{ kind: "cover_letter" }], true, "YOLO")).toMatch(
-      /Variant select is selected for YOLO, but no résumé/,
+      /Best-fitting résumé is selected for YOLO, but no résumé/,
     );
     expect(resumeProblem("flag", [], false)).toBe("");
     expect(resumeProblem("tailor", [], true)).toBe("");

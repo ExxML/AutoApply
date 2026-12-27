@@ -446,7 +446,7 @@ const handlers: Handlers = {
     const pays = tab ? await getJobPay(tab) : [];
     const y = yolo ? await yoloOverrides(sender) : null;
     const profile = y ? { ...s.profile, personal: { ...s.profile.personal, email: y.email } } : s.profile;
-    // Résumé variants are offered only in Variant select; AI tailor offers its tailored résumé in their place.
+    // Résumé variants are offered only in Best-fitting résumé mode; AI tailor offers its tailored résumé in their place.
     const mode = y?.settings.resumeUpload ?? settings.resumeUpload;
     const documents =
       mode === "variants"

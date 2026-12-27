@@ -1,4 +1,4 @@
-// Takes the user to a CAPTCHA (Behavior > Click CAPTCHAs for me): its tab in front and the mouse on it, all input
+// Takes the user to a CAPTCHA (Autofill > Click CAPTCHAs for me): its tab in front and the mouse on it, all input
 // blocked until then by the CAPTCHA helper (src/native/takeover.*). The helper clicks it once, the user solves any
 // puzzle that opens, and giveBack() returns them after.
 import type { CaptchaPoint, Message } from "../shared/messages";
@@ -40,7 +40,9 @@ function connect(): Helper {
     port = chrome.runtime.connectNative(TAKEOVER_HOST);
   } catch {
     // Missing without the nativeMessaging permission.
-    throw new TakeoverError("AutoApply isn't allowed to reach the CAPTCHA helper yet: click Test in Behavior.");
+    throw new TakeoverError(
+      "AutoApply isn't allowed to reach the CAPTCHA helper yet: click Test in Settings → Autofill.",
+    );
   }
   let waiting: { resolve: (r: Reply) => void; reject: (e: Error) => void } | undefined;
   let gone: Error | undefined;

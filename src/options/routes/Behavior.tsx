@@ -23,8 +23,8 @@ export function Behavior() {
     <NumberInput label={label} help={help} value={s[k]} min={min} max={max} onChange={(v) => set({ [k]: v })} />
   );
   return (
-    <section class="behavior panels">
-      <h1>Behavior</h1>
+    <section class="panels">
+      <h1>Autofill</h1>
       <p class="intro">
         How AutoApply fills applications. <a href="#/yolo">YOLO Mode</a> has its own résumé, cover letter and AI review
         settings.
@@ -62,21 +62,21 @@ export function Behavior() {
             help={RESUME_HELP[s.resumeUpload]}
             value={s.resumeUpload}
             options={[
-              ["variants", "Variant select"],
+              ["variants", "Best-fitting résumé"],
               ["tailor", "AI tailor"],
-              ["flag", "Flag for me"],
+              ["flag", "Leave for me"],
             ]}
             onChange={(v) => set({ resumeUpload: v as Settings["resumeUpload"] })}
           />
           {toggle(
             "coverLetterPdfs",
             "Write cover letters",
-            "When Documents has no cover letter, AI writes one for the job from your template. Off: flagged for you.",
+            "When Documents has no cover letter, AI writes one for the job from your template. Off: left for you.",
           )}
           {toggle(
             "draftEssays",
             "Draft essays with AI",
-            "Drafts open-ended answers, marked “AI draft – review”. Off: flagged for you.",
+            "Drafts open-ended answers, marked “AI draft – review”. Off: left for you.",
           )}
         </div>
       </div>
@@ -84,13 +84,13 @@ export function Behavior() {
         <h2>Consents</h2>
         <p class="help above">
           Your <a href="#/profile/background">Profile consent settings</a> come first where they match a question; Unset
-          ones are flagged for you.
+          ones are left for you.
         </p>
         <div class="form">
           {toggle(
             "autoAcceptAcknowledgements",
             "Auto-accept required consents",
-            "Privacy notices, terms and attestations needed to apply. Off: flagged for you.",
+            "Privacy notices, terms and attestations needed to apply. Off: left for you.",
           )}
           <SelectInput
             label="Optional consents"
@@ -99,7 +99,7 @@ export function Behavior() {
             options={[
               ["decline", "Auto-decline"],
               ["accept", "Auto-accept"],
-              ["ask", "Flag for me"],
+              ["ask", "Leave for me"],
             ]}
             onChange={(v) => set({ optionalConsents: v as Settings["optionalConsents"] })}
           />

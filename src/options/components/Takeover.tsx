@@ -8,7 +8,7 @@ import { takeoverCommand, takeoverInstaller, takeoverUninstall } from "../takeov
 
 type Check = { state: "busy" | "ok" | "err"; text: string } | null;
 
-/** Setting up and testing the CAPTCHA helper, under its setting in Behavior. */
+/** Setting up and testing the CAPTCHA helper, under its setting in Autofill. */
 export function TakeoverSetup() {
   const ready = useStored("takeoverReady");
   /** Set up when the page opened: a test passing now keeps the page still, its target under the mouse. */

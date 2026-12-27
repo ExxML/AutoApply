@@ -1,4 +1,6 @@
-import { useEffect, useState } from "preact/hooks";
+import { useEffect } from "preact/hooks";
+import { Sidebar } from "./components/Sidebar";
+import { PROFILE_GROUPS } from "./profileFields";
 import { AI } from "./routes/AI";
 import { Applications } from "./routes/Applications";
 import { Behavior } from "./routes/Behavior";
@@ -8,85 +10,52 @@ import { Profile } from "./routes/Profile";
 import { SavedAnswers } from "./routes/SavedAnswers";
 import { Setup } from "./routes/Setup";
 import { Yolo } from "./routes/Yolo";
-import { onSaved, useHash } from "./store";
-
-const NAV: [string, string][] = [
-  ["/setup", "Setup"],
-  ["/profile", "Profile"],
-  ["/documents", "Documents"],
-  ["/saved", "Saved Answers"],
-  ["/ai", "AI"],
-  ["/behavior", "Behavior"],
-  ["/yolo", "YOLO Mode"],
-  ["/applications", "Applications"],
-  ["/data", "Data"],
-];
-
-function SavedIndicator() {
-  const [at, setAt] = useState(0);
-  const [, tick] = useState(0);
-  useEffect(() => onSaved(setAt), []);
-  useEffect(() => {
-    if (!at) return;
-    const t = setTimeout(() => tick((n) => n + 1), 1600);
-    return () => clearTimeout(t);
-  }, [at]);
-  return (
-    <span class={`saved ${Date.now() - at < 1500 ? "show" : ""}`} role="status" aria-live="polite">
-      {Date.now() - at < 1500 ? "Saved" : ""}
-    </span>
-  );
-}
+import { PAGES, useJump, type Page } from "./sections";
+import { useHash } from "./store";
 
 export function App() {
   const hash = useHash();
   useResumeTexts();
-  const [, section = "setup", sub = ""] = hash.split("/");
-  let page;
-  switch (section) {
+  useJump(hash);
+  const [, name = "", sub = ""] = hash.split("/");
+  const page: Page = Object.hasOwn(PAGES, name) ? (name as Page) : "setup";
+  const group = PROFILE_GROUPS.find((g) => g.id === sub) ?? PROFILE_GROUPS[0];
+  useEffect(() => {
+    document.title = `${PAGES[page]} – AutoApply settings`;
+  }, [page]);
+  let content;
+  switch (page) {
     case "profile":
-      page = <Profile group={sub || "personal"} />;
+      content = <Profile spec={group} />;
       break;
     case "documents":
-      page = <Documents />;
+      content = <Documents />;
       break;
     case "saved":
-      page = <SavedAnswers />;
+      content = <SavedAnswers />;
       break;
     case "ai":
-      page = <AI />;
+      content = <AI />;
       break;
     case "behavior":
-      page = <Behavior />;
+      content = <Behavior />;
       break;
     case "data":
-      page = <Data />;
+      content = <Data />;
       break;
     case "yolo":
-      page = <Yolo />;
+      content = <Yolo />;
       break;
     case "applications":
-      page = <Applications />;
+      content = <Applications />;
       break;
     default:
-      page = <Setup step={Number(sub) || 1} />;
+      content = <Setup step={Number(sub) || 1} />;
   }
   return (
     <div class="layout">
-      <aside>
-        <div class="brand">
-          <img src="/icons/48.png" alt="" width={28} height={28} /> AutoApply
-        </div>
-        <nav aria-label="Settings sections">
-          {NAV.map(([href, text]) => (
-            <a href={`#${href}`} aria-current={`/${section}` === href ? "page" : undefined}>
-              {text}
-            </a>
-          ))}
-        </nav>
-        <SavedIndicator />
-      </aside>
-      <main>{page}</main>
+      <Sidebar page={page} sub={group.id} />
+      <main>{content}</main>
     </div>
   );
 }

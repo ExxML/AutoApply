@@ -23,7 +23,7 @@ const field = (extra: Partial<FieldDescriptor> = {}): FieldDescriptor => ({
 });
 
 describe("Profile consent precedence", () => {
-  it.each([false, true])("ignores Behaviour settings for every Profile consent (YOLO %s)", async (yolo) => {
+  it.each([false, true])("ignores Autofill settings for every Profile consent (YOLO %s)", async (yolo) => {
     const ai = { call: vi.fn().mockRejectedValue(new Error("Profile consents must not use AI")) };
     for (const optionalConsents of ["accept", "decline", "ask"] as const)
       for (const autoAcceptAcknowledgements of [false, true])
@@ -56,7 +56,7 @@ describe("Profile consent precedence", () => {
     expect(ai.call).not.toHaveBeenCalled();
   });
 
-  it("requires every combined topic to be accepted, declines any No, and never borrows Behaviour for Unset", () => {
+  it("requires every combined topic to be accepted, declines any No, and never borrows Autofill settings for Unset", () => {
     const text =
       "I consent to recording my interview, AI tools reviewing my application, and receiving marketing communications and new job opportunities.";
     const prefs = emptyProfile().background;

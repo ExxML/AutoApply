@@ -26,8 +26,9 @@ test("manual review, YOLO review and YOLO navigation controls save independently
   await expect(navigation).toBeChecked();
   const reviewBox = (await yolo.boundingBox())!;
   const navigationBox = (await navigation.boundingBox())!;
-  expect(navigationBox.x).toBeGreaterThan(reviewBox.x);
-  expect(navigationBox.y).toBeCloseTo(reviewBox.y, 0);
+  // A setting per row, their controls in one column.
+  expect(navigationBox.x).toBeCloseTo(reviewBox.x, 0);
+  expect(navigationBox.y).toBeGreaterThan(reviewBox.y);
   await yolo.click();
   await expect(yolo).not.toBeChecked();
   await expect(navigation).toBeChecked();
@@ -93,7 +94,7 @@ test("every YOLO setting saves what its control says, and rare ones start closed
   await field("Apply order").selectOption("oldest");
   await field("Jobs you queue").selectOption("end");
   await field("Upload résumés").selectOption("tailor");
-  await field("Real input on bot-checked pages").selectOption("clicks");
+  await field("Human-like input on bot-checked pages").selectOption("clicks");
   for (const name of [
     "Include remote jobs",
     "Check matches with AI",
@@ -166,7 +167,7 @@ test("every YOLO setting saves what its control says, and rare ones start closed
   });
 });
 
-test("Behavior keeps its technical numbers closed and explains the chosen résumé mode", async ({ sw, page }) => {
+test("Autofill keeps its technical numbers closed and explains the chosen résumé mode", async ({ sw, page }) => {
   await seed(sw);
   await page.goto(`chrome-extension://${new URL(sw.url()).host}/src/options/index.html#/behavior`);
   const saved = (key: string) =>
@@ -184,6 +185,10 @@ test("Behavior keeps its technical numbers closed and explains the chosen résum
   const parallel = page.getByLabel("Parallel AI requests");
   await expect(parallel).not.toBeVisible();
   await page.getByRole("heading", { name: "Advanced" }).click();
+  // The page is drawn again when these first land, which would undo a number still being typed.
+  await expect
+    .poll(() => sw.evaluate(async () => Object.keys((await chrome.storage.local.get("resumeTexts")).resumeTexts ?? {})))
+    .toEqual(["resume"]);
   await parallel.fill("99");
   await parallel.blur();
   await saved("maxConcurrentRequests").toBe(16);

@@ -680,7 +680,7 @@ test("an empty queue stays accessible and storage updates never open the panel",
   await expect(panel.getByText(EMPTY_QUEUE_TEXT, { exact: true })).toBeVisible();
   // Browser navigation can unmount an open modal; its scroll lock must be released.
   await page.evaluate(() => (location.hash = "/behavior"));
-  await expect(page.getByRole("heading", { name: "Behavior", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Autofill", exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.style.overflow)).not.toBe("hidden");
 });
 

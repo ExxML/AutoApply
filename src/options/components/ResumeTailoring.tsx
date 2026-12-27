@@ -1,4 +1,4 @@
-// Documents: how résumé uploads are answered (Behavior / YOLO → Upload résumés), and AI tailor's LaTeX résumé and
+// Documents: how résumé uploads are answered (Autofill / YOLO → Upload résumés), and AI tailor's LaTeX résumé and
 // prompt.
 import { useEffect, useState } from "preact/hooks";
 import { toBase64 } from "../../shared/base64";
@@ -13,9 +13,9 @@ import { markSaved, save, store, useProfile, useStored } from "../store";
 
 const MAX_TEX = 1024 * 1024;
 const MAX_PDF = 5 * 1024 * 1024;
-const NAMES = { variants: "Variant select", tailor: "AI tailor", flag: "Flag for me" } as const;
+const NAMES = { variants: "Best-fitting résumé", tailor: "AI tailor", flag: "Leave for me" } as const;
 const SUMMARIES = {
-  variants: "Your best-fitting résumé, no AI",
+  variants: "The one below closest to the job, no AI",
   tailor: "Your LaTeX résumé, tailored to the job by AI",
   flag: "Left for you to upload",
 } as const;
@@ -90,8 +90,8 @@ export function ResumeModes() {
         <summary>Compare upload modes</summary>
         <ul class="help">
           <li>
-            <strong>Variant select:</strong> uploads the résumé under “Your documents” that best fits the job. Fast, and
-            uses no AI.
+            <strong>Best-fitting résumé:</strong> uploads the résumé under “Your documents” that best fits the job.
+            Fast, and uses no AI.
           </li>
           <li>
             <strong>AI tailor:</strong> the AI rewords and reorders your LaTeX résumé for the job without changing its
@@ -99,11 +99,11 @@ export function ResumeModes() {
             or there’s no job to tailor it to, your fallback PDF is uploaded, or the untailored PDF if you have none.
           </li>
           <li>
-            <strong>Flag for me</strong> (autofill only): leaves résumé uploads for you.
+            <strong>Leave for me</strong> (autofill only): leaves résumé uploads for you.
           </li>
           <li>
-            Résumés under “Your documents” are never tailored, and the .tex is never used as a variant, so autofill and
-            YOLO can each use either mode.
+            Résumés under “Your documents” are never tailored, and the .tex is never picked as the best-fitting one, so
+            autofill and YOLO can each use either mode.
           </li>
         </ul>
       </details>
@@ -400,7 +400,7 @@ export function TailorPanel() {
       </summary>
       {!used && (
         <p class="help">
-          To use it, set Upload résumés to AI tailor in <a href="#/behavior">Behavior</a> or{" "}
+          To use it, set Upload résumés to AI tailor in <a href="#/behavior">Autofill</a> or{" "}
           <a href="#/yolo">YOLO Mode</a>.
         </p>
       )}

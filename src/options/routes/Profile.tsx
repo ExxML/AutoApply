@@ -16,26 +16,38 @@ import {
   TriState,
 } from "../components/controls";
 import { regionsOf, sameCountry } from "../choices";
-import { PROFILE_GROUPS, type CardSpec, type FieldSpec } from "../profileFields";
+import type { CardSpec, FieldSpec, GroupSpec } from "../profileFields";
+import { PAGES } from "../sections";
 import { getPath, save, setPath, useProfile, useStored } from "../store";
 
-/** In a field's help, this also puts a dot on its label (styles.css): blank, and YOLO won't answer for it. */
-function BlankTip() {
+/**
+ * A field's help, shown while its label is pointed at or it is being filled in (styles.css). For a blank field YOLO
+ * won't answer for, it also puts a dot on the label and says so.
+ */
+function Tip({ help, blank }: { help?: string; blank: boolean }) {
   const id = useId();
   const tip = useRef<HTMLSpanElement>(null);
   // Read out with the field, whichever control it is.
   useEffect(() => {
     const field = tip.current!.closest(".field, .cards");
     const control = field?.querySelector("input, select, textarea, [role=radiogroup], button");
-    control?.setAttribute("aria-describedby", id);
+    control?.setAttribute("aria-describedby", [help && `${id}-help`, blank && `${id}-blank`].filter(Boolean).join(" "));
     return () => control?.removeAttribute("aria-describedby");
-  }, []);
+  }, [help, blank]);
   return (
-    <span class="blank-tip" role="tooltip" id={id} ref={tip}>
-      This field is blank. If an application requires this, YOLO marks it Blocked instead of guessing.
+    <span class="tip" role="tooltip" ref={tip}>
+      {help && <span id={`${id}-help`}>{help}</span>}
+      {blank && (
+        <span class="blank-tip" id={`${id}-blank`}>
+          This field is blank. If an application requires this, YOLO marks it Blocked instead of guessing.
+        </span>
+      )}
     </span>
   );
 }
+
+/** The help as shown. The AI is given the original (unsetFields.ts), so the page's new name is put in here. */
+const shown = (help: string) => help.replace("Behavior's", `${PAGES.behavior}'s`);
 
 /** Renders one field spec against `obj`; `change` receives the dotted path and the new value. */
 function renderField(
@@ -49,8 +61,7 @@ function renderField(
   const set = (x: unknown) => change(f.path, x);
   const help = (f.help || blank || warnings.length > 0) && (
     <>
-      {f.help}
-      {blank && <BlankTip />}
+      {(f.help || blank) && <Tip help={shown(f.help)} blank={blank} />}
       {warnings.map((w) => (
         <span class="help-warn" role="status">
           ⚠ {w}
@@ -152,9 +163,8 @@ function renderField(
   );
 }
 
-export function Profile({ group }: { group: string }) {
+export function Profile({ spec }: { spec: GroupSpec }) {
   const [profile, update] = useProfile();
-  const spec = PROFILE_GROUPS.find((g) => g.id === group) ?? PROFILE_GROUPS[0];
   if (!profile) return <p>Loading…</p>;
   const change = (path: string, v: unknown) =>
     update((p) => {
@@ -175,9 +185,8 @@ export function Profile({ group }: { group: string }) {
     if (title || !panels.length) panels.push({ title, items: [] });
     panels.at(-1)!.items.push(item);
   }
-  const blanksIn = (id: string) => [...unset.values()].filter((u) => u.group === id).length;
   return (
-    <section class="panels">
+    <section class="panels profile">
       <h1>{spec.title}</h1>
       <p class="intro">
         {spec.intro}
@@ -188,19 +197,6 @@ export function Profile({ group }: { group: string }) {
           </>
         )}
       </p>
-      <nav class="subnav" aria-label="Profile sections">
-        {PROFILE_GROUPS.map((g) => (
-          <a href={`#/profile/${g.id}`} aria-current={g.id === spec.id ? "page" : undefined}>
-            {g.title}
-            {blanksIn(g.id) > 0 && (
-              <span class="blank-dot">
-                {blanksIn(g.id)}
-                <span class="sr-only"> blank</span>
-              </span>
-            )}
-          </a>
-        ))}
-      </nav>
       {panels.map(({ title, items }) => (
         <div class="panel-box" key={items[0].path}>
           {title && <h2>{title}</h2>}
@@ -248,7 +244,7 @@ function CardList(props: {
       title={card.title}
       items={(getPath(props.profile, card.path) as object[]) ?? []}
       make={card.make}
-      help={props.unset.has(card.path) && <BlankTip />}
+      help={props.unset.has(card.path) && <Tip blank />}
       onChange={(items) => props.change(card.path, items)}
       render={(item, updateItem, i) => {
         const set = (path: string, v: unknown) => updateItem((it) => setPath(it, path, v));

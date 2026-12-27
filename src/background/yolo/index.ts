@@ -492,7 +492,7 @@ async function relevance(items: Listing[]): Promise<Set<number>> {
   return r ? new Set(r.data.keep) : all;
 }
 
-/** Why YOLO can't upload résumés in its mode (Variant select with none, AI tailor without a .tex); "" when it can. */
+/** Why YOLO can't upload résumés in its mode (Best-fitting résumé with none, AI tailor without a .tex); "" when it can. */
 async function resumeBlocker(): Promise<string> {
   const s = await store.getMany(["documentsIndex", "tailorResume"]);
   return resumeProblem(yolo.resumeUpload, s.documentsIndex, !!s.tailorResume, "YOLO");

@@ -233,6 +233,8 @@ export const FORGETTABLE = ["failed", "blocked", "skipped"] as const satisfies r
 /** The outcomes the Applications page can resume all of at once. */
 export const RESUMABLE = ["blocked", "review", "failed"] as const satisfies readonly Application["status"][];
 export const isResumable = (a: Application) => (RESUMABLE as readonly string[]).includes(a.status);
+/** Filled and left for the user to check and submit. */
+export const awaitsReview = (a: Application) => !!a.review && isResumable(a);
 
 /** How a source fared in a check, worst last. */
 export const SOURCE_LEVELS = ["ok", "info", "warn", "error"] as const;

@@ -29,6 +29,8 @@ test("the preferred length is chosen, and ranked by clicking in order", async ({
   const button = (name: string) => rank.getByRole("button", { name, exact: true });
   await expect(mode.getByRole("radio", { name: "Longest" })).toBeChecked();
   await expect(rank).toHaveCount(0);
+  // Its help shows on pointing at its label.
+  await page.getByText("Preferred internship length", { exact: true }).hover();
   await expect(page.getByText("Employers typically prefer the longest internship length available.")).toBeVisible();
   await mode.getByRole("radio", { name: "Shortest" }).click();
   await expect.poll(stored).toEqual(["shortest", []]);

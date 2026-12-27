@@ -28,7 +28,7 @@ A Chrome extension (Manifest V3) that fills job applications from your profile w
 - [Documents, résumés and cover letters](#documents-résumés-and-cover-letters)
 - [Manual autofill](#manual-autofill)
 - [Answer policies and safeguards](#answer-policies-and-safeguards)
-- [Behavior settings](#behavior-settings)
+- [Autofill settings](#autofill-settings)
 - [YOLO mode](#yolo-mode)
 - [Applications and recovery](#applications-and-recovery)
 - [Saved answers and backups](#saved-answers-and-backups)
@@ -47,7 +47,7 @@ A Chrome extension (Manifest V3) that fills job applications from your profile w
 </div>
 
 <div align="center">
-  <img src="docs/app_previews/settings_behaviour.png" alt="AutoApply Behavior Settings" width="800">
+  <img src="docs/app_previews/settings_autofill.png" alt="AutoApply Autofill Settings" width="800">
 </div>
 
 ## Features
@@ -192,13 +192,13 @@ Uploads are matched to the requested document kind and accepted file types. A st
 
 ### Résumé upload modes
 
-Manual autofill and YOLO have separate **Upload résumés** settings in **Behavior** and **YOLO Mode → Filling applications**.
+Manual autofill and YOLO have separate **Upload résumés** settings in **Autofill** and **YOLO Mode → Filling applications**.
 
-| Mode                          | Behavior                                                                                                                                                                                                                                |
-| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Variant select** (default)  | Selects the best-fitting résumé document for the job title/description: a keyword label that clearly fits best decides, otherwise label and extracted text together. No AI request; the primary résumé wins when no variant stands out. |
-| **AI tailor**                 | Tailors your uploaded LaTeX résumé to the job, compiles it locally to PDF and uploads the result while the rest of the form fills.                                                                                                      |
-| **Flag for me** (manual only) | Leaves résumé uploads for you. YOLO requires a configured résumé upload method.                                                                                                                                                         |
+| Mode                              | Behavior                                                                                                                                                                                                                                |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Best-fitting résumé** (default) | Selects the best-fitting résumé document for the job title/description: a keyword label that clearly fits best decides, otherwise label and extracted text together. No AI request; the primary résumé wins when no variant stands out. |
+| **AI tailor**                     | Tailors your uploaded LaTeX résumé to the job, compiles it locally to PDF and uploads the result while the rest of the form fills.                                                                                                      |
+| **Leave for me** (manual only)    | Leaves résumé uploads for you. YOLO requires a configured résumé upload method.                                                                                                                                                         |
 
 For **AI tailor**, upload a self-contained pdfLaTeX `.tex` file up to **1 MB** under **Documents → Résumé for AI tailoring**. It is checked and test-compiled on upload. Article-based templates such as Jake's Resume and supported moderncv styles work with the bundled packages; templates requiring XeLaTeX/LuaLaTeX, external images or extra input files do not.
 
@@ -206,7 +206,7 @@ The editable **AI tailoring prompt** controls the changes, with a reset to the d
 
 You can upload a separate **fallback PDF** up to 5 MB. Otherwise the PDF compiled from your original `.tex` file is the fallback. Ordinary errors, missing job context or unusable edits use that fallback; exhausted AI usage stops the application.
 
-**Keep the tailored résumé to one page** is on by default and applies to manual and YOLO tailoring. The AI ranks possible cuts, and the engine compiles to find the fewest ranked cuts that fit. It never uploads a tailored or fallback résumé over one page while this setting is on; an unreadable or oversized fallback leaves the upload for you. With the setting off, a tailored résumé still cannot exceed the original résumé's page count. This setting does not shorten documents uploaded through Variant select.
+**Keep the tailored résumé to one page** is on by default and applies to manual and YOLO tailoring. The AI ranks possible cuts, and the engine compiles to find the fewest ranked cuts that fit. It never uploads a tailored or fallback résumé over one page while this setting is on; an unreadable or oversized fallback leaves the upload for you. With the setting off, a tailored résumé still cannot exceed the original résumé's page count. This setting does not shorten documents uploaded through Best-fitting résumé.
 
 ### Essays and cover letters
 
@@ -214,7 +214,7 @@ Open-ended answers use your profile, résumé text, job description and essay gu
 
 The **Cover letter template**, also under **Documents → Cover letters**, is an optional starting point for cover letter text boxes and generated PDFs. General essay questions do not receive that template.
 
-- **Manual autofill:** **Draft essays with AI** is on by default. **Behavior → Write cover letters** is off by default; enable it to generate a PDF when there is no uploaded cover letter.
+- **Manual autofill:** **Draft essays with AI** is on by default. **Autofill → Write cover letters** is off by default; enable it to generate a PDF when there is no uploaded cover letter.
 - **YOLO:** required cover letter uploads get a generated PDF when there is no stored letter. **Write optional cover letters** also generates optional uploads and is off by default.
 - **One-page PDFs:** **Keep generated cover letters to one page** is on by default. A letter that overflows is rewritten shorter once; if it still does not fit, it is not uploaded. This applies to generated PDFs, not your uploaded documents.
 
@@ -250,7 +250,7 @@ The card stays open after filling, so you can refine the answer with another ins
 | Orange **Check**     | Verify a screening-policy/best-guess answer, or a value that does not match what the page shows |
 | Red **Failed**       | AutoApply could not enter the value                                                             |
 
-The bottom-right panel reports progress, model, notices and unresolved fields. It also lists uploaded résumés and cover letters: click a filename to open it, or expand **Job details the AI used** to inspect the context behind a generated document. Failed tailoring/cover letter items can offer **Regenerate**. **Alt+Shift+W** toggles the panel's expanded view. Turning off **Behavior → Highlight fields on the page** hides the badges and leaves the panel available.
+The bottom-right panel reports progress, model, notices and unresolved fields. It also lists uploaded résumés and cover letters: click a filename to open it, or expand **Job details the AI used** to inspect the context behind a generated document. Failed tailoring/cover letter items can offer **Regenerate**. **Alt+Shift+W** toggles the panel's expanded view. Turning off **Autofill → Highlight fields on the page** hides the badges and leaves the panel available.
 
 ## Answer policies and safeguards
 
@@ -260,7 +260,7 @@ Manual and YOLO autofill choose answers that meet a job's screening requirements
 
 These policy-derived answers are marked **Check**, and YOLO includes them in the application log. This policy can produce answers beyond what your résumé states: review them, and use explicit structured profile values to express constraints.
 
-A required question that a blank Profile field is for (your last name, a reference, notice period, weekend shifts, gender) is never guessed, taken from your résumé or answered with "prefer not to say" by YOLO: the application is left under **Blocked**, and its reason names every such field the page asks for. Fill them in and resume it. The Profile page marks these fields with an amber dot while they are blank, and counts them on each section's tab. A saved answer to the question counts. Fields you may have nothing for (middle name, links, minor, honours, no experience or projects) and those with a stated fallback (preferred name, how you heard, skill levels) don't block this way.
+A required question that a blank Profile field is for (your last name, a reference, notice period, weekend shifts, gender) is never guessed, taken from your résumé or answered with "prefer not to say" by YOLO: the application is left under **Blocked**, and its reason names every such field the page asks for. Fill them in and resume it. The Profile page marks these fields with an amber dot while they are blank, and the sidebar counts them for each section. A saved answer to the question counts. Fields you may have nothing for (middle name, links, minor, honours, no experience or projects) and those with a stated fallback (preferred name, how you heard, skill levels) don't block this way.
 
 YOLO additionally makes best guesses for otherwise unanswered questions, favoring an answer that helps obtain an interview. Those answers also appear as **Check** and are listed with the application. Work authorization, sponsorship, age, criminal-record, clearance, demographics and consent safeguards still apply.
 
@@ -272,13 +272,15 @@ Payment and government-ID numbers are left for manual entry. Ordinary autofill s
 
 ### Consents
 
-Required application consents and attestations are **accepted by default**. Turn off **Behavior → Auto-accept required consents** to flag them instead.
+Required application consents and attestations are **accepted by default**. Turn off **Autofill → Auto-accept required consents** to flag them instead.
 
 Profile settings for interview recording, AI assessment, new job opportunities and marketing always take priority for matching questions, including required questions. **Unset** flags the question for you. A combined consent is declined if any matching preference is No, accepted only if all are Yes, and otherwise flagged. AI review and YOLO guesses cannot override these preferences.
 
-**Optional consents** applies only to questions without a matching Profile consent setting (for example, SMS updates about the current application). Choose **Auto-decline** (default), **Auto-accept** or **Flag for me**. Other required consents follow **Auto-accept required consents**. AI form review does not override protected consent or sensitive-field decisions.
+**Optional consents** applies only to questions without a matching Profile consent setting (for example, SMS updates about the current application). Choose **Auto-decline** (default), **Auto-accept** or **Leave for me**. Other required consents follow **Auto-accept required consents**. AI form review does not override protected consent or sensitive-field decisions.
 
-## Behavior settings
+## Autofill settings
+
+The sidebar lists the open page's sections and counts what needs you. **Search settings** at its top finds any setting on any page.
 
 | Section              | Setting                       | Default / effect                                                                    |
 | -------------------- | ----------------------------- | ----------------------------------------------------------------------------------- |
@@ -286,7 +288,7 @@ Profile settings for interview recording, AI assessment, new job opportunities a
 | Filling              | Double-check answers with AI  | On, for manual fills; YOLO review is configured separately                          |
 | Filling              | Highlight fields on the page  | On; colored outlines and badges                                                     |
 | Filling              | Offer to save my answers      | Off; enable prompts to remember answers you enter for flagged questions             |
-| Documents and essays | Upload résumés                | Variant select; separate YOLO choice                                                |
+| Documents and essays | Upload résumés                | Best-fitting résumé; separate YOLO choice                                           |
 | Documents and essays | Write cover letters           | Off for manual PDF generation                                                       |
 | Documents and essays | Draft essays with AI          | On                                                                                  |
 | Consents             | Auto-accept required consents | On                                                                                  |
@@ -307,7 +309,7 @@ Extensions can't move or click the mouse, so turning the setting on shows a one-
 - **macOS:** the click needs the Accessibility permission, which macOS asks for the first time; without it you click. A left-hand browser sidebar can put the mouse off target.
 - **Linux:** needs X11 and Python 3, and libXtst for the click (without it you click). Wayland lets no app move the mouse or block input, so there the tab comes forward and you move the mouse and click.
 
-Higher batch sizes/concurrency can increase provider pressure. Review and AI navigation add requests; saved answers, local matching and résumé Variant select avoid AI calls for those decisions.
+Higher batch sizes/concurrency can increase provider pressure. Review and AI navigation add requests; saved answers, local matching and Best-fitting résumé avoid AI calls for those decisions.
 
 ## YOLO mode
 
@@ -365,7 +367,7 @@ YOLO opens Apply, handles supported account/sign-in steps, fills and reviews eac
 - **Double-check answers with AI** (under YOLO Mode → Filling applications) and **Use AI navigation when stuck** are both on by default and independent. They use the review model configured under AI.
 - **YOLO email** overrides the profile email for YOLO applications/accounts; empty uses your profile email.
 - Required documents use your YOLO résumé and cover letter settings. Missing protected information, a required question for a blank Profile field, or unresolved challenges can leave the application under **Blocked**, with a desktop notification.
-- **Real input on bot-checked pages** is off by default. Choose Clicks, Typing or Both to send supported input through Chrome's debugger in application tabs. Chrome displays a debugging bar while attached; cancelling it disables real input for that job and falls back to script input. It is not used in hidden frames and does not solve CAPTCHAs. The bar also shrinks the page in every other tab while it shows, which can make some pages jump (YouTube Shorts skips back a short or two); no input reaches those tabs.
+- **Human-like input on bot-checked pages** is off by default. Choose Clicks, Typing or Both to send supported input through Chrome's debugger in application tabs. Chrome displays a debugging bar while attached; cancelling it disables real input for that job and falls back to script input. It is not used in hidden frames and does not solve CAPTCHAs. The bar also shrinks the page in every other tab while it shows, which can make some pages jump (YouTube Shorts skips back a short or two); no input reaches those tabs.
 
 ### Accounts and email verification
 
@@ -425,7 +427,7 @@ Every application AutoApply fills, in YOLO or by hand (once you submit it), keep
 
 ### Saved answers
 
-Enable **Behavior → Offer to save my answers** to be prompted after answering a flagged question yourself. AI-draft badges can also save a draft as a reusable answer. Matching saved answers fill locally on later applications.
+Enable **Autofill → Offer to save my answers** to be prompted after answering a flagged question yourself. AI-draft badges can also save a draft as a reusable answer. Matching saved answers fill locally on later applications.
 
 Under **Saved Answers**, search by question, answer or host, edit an answer, view when it was saved or delete it. Explicit profile constraints and screening/sensitive-field policies still take precedence where applicable.
 
@@ -451,18 +453,18 @@ To answer questions, AutoApply sends relevant profile information, résumé text
 - **Claude:** through your local bridge and signed-in Claude Code to Anthropic.
 - **Hybrid:** to each provider for its configured tasks.
 
-Local matching, PDF text extraction, résumé-variant selection and LaTeX compilation happen locally. Job sites receive the values and documents you enter/upload; YOLO contacts enabled discovery sources and, when needed, verification-email services.
+Local matching, PDF text extraction, best-fitting résumé selection and LaTeX compilation happen locally. Job sites receive the values and documents you enter/upload; YOLO contacts enabled discovery sources and, when needed, verification-email services.
 
 API keys are kept out of content scripts and page code, masked in settings after entry and never logged. JSON exports **include them by default**, along with site-account passwords and the Gmail connection, all readable, unless you clear their checkboxes; YOLO OAuth client settings may also be included, so treat backups as private.
 
-The extension requests broad site access because applications can be hosted anywhere. Storage, tabs, alarms, offscreen pages, notifications, tab groups and request-rule permissions support autofill/YOLO; identity supports Gmail. The debugger permission supports optional real input and is declared at installation even when that setting is off. **Native messaging** is requested when connecting Claude or testing the CAPTCHA helper.
+The extension requests broad site access because applications can be hosted anywhere. Storage, tabs, alarms, offscreen pages, notifications, tab groups and request-rule permissions support autofill/YOLO; identity supports Gmail. The debugger permission supports the optional human-like input and is declared at installation even when that setting is off. **Native messaging** is requested when connecting Claude or testing the CAPTCHA helper.
 
 ## Compatibility and limitations
 
 - Autofill is designed for varied job sites through a general scanner/filler/reviewer. No list of supported ATSs guarantees every form or widget will work.
 - Browser-internal/restricted pages cannot be filled. Host exclusions and browser site-access settings can also prevent AutoApply from running.
 - Custom calendar widgets that reject typed dates, some synthetic-event-resistant controls, cross-origin upload dropzones and uploaders requiring an OS action may need manual input.
-- CAPTCHA puzzles and unresolved bot checks require you (**Behavior → Click CAPTCHAs for me** clicks the checkbox for you); real input and tab fallback do not guarantee a site's acceptance.
+- CAPTCHA puzzles and unresolved bot checks require you (**Autofill → Click CAPTCHAs for me** clicks the checkbox for you); human-like input and tab fallback do not guarantee a site's acceptance.
 - Government IDs and payment numbers are manual. Account passwords are handled only through YOLO's separate authentication workflow.
 - Discovery can miss small or ambiguous locations; generic career pages are read once without pagination. AI relevance screening uses listing metadata, not full descriptions.
 - LinkedIn Easy Apply is unsupported; use an employer's posting link.
@@ -481,7 +483,7 @@ The extension requests broad site access because applications can be hosted anyw
 | Model overloaded / 503                              | Retries and the configured fallback may recover; try another primary/fallback model.                                                                               |
 | All keys rate-limited                               | Read the retry time. Manual retries are automatic only for short waits; use separate-project capacity or wait for reset.                                           |
 | Claude bridge missing / configured for another copy | Rerun the setup command for this extension ID. Reinstalling the bridge can also expose newer capabilities.                                                         |
-| CAPTCHA helper missing or stopped                   | Rerun the setup command under Behavior → Click CAPTCHAs for me, then Test. Antivirus or Windows Smart App Control can block a helper that holds input.             |
+| CAPTCHA helper missing or stopped                   | Rerun the setup command under Autofill → Click CAPTCHAs for me, then Test. Antivirus or Windows Smart App Control can block a helper that holds input.             |
 | Claude not signed in / too old                      | Run `claude`, sign in with `/login` as needed, or run `claude update`; then Test connection.                                                                       |
 | Claude usage limit reached                          | Wait until the displayed reset or change provider to Gemini with usable keys/models. Hybrid mode still needs Claude capacity for its Claude tasks.                 |
 | YOLO finds no jobs                                  | Check search/location/date filters and Applications → Last source check, including Indeed/Jobright sign-in warnings.                                               |

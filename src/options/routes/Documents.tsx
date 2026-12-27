@@ -223,7 +223,7 @@ export function Documents() {
       <ResumeModes />
       <div class="panel-box">
         <h2>Your documents</h2>
-        <p class="help above">With Variant select, each job gets the résumé here that fits it best.</p>
+        <p class="help above">With Best-fitting résumé, each job gets the résumé here that fits it best.</p>
         <DocumentUpload />
         {docs.length > 0 ? (
           <div class="table-scroll">
@@ -300,12 +300,10 @@ export function Documents() {
           <p class="muted">No documents yet.</p>
         )}
         <details>
-          <summary>How variants are matched</summary>
+          <summary>How the best fit is chosen</summary>
           <ul class="help">
             <li>Upload each version of your résumé (e.g. JavaScript, Systems) with kind Résumé.</li>
-            <li>
-              Each job gets the one closest to its title and description, judged by what sets your variants apart.
-            </li>
+            <li>Each job gets the one closest to its title and description, judged by what sets your résumés apart.</li>
             <li>
               A label of keywords (“React, TypeScript, Node, CSS”) that clearly fits best decides. Otherwise label and
               contents count together.

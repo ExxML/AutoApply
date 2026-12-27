@@ -1,4 +1,4 @@
-// How résumé upload fields are answered (Behavior / YOLO → Upload résumés), and whether that can work at all.
+// How résumé upload fields are answered (Autofill / YOLO → Upload résumés), and whether that can work at all.
 import type { DocumentMeta } from "./types";
 
 export type ResumeUpload = "variants" | "tailor" | "flag";
@@ -21,6 +21,6 @@ export function resumeProblem(
   if (mode === "tailor" && !tailorReady)
     return `AI tailor is selected for ${who}, but no LaTeX résumé is uploaded. Upload one in Documents.`;
   if (mode === "variants" && !docs.some((d) => d.kind === "resume"))
-    return `Variant select is selected for ${who}, but no résumé is uploaded. Upload one in Documents.`;
+    return `Best-fitting résumé is selected for ${who}, but no résumé is uploaded. Upload one in Documents.`;
   return "";
 }

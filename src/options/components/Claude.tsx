@@ -193,7 +193,7 @@ const TASKS: [AiTask, string, string][] = [
   [
     "review",
     "Answer review & YOLO navigation",
-    "Page reviews enabled separately in Behavior and YOLO Mode, and YOLO's independently enabled AI navigation on unfamiliar pages. Accuracy matters most here: the strongest model and effort you have.",
+    "Page reviews enabled separately in Autofill and YOLO Mode, and YOLO's independently enabled AI navigation on unfamiliar pages. Accuracy matters most here: the strongest model and effort you have.",
   ],
 ];
 
@@ -280,10 +280,24 @@ export function ClaudeModels() {
       </div>
       <Toggle
         label="Autofill with Gemini"
-        help="Field answers, dropdown picks, the answer check and YOLO's relevance check use your Gemini API keys and model (below) instead of Claude, so your plan's limits go to essays, résumés, navigation and the answer review, which still checks every answer. Enabling this setting saves ~30% more Claude tokens, with no accuracy cost, as long as AI review is enabled (if AI review is disabled, there will likely be noticeable effects on accuracy, depending on the Gemini model used). Claude answers when Gemini can't (no keys, or all out of quota)."
+        help="Gemini answers fields instead of Claude, saving about 30% of Claude tokens. Keep the AI answer review on, or accuracy is likely to drop."
         checked={s.geminiFill}
         onChange={(v) => void save({ settings: { ...s, geminiFill: v } })}
       />
+      <details>
+        <summary>What Gemini does and doesn’t do</summary>
+        <ul class="help">
+          <li>
+            It takes field answers, dropdown picks, the answer check and YOLO’s relevance check, using your Gemini API
+            keys and model (shown below while this is on).
+          </li>
+          <li>
+            Claude still does essays, résumés, navigation and the answer review, which checks every answer. That’s why
+            accuracy holds with the review on; without it, results depend on the Gemini model.
+          </li>
+          <li>Claude answers when Gemini can’t: no keys, or all out of quota.</li>
+        </ul>
+      </details>
     </section>
   );
 }

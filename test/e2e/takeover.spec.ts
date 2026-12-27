@@ -1,4 +1,4 @@
-// Behavior > Click CAPTCHAs for me end to end in the built extension, with the CAPTCHA helper stubbed: what it is asked,
+// Autofill > Click CAPTCHAs for me end to end in the built extension, with the CAPTCHA helper stubbed: what it is asked,
 // and where the user is left. The helper itself is tested in test/unit/takeoverHost.test.ts.
 import type { BrowserContext, Page, Worker } from "@playwright/test";
 import type { Application } from "../../src/shared/yolo";

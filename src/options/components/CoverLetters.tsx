@@ -45,11 +45,11 @@ export function CoverLetterPanel(props: { profile: Profile; update: (fn: (p: Pro
         <ul class="help">
           <li>
             <strong>File uploads:</strong> a cover letter under “Your documents” is used first. Without one, autofill
-            writes a PDF if Write cover letters is on in <a href="#/behavior">Behavior</a>. YOLO writes one when it’s
+            writes a PDF if Write cover letters is on in <a href="#/behavior">Autofill</a>. YOLO writes one when it’s
             required, and optional ones if you turn that on in <a href="#/yolo">YOLO Mode</a>.
           </li>
           <li>
-            <strong>Text boxes:</strong> autofill writes in them while Draft essays with AI is on in Behavior. YOLO
+            <strong>Text boxes:</strong> autofill writes in them while Draft essays with AI is on in Autofill. YOLO
             always can.
           </li>
           <li>

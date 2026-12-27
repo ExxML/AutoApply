@@ -126,6 +126,24 @@ export function completeness(p: Profile): number {
   return Math.round((100 * items.filter(([, v]) => !isEmpty(v)).length) / items.length);
 }
 
+/** Setup's steps and whether each is done; undefined until loaded. */
+export function useSetupSteps(): { title: string; done: boolean }[] | undefined {
+  const keys = useStored("apiKeys");
+  const model = useStored("selectedModel");
+  const settings = useStored("settings");
+  const claudeReady = useStored("claudeReady");
+  const docs = useStored("documentsIndex");
+  const profile = useStored("profile");
+  if (!keys || model === undefined || !settings || claudeReady === undefined || !docs || !profile) return undefined;
+  const claude = settings.aiProvider === "claude";
+  return [
+    { title: "Connect AI", done: claude ? !!claudeReady : keys.length > 0 },
+    { title: "Choose model", done: claude ? !!claudeReady : !!model },
+    { title: "Upload résumé", done: docs.some((d) => d.isPrimaryResume) },
+    { title: "Complete profile", done: completeness(profile) >= 80 },
+  ];
+}
+
 export function useHash(): string {
   const [h, setH] = useState(location.hash.slice(1) || "/setup");
   useEffect(() => {

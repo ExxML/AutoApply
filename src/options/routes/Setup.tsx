@@ -3,34 +3,30 @@ import { Keys } from "../components/Keys";
 import { ModelPicker } from "../components/ModelPicker";
 import { Prefill } from "../components/Prefill";
 import { DocumentUpload } from "./Documents";
-import { completeness, useProfile, useStored } from "../store";
-
-const STEPS = ["Connect AI", "Choose model", "Upload résumé", "Complete profile"];
+import { useSetupSteps, useStored } from "../store";
 
 export function Setup({ step }: { step: number }) {
-  const keys = useStored("apiKeys") ?? [];
-  const model = useStored("selectedModel");
   const claude = useStored("settings")?.aiProvider === "claude";
-  const claudeReady = useStored("claudeReady");
   const docs = useStored("documentsIndex") ?? [];
-  const [profile] = useProfile();
-  const done = [
-    claude ? !!claudeReady : keys.length > 0,
-    claude ? !!claudeReady : !!model,
-    docs.some((d) => d.isPrimaryResume),
-    !!profile && completeness(profile) >= 80,
-  ];
+  const steps = useSetupSteps();
+  if (!steps) return <p>Loading…</p>;
+  const left = steps.filter((x) => !x.done);
   const s = Math.min(Math.max(step, 1), 4);
   const go = (n: number) => (location.hash = `#/setup/${n}`);
   return (
     <section class="panels">
       <h1>Setup</h1>
+      <p class={left.length ? "intro" : "intro ok"}>
+        {left.length
+          ? `${steps.length - left.length} of ${steps.length} done. Left: ${left.map((x) => x.title).join(", ")}.`
+          : "✓ You're all set. Open a job application and it will fill automatically."}
+      </p>
       <ol class="steps">
-        {STEPS.map((t, i) => (
-          <li class={`${i + 1 === s ? "current" : ""} ${done[i] ? "done" : ""}`}>
+        {steps.map(({ title, done }, i) => (
+          <li class={`${i + 1 === s ? "current" : ""} ${done ? "done" : ""}`}>
             <a href={`#/setup/${i + 1}`} aria-current={i + 1 === s ? "step" : undefined}>
-              {done[i] ? "✓ " : `${i + 1}. `}
-              {t}
+              <span class="step-mark">{done ? "✓" : i + 1}</span>
+              {title}
             </a>
           </li>
         ))}
@@ -61,9 +57,6 @@ export function Setup({ step }: { step: number }) {
           <a class="btn primary" href="#/profile/personal">
             Open the profile editor
           </a>
-          {done.every(Boolean) && (
-            <p class="ok">You're all set — open a job application and it will fill automatically.</p>
-          )}
         </div>
       )}
       <div class="row wizard-nav">
@@ -72,7 +65,7 @@ export function Setup({ step }: { step: number }) {
         </button>
         {s < 4 && (
           <button type="button" class="btn primary" onClick={() => go(s + 1)}>
-            {done[s - 1] ? "Continue" : "Skip for now"}
+            {steps[s - 1].done ? "Continue" : "Skip for now"}
           </button>
         )}
       </div>

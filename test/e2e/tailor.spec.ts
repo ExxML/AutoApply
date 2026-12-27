@@ -178,7 +178,7 @@ test("tailor: unusable AI edits show a field-specific fallback reason and can be
   expect(mock.calls.filter((c) => c.kind !== "tailor")).toEqual(otherCalls);
 });
 
-test("tailor: Flag for me leaves the résumé upload to the user", async ({ page, sw }) => {
+test("tailor: Leave for me leaves the résumé upload to the user", async ({ page, sw }) => {
   await seed(sw, { settings: { resumeUpload: "flag", autoAcceptAcknowledgements: false } });
   await page.goto(BASE + "plain.html");
   await fillPage(page, sw);
@@ -201,7 +201,7 @@ test("tailor: no résumé for the chosen mode stops the fill before anything is 
   await sw.evaluate(() => chrome.storage.local.set({ documentsIndex: [] }));
   await fillPage(page, sw);
   await expect(page.locator("autoapply-root .panel .error")).toContainText(
-    "Variant select is selected for Autofill, but no résumé is uploaded",
+    "Best-fitting résumé is selected for Autofill, but no résumé is uploaded",
   );
   await expect(page.locator("#fn")).toHaveValue("");
 });

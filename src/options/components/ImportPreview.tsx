@@ -237,7 +237,7 @@ function Change({
   );
 }
 
-const PAGE_ORDER = ["Profile", "Documents", "Saved Answers", "AI", "Behavior", "YOLO Mode", "Applications", "Data"];
+const PAGE_ORDER = ["Profile", "Documents", "Saved Answers", "AI", "Autofill", "YOLO Mode", "Applications", "Data"];
 
 export function ImportPreview({
   plan,

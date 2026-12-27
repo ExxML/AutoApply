@@ -56,28 +56,145 @@ h3 {
 }
 .layout {
   display: grid;
-  grid-template-columns: 220px 1fr;
+  grid-template-columns: 248px minmax(0, 1fr);
   min-height: 100vh;
 }
+/* Brand and search, then the pages, which scroll, then "Saved": always in view. */
 aside {
+  display: flex;
+  flex-direction: column;
   border-right: 1px solid var(--line);
-  padding: 16px;
+  padding: 16px 12px 10px;
   position: sticky;
   top: 0;
+  /* Search results open over the page's own sticky bars. */
+  z-index: 3;
   height: 100vh;
   background: var(--panel);
 }
+.pages {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  /* Room for a focus ring. */
+  margin: 8px -4px 0;
+  padding: 2px 4px;
+}
 aside nav a {
-  display: block;
-  padding: 7px 10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 10px;
   border-radius: 8px;
   color: var(--fg);
   text-decoration: none;
+}
+aside nav a:hover {
+  background: color-mix(in srgb, var(--muted) 12%, transparent);
 }
 aside nav a[aria-current="page"] {
   background: color-mix(in srgb, var(--accent) 14%, transparent);
   color: var(--accent);
   font-weight: 600;
+}
+.page-link svg {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.8;
+}
+.page-group {
+  margin-top: 8px;
+}
+.page-group-title {
+  display: block;
+  padding: 0 10px 3px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.count {
+  margin-left: auto;
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--warn) 18%, transparent);
+  color: color-mix(in srgb, var(--warn) 65%, var(--fg));
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+}
+/* The page left folds its sections away as the one opened unfolds its own. Hidden once closed, from the keyboard too. */
+.fold {
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    grid-template-rows 0.2s ease,
+    opacity 0.2s ease,
+    visibility 0.2s;
+}
+.fold.open {
+  grid-template-rows: 1fr;
+  visibility: visible;
+  opacity: 1;
+}
+.fold > div {
+  min-height: 0;
+  overflow: hidden;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fold {
+    transition: none;
+  }
+}
+.sections {
+  margin: 2px 0 6px 18px;
+  padding-left: 8px;
+  border-left: 1px solid var(--line);
+}
+aside .sections a {
+  padding: 2px 10px;
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: 13px;
+}
+/* Inside, as folding clips what is around it. */
+aside .sections a:focus-visible {
+  outline-offset: -2px;
+}
+aside .sections a:hover {
+  color: var(--fg);
+}
+aside .sections a[aria-current] {
+  background: none;
+  color: var(--accent);
+  font-weight: 600;
+}
+.settings-search .field {
+  margin: 0;
+}
+.settings-search label {
+  position: absolute;
+  clip-path: inset(50%);
+}
+.settings-search input {
+  background: var(--bg);
+}
+.settings-search .combo::after {
+  content: none;
+}
+.settings-search .combo ul {
+  width: min(460px, calc(100vw - 32px));
+  max-height: min(420px, 70vh);
 }
 .brand {
   display: flex;
@@ -85,7 +202,10 @@ aside nav a[aria-current="page"] {
   gap: 8px;
   font-weight: 700;
   font-size: 16px;
-  margin-bottom: 16px;
+  margin-bottom: 14px;
+}
+aside .brand {
+  padding-left: 6px;
 }
 main {
   padding: 24px 32px;
@@ -97,7 +217,8 @@ main {
 }
 .saved {
   display: block;
-  margin-top: 16px;
+  min-height: 21px;
+  padding: 0 10px;
   color: var(--good);
   opacity: 0;
   transition: opacity 0.3s;
@@ -277,24 +398,6 @@ main {
     flex-wrap: wrap;
   }
 }
-.subnav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 16px;
-}
-.subnav a {
-  padding: 4px 10px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  text-decoration: none;
-  color: var(--fg);
-  font-size: 13px;
-}
-.subnav a[aria-current="page"] {
-  border-color: var(--accent);
-  color: var(--accent);
-}
 .form {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
@@ -326,17 +429,6 @@ main {
   font-size: 13px;
   margin-bottom: 4px;
 }
-.field.toggle {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 0 8px;
-  align-items: center;
-  /* Rows keep their height beside a taller field. */
-  align-content: start;
-}
-.field.toggle .help {
-  grid-column: 2;
-}
 .help {
   margin: 3px 0 0;
   color: var(--muted);
@@ -367,7 +459,7 @@ input[type="radio"] {
     appearance: none;
     width: 32px;
     height: 18px;
-    margin: 0 0 4px;
+    margin: 0;
     padding: 2px;
     border: 0;
     border-radius: 999px;
@@ -549,36 +641,48 @@ label.inline {
 }
 /* A blank Profile field that can block YOLO: a dot on its label (or a list's Add button), explained by its tip. */
 .blank-dot::before,
-:is(.field, .cards):has(> .help > .blank-tip) > :is(label, .label, legend, .btn)::after,
-.field:has(> .help > .blank-tip) > .picks-head > .label::after {
+:is(.field, .cards):has(> .help > .tip > .blank-tip) > :is(label, .label, legend, .btn)::before,
+.field:has(> .help > .tip > .blank-tip) > .picks-head > .label::before {
   content: "" / "";
   display: inline-block;
   width: 7px;
   height: 7px;
-  margin: 0 5px 1px;
+  margin: 0 6px 1px 0;
   border-radius: 50%;
   background: var(--warn);
 }
-.blank-dot::before {
-  margin-left: 0;
-}
-.subnav .blank-dot {
-  margin-left: 6px;
+.sections .blank-dot {
+  margin-left: auto;
   color: var(--warn);
+  font-weight: 400;
 }
-:is(.field, .cards):has(> .help > .blank-tip) {
+/* Help on demand: marked by an icon, shown while the label is pointed at or the field is in use. */
+.field:has(> .help > .tip) > :is(label, .label, legend)::after,
+.field:has(> .help > .tip) > .picks-head > .label::after {
+  content: "" / "";
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-left: 6px;
+  vertical-align: -2px;
+  background: var(--muted);
+  /* Drawn, as where a font puts an "i" in its line varies. */
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14' fill='none' stroke='%23000' stroke-linecap='round'%3E%3Ccircle cx='7' cy='7' r='6.4'/%3E%3Cpath stroke-width='1.5' d='M7 4v0M7 6.5v3.5'/%3E%3C/svg%3E");
+  opacity: 0.7;
+}
+:is(.field, .cards):has(> .help > .tip) {
   position: relative;
 }
-.field:has(> .help > .blank-tip) > :is(label, .label, legend) {
+.field:has(> .help > .tip) > :is(label, .label, legend) {
   width: fit-content;
 }
-.blank-tip {
+.tip {
   position: absolute;
   bottom: calc(100% + 4px);
   left: 0;
   z-index: 10;
   width: max-content;
-  max-width: min(280px, 100%);
+  max-width: min(340px, 100%);
   padding: 6px 10px;
   border-radius: 8px;
   background: var(--fg);
@@ -586,9 +690,23 @@ label.inline {
   visibility: hidden;
   pointer-events: none;
 }
-.field:has(> :is(label, .label, legend):hover, > .picks-head > .label:hover) > .help > .blank-tip,
-.cards:has(> .btn:hover) > .help > .blank-tip {
+.blank-tip {
+  display: none;
+}
+.blank-tip:not(:first-child) {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid color-mix(in srgb, var(--panel) 30%, transparent);
+}
+.field:has(> :is(label, .label, legend):hover, > .picks-head > .label:hover) > .help > .tip,
+.field:has(:is(input:not([type="checkbox"], [type="radio"]), select, textarea):focus, :focus-visible) > .help > .tip,
+.cards:has(> .btn:hover) > .help > .tip {
   visibility: visible;
+}
+/* Only when pointed at: not a warning over every blank field as it is being filled in. */
+.field:has(> :is(label, .label, legend):hover, > .picks-head > .label:hover) .blank-tip,
+.cards:has(> .btn:hover) > .help > .tip > .blank-tip {
+  display: block;
 }
 .tags {
   display: flex;
@@ -793,28 +911,45 @@ label.inline {
   color: var(--warn);
 }
 .steps {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: 8px;
   padding: 0;
   list-style: none;
-  flex-wrap: wrap;
   margin: 0 0 16px;
 }
 .steps a {
-  display: block;
-  padding: 6px 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 100%;
+  padding: 8px 10px;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: 10px;
+  background: var(--panel);
   text-decoration: none;
   color: var(--fg);
 }
+.steps a:hover {
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--line));
+}
+.step-mark {
+  flex-shrink: 0;
+  width: 22px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--muted) 18%, transparent);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 22px;
+  text-align: center;
+}
+.steps .done .step-mark {
+  background: color-mix(in srgb, var(--good) 18%, transparent);
+  color: var(--good);
+}
 .steps .current a {
   border-color: var(--accent);
-  color: var(--accent);
   font-weight: 600;
-}
-.steps .done a {
-  color: var(--good);
 }
 .claude-steps li + li {
   margin-top: 12px;
@@ -1394,17 +1529,81 @@ main:has(.applications-table-scroll) {
   font-size: 18px;
   margin: 0 0 8px;
 }
+/*
+ * A setting per row on every page but Profile, whose form is a grid: its name and help, then its control at the right.
+ * Boxes that need the width go under their name.
+ */
+.panels:not(.profile) .form {
+  display: block;
+}
+:where(.panels:not(.profile) .form) > .field,
+.field.toggle {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 280px;
+  gap: 0 32px;
+  align-items: center;
+  margin: 0;
+  padding: 12px 0;
+}
+.field.toggle {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+:where(.panels:not(.profile) .form) > .field > *,
+.field.toggle > * {
+  grid-column: 1;
+}
+:where(.panels:not(.profile) .form) > .field > :is(input, select),
+.field.toggle > input {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+:where(.panels:not(.profile) .form) > .field:not(:has(> .help)) > :is(input, select),
+.field.toggle:not(:has(> .help)) > input {
+  grid-row: 1;
+}
+:where(.panels:not(.profile) .form) > .field > :is(label, .label),
+.field.toggle > .label {
+  margin-bottom: 0;
+}
+:where(.panels:not(.profile) .form) > .field:has(> :is(.tags, textarea)) {
+  display: block;
+}
+:where(.panels:not(.profile) .form) > .field:has(> :is(.tags, textarea)) > label {
+  margin-bottom: 6px;
+}
+.panels:not(.profile) .form > * + * {
+  border-top: 1px solid var(--line);
+}
+.panels:not(.profile) .form > .field:first-child,
+.panels:not(.profile) .form > :first-child > .field.toggle {
+  padding-top: 4px;
+}
+.panels:not(.profile) .panel-box > .form:last-child > .field:last-child {
+  padding-bottom: 0;
+}
+/* Too narrow for two columns: a box goes under its name, a switch stays beside it. */
+@container (max-width: 520px) {
+  :where(.panels:not(.profile) .form) > .field:not(.toggle) {
+    display: block;
+  }
+  :where(.panels:not(.profile) .form) > .field:not(.toggle) > label {
+    margin-bottom: 6px;
+  }
+}
+/* A switch that belongs to the field above it, such as a role's end date. */
 .field .field.toggle {
+  grid-template-columns: auto 1fr;
+  gap: 0 8px;
   margin: 6px 0 0;
+  padding: 0;
 }
-/* Unstretched cells keep a toggle's help under its label, and toggles level with neighbors' labels. */
-:is(.yolo, .behavior) .form {
-  align-items: start;
-  /* Two columns in a panel, so settings sit in pairs; one when narrow. */
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+.field .field.toggle > input {
+  grid-column: 1;
 }
-.panels .panel-box > .form:last-child > :is(.field, .cards):last-child,
-.yolo .panel-part > .form:last-child > .field:last-child {
+.field .field.toggle > .label {
+  grid-column: 2;
+}
+.profile .panel-box > .form:last-child > :is(.field, .cards):last-child {
   margin-bottom: 0;
 }
 .yolo .form + .help {
@@ -1428,12 +1627,8 @@ main:has(.applications-table-scroll) {
 .yolo .panel-part > details + details {
   margin-top: 8px;
 }
-.yolo .boards {
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
-}
-/* Level with the switch's text. */
 .yolo .boards .err {
-  margin: -6px 0 12px 40px;
+  margin: -6px 0 12px;
   font-size: 12px;
 }
 .yolo .add-account input {
@@ -1445,8 +1640,8 @@ main:has(.applications-table-scroll) {
   overflow-wrap: anywhere;
 }
 .yolo .order {
-  margin: 0 0 12px;
-  padding-left: 20px;
+  margin: 0;
+  padding: 10px 0 10px 20px;
 }
 .yolo .order li {
   margin: 2px 0;
@@ -1642,6 +1837,40 @@ main:has(.applications-table-scroll) {
   aside {
     position: static;
     height: auto;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  /* The pages in a few lines, then the open page's sections. */
+  .pages,
+  .sections {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px;
+  }
+  .pages {
+    margin-top: 8px;
+  }
+  .page-group {
+    display: contents;
+  }
+  .page-group-title {
+    display: none;
+  }
+  aside nav a {
+    gap: 6px;
+  }
+  .fold {
+    order: 1;
+    flex-basis: 100%;
+  }
+  .fold:not(.open) {
+    display: none;
+  }
+  .sections {
+    margin: 4px 0 0;
+    padding: 4px 0 0;
+    border-left: 0;
+    border-top: 1px solid var(--line);
   }
   main {
     padding: 16px;
@@ -1775,6 +2004,18 @@ main:has(.applications-table-scroll) {
 }
 .panels .panel-box > h2 {
   margin-bottom: 4px;
+}
+.panels .panel-box h2 {
+  scroll-margin-top: 36px;
+}
+.panels h2:focus {
+  outline: none;
+}
+.layout .btn:not(:disabled):hover {
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--line));
+}
+.layout .btn.primary:not(:disabled):hover {
+  background: color-mix(in srgb, var(--accent) 88%, var(--fg));
 }
 .panels .panel-box > h2 + :is(.form, .seg) {
   margin-top: 10px;

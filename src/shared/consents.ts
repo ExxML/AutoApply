@@ -36,7 +36,7 @@ export function matchesProfileConsent(f: FieldDescriptor, prefs: ProfileConsents
   );
 }
 
-/** The same decision for the initial mapping and review, before any AI answer or Behaviour consent setting. */
+/** The same decision for the initial mapping and review, before any AI answer or Autofill consent setting. */
 export function profileConsentDecision(f: FieldDescriptor, prefs: ProfileConsents): Decision | null {
   if (!matchesProfileConsent(f, prefs)) return null;
   const base = { fieldId: f.id, confidence: "high" as const, sources: ["background"] };

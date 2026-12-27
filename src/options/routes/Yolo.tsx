@@ -626,7 +626,7 @@ export function Yolo() {
       <div class="panel-box">
         <h2>Filling applications</h2>
         <p class="help above">
-          For YOLO’s applications only. The ones you fill yourself follow <a href="#/behavior">Behavior</a>.
+          For YOLO’s applications only. The ones you fill yourself follow <a href="#/behavior">Autofill</a>.
         </p>
         <div class="form">
           <SelectInput
@@ -634,7 +634,7 @@ export function Yolo() {
             help={RESUME_HELP[y.resumeUpload]}
             value={y.resumeUpload}
             options={[
-              ["variants", "Variant select"],
+              ["variants", "Best-fitting résumé"],
               ["tailor", "AI tailor"],
             ]}
             onChange={(v) => set({ resumeUpload: v as YoloConfig["resumeUpload"] })}
@@ -716,7 +716,7 @@ export function Yolo() {
               onChange={(tabFallback) => set({ tabFallback })}
             />
             <SelectInput
-              label="Real input on bot-checked pages"
+              label="Human-like input on bot-checked pages"
               help={REAL_INPUT_HELP[y.realInput]}
               value={y.realInput}
               options={REAL_INPUT_NAMES}
@@ -734,7 +734,7 @@ export function Yolo() {
             </ul>
           </details>
           <details>
-            <summary>How real input works</summary>
+            <summary>How human-like input works</summary>
             <ul class="help">
               <li>
                 It’s used only on pages a bot check grades (an invisible CAPTCHA or bot-detection service), and only in
@@ -746,7 +746,7 @@ export function Yolo() {
               </li>
               <li>
                 Chrome shows “AutoApply started debugging this browser” on every window meanwhile, until 3 seconds after
-                the last click or key. Pressing Cancel on that bar stops real input for that job.
+                the last click or key. Pressing Cancel on that bar stops it for that job.
               </li>
             </ul>
           </details>
