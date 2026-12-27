@@ -538,6 +538,20 @@ npm run test:live
 GEMINI_API_KEY=your-key npm run test:live
 ```
 
+**Fresh install:** to test Setup or see the default settings, run the current code in a new, empty Chromium profile (PowerShell, from the repository root; needs `npx playwright install chromium` once). Close the last test window first: the commands delete its profile and start over. They build to a temporary folder, so an extension loaded from `dist/` is unaffected.
+
+```powershell
+$d = "$env:TEMP\aa-fresh"
+Remove-Item $d -Recurse -Force -ErrorAction Ignore
+npx vite build --outDir "$d\ext"
+$chromium = node -p "require('@playwright/test').chromium.executablePath()"
+& $chromium "--user-data-dir=$d\profile" "--load-extension=$d\ext" --no-first-run
+```
+
+- To reopen the same profile with its data, run only the last two lines in the same terminal.
+- To see every default, choose **Data → Export JSON** before changing anything: `settings` and `yolo` hold them all. They are defined in `src/shared/settings.ts` and `src/shared/yolo.ts`.
+- Don't run the Claude bridge or CAPTCHA helper setup command from this profile. It registers the helper to the test extension's ID in every browser, disconnecting your regular install until you rerun setup from there.
+
 **Live-site sweeps:** [tools/yolo-sweep/README.md](tools/yolo-sweep/README.md) documents the separate manual/YOLO harness, reports, isolated fix workflow and explicit real-submission options. Read its setup and mode descriptions before running it.
 
 **LaTeX bundle:** `public/latex` contains SwiftLaTeX's WebAssembly pdfTeX engine; `public/texlive` contains the fixed TeX Live subset and format. Generated assets are committed. `node scripts/vendor-latex.mjs` downloads the engine/packages, builds the format and compiles all `test/fixtures/latex/*.tex` against the bundle. Rerun it to change bundled support; set `CHROMIUM` if the Playwright browser is unavailable.
