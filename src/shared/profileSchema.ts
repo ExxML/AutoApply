@@ -244,7 +244,7 @@ export const ProfileSchema = o({
       currency: s(),
       period: z.enum(["hour", "year", ""]).catch(""),
       // Where in a posting's pay range to answer; "" always answers `amount`, which is also the lowest answer.
-      strategy: z.enum(["", "min", "q1", "mid", "q3", "max"]).catch(""),
+      strategy: z.enum(["", "min", "q1", "mid", "q3", "max"]).catch("q1"),
       notes: s(),
     }),
     willingToTravelPercent: s(),
@@ -318,6 +318,7 @@ export function profileExampleJson(): string {
   const { learnedAnswers: _l, resumeText: _r, ...rest } = emptyProfile();
   // Preferences no résumé states.
   const { preferredTermLength: _p, termLengthRanking: _t, ...coop } = rest.coop;
+  rest.preferences.desiredCompensation.strategy = "";
   const ex = {
     ...rest,
     coop,

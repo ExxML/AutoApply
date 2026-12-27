@@ -819,7 +819,12 @@ describe("filters", () => {
   });
 
   it("explains why a posting is skipped", () => {
-    const y = { ...defaultYolo(), queries: ["Software Engineer Intern"], locations: ["Canada"] };
+    const y = {
+      ...defaultYolo(),
+      queries: ["Software Engineer Intern"],
+      locations: ["Canada"],
+      excludeTitleWords: ["senior"],
+    };
     const now = Date.UTC(2026, 9, 26);
     const l: Listing = {
       url: "u",
@@ -1556,6 +1561,7 @@ describe("discovery", () => {
       ...defaultYolo(),
       queries: ["Software Intern"],
       locations: ["Canada"],
+      excludeTitleWords: ["senior"],
       feeds: [],
       boards: [],
       jobright: ["recommendations"],

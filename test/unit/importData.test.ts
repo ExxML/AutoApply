@@ -381,7 +381,7 @@ describe("concurrent import edits", () => {
   });
 
   it("requires another review if YOLO is turned on after preview", async () => {
-    const plan = await planFor(data({ yolo: { ...defaultYolo(), batchSize: 5 } }));
+    const plan = await planFor(data({ yolo: { ...defaultYolo(), batchSize: 7 } }));
     await store.set({ yolo: { ...defaultYolo(), enabled: true } });
     await expect(applyImportPlan(plan, all(plan), store)).rejects.toThrow("Your data changed");
     expect((await store.get("yolo")).enabled).toBe(true);

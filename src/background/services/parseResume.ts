@@ -15,5 +15,7 @@ export async function parseResume(ctx: ServiceCtx, resumeText: string): Promise<
     { model: ctx.model, fallback: ctx.fallback },
   );
   const { learnedAnswers: _l, resumeText: _r, ...rest } = r.data;
+  // Its default is no résumé's: Prefill would propose it over "Always my lowest pay".
+  rest.preferences.desiredCompensation.strategy = "";
   return rest;
 }

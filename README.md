@@ -178,7 +178,7 @@ Fields with known answers are picked from a list rather than typed. Long ones (c
 
 **Unset** differs from **No**. Eligibility and sensitive information require explicit profile values; missing values are left for you. **Decline** selects a prefer-not-to-say option when the form offers one.
 
-Compensation settings support a minimum acceptable amount and a strategy for a posting's pay range: minimum, lower quarter, midpoint, upper quarter or maximum. The target does not go below your configured minimum. Hourly/yearly amounts are converted using 40 hours × 52 weeks when needed.
+Compensation settings support a minimum acceptable amount and a strategy for a posting's pay range: minimum, lower quarter, midpoint, upper quarter or maximum (lower quarter by default). The target does not go below your configured minimum. Hourly/yearly amounts are converted using 40 hours × 52 weeks when needed.
 
 **Prefill Profile using extracted résumé**, available in Setup and Documents, uses AI to propose values for empty fields. Review the proposed values and select what to keep; existing profile values are preserved.
 
@@ -212,11 +212,11 @@ You can upload a separate **fallback PDF** up to 5 MB. Otherwise the PDF compile
 
 ### Essays and cover letters
 
-Open-ended answers use your profile, résumé text, job description and essay guidance, and honor detected word/character limits. Default targets when no limit is given are **150 words for essays** (adjustable under **Profile → Essay guidance**) and **300 for cover letters** (adjustable under **Documents → Cover letters**).
+Open-ended answers use your profile, résumé text, job description and essay guidance, and honor detected word/character limits. Default targets when no limit is given are **150 words for essays** (adjustable under **Profile → Essay guidance**) and **350 for cover letters** (adjustable under **Documents → Cover letters**).
 
 The **Cover letter template**, also under **Documents → Cover letters**, is an optional starting point for cover letter text boxes and generated PDFs. General essay questions do not receive that template.
 
-- **Manual autofill:** **Draft essays with AI** is on by default. **Autofill → Write cover letters** is off by default; enable it to generate a PDF when there is no uploaded cover letter.
+- **Manual autofill:** **Draft essays with AI** is on by default. **Autofill → Write cover letters** is on by default; it generates a PDF when there is no uploaded cover letter.
 - **YOLO:** required cover letter uploads get a generated PDF when there is no stored letter. **Write optional cover letters** also generates optional uploads and is off by default.
 - **One-page PDFs:** **Keep generated cover letters to one page** is on by default. A letter that overflows is rewritten shorter once; if it still does not fit, it is not uploaded. This applies to generated PDFs, not your uploaded documents.
 
@@ -291,7 +291,7 @@ The sidebar lists the open page's sections and counts what needs you. **Search s
 | Filling              | Highlight fields on the page  | On; colored outlines and badges                                                     |
 | Filling              | Offer to save my answers      | Off; enable prompts to remember answers you enter for flagged questions             |
 | Documents and essays | Upload résumés                | Best-fitting résumé; separate YOLO choice                                           |
-| Documents and essays | Write cover letters           | Off for manual PDF generation                                                       |
+| Documents and essays | Write cover letters           | On for manual PDF generation                                                        |
 | Documents and essays | Draft essays with AI          | On                                                                                  |
 | Consents             | Auto-accept required consents | On                                                                                  |
 | Consents             | Optional consents             | Auto-decline                                                                        |
@@ -319,7 +319,7 @@ YOLO can submit applications automatically. Configure **Settings → YOLO Mode**
 
 ### Schedule and discovery
 
-The defaults are **one batch every 30 minutes**, **3 applications per batch** and postings from the last **14 days**. The interval is adjustable from **5–1,440 minutes**, batch size from **0–500**, and posting age from **1–90 days**. A batch size of **0** discovers jobs without applying.
+The defaults are **one batch every 60 minutes**, **5 applications per batch** and postings from the last **14 days**. The interval is adjustable from **5–1,440 minutes**, batch size from **0–500**, and posting age from **1–90 days**. A batch size of **0** discovers jobs without applying.
 
 Search filters include:
 
@@ -329,13 +329,13 @@ Search filters include:
 - **Check matches with AI** (on by default): screens job title, company and location against your queries, education, work authorization, country and relocation preference. It does not read full descriptions at this stage; uncertain/ordinary failed checks keep the job.
 - **Remember AI rejections:** 90 days by default, adjustable from 1–365. Disabling new AI checks does not immediately clear remembered rejections.
 
-| Source                            | How it is read                                                                                                               |
-| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| GitHub job lists                  | Raw SimplifyJobs-format `listings.json` feeds or README job tables; the SimplifyJobs internship feed is configured initially |
-| LinkedIn, Glassdoor, ZipRecruiter | Searches for your queries and locations without using a signed-in account                                                    |
-| Indeed                            | Searches using your sign-in in this browser; signed-out/blocked sources are reported                                         |
-| Jobright                          | Your signed-in recommendations, based on Jobright preferences; the other applicable AutoApply filters still apply            |
-| Company career sites              | Workday, Greenhouse, Lever, Ashby and SmartRecruiters board APIs; other pages are opened once and their job links read       |
+| Source                            | How it is read                                                                                                         |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| GitHub job lists                  | Raw SimplifyJobs-format `listings.json` feeds or README job tables; none are configured initially                      |
+| LinkedIn, Glassdoor, ZipRecruiter | Searches for your queries and locations without using a signed-in account                                              |
+| Indeed                            | Searches using your sign-in in this browser; signed-out/blocked sources are reported                                   |
+| Jobright                          | Your signed-in recommendations, based on Jobright preferences; the other applicable AutoApply filters still apply      |
+| Company career sites              | Workday, Greenhouse, Lever, Ashby and SmartRecruiters board APIs; other pages are opened once and their job links read |
 
 For a company site, enter its actual listings/search page. Generic pages are not paginated or clicked through; a search URL can include `{q}` for your query. Board jobs are routed to employer applications; LinkedIn Easy Apply is not supported.
 

@@ -27,7 +27,7 @@ export function CoverLetterPanel(props: { profile: Profile; update: (fn: (p: Pro
         />
         <NumberInput
           label="Cover letter length (words)"
-          help="Target when the application gives no limit."
+          help="Target when the application gives no limit. 350 words (the default) is about one page."
           value={s.coverLetterDefaultWords}
           min={10}
           max={2000}
@@ -35,7 +35,7 @@ export function CoverLetterPanel(props: { profile: Profile; update: (fn: (p: Pro
         />
         <Toggle
           label="Keep generated cover letters to one page"
-          help={`PDFs only: aims for ${ONE_PAGE_WORDS} words at most. If one still runs over, it’s rewritten shorter once, then left for you. Off: any length.`}
+          help={`Aims for your cover letter length above, up to ${ONE_PAGE_WORDS} words. If the letter runs past one page, the AI retries shortening it once; if it still doesn’t fit, it gets left for you to upload. When off, your length is always used (the PDF can run several pages).`}
           checked={s.coverLetterOnePage}
           onChange={(coverLetterOnePage) => set({ coverLetterOnePage })}
         />

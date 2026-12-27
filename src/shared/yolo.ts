@@ -5,9 +5,6 @@ const b = (d: boolean) => z.boolean().catch(d);
 const n = (d: number, min: number, max: number) => z.number().int().min(min).max(max).catch(d);
 const strs = (d: string[] = []) => z.array(z.string()).catch(d);
 
-export const SIMPLIFY_FEED =
-  "https://raw.githubusercontent.com/SimplifyJobs/Summer2027-Internships/dev/.github/scripts/listings.json";
-
 /** Job boards searched with the user's queries. They only find jobs: applying happens on the employer's own site. */
 export const BOARDS = ["linkedin", "indeed", "glassdoor", "ziprecruiter"] as const;
 export type Board = (typeof BOARDS)[number];
@@ -77,20 +74,20 @@ export function hasReviewRules(r: SubmissionReview): boolean {
 const base = z.object({
   enabled: b(false),
   /** Minutes between batches: each finds new jobs, then applies to up to `batchSize` of the queue. */
-  intervalMin: n(30, 5, 1440),
+  intervalMin: n(60, 5, 1440),
   /** Submissions per batch. 0 finds jobs without applying (a dry run). */
-  batchSize: n(3, 0, MAX_BATCH_APPLICATIONS),
+  batchSize: n(5, 0, MAX_BATCH_APPLICATIONS),
   queries: strs(),
   locations: strs(),
   remoteOk: b(true),
   postedWithinDays: n(14, 1, 90),
-  excludeTitleWords: strs(["senior", "sr", "staff", "principal", "lead", "manager", "director", "ii", "iii", "phd"]),
+  excludeTitleWords: strs(),
   skipCompanies: strs(),
   aiRelevanceCheck: b(true),
   /** Days a job the AI judged not a fit is skipped without asking again (yolo/discover.ts). */
   aiRejectDays: n(90, 1, 365),
   boards: z.array(z.enum(BOARDS)).catch(["linkedin", "indeed", "glassdoor", "ziprecruiter"]),
-  feeds: strs([SIMPLIFY_FEED]),
+  feeds: strs(),
   /** Non-empty = read the signed-in user's Jobright recommendations. Its values are unused (once Jobright's GitHub lists). */
   jobright: strs(),
   careerSites: strs(),

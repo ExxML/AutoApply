@@ -75,9 +75,9 @@ const base = z.object({
   optionalConsents: z.enum(["ask", "accept", "decline"]).catch("decline"),
   draftEssays: b(true),
   essayDefaultWords: n(150, 10, 2000),
-  coverLetterDefaultWords: n(300, 10, 2000),
+  coverLetterDefaultWords: n(350, 10, 2000),
   /** If no cover letter is uploaded in Documents, generate a tailored cover letter. YOLO sets its own. */
-  coverLetterPdfs: b(false),
+  coverLetterPdfs: b(true),
   /** Generated cover letter PDFs (autofill and YOLO) never run past one page; one that would isn't uploaded. */
   coverLetterOnePage: b(true),
   /**
