@@ -383,7 +383,8 @@ main {
   background: var(--panel);
   border-top: 1px solid var(--line);
   padding: 12px 0;
-  margin-top: 16px;
+  /* Its lower padding, for when it is stuck to the window, runs into the panel's. */
+  margin: 16px 0 -12px;
 }
 .import-error {
   flex-basis: 100%;
@@ -401,8 +402,19 @@ main {
 .form {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 4px 20px;
+  gap: 16px 20px;
   container-type: inline-size;
+}
+/* Spaced by the gap: a margin would also add to the space under the last row. */
+.form .field {
+  margin: 0;
+}
+/* Fields stacked in one cell. */
+.card .form > div:not(.field) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-content: start;
 }
 .field.wide {
   grid-column: span 2;
@@ -433,6 +445,10 @@ main {
   margin: 3px 0 0;
   color: var(--muted);
   font-size: 12px;
+}
+/* Only a tip, which is drawn elsewhere. */
+.help:has(> .tip:only-child) {
+  margin: 0;
 }
 /* Help under its label, above the control. */
 .help.above {
@@ -494,6 +510,8 @@ input[type="radio"] {
   }
 }
 textarea {
+  /* On a line of text's baseline, it has the space for descenders under it. */
+  vertical-align: top;
   resize: vertical;
 }
 textarea:disabled {
@@ -569,6 +587,19 @@ label.inline {
   margin-right: 12px;
   font-weight: normal;
 }
+.checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 13px;
+}
+.checks > label {
+  margin: 0;
+}
+/* Its box for ones not listed. */
+.checks + .field {
+  margin-top: 8px;
+}
 .seg {
   display: inline-flex;
   border: 1px solid var(--line);
@@ -641,7 +672,7 @@ label.inline {
 }
 /* A blank Profile field that can block YOLO: a dot on its label (or a list's Add button), explained by its tip. */
 .blank-dot::before,
-:is(.field, .cards):has(> .help > .tip > .blank-tip) > :is(label, .label, legend, .btn)::before,
+:is(.field, .cards):has(> .help > .tip > .blank-tip) > :is(label, .label, .btn)::before,
 .field:has(> .help > .tip > .blank-tip) > .picks-head > .label::before {
   content: "" / "";
   display: inline-block;
@@ -657,7 +688,7 @@ label.inline {
   font-weight: 400;
 }
 /* Help on demand: marked by an icon, shown while the label is pointed at or the field is in use. */
-.field:has(> .help > .tip) > :is(label, .label, legend)::after,
+.field:has(> .help > .tip) > :is(label, .label)::after,
 .field:has(> .help > .tip) > .picks-head > .label::after {
   content: "" / "";
   display: inline-block;
@@ -673,12 +704,12 @@ label.inline {
 :is(.field, .cards):has(> .help > .tip) {
   position: relative;
 }
-.field:has(> .help > .tip) > :is(label, .label, legend) {
+.field:has(> .help > .tip) > :is(label, .label) {
   width: fit-content;
 }
 .tip {
   position: absolute;
-  bottom: calc(100% + 4px);
+  bottom: calc(100% + 6px);
   left: 0;
   z-index: 10;
   width: max-content;
@@ -698,13 +729,13 @@ label.inline {
   padding-top: 4px;
   border-top: 1px solid color-mix(in srgb, var(--panel) 30%, transparent);
 }
-.field:has(> :is(label, .label, legend):hover, > .picks-head > .label:hover) > .help > .tip,
+.field:has(> :is(label, .label):hover, > .picks-head > .label:hover) > .help > .tip,
 .field:has(:is(input:not([type="checkbox"], [type="radio"]), select, textarea):focus, :focus-visible) > .help > .tip,
 .cards:has(> .btn:hover) > .help > .tip {
   visibility: visible;
 }
 /* Only when pointed at: not a warning over every blank field as it is being filled in. */
-.field:has(> :is(label, .label, legend):hover, > .picks-head > .label:hover) .blank-tip,
+.field:has(> :is(label, .label):hover, > .picks-head > .label:hover) .blank-tip,
 .cards:has(> .btn:hover) > .help > .tip > .blank-tip {
   display: block;
 }
@@ -740,14 +771,13 @@ label.inline {
 }
 .cards {
   grid-column: 1 / -1;
-  margin-bottom: 12px;
 }
 .card,
 .panel-box {
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 12px;
-  padding: 14px 16px;
+  padding: 16px;
   margin-bottom: 12px;
 }
 .card-head {
@@ -1590,9 +1620,6 @@ main:has(.applications-table-scroll) {
 .panels:not(.profile) .form > :first-child > .field.toggle {
   padding-top: 4px;
 }
-.panels:not(.profile) .panel-box > .form:last-child > .field:last-child {
-  padding-bottom: 0;
-}
 /* Too narrow for two columns: a box goes under its name, a switch stays beside it. */
 @container (max-width: 520px) {
   :where(.panels:not(.profile) .form) > .field:not(.toggle) {
@@ -1614,9 +1641,6 @@ main:has(.applications-table-scroll) {
 }
 .field .field.toggle > .label {
   grid-column: 2;
-}
-.profile .panel-box > .form:last-child > :is(.field, .cards):last-child {
-  margin-bottom: 0;
 }
 .yolo .form + .help {
   margin-top: 0;
@@ -2014,8 +2038,34 @@ main:has(.applications-table-scroll) {
   margin-top: 12px;
 }
 .panels .panel-box {
-  padding: 18px 20px;
+  padding: 20px;
   margin-bottom: 16px;
+}
+/*
+ * Even space on all sides of a panel or card: its padding alone. So whatever ends it, however deeply nested, adds no
+ * margin or padding of its own, and the blank part of a line of text above its capitals or below its baseline is cut.
+ */
+.panels .panel-box > :is(h2, summary),
+.panels .panel-box > .form:first-child > .field > :is(label, .label) {
+  text-box: trim-start cap alphabetic;
+}
+@scope (.panel-box, .card) {
+  :scope :last-child:not(:scope :not(:last-child) *, input, .import-footer) {
+    margin-bottom: 0;
+    &:is(.field, .order),
+    & > td {
+      padding-bottom: 0;
+    }
+    &:is(p, .help li),
+    &:is(details:not([open])) > summary {
+      text-box: trim-end cap alphabetic;
+    }
+    /* Still as easy to click. */
+    &:is(details:not([open])) > summary {
+      margin-bottom: -6px;
+      padding-bottom: 6px;
+    }
+  }
 }
 .panels .panel-box > h2 {
   margin-bottom: 4px;
@@ -2069,10 +2119,22 @@ main:has(.applications-table-scroll) {
 .panels details li + li {
   margin-top: 4px;
 }
-/* A whole panel that opens: its title is the control, across the panel. */
+/* A whole panel that opens: its title is the control, across the panel and its padding. */
 .panels details.panel-box > summary {
   width: auto;
+  margin: -20px -20px 0;
+  padding: 20px 20px 0;
   color: var(--fg);
+  /* The title's size, which the space above it is cut by. */
+  font-size: 16px;
+}
+.panels details.panel-box:not([open]) > summary {
+  margin-bottom: -20px;
+  padding-bottom: 20px;
+  text-box: trim-both cap alphabetic;
+}
+.panels details.panel-box > summary .muted {
+  font-size: 13px;
 }
 .panels details.panel-box > summary h2 {
   display: inline;

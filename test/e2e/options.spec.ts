@@ -2,8 +2,9 @@ import { chromium } from "@playwright/test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { PROFILE_GROUPS } from "../../src/options/profileFields";
 import { MockGemini } from "../mockGemini";
-import { expect, seed, test } from "./extension";
+import { expect, PROFILE, seed, test } from "./extension";
 
 const EXT = path.resolve(process.env.AA_EXT ?? "dist");
 
@@ -47,6 +48,84 @@ test("manual review, YOLO review and YOLO navigation controls save independently
   await expect(navigation).not.toBeChecked();
   await page.setViewportSize({ width: 800, height: 900 });
   expect((await navigation.boundingBox())!.y).toBeGreaterThan((await yolo.boundingBox())!.y);
+});
+
+test("every panel and card has even space around what it holds", async ({ sw, page }) => {
+  const one = [{}];
+  const profile = {
+    ...PROFILE,
+    personal: { ...PROFILE.personal, links: { other: [{ label: "Kaggle", url: "" }] } },
+    experience: one,
+    projects: one,
+    extracurriculars: one,
+    skills: { languages: [{ language: "English" }], certifications: [{ name: "Made up" }] },
+    referral: { references: one },
+  };
+  await seed(sw, { profile, settings: { captchaTakeover: true } });
+  const options = `chrome-extension://${new URL(sw.url()).host}/src/options/index.html`;
+  /** Panels whose space above what is drawn first, or below what is drawn last, isn't that at their sides. */
+  const uneven = () =>
+    page.locator("main :is(.panel-box, .card)").evaluateAll((boxes) =>
+      boxes.flatMap((box) => {
+        const outer = box.getBoundingClientRect();
+        const drawn = [...box.querySelectorAll("*")]
+          // Text, controls and borders: a box around them can have blank space of its own.
+          .filter(
+            (e) =>
+              !e.childElementCount ||
+              parseFloat(getComputedStyle(e).borderBottomWidth) ||
+              [...e.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent!.trim()),
+          )
+          // Not drawn in the flow, or a click area larger than its text.
+          .filter((e) => !e.closest(".help:has(> .tip), .sr-only, summary") || e.matches("summary h2"))
+          .map((e) => e.getBoundingClientRect())
+          .filter((r) => r.width && r.height);
+        const side = parseFloat(getComputedStyle(box).paddingLeft);
+        const top = Math.min(...drawn.map((r) => r.top)) - outer.top - 1;
+        const bottom = outer.bottom - 1 - Math.max(...drawn.map((r) => r.bottom));
+        // Links and icons in a line of text reach a little past its letters.
+        const off = Math.max(top, bottom, side) - Math.min(top, bottom, side) > 6;
+        return off ? [`${location.hash} ${box.querySelector("h2, b")?.textContent}: ${top} ${bottom}`] : [];
+      }),
+    );
+  const found: string[] = [];
+  const pages = [
+    ...[1, 2, 3, 4].map((step) => `setup/${step}`),
+    ...PROFILE_GROUPS.map((g) => `profile/${g.id}`),
+    "documents",
+    "behavior",
+    "yolo",
+    "ai",
+    "data",
+  ];
+  const visit = async (hash: string) => {
+    // Loaded anew, or the page before could be the one read.
+    await page.goto("about:blank");
+    await page.goto(`${options}#/${hash}`);
+    await expect(page.locator("main .panel-box").first()).toBeVisible();
+    // Each panel is drawn as its own settings load.
+    await page.waitForTimeout(100);
+    // Closed, a panel's last line is its summary's; open, all of it shows.
+    await page
+      .locator("main details")
+      .evaluateAll((all) => all.forEach((d) => ((d as HTMLDetailsElement).open = true)));
+    await page.evaluate(() => new Promise(requestAnimationFrame));
+    found.push(...(await uneven()));
+  };
+  for (const hash of pages) await visit(hash);
+  // What these settings add ends a panel in place of what did.
+  for (const mode of ["all", "matching"]) {
+    await sw.evaluate(
+      (mode) =>
+        chrome.storage.local.set({
+          settings: { aiProvider: "claude" },
+          yolo: { queueBySource: true, submissionReview: { mode } },
+        }),
+      mode,
+    );
+    for (const hash of ["yolo", "ai"]) await visit(hash);
+  }
+  expect(found).toEqual([]);
 });
 
 test("every YOLO setting saves what its control says, and rare ones start closed", async ({ sw, page }) => {

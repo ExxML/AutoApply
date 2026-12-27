@@ -522,6 +522,7 @@ export function Checks(props: {
   decline?: boolean;
   onChange: (v: string[]) => void;
 }) {
+  const id = useId();
   const [open, setOpen] = useState(false);
   const [declined] = DECLINE[0];
   const listed = (v: string) => optionFor(v, props.options)?.[0];
@@ -532,26 +533,32 @@ export function Checks(props: {
       <input type="checkbox" checked={checked} onChange={(e) => onChange(e.currentTarget.checked)} /> {text}
     </label>
   );
+  // Not a fieldset: its tip would be placed from under the legend, so over it.
   return (
-    <fieldset class="field">
-      <legend class="label">{props.label}</legend>
-      {props.options.map(([v, text]) =>
-        box(
-          text,
-          given.some((x) => listed(x) === v),
-          (on) => props.onChange(on ? [...given, v] : given.filter((x) => listed(x) !== v)),
-        ),
-      )}
-      {props.other &&
-        box("Other…", open || others.length > 0, (on) => {
-          setOpen(on);
-          if (!on && others.length) props.onChange(given.filter(listed));
-        })}
-      {props.decline &&
-        box(DECLINE[0][1], props.value.includes(declined), (on) => {
-          setOpen(false);
-          props.onChange(on ? [declined] : []);
-        })}
+    <div class="field" role="group" aria-labelledby={id}>
+      <span class="label" id={id}>
+        {props.label}
+      </span>
+      {/* In a box of their own: a label directly in a field is its name, and marked as such. */}
+      <div class="checks">
+        {props.options.map(([v, text]) =>
+          box(
+            text,
+            given.some((x) => listed(x) === v),
+            (on) => props.onChange(on ? [...given, v] : given.filter((x) => listed(x) !== v)),
+          ),
+        )}
+        {props.other &&
+          box("Other…", open || others.length > 0, (on) => {
+            setOpen(on);
+            if (!on && others.length) props.onChange(given.filter(listed));
+          })}
+        {props.decline &&
+          box(DECLINE[0][1], props.value.includes(declined), (on) => {
+            setOpen(false);
+            props.onChange(on ? [declined] : []);
+          })}
+      </div>
       {props.other && (open || others.length > 0) && (
         <TagInput
           label={`Other ${props.label.toLowerCase()}`}
@@ -560,7 +567,7 @@ export function Checks(props: {
         />
       )}
       {props.help && <p class="help">{props.help}</p>}
-    </fieldset>
+    </div>
   );
 }
 

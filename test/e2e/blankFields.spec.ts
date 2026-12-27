@@ -1,4 +1,5 @@
 // The Profile page marks the blank fields that can block YOLO, until they are filled in.
+import { PROFILE_GROUPS } from "../../src/options/profileFields";
 import { expect, PROFILE, seed, test } from "./extension";
 
 test("a dot marks each blank field that can block YOLO, and goes once it is filled", async ({ sw, page }) => {
@@ -47,4 +48,66 @@ test("a dot marks each blank field that can block YOLO, and goes once it is fill
   await add.click();
   await expect.poll(() => count("Referral and references")).toBe(6);
   await expect(tab("Projects")).toHaveText("Projects");
+});
+
+test("every tip shows just above its field's name, never over it", async ({ sw, page }) => {
+  const one = [{}];
+  const profile = {
+    personal: { links: { other: one } },
+    workAuthorization: { entries: one },
+    education: one,
+    experience: one,
+    projects: one,
+    extracurriculars: one,
+    skills: { languages: one, certifications: one },
+    referral: { references: one },
+  };
+  await seed(sw, { profile });
+  const misplaced: string[] = [];
+  for (const { id } of PROFILE_GROUPS) {
+    // Loaded anew, or the page before could be the one read.
+    await page.goto("about:blank");
+    await page.goto(`chrome-extension://${new URL(sw.url()).host}/src/options/index.html#/profile/${id}`);
+    await expect(page.locator(".tip").first()).toBeAttached();
+    // Hidden, a tip already has its place.
+    const [count, wrong] = await page.locator(".tip").evaluateAll((tips) => [
+      tips.length,
+      tips.flatMap((tip) => {
+        const name = tip
+          .closest(".field, .cards")!
+          .querySelector(":scope > :is(label, .label, .btn), :scope > .picks-head > .label")!;
+        const gap = name.getBoundingClientRect().top - tip.getBoundingClientRect().bottom;
+        return gap < 0 || gap > 12 ? [`${name.textContent}: ${gap}`] : [];
+      }),
+    ]);
+    expect(count).toBeGreaterThan(0);
+    misplaced.push(...wrong);
+  }
+  expect(misplaced).toEqual([]);
+});
+
+test("a blank list of checkboxes is marked on its name, not on each choice", async ({ sw, page }) => {
+  await seed(sw, { profile: { ...PROFILE, preferences: {} } });
+  await page.goto(`chrome-extension://${new URL(sw.url()).host}/src/options/index.html#/profile/preferences`);
+  const list = page.getByRole("group", { name: "Work arrangement" });
+  /** Each name or choice with a dot before it or an icon after it. */
+  const marked = () =>
+    list
+      .locator(".label, label")
+      .evaluateAll((all) =>
+        all.flatMap((e) =>
+          ["::before", "::after"]
+            .filter((p) => getComputedStyle(e, p).content !== "none")
+            .map((p) => e.textContent!.trim() + p),
+        ),
+      );
+  await expect.poll(marked).toEqual(["Work arrangement::before", "Work arrangement::after"]);
+  const tip = list.getByText("YOLO marks it Blocked instead of guessing");
+  await list.getByText("Hybrid").hover();
+  await expect(tip).toBeHidden();
+  await list.getByText("Work arrangement").hover();
+  await expect(tip).toBeVisible();
+  // Filled in: its help is still marked, the blank no longer.
+  await list.getByRole("checkbox", { name: "Hybrid" }).check();
+  await expect.poll(marked).toEqual(["Work arrangement::after"]);
 });
