@@ -1,4 +1,4 @@
-import type { Page, Worker } from "@playwright/test";
+import type { Locator, Page, Worker } from "@playwright/test";
 import { ApplicationSchema, QueueItemSchema, type Application, type QueueItem } from "../../src/shared/yolo";
 import { BASE, expect, seed, storage, test } from "./extension";
 
@@ -499,6 +499,22 @@ test("saved answers keep their line breaks when edited, and are deleted only aft
   await remove.click();
   await expect(essay).toHaveCount(0);
   await expect.poll(stored).toEqual([["short", "Yes"]]);
+});
+
+test("a message under a search box isn't pushed down by both of their margins", async ({ sw, page }) => {
+  const gap = async (above: Locator, below: Locator) => {
+    await expect(below).toBeVisible();
+    const [a, b] = [(await above.boundingBox())!, (await below.boundingBox())!];
+    return b.y - (a.y + a.height);
+  };
+  await applicationsPage(sw, page, 0, 1);
+  await page.getByRole("button", { name: "Queued jobs 1", exact: true }).click();
+  const jobs = page.getByRole("searchbox", { name: "Search queued jobs" });
+  await jobs.fill("nothing like it");
+  expect(await gap(jobs, page.getByText("No queued jobs match your search."))).toBeLessThanOrEqual(16);
+  await page.goto(`chrome-extension://${new URL(sw.url()).host}/src/options/index.html#/saved`);
+  const answers = page.getByRole("searchbox", { name: "Search saved answers" });
+  expect(await gap(answers, page.getByText("No saved answers yet."))).toBeLessThanOrEqual(16);
 });
 
 test("application totals separate outcomes, ignore filters, and refresh at local midnight", async ({ sw, page }) => {

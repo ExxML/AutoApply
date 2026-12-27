@@ -818,6 +818,9 @@ label.inline {
   padding: 8px;
   vertical-align: top;
 }
+.table td > p {
+  margin: 0 0 4px;
+}
 .row-actions {
   white-space: nowrap;
 }
@@ -893,6 +896,10 @@ label.inline {
   align-items: baseline;
   padding: 5px 4px;
   border-bottom: 1px solid var(--line);
+}
+/* In place of the models, so spaced like one. */
+.models > .muted {
+  margin: 5px 4px;
 }
 .model.disabled {
   opacity: 0.5;
@@ -1177,12 +1184,15 @@ main:has(.applications-table-scroll) {
   margin: 0;
 }
 .queue-panel-filters {
+  display: grid;
+  gap: 12px;
   padding: 16px 20px;
 }
 /* An empty queue hides the search: only the space above its message stays. */
 .queue-panel-filters:not(:has(> :not([hidden]))) {
   padding-bottom: 0;
 }
+.queue-panel-filters > p,
 .queue-panel-body > .muted {
   margin: 0;
 }
@@ -1286,7 +1296,7 @@ main:has(.applications-table-scroll) {
   width: 100%;
   resize: vertical;
 }
-.queue-add .help,
+.queue-add p,
 .queue-add .row {
   margin: 8px 0 0;
 }
@@ -1493,6 +1503,8 @@ main:has(.applications-table-scroll) {
   white-space: pre-wrap;
 }
 .search {
+  /* An inline box's margin adds to the next one's instead of collapsing with it. */
+  display: block;
   max-width: 360px;
   margin-bottom: 12px;
 }
@@ -1949,6 +1961,9 @@ main:has(.applications-table-scroll) {
 .source-icon.error {
   background: color-mix(in srgb, var(--bad) 15%, transparent);
   color: var(--bad);
+}
+.source-check > p {
+  margin: 8px 0 0;
 }
 .source-problem {
   display: block;
