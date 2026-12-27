@@ -1242,12 +1242,12 @@ main:has(.applications-table-scroll) {
   margin: 6px 0 0;
 }
 /* Unstretched cells keep a toggle's help under its label, and toggles level with neighbors' labels. */
-.yolo .form {
+:is(.yolo, .behavior) .form {
   align-items: start;
   /* Two columns in a panel, so settings sit in pairs; one when narrow. */
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
 }
-.yolo .panel-box > .form:last-child > .field:last-child,
+:is(.yolo, .behavior) .panel-box > .form:last-child > .field:last-child,
 .yolo .panel-part > .form:last-child > .field:last-child {
   margin-bottom: 0;
 }
@@ -1605,38 +1605,7 @@ main:has(.applications-table-scroll) {
 .section-heading :is(h2, h3) {
   margin: 0;
 }
-.behavior .form + h2,
-.behavior > details {
-  margin-top: 16px;
-}
-.behavior .help.above {
-  margin-bottom: 10px;
-}
-.behavior .form + details {
-  margin-top: 0;
-}
-.behavior > .panel-box {
-  margin-top: 12px;
-}
-.behavior summary {
-  width: fit-content;
-  cursor: pointer;
-}
-.behavior > details > summary {
-  color: var(--accent);
-  font-size: 13px;
-}
-.behavior > details > summary:has(h2) {
-  color: var(--fg);
-}
-.behavior summary h2 {
-  display: inline;
-}
-.behavior details ul.help {
-  margin-top: 6px;
-  padding-left: 20px;
-}
-/* Documents and YOLO: each panel is a title, one line of help, its controls, then closed details. */
+/* Documents, Behavior and YOLO: each panel is a title, one line of help, its controls, then closed details. */
 .panels {
   max-width: 960px;
 }
@@ -1646,6 +1615,9 @@ main:has(.applications-table-scroll) {
 }
 .panels .panel-box > h2 {
   margin-bottom: 4px;
+}
+.panels .panel-box > h2 + .form {
+  margin-top: 10px;
 }
 .panels summary {
   width: fit-content;
