@@ -56,13 +56,13 @@ export default defineManifest({
   // The bundled pdfLaTeX (public/latex) is WebAssembly, for AI résumé tailoring. Only the extension's own code runs.
   content_security_policy: { extension_pages: "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'" },
   commands: {
-    _execute_action: { suggested_key: { default: "Alt+Shift+A" } },
+    _execute_action: { suggested_key: { default: "Alt+Shift+S" } },
     "fill-page": {
       suggested_key: { default: "Alt+Shift+F" },
       description: "Autofill the job application on this page",
     },
     "toggle-overlay": {
-      suggested_key: { default: "Alt+Shift+W" },
+      suggested_key: { default: "Alt+Shift+E" },
       description: "Expand or collapse the AutoApply panel",
     },
     "fill-field": {

@@ -56,7 +56,8 @@ test("every link in the Guide leads where it says, and its shortcuts are the bro
   await seed(sw);
   await page.goto(`${extension(sw)}/options/index.html#/guide`);
   const main = page.locator("main");
-  await expect(main.getByText("Alt+Shift+F")).toBeVisible();
+  // Each default is one the browser grants: it ignores a suggested shortcut it uses itself.
+  for (const key of "SFGE") await expect(main.getByText(`Alt+Shift+${key}`)).toBeVisible();
   const hrefs = await main
     .locator('a[href^="#/"]')
     .evaluateAll((links) => [...new Set(links.map((a) => a.getAttribute("href")!))]);

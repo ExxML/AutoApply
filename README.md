@@ -92,9 +92,9 @@ Other Chromium browsers with Manifest V3 support may work; Chrome/Chromium is th
 
 | Default shortcut | Action                               |
 | ---------------- | ------------------------------------ |
-| **Alt+Shift+A**  | Open the toolbar popup               |
+| **Alt+Shift+S**  | Open the toolbar popup               |
 | **Alt+Shift+F**  | Fill the current page                |
-| **Alt+Shift+W**  | Expand or collapse the in-page panel |
+| **Alt+Shift+E**  | Expand or collapse the in-page panel |
 | **Alt+Shift+G**  | Fill the focused field               |
 
 Change shortcuts at `chrome://extensions/shortcuts` if another app or extension uses them.
@@ -252,7 +252,7 @@ The card stays open after filling, so you can refine the answer with another ins
 | Orange **Check**     | Verify a screening-policy/best-guess answer, or a value that does not match what the page shows |
 | Red **Failed**       | AutoApply could not enter the value                                                             |
 
-The bottom-right panel reports progress, model, notices and unresolved fields. It also lists uploaded résumés and cover letters: click a filename to open it, or expand **Job details the AI used** to inspect the context behind a generated document. Failed tailoring/cover letter items can offer **Regenerate**. **Alt+Shift+W** toggles the panel's expanded view. Turning off **Autofill → Highlight fields on the page** hides the badges and leaves the panel available.
+The bottom-right panel reports progress, model, notices and unresolved fields. It also lists uploaded résumés and cover letters: click a filename to open it, or expand **Job details the AI used** to inspect the context behind a generated document. Failed tailoring/cover letter items can offer **Regenerate**. **Alt+Shift+E** toggles the panel's expanded view. Turning off **Autofill → Highlight fields on the page** hides the badges and leaves the panel available.
 
 ## Answer policies and safeguards
 
