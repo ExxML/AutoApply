@@ -504,7 +504,7 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
           // A widget's challenge goes once solved; a challenge page (Cloudflare's "Just a moment…") changes.
           const gone = () => (facts.captcha ? !captchaShown() : snapshot() !== page);
           const cleared = IN_HOST ? gone : reviveCheck(gone);
-          // A checkbox only the user can tick: they're taken to it now (Behavior > Auto CAPTCHAs).
+          // A checkbox only the user can tick: they're taken to it now (Behavior > Click CAPTCHAs for me).
           let taken = !IN_HOST && needsClick() ? await takeToCaptcha(cleared) : "off";
           if (taken === "off") {
             // A check that passes by itself (Cloudflare's "Verifying…") gets a moment first.

@@ -12,7 +12,7 @@ test("manual review, YOLO review and YOLO navigation controls save independently
   await page.setViewportSize({ width: 1280, height: 900 });
   const options = `chrome-extension://${new URL(sw.url()).host}/src/options/index.html`;
   await page.goto(`${options}#/behavior`);
-  const manual = page.getByRole("checkbox", { name: "Review manual fills with AI", exact: true });
+  const manual = page.getByRole("checkbox", { name: "Double-check answers with AI", exact: true });
   await expect(manual).toBeChecked();
   await manual.click();
   await expect(manual).not.toBeChecked();
@@ -43,6 +43,29 @@ test("manual review, YOLO review and YOLO navigation controls save independently
   await expect(navigation).not.toBeChecked();
   await page.setViewportSize({ width: 800, height: 900 });
   expect((await navigation.boundingBox())!.y).toBeGreaterThan((await yolo.boundingBox())!.y);
+});
+
+test("Behavior keeps its technical numbers closed and explains the chosen résumé mode", async ({ sw, page }) => {
+  await seed(sw);
+  await page.goto(`chrome-extension://${new URL(sw.url()).host}/src/options/index.html#/behavior`);
+  const saved = (key: string) =>
+    expect.poll(() =>
+      sw.evaluate(
+        async (k) => ((await chrome.storage.local.get("settings")).settings as Record<string, unknown>)[k],
+        key,
+      ),
+    );
+  const mode = page.getByLabel("Upload résumés");
+  await expect(page.getByText("The résumé in Documents that best fits the job.")).toBeVisible();
+  await mode.selectOption("flag");
+  await expect(page.getByText("Résumé uploads are left for you.")).toBeVisible();
+  await saved("resumeUpload").toBe("flag");
+  const parallel = page.getByLabel("Parallel AI requests");
+  await expect(parallel).not.toBeVisible();
+  await page.getByRole("heading", { name: "Advanced" }).click();
+  await parallel.fill("99");
+  await parallel.blur();
+  await saved("maxConcurrentRequests").toBe(16);
 });
 
 test("available months and internship lengths are picked from buttons and warn when the dates disagree", async ({

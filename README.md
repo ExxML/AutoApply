@@ -224,7 +224,7 @@ The **Cover letter template** is an optional starting point for cover letter tex
 2. AutoApply scans visible fields across the page, frames and shadow DOM. Unambiguous profile matches, saved answers, known document uploads and consent choices are resolved locally first.
 3. Remaining questions go to the selected AI provider in batches. Choices are matched by meaning, including negatively phrased questions; custom dropdowns and typeaheads are operated as needed.
 4. Essay drafts and document generation run where enabled. Entered values are checked against what the page shows.
-5. With **Review manual fills with AI** enabled (default), the review model reads a text representation of the filled page, checks answers against your profile, corrects eligible values and fills missed fields. It can add repeated entries where your profile supplies them. Unresolved items include a reason.
+5. With **Double-check answers with AI** enabled (default), the review model reads a text representation of the filled page, checks answers against your profile, corrects eligible values and fills missed fields. It can add repeated entries where your profile supplies them. Unresolved items include a reason.
 6. Review the in-page panel and field badges. Click a **Needs you** row to jump to the field, edit answers directly, or use **Re-run** for unresolved/new fields. **Stop** cancels the current fill.
 7. Click the site's **Next** yourself. Trigger another fill for the next step or newly revealed fields, then submit when ready.
 
@@ -250,7 +250,7 @@ The card stays open after filling, so you can refine the answer with another ins
 | Orange **Check**     | Verify a screening-policy/best-guess answer, or a value that does not match what the page shows |
 | Red **Failed**       | AutoApply could not enter the value                                                             |
 
-The bottom-right panel reports progress, model, notices and unresolved fields. It also lists uploaded résumés and cover letters: click a filename to open it, or expand **Job details the AI used** to inspect the context behind a generated document. Failed tailoring/cover letter items can offer **Regenerate**. **Alt+Shift+W** toggles the panel's expanded view. Turning off field badges leaves the panel available.
+The bottom-right panel reports progress, model, notices and unresolved fields. It also lists uploaded résumés and cover letters: click a filename to open it, or expand **Job details the AI used** to inspect the context behind a generated document. Failed tailoring/cover letter items can offer **Regenerate**. **Alt+Shift+W** toggles the panel's expanded view. Turning off **Behavior → Highlight fields on the page** hides the badges and leaves the panel available.
 
 ## Answer policies and safeguards
 
@@ -280,24 +280,24 @@ Profile settings for interview recording, AI assessment, new job opportunities a
 
 ## Behavior settings
 
-| Setting                       | Default / effect                                                                    |
-| ----------------------------- | ----------------------------------------------------------------------------------- |
-| Overwrite pre-filled fields   | Off; leave existing values alone                                                    |
-| Auto-accept required consents | On                                                                                  |
-| Optional consents             | Auto-decline                                                                        |
-| Draft essays with AI          | On                                                                                  |
-| Write cover letters           | Off for manual PDF generation                                                       |
-| Upload résumés                | Variant select; separate YOLO choice                                                |
-| Review manual fills with AI   | On; YOLO review is configured separately                                            |
-| Show field badges             | On                                                                                  |
-| Offer to save my answers      | Off; enable prompts to remember answers you enter for flagged questions             |
-| Auto CAPTCHAs                 | Off; needs the CAPTCHA helper (below)                                               |
-| Fields per AI request         | 40; adjustable from 1–200, with larger pages split into parallel batches            |
-| Request timeout               | 25,000 ms; essays receive twice the timeout and Claude has an additional multiplier |
-| Parallel AI requests          | 4; adjustable from 1–16                                                             |
-| Excluded sites                | Hostnames on which AutoApply is disabled                                            |
+| Section              | Setting                       | Default / effect                                                                    |
+| -------------------- | ----------------------------- | ----------------------------------------------------------------------------------- |
+| Filling              | Overwrite pre-filled fields   | Off; leave existing values alone                                                    |
+| Filling              | Double-check answers with AI  | On, for manual fills; YOLO review is configured separately                          |
+| Filling              | Highlight fields on the page  | On; colored outlines and badges                                                     |
+| Filling              | Offer to save my answers      | Off; enable prompts to remember answers you enter for flagged questions             |
+| Documents and essays | Upload résumés                | Variant select; separate YOLO choice                                                |
+| Documents and essays | Write cover letters           | Off for manual PDF generation                                                       |
+| Documents and essays | Draft essays with AI          | On                                                                                  |
+| Consents             | Auto-accept required consents | On                                                                                  |
+| Consents             | Optional consents             | Auto-decline                                                                        |
+| Sites and CAPTCHAs   | Excluded sites                | Hostnames on which AutoApply is disabled                                            |
+| Sites and CAPTCHAs   | Click CAPTCHAs for me         | Off; needs the CAPTCHA helper (below)                                               |
+| Advanced             | Fields per AI request         | 40; adjustable from 1–200, with larger pages split into parallel batches            |
+| Advanced             | AI request timeout            | 25,000 ms; essays receive twice the timeout and Claude has an additional multiplier |
+| Advanced             | Parallel AI requests          | 4; adjustable from 1–16                                                             |
 
-### Auto CAPTCHAs
+### Click CAPTCHAs for me
 
 When a page AutoApply is applying on, filling or searching needs a CAPTCHA (reCAPTCHA, hCaptcha, Cloudflare and similar), this brings its tab forward, moves your mouse onto the CAPTCHA and clicks it once. It waits until the checkbox has loaded, so that click counts. If a puzzle opens, you solve it; if the click couldn't be made, you click. Mouse, keyboard and touch are blocked for that instant (under a tenth of a second when measured on Windows). Once it's solved, or after 10 seconds without a click (2 minutes for a puzzle), you're put back in your previous tab and app; YOLO sets an unsolved job aside with its usual notification and goes on. AutoApply never solves puzzles, and never does this over a full-screen app. Some sites' terms forbid automated clicks on their checks; leave the setting off to click every CAPTCHA yourself.
 
@@ -335,7 +335,7 @@ Search filters include:
 
 For a company site, enter its actual listings/search page. Generic pages are not paginated or clicked through; a search URL can include `{q}` for your query. Board jobs are routed to employer applications; LinkedIn Easy Apply is not supported.
 
-If Indeed requires a bot check during discovery, AutoApply can open the search in front, notify you and wait up to 10 minutes for you to complete it. With **Auto CAPTCHAs** on, it also clicks the checkbox; a puzzle is yours to solve.
+If Indeed requires a bot check during discovery, AutoApply can open the search in front, notify you and wait up to 10 minutes for you to complete it. With **Click CAPTCHAs for me** on, it also clicks the checkbox; a puzzle is yours to solve.
 
 ### Queue controls and starting batches
 
@@ -462,7 +462,7 @@ The extension requests broad site access because applications can be hosted anyw
 - Autofill is designed for varied job sites through a general scanner/filler/reviewer. No list of supported ATSs guarantees every form or widget will work.
 - Browser-internal/restricted pages cannot be filled. Host exclusions and browser site-access settings can also prevent AutoApply from running.
 - Custom calendar widgets that reject typed dates, some synthetic-event-resistant controls, cross-origin upload dropzones and uploaders requiring an OS action may need manual input.
-- CAPTCHA puzzles and unresolved bot checks require you (**Behavior → Auto CAPTCHAs** clicks the checkbox for you); real input and tab fallback do not guarantee a site's acceptance.
+- CAPTCHA puzzles and unresolved bot checks require you (**Behavior → Click CAPTCHAs for me** clicks the checkbox for you); real input and tab fallback do not guarantee a site's acceptance.
 - Government IDs and payment numbers are manual. Account passwords are handled only through YOLO's separate authentication workflow.
 - Discovery can miss small or ambiguous locations; generic career pages are read once without pagination. AI relevance screening uses listing metadata, not full descriptions.
 - LinkedIn Easy Apply is unsupported; use an employer's posting link.
@@ -481,7 +481,7 @@ The extension requests broad site access because applications can be hosted anyw
 | Model overloaded / 503                              | Retries and the configured fallback may recover; try another primary/fallback model.                                                                               |
 | All keys rate-limited                               | Read the retry time. Manual retries are automatic only for short waits; use separate-project capacity or wait for reset.                                           |
 | Claude bridge missing / configured for another copy | Rerun the setup command for this extension ID. Reinstalling the bridge can also expose newer capabilities.                                                         |
-| CAPTCHA helper missing or stopped                   | Rerun the setup command under Behavior → Auto CAPTCHAs, then Test. Antivirus or Windows Smart App Control can block a helper that holds input.                     |
+| CAPTCHA helper missing or stopped                   | Rerun the setup command under Behavior → Click CAPTCHAs for me, then Test. Antivirus or Windows Smart App Control can block a helper that holds input.             |
 | Claude not signed in / too old                      | Run `claude`, sign in with `/login` as needed, or run `claude update`; then Test connection.                                                                       |
 | Claude usage limit reached                          | Wait until the displayed reset or change provider to Gemini with usable keys/models. Hybrid mode still needs Claude capacity for its Claude tasks.                 |
 | YOLO finds no jobs                                  | Check search/location/date filters and Applications → Last source check, including Indeed/Jobright sign-in warnings.                                               |

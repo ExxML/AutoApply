@@ -6,105 +6,104 @@ import type { Settings } from "../../shared/types";
 type Bool = { [K in keyof Settings]: Settings[K] extends boolean ? K : never }[keyof Settings];
 type Num = { [K in keyof Settings]: Settings[K] extends number ? K : never }[keyof Settings];
 
-const TOGGLES: [Bool, string, string][] = [
-  ["overwritePrefilled", "Overwrite pre-filled fields", "Off: fields that already have a value are left alone."],
-  [
-    "autoAcceptAcknowledgements",
-    "Auto-accept required consents",
-    "Consents needed to apply (privacy notice, terms, attestations). Off: they are flagged for you instead of accepted. Matching Profile consent settings always take priority; Unset flags the question for you.",
-  ],
-  [
-    "draftEssays",
-    "Draft essays with AI",
-    "Open-ended questions are drafted and badged “AI draft – review”. Off: they are flagged for you.",
-  ],
-  [
-    "coverLetterPdfs",
-    "Write cover letters",
-    "If no cover letter is uploaded in Documents, generate a tailored cover letter for the job from your cover letter template. Off: the field is flagged for you. YOLO has its own setting.",
-  ],
-  [
-    "reviewFills",
-    "Review manual fills with AI",
-    "After a manual fill, AI checks answers against your profile, corrects mistakes and fills missed fields. Adds time and AI usage; choose the review model under AI. Off: the usual autofill without a second review.",
-  ],
-  ["showBadges", "Show field badges", "Colored outlines and tags on each field. The overlay list works either way."],
-  [
-    "learnPrompts",
-    "Offer to save my answers",
-    "After you answer a field the extension couldn't, offer to remember it.",
-  ],
-];
-
-const NUMBERS: [Num, string, string, number, number][] = [
-  [
-    "maxFieldsPerRequest",
-    "Fields per AI request",
-    "Larger pages are split into parallel requests of this size.",
-    1,
-    200,
-  ],
-  [
-    "requestTimeoutMs",
-    "Request timeout (ms)",
-    "Per AI request; essays get twice this, and Claude twice again (Claude Code starts up each time).",
-    1000,
-    120000,
-  ],
-  [
-    "maxConcurrentRequests",
-    "Parallel AI requests",
-    "How many AI calls may run at once (with Claude, each runs Claude Code).",
-    1,
-    16,
-  ],
-];
+const RESUME_HELP: Record<Settings["resumeUpload"], string> = {
+  variants: "The résumé in Documents that best fits the job. Fast, no AI.",
+  tailor: "Your LaTeX résumé, tailored to the job. Slower, uses AI.",
+  flag: "Résumé uploads are left for you.",
+};
 
 export function Behavior() {
   const s = useStored("settings");
   if (!s) return <p>Loading…</p>;
   const set = (patch: Partial<Settings>) => void save({ settings: { ...s, ...patch } });
+  const toggle = (k: Bool, label: string, help: string) => (
+    <Toggle label={label} help={help} checked={s[k]} onChange={(v) => set({ [k]: v })} />
+  );
+  const number = (k: Num, label: string, help: string, min: number, max: number) => (
+    <NumberInput label={label} help={help} value={s[k]} min={min} max={max} onChange={(v) => set({ [k]: v })} />
+  );
   return (
-    <section>
+    <section class="behavior">
       <h1>Behavior</h1>
+      <p class="intro">
+        How AutoApply fills applications. <a href="#/yolo">YOLO Mode</a> has its own résumé, cover letter and AI review
+        settings.
+      </p>
+      <h2>Filling</h2>
       <div class="form">
-        {TOGGLES.map(([k, label, help]) => (
-          <>
-            <Toggle label={label} help={help} checked={s[k]} onChange={(v) => set({ [k]: v })} />
-            {k === "autoAcceptAcknowledgements" && (
-              <SelectInput
-                label="Optional consents"
-                help="Only applies to optional consents without a matching Profile consent setting (for example, SMS updates about this application). Matching Profile settings always take priority; Unset flags the question for you."
-                value={s.optionalConsents}
-                options={[
-                  ["decline", "Auto-decline"],
-                  ["accept", "Auto-accept"],
-                  ["ask", "Flag for me"],
-                ]}
-                onChange={(v) => set({ optionalConsents: v as Settings["optionalConsents"] })}
-              />
-            )}
-            {k === "coverLetterPdfs" && (
-              <SelectInput
-                label="Upload résumés"
-                help="Variant select: the résumé PDF in Documents that best fits the job (fast, no AI). AI tailor: your LaTeX résumé, tailored to the job by the AI (slower, uses tokens). Flag for me: résumé uploads are left for you. YOLO has its own setting."
-                value={s.resumeUpload}
-                options={[
-                  ["variants", "Variant select"],
-                  ["tailor", "AI tailor"],
-                  ["flag", "Flag for me"],
-                ]}
-                onChange={(v) => set({ resumeUpload: v as Settings["resumeUpload"] })}
-              />
-            )}
-          </>
-        ))}
-        {NUMBERS.map(([k, label, help, min, max]) => (
-          <NumberInput label={label} help={help} value={s[k]} min={min} max={max} onChange={(v) => set({ [k]: v })} />
-        ))}
+        {toggle(
+          "overwritePrefilled",
+          "Overwrite pre-filled fields",
+          "Off: fields that already have a value are left alone.",
+        )}
+        {toggle(
+          "reviewFills",
+          "Double-check answers with AI",
+          "After a manual fill, AI corrects mistakes and fills missed fields. Slower, and uses more AI.",
+        )}
+        {toggle(
+          "showBadges",
+          "Highlight fields on the page",
+          "Colored outlines and tags on each field. The AutoApply panel lists them either way.",
+        )}
+        {toggle(
+          "learnPrompts",
+          "Offer to save my answers",
+          "When you answer a field AutoApply couldn't, offer to remember it.",
+        )}
+      </div>
+      <h2>Documents and essays</h2>
+      <div class="form">
+        <SelectInput
+          label="Upload résumés"
+          help={RESUME_HELP[s.resumeUpload]}
+          value={s.resumeUpload}
+          options={[
+            ["variants", "Variant select"],
+            ["tailor", "AI tailor"],
+            ["flag", "Flag for me"],
+          ]}
+          onChange={(v) => set({ resumeUpload: v as Settings["resumeUpload"] })}
+        />
+        {toggle(
+          "coverLetterPdfs",
+          "Write cover letters",
+          "When Documents has no cover letter, AI writes one for the job from your template. Off: flagged for you.",
+        )}
+        {toggle(
+          "draftEssays",
+          "Draft essays with AI",
+          "Drafts open-ended answers, marked “AI draft – review”. Off: flagged for you.",
+        )}
+      </div>
+      <h2>Consents</h2>
+      <p class="help above">
+        Your <a href="#/profile/background">Profile consent settings</a> come first where they match a question; Unset
+        ones are flagged for you.
+      </p>
+      <div class="form">
+        {toggle(
+          "autoAcceptAcknowledgements",
+          "Auto-accept required consents",
+          "Privacy notices, terms and attestations needed to apply. Off: flagged for you.",
+        )}
+        <SelectInput
+          label="Optional consents"
+          help="Such as text messages about your application."
+          value={s.optionalConsents}
+          options={[
+            ["decline", "Auto-decline"],
+            ["accept", "Auto-accept"],
+            ["ask", "Flag for me"],
+          ]}
+          onChange={(v) => set({ optionalConsents: v as Settings["optionalConsents"] })}
+        />
+      </div>
+      <h2>Sites and CAPTCHAs</h2>
+      <div class="form">
         <TagInput
           label="Excluded sites"
-          help="Host names where the extension does nothing at all, e.g. mail.google.com."
+          help="AutoApply does nothing on these sites, e.g. mail.google.com."
           value={s.excludedHosts}
           onChange={(v) =>
             set({
@@ -117,15 +116,48 @@ export function Behavior() {
             })
           }
         />
-        {/* Last, so the setup that appears under it shifts no other setting. */}
-        <Toggle
-          label="Auto CAPTCHAs"
-          help="When a page AutoApply is applying on, filling or searching needs a CAPTCHA, its tab comes forward and your mouse is moved onto the CAPTCHA and clicks it once. If a puzzle opens, you solve it. Mouse, keyboard and touch are blocked for that instant. Once it's solved, or after 10 seconds without a click (2 minutes for a puzzle), you're back where you were. Never over a full-screen app. Off: YOLO sends a desktop notification; click it to open the CAPTCHA's tab."
-          checked={s.captchaTakeover}
-          onChange={(v) => set({ captchaTakeover: v })}
-        />
-        {s.captchaTakeover && <TakeoverSetup />}
+        {toggle(
+          "captchaTakeover",
+          "Click CAPTCHAs for me",
+          "Brings the CAPTCHA's tab forward and clicks it with your mouse, blocking input for an instant. You solve any puzzle. Off: YOLO notifies you instead.",
+        )}
       </div>
+      <details>
+        <summary>How clicking CAPTCHAs works</summary>
+        <ul class="help">
+          <li>It happens when a page AutoApply is applying on, filling or searching needs a CAPTCHA.</li>
+          <li>Your mouse moves onto the CAPTCHA and clicks once. Mouse, keyboard and touch are blocked meanwhile.</li>
+          <li>
+            Once it's solved, or after 10 seconds without a click (2 minutes for a puzzle), you're back where you were.
+          </li>
+          <li>It never interrupts a full-screen app.</li>
+          <li>When off, click YOLO's desktop notification to open the CAPTCHA's tab.</li>
+        </ul>
+      </details>
+      {s.captchaTakeover && <TakeoverSetup />}
+      <details>
+        <summary>
+          <h2>Advanced</h2>
+        </summary>
+        <p class="help above">The defaults suit most people.</p>
+        <div class="form">
+          {number(
+            "maxFieldsPerRequest",
+            "Fields per AI request",
+            "Larger pages are split into parallel requests of this size.",
+            1,
+            200,
+          )}
+          {number(
+            "requestTimeoutMs",
+            "AI request timeout (ms)",
+            "Essays get twice this, and Claude twice again.",
+            1000,
+            120000,
+          )}
+          {number("maxConcurrentRequests", "Parallel AI requests", "How many AI calls may run at once.", 1, 16)}
+        </div>
+      </details>
     </section>
   );
 }

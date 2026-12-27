@@ -97,7 +97,7 @@ describe("selective import planning", () => {
         ["Documents", "Résumé text", "Résumé text"],
         ["Documents", "AI tailoring prompt", "Tailor Prompt"],
         ["AI", "Models", "Claude › Fill › Model"],
-        ["Behavior", "Autofill settings", "Overwrite pre-filled fields"],
+        ["Behavior", "Filling", "Overwrite pre-filled fields"],
         ["YOLO Mode", "Schedule", "Applications per batch"],
         ["YOLO Mode", "Review before submission", "Submission Review › Mode"],
       ]),

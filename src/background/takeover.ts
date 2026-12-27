@@ -1,5 +1,5 @@
-// Takes the user to a CAPTCHA (Behavior > Auto CAPTCHAs): its tab in front and the mouse on it, all input blocked
-// until then by the CAPTCHA helper (src/native/takeover.*). The helper clicks it once, the user solves any
+// Takes the user to a CAPTCHA (Behavior > Click CAPTCHAs for me): its tab in front and the mouse on it, all input
+// blocked until then by the CAPTCHA helper (src/native/takeover.*). The helper clicks it once, the user solves any
 // puzzle that opens, and giveBack() returns them after.
 import type { CaptchaPoint, Message } from "../shared/messages";
 import { expandGroup } from "./tabStrip";

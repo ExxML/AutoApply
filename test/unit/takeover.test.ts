@@ -1,4 +1,4 @@
-// Behavior > Auto CAPTCHAs: the background's part (background/takeover.ts) with a stand-in helper, where the mouse
+// Behavior > Click CAPTCHAs for me: the background's part (background/takeover.ts) with a stand-in helper, where the mouse
 // goes (content/yolo/takeover.ts), and the helper's setup command.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { aim, giveBack, takeOver, TakeoverError } from "../../src/background/takeover";

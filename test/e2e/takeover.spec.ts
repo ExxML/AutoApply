@@ -1,4 +1,4 @@
-// Behavior > Auto CAPTCHAs end to end in the built extension, with the CAPTCHA helper stubbed: what it is asked,
+// Behavior > Click CAPTCHAs for me end to end in the built extension, with the CAPTCHA helper stubbed: what it is asked,
 // and where the user is left. The helper itself is tested in test/unit/takeoverHost.test.ts.
 import type { BrowserContext, Page, Worker } from "@playwright/test";
 import type { Application } from "../../src/shared/yolo";
@@ -196,7 +196,7 @@ test("the setting shows the helper's setup, and Test has it click its target", a
   await stub(sw);
   await page.goto(`chrome-extension://${new URL(sw.url()).host}/src/options/index.html#/behavior`);
   await expect(page.getByText("CAPTCHA helper")).toHaveCount(0);
-  await page.getByLabel("Auto CAPTCHAs").check();
+  await page.getByLabel("Click CAPTCHAs for me").check();
   await expect(page.getByRole("heading", { name: "CAPTCHA helper" })).toBeVisible();
   await expect(page.locator("pre.cmd").first()).toContainText(/FromBase64String|base64 --decode/);
   // Headless shows no permission prompt.

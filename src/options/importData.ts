@@ -201,6 +201,11 @@ const SETTINGS_GROUPS: [string, string, string[]][] = [
   ["Documents", "AI tailoring prompt", ["tailorPrompt", "tailorOnePage"]],
   ["AI", "Provider", ["aiProvider", "geminiFill"]],
   ["AI", "Models", ["claude", "reviewTimeoutMs"]],
+  ["Behavior", "Filling", ["overwritePrefilled", "reviewFills", "showBadges", "learnPrompts"]],
+  ["Behavior", "Documents and essays", ["resumeUpload", "coverLetterPdfs", "draftEssays"]],
+  ["Behavior", "Consents", ["autoAcceptAcknowledgements", "optionalConsents"]],
+  ["Behavior", "Sites and CAPTCHAs", ["excludedHosts", "captchaTakeover"]],
+  ["Behavior", "Advanced", ["maxFieldsPerRequest", "requestTimeoutMs", "maxConcurrentRequests"]],
 ];
 const YOLO_GROUPS: [string, string[]][] = [
   ["Schedule", ["enabled", "intervalMin", "batchSize"]],
@@ -227,13 +232,18 @@ const YOLO_GROUPS: [string, string[]][] = [
 const LABELS: Record<string, string> = {
   "settings.overwritePrefilled": "Overwrite pre-filled fields",
   "settings.autoAcceptAcknowledgements": "Auto-accept required consents",
+  "settings.optionalConsents": "Optional consents",
   "settings.coverLetterPdfs": "Write cover letters",
+  "settings.draftEssays": "Draft essays with AI",
   "settings.resumeUpload": "Upload résumés",
-  "settings.reviewFills": "Review manual fills with AI",
+  "settings.reviewFills": "Double-check answers with AI",
+  "settings.showBadges": "Highlight fields on the page",
   "settings.learnPrompts": "Offer to save my answers",
   "settings.maxFieldsPerRequest": "Fields per AI request",
   "settings.maxConcurrentRequests": "Parallel AI requests",
+  "settings.requestTimeoutMs": "AI request timeout (ms)",
   "settings.excludedHosts": "Excluded sites",
+  "settings.captchaTakeover": "Click CAPTCHAs for me",
   "settings.essayDefaultWords": "Essay length (words)",
   "settings.coverLetterDefaultWords": "Cover letter length (words)",
   "settings.coverLetterOnePage": "Keep generated cover letters to one page",
@@ -270,7 +280,7 @@ function location(key: LocalKey, path: string[]): { page: string; section: strin
   }
   if (key === "settings") {
     const group = SETTINGS_GROUPS.find(([, , keys]) => keys.includes(first));
-    return { page: group?.[0] ?? "Behavior", section: group?.[1] ?? "Autofill settings", label };
+    return { page: group?.[0] ?? "Behavior", section: group?.[1] ?? "Advanced", label };
   }
   if (key === "yolo")
     return {
