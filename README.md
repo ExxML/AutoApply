@@ -548,7 +548,7 @@ $chromium = node -p "require('@playwright/test').chromium.executablePath()"
 & $chromium "--user-data-dir=$d\profile" "--load-extension=$d\ext" --no-first-run
 ```
 
-- To reopen the same profile with its data, run only the last two lines in the same terminal.
+- To reopen the same profile with its data, run the commands without the `Remove-Item` and `npx` lines.
 - To see every default, choose **Data → Export JSON** before changing anything: `settings` and `yolo` hold them all. They are defined in `src/shared/settings.ts` and `src/shared/yolo.ts`.
 - Don't run the Claude bridge or CAPTCHA helper setup command from this profile. It registers the helper to the test extension's ID in every browser, disconnecting your regular install until you rerun setup from there.
 
