@@ -163,7 +163,8 @@ function renderField(
   );
 }
 
-export function Profile({ spec }: { spec: GroupSpec }) {
+/** A group's fields in their panels, saved as they are filled in. */
+export function ProfilePanels({ spec }: { spec: GroupSpec }) {
   const [profile, update] = useProfile();
   if (!profile) return <p>Loading…</p>;
   const change = (path: string, v: unknown) =>
@@ -186,17 +187,7 @@ export function Profile({ spec }: { spec: GroupSpec }) {
     panels.at(-1)!.items.push(item);
   }
   return (
-    <section class="panels profile">
-      <h1>{spec.title}</h1>
-      <p class="intro">
-        {spec.intro}
-        {spec.id === "essayGuidance" && (
-          <>
-            {" "}
-            The cover letter template and length are in <a href="#/documents">Documents</a>.
-          </>
-        )}
-      </p>
+    <>
       {panels.map(({ title, items }) => (
         <div class="panel-box" key={items[0].path}>
           {title && <h2>{title}</h2>}
@@ -213,6 +204,24 @@ export function Profile({ spec }: { spec: GroupSpec }) {
           </div>
         </div>
       ))}
+    </>
+  );
+}
+
+export function Profile({ spec }: { spec: GroupSpec }) {
+  return (
+    <section class="panels profile">
+      <h1>{spec.title}</h1>
+      <p class="intro">
+        {spec.intro}
+        {spec.id === "essayGuidance" && (
+          <>
+            {" "}
+            The cover letter template and length are in <a href="#/documents">Documents</a>.
+          </>
+        )}
+      </p>
+      <ProfilePanels spec={spec} />
     </section>
   );
 }

@@ -13,6 +13,7 @@ export const PAGES = {
   ai: "AI",
   applications: "Applications",
   data: "Data",
+  guide: "Guide",
 };
 export type Page = keyof typeof PAGES;
 

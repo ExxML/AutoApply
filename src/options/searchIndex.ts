@@ -72,6 +72,7 @@ const NOT_SETTINGS = ["yolo.enabled"];
 /** Settings kept as one value or not in storage under their own name. */
 const OTHERS: Entry[] = [
   whole("setup", "start wizard checklist"),
+  whole("guide", "help how to tutorial popup badge colors keyboard shortcuts practice"),
   entry("documents", "How résumés are uploaded", "How résumés are uploaded", "cv upload mode"),
   entry("documents", "Your documents", "Your documents", "upload file pdf docx cv transcript primary résumé"),
   entry("documents", "AI tailoring", "Résumé for AI tailoring (.tex)", "latex upload cv"),

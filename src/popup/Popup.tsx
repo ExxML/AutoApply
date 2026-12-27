@@ -333,7 +333,22 @@ export function Popup() {
       {msg && <p class="err">{msg}</p>}
       {host && tab?.id !== undefined && <MakeDocs tabId={tab.id} />}
       <div class="meta">
-        {info?.ready ? "Ready" : "Setup needed"} · Model: {info?.model ?? "none"}
+        {!info ? (
+          "Checking…"
+        ) : info.ready ? (
+          "Ready"
+        ) : (
+          <a
+            href="#"
+            onClick={(e) => {
+              e.preventDefault();
+              openOptions("/setup");
+            }}
+          >
+            Finish setup
+          </a>
+        )}{" "}
+        · Model: {info?.model ?? "none"}
         {info?.provider !== "claude" && ` · ${info?.keysTotal ?? 0} keys · ${info?.keysHealthy ?? 0} healthy`}
       </div>
       {yolo && (
@@ -523,6 +538,15 @@ export function Popup() {
           }}
         >
           Settings
+        </a>
+        <a
+          href="#"
+          onClick={(e) => {
+            e.preventDefault();
+            openOptions("/guide");
+          }}
+        >
+          Guide
         </a>
       </div>
     </div>

@@ -792,3 +792,43 @@ export const PROFILE_GROUPS: GroupSpec[] = [
     ],
   },
 ];
+
+/** What nearly every application asks, for Setup. `required`: Setup counts it (some countries have no postal code). */
+const ESSENTIAL_FIELDS: [path: string, required: boolean][] = [
+  ["personal.firstName", true],
+  ["personal.lastName", true],
+  ["personal.email", true],
+  ["personal.phone.countryCode", false],
+  ["personal.phone.number", true],
+  ["personal.address.line1", true],
+  ["personal.address.city", true],
+  ["personal.address.country", true],
+  ["personal.address.region", false],
+  ["personal.address.postalCode", false],
+  ["workAuthorization.entries", false],
+];
+const ITEMS = new Map(PROFILE_GROUPS.flatMap((g) => g.items.map((i) => [i.path, i] as const)));
+
+/** The same fields as on the Profile page. Not one of its groups: those are searched, and blank ones told to the AI. */
+export const ESSENTIALS: GroupSpec = {
+  id: "essentials",
+  title: "Essentials",
+  intro: "",
+  panels: {
+    "personal.firstName": "Name and contact",
+    "personal.address.line1": "Address",
+    "workAuthorization.entries": "Where you can work",
+  },
+  items: ESSENTIAL_FIELDS.map(([path]) => ITEMS.get(path)!),
+};
+
+/** The names of the essentials still blank. */
+export function missingEssentials(p: Profile): string[] {
+  const at = (path: string) =>
+    path.split(".").reduce<unknown>((o, k) => (o as Record<string, unknown> | undefined)?.[k], p);
+  const blank = ESSENTIAL_FIELDS.filter(([path, required]) => required && !String(at(path) ?? "").trim()).map(
+    ([path]) => (ITEMS.get(path) as FieldSpec).label,
+  );
+  const canWork = p.workAuthorization.entries.some((e) => e.country && e.authorized);
+  return canWork ? blank : [...blank, "Where you can work"];
+}

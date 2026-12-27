@@ -55,7 +55,8 @@ export function Keys() {
         <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">
           aistudio.google.com/apikey
         </a>
-        . Add several keys to rotate automatically when one hits a rate limit.
+        : sign in with Google, create a key and paste it below. Add several keys to rotate automatically when one hits a
+        rate limit.
       </p>
       <p class="note">{QUOTA_NOTE}</p>
       {keys.length > 0 && (

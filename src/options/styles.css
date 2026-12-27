@@ -2249,3 +2249,151 @@ main:has(> .panels) {
     order: 1;
   }
 }
+/* Setup and Guide */
+.panels .panel-box > :is(p, .plain-list) + :is(p, .plain-list) {
+  margin-top: 10px;
+}
+.panels .panel-box > p {
+  margin-block: 8px;
+}
+.plain-list {
+  margin: 8px 0;
+  padding-left: 20px;
+}
+.plain-list li + li {
+  margin-top: 6px;
+}
+.trio,
+.two-ways {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px 24px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.trio li {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 8px;
+  align-content: start;
+}
+.trio li > :last-child {
+  grid-column: 2;
+}
+.two-ways p {
+  margin: 0 0 6px;
+}
+.change-model {
+  margin: 0 0 16px;
+}
+.change-model > .panel-box {
+  margin-top: 10px;
+}
+.section-links {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 8px 24px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.section-links li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.section-links .count {
+  margin: 0;
+}
+.guide-rows {
+  margin: 10px 0 0;
+}
+.guide-rows > div {
+  display: grid;
+  grid-template-columns: 130px minmax(0, 1fr);
+  gap: 2px 16px;
+  align-items: baseline;
+}
+.guide-rows > div + div {
+  margin-top: 10px;
+}
+.guide-rows + .row {
+  margin-top: 16px;
+}
+.guide-rows dd {
+  margin: 0;
+}
+kbd {
+  padding: 1px 6px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--bg);
+  font: inherit;
+  font-size: 12px;
+  white-space: nowrap;
+}
+/* The tags content/ui/styles.css draws on a page: the same in light and dark. */
+.fill-tag {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 999px;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.fill-tag.green {
+  background: #12a150;
+}
+.fill-tag.blue {
+  background: #2563eb;
+}
+.fill-tag.purple {
+  background: #8b2cf5;
+}
+.fill-tag.orange {
+  background: #ea6c00;
+}
+.fill-tag.yellow {
+  background: #d6a100;
+}
+.fill-tag.red {
+  background: #dc2626;
+}
+.popup-tour {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 16px 28px;
+  align-items: center;
+  margin-top: 12px;
+}
+.guide .popup {
+  width: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+}
+.guide .marked {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+  margin-top: 8px;
+}
+.guide .marked > div > .btn,
+.guide .marked .tabs-row .btn {
+  width: 100%;
+  text-align: center;
+}
+.guide .marked .btn.primary {
+  font-weight: 600;
+}
+.guide .marked :is(.tabs-row, .yolo) {
+  margin-top: 0;
+}
+.guide .popup .step-mark,
+.trio .step-mark {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--accent);
+}

@@ -90,7 +90,8 @@ test("every panel and card has even space around what it holds", async ({ sw, pa
     );
   const found: string[] = [];
   const pages = [
-    ...[1, 2, 3, 4].map((step) => `setup/${step}`),
+    ...[0, 1, 2, 3, 4].map((step) => `setup/${step}`),
+    "guide",
     ...PROFILE_GROUPS.map((g) => `profile/${g.id}`),
     "documents",
     "behavior",
@@ -505,7 +506,9 @@ test("setup: adding a key fetches models; only text models, newest first; the ch
     await expect(page.locator("td.mono")).toHaveText("••••-key");
     expect(mock.calls.some((c) => c.kind === "list" && c.key === "AIza-test-key")).toBe(true);
 
-    await page.goto(`chrome-extension://${id}/src/options/index.html#/setup/2`);
+    // Still on the step it finished, whose model is already chosen.
+    expect(page.url()).toMatch(/#\/setup\/1$/);
+    await page.getByText("Change model (optional): using gemini-2.5-flash-lite").click();
     const ids = page.locator(".models .model .mono");
     await expect(ids).toHaveText([
       "gemini-2.5-pro",

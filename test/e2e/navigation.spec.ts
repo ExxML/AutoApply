@@ -1,6 +1,5 @@
 // Finding a way around the settings: the sidebar's sections and counts, and its search.
 import { SEARCH_INDEX } from "../../src/options/searchIndex";
-import { EducationSchema, emptyProfile } from "../../src/shared/profileSchema";
 import { expect, PROFILE, seed, test } from "./extension";
 
 const optionsUrl = (sw: { url(): string }) => `chrome-extension://${new URL(sw.url()).host}/src/options/index.html`;
@@ -179,23 +178,18 @@ test("the sidebar counts what needs the user, and Setup moves down once it is do
   await expect(pages.getByRole("link", { name: /^Profile \d+ blank fields/ })).toBeVisible();
   await expect(pages.getByRole("link").first()).toHaveText(/^Setup2/);
   await page.goto(`${optionsUrl(sw)}#/setup`);
-  await expect(page.getByText("2 of 4 done. Left: Connect AI, Complete profile.")).toBeVisible();
-  // Every text the last step counts, filled in.
-  const fill = (v: unknown): unknown =>
-    v && typeof v === "object" && !Array.isArray(v)
-      ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, fill(x)]))
-      : v || "yes";
-  const { personal, preferences } = emptyProfile();
+  await expect(page.getByText("1 of 3 done. Left: Connect AI, Your profile.")).toBeVisible();
+  // On to the first step left, and no further once there.
+  await expect(page).toHaveURL(/#\/setup\/1$/);
   await sw.evaluate(({ profile, key }) => chrome.storage.local.set({ profile, apiKeys: [key] }), {
     profile: {
       ...PROFILE,
-      personal: fill(personal),
-      education: [fill(EducationSchema.parse({}))],
-      preferences: fill(preferences),
+      personal: { ...PROFILE.personal, address: { ...PROFILE.personal.address, line1: "1 Example Street" } },
     },
     key: { id: "k", label: "Main", key: "made-up", addedAt: 0 },
   });
   await expect(page.getByText(/You're all set/)).toBeVisible();
   await expect(pages.getByRole("link").first()).toHaveText(/^Profile/);
   await expect(pages.getByRole("link").last()).toHaveText("Setup");
+  await expect(page).toHaveURL(/#\/setup\/1$/);
 });

@@ -2,6 +2,7 @@
 // editable résumé text (Documents → Résumé text), including the user's edits.
 import { useState } from "preact/hooks";
 import { isErr, send } from "../../shared/messages";
+import { importLabel, profileFields } from "../importData";
 import { getPath, isEmpty, leaves, newEntries, setPath, useProfile } from "../store";
 
 const show = (v: unknown) =>
@@ -12,6 +13,12 @@ const show = (v: unknown) =>
         )
         .join(", ")
     : String(v);
+
+/** As the Profile page names it: "Personal › First name". */
+const name = (path: string) => {
+  const f = profileFields.get(path);
+  return f ? `${f.section} › ${f.label}` : path.split(".").map(importLabel).join(" › ");
+};
 
 export function Prefill() {
   const [profile, update] = useProfile();
@@ -78,7 +85,7 @@ export function Prefill() {
                         setDiff(next);
                       }}
                     />{" "}
-                    <span class="mono">{d.path}</span> → {isEmpty(getPath(profile, d.path)) ? "" : "add "}
+                    <span class="muted">{name(d.path)}:</span> {isEmpty(getPath(profile, d.path)) ? "" : "add "}
                     {show(d.value)}
                   </label>
                 </li>

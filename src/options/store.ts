@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { createStorage, type LocalKey, type LocalValues } from "../shared/storage";
 import type { Profile } from "../shared/types";
+import { missingEssentials } from "./profileFields";
 
 export const store = createStorage("options");
 
@@ -114,18 +115,6 @@ export function newEntries(path: string, have: unknown[], found: unknown[]): unk
   return found.filter((x) => !isEmpty(x) && !seen.has(key(x)) && !!seen.add(key(x)));
 }
 
-/** §8.1 completeness: personal.*, each work-auth entry, first education entry, preferences.*. */
-export function completeness(p: Profile): number {
-  const items = [
-    ...leaves(p.personal, "personal"),
-    ...p.workAuthorization.entries.flatMap((e) => leaves(e)),
-    ...(p.education[0] ? leaves(p.education[0]) : leaves({ school: "", degree: "", major: "" })),
-    ...leaves(p.preferences, "preferences"),
-  ];
-  if (!p.workAuthorization.entries.length) items.push(["workAuthorization", ""]);
-  return Math.round((100 * items.filter(([, v]) => !isEmpty(v)).length) / items.length);
-}
-
 /** Setup's steps and whether each is done; undefined until loaded. */
 export function useSetupSteps(): { title: string; done: boolean }[] | undefined {
   const keys = useStored("apiKeys");
@@ -137,10 +126,9 @@ export function useSetupSteps(): { title: string; done: boolean }[] | undefined 
   if (!keys || model === undefined || !settings || claudeReady === undefined || !docs || !profile) return undefined;
   const claude = settings.aiProvider === "claude";
   return [
-    { title: "Connect AI", done: claude ? !!claudeReady : keys.length > 0 },
-    { title: "Choose model", done: claude ? !!claudeReady : !!model },
-    { title: "Upload résumé", done: docs.some((d) => d.isPrimaryResume) },
-    { title: "Complete profile", done: completeness(profile) >= 80 },
+    { title: "Connect AI", done: claude ? claudeReady : keys.length > 0 && !!model },
+    { title: "Add résumé", done: docs.some((d) => d.isPrimaryResume) },
+    { title: "Your profile", done: !missingEssentials(profile).length },
   ];
 }
 

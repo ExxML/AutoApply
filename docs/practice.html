@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <!-- Nothing here can be sent anywhere: no scripts, no requests, no form submission. -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'"
+    />
+    <title>Practice application | AutoApply</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --line: light-dark(#d0d5dd, #3a4258);
+        --muted: light-dark(#667085, #9aa3b8);
+        --accent: light-dark(#4f46e5, #7c74ff);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        max-width: 680px;
+        margin: 0 auto;
+        padding: 24px 20px 96px;
+        background: light-dark(#fff, #141722);
+        color: light-dark(#1f2330, #eef0f6);
+        font:
+          15px/1.5 system-ui,
+          sans-serif;
+      }
+      .practice {
+        padding: 12px 16px;
+        border-radius: 8px;
+        background: color-mix(in srgb, var(--accent) 12%, transparent);
+      }
+      .practice p {
+        margin: 0;
+      }
+      h1 {
+        margin: 28px 0 0;
+      }
+      h2 {
+        margin: 28px 0 8px;
+        font-size: 18px;
+      }
+      .field {
+        margin: 0 0 24px;
+        padding: 0;
+        border: 0;
+      }
+      .field > label,
+      legend {
+        display: block;
+        margin-bottom: 6px;
+        padding: 0;
+        font-weight: 600;
+      }
+      input:not([type="radio"]),
+      select,
+      textarea {
+        width: 100%;
+        padding: 8px 10px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: transparent;
+        color: inherit;
+        font: inherit;
+      }
+      option {
+        background: light-dark(#fff, #1d2130);
+      }
+      .field > label:has(input) {
+        display: inline-block;
+        font-weight: 400;
+        margin-right: 20px;
+      }
+      button {
+        padding: 9px 18px;
+        border: 0;
+        border-radius: 8px;
+        background: var(--accent);
+        color: #fff;
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      #end {
+        max-width: 420px;
+        padding: 24px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: light-dark(#fff, #1d2130);
+        color: inherit;
+      }
+      #end::backdrop {
+        background: #0006;
+      }
+      #end h2 {
+        margin-top: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="practice">
+      <p>
+        <strong>This is practice.</strong> The job and company are made up, and nothing you enter leaves this page. Open
+        the AutoApply popup and click <strong>Fill this page</strong>.
+      </p>
+    </div>
+    <h1>Junior Analyst</h1>
+    <p>Acme Robotics (made up)</p>
+    <h2>About the role</h2>
+    <p>
+      You would help our team understand how people use our warehouse robots: collect data, look for patterns, and
+      explain what you find in plain words. We care more about curiosity than experience.
+    </p>
+    <h2>Your application</h2>
+    <form>
+      <div class="field">
+        <label for="first">First name *</label>
+        <input id="first" name="first_name" autocomplete="given-name" required />
+      </div>
+      <div class="field">
+        <label for="last">Last name *</label>
+        <input id="last" name="last_name" autocomplete="family-name" required />
+      </div>
+      <div class="field">
+        <label for="email">Email *</label>
+        <input id="email" name="email" type="email" autocomplete="email" required />
+      </div>
+      <div class="field">
+        <label for="phone">Phone</label>
+        <input id="phone" name="phone" type="tel" autocomplete="tel" />
+      </div>
+      <div class="field">
+        <label for="resume">Résumé *</label>
+        <input id="resume" name="resume" type="file" accept=".pdf" required />
+      </div>
+      <div class="field">
+        <label for="skills">Which best describes your experience with spreadsheets?</label>
+        <select id="skills" name="spreadsheets">
+          <option value="">Select…</option>
+          <option>None yet</option>
+          <option>Basic: lists and sums</option>
+          <option>Comfortable: formulas and charts</option>
+          <option>Advanced: pivot tables and scripts</option>
+        </select>
+      </div>
+      <fieldset class="field">
+        <legend>Are you willing to relocate for this role?</legend>
+        <label><input type="radio" name="relocate" value="yes" /> Yes</label>
+        <label><input type="radio" name="relocate" value="no" /> No</label>
+      </fieldset>
+      <div class="field">
+        <label for="reference">Reference's full name *</label>
+        <input id="reference" name="reference_name" autocomplete="off" required />
+      </div>
+      <div class="field">
+        <label for="why">Why are you interested in this role? (max 80 words)</label>
+        <textarea id="why" name="why" rows="5"></textarea>
+      </div>
+      <!-- type="button": a form that can't be sent. -->
+      <button type="button" popovertarget="end">Submit application</button>
+    </form>
+    <div id="end" popover>
+      <h2>That's all there is to it</h2>
+      <p>
+        This was practice, so nothing was sent. On a real application, check every answer first, then press the site's
+        own Submit button.
+      </p>
+      <p>You can close this tab.</p>
+    </div>
+  </body>
+</html>

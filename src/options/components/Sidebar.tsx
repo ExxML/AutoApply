@@ -13,6 +13,7 @@ const GROUPS: [string, Page[]][] = [
   ["Applying", ["behavior", "yolo", "ai"]],
   ["Activity", ["applications"]],
   ["System", ["data"]],
+  ["Help", ["guide"]],
 ];
 
 /** 24×24 line drawings. */
@@ -25,6 +26,7 @@ const ICONS: Record<Page, string> = {
   yolo: "M13 2 5 14h6l-1 8 8-12h-6Z",
   ai: "M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2ZM19 16v5M16.5 18.5h5",
   applications: "M3 8h18v12H3ZM9 8V4h6v4M3 13h18",
+  guide: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.1.9-1.1 1.8M12 16.8v0",
   data: "M12 3c4.5 0 8 1.2 8 3s-3.5 3-8 3-8-1.2-8-3 3.5-3 8-3ZM4 6v12c0 1.8 3.5 3 8 3s8-1.2 8-3V6M4 12c0 1.8 3.5 3 8 3s8-1.2 8-3",
 };
 
@@ -153,7 +155,7 @@ export function Sidebar({ page, sub }: { page: Page; sub: string }) {
           <div class="page-group">
             <span class="page-group-title">{title}</span>
             {pages.map(link)}
-            {title === "System" && steps && left === 0 && link("setup")}
+            {title === "Help" && steps && left === 0 && link("setup")}
           </div>
         ))}
       </nav>

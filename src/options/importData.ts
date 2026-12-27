@@ -183,7 +183,8 @@ export const importLabel = (s: string): string =>
     .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
     .replace(/[_-]/g, " ")
     .replace(/^./, (c) => c.toUpperCase());
-const profileFields = new Map<string, { section: string; label: string }>();
+/** Profile fields by path, as the Profile page names them. */
+export const profileFields = new Map<string, { section: string; label: string }>();
 for (const group of PROFILE_GROUPS) {
   const add = (field: FieldSpec) => {
     profileFields.set(field.path, { section: group.title, label: field.label });

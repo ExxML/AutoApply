@@ -6,6 +6,7 @@ import { Applications } from "./routes/Applications";
 import { Behavior } from "./routes/Behavior";
 import { Data } from "./routes/Data";
 import { Documents, useResumeTexts } from "./routes/Documents";
+import { Guide } from "./routes/Guide";
 import { Profile } from "./routes/Profile";
 import { SavedAnswers } from "./routes/SavedAnswers";
 import { Setup } from "./routes/Setup";
@@ -49,8 +50,11 @@ export function App() {
     case "applications":
       content = <Applications />;
       break;
+    case "guide":
+      content = <Guide />;
+      break;
     default:
-      content = <Setup step={Number(sub) || 1} />;
+      content = <Setup step={/^\d+$/.test(sub) ? Number(sub) : undefined} />;
   }
   return (
     <div class="layout">

@@ -83,8 +83,10 @@ npm run build
 
 1. Open `chrome://extensions` and enable **Developer mode**.
 2. Click **Load unpacked** and select the generated `dist/` folder.
-3. Follow the **Setup** wizard, which opens on first install: configure an AI provider, upload a résumé and complete your profile.
+3. Follow **Setup**, which opens on first install: connect an AI provider, add a résumé, fill in the profile essentials, then practice on a [made-up application](https://exxml.github.io/AutoApply/docs/practice.html) that sends nothing.
 4. Open a job application and choose **Fill this page**.
+
+The **Guide**, at the bottom of the settings sidebar and in the popup, explains how a fill works, what the colors mean, the popup, YOLO Mode, every settings page and your shortcuts.
 
 Other Chromium browsers with Manifest V3 support may work; Chrome/Chromium is the test target. Claude's bridge installer also supports Edge and Brave.
 

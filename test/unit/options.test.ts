@@ -1,18 +1,23 @@
 import { describe, expect, it } from "vitest";
 import { installChromeMock } from "./chromeMock";
 installChromeMock();
-const { completeness, leaves, setPath, getPath, newEntries } = await import("../../src/options/store");
-const { emptyProfile } = await import("../../src/shared/profileSchema");
+const { leaves, setPath, getPath, newEntries } = await import("../../src/options/store");
+const { missingEssentials } = await import("../../src/options/profileFields");
+const { emptyProfile, WorkAuthEntrySchema } = await import("../../src/shared/profileSchema");
 
 describe("options helpers", () => {
-  it("completeness counts personal, work-auth, first education and preferences", () => {
+  it("Setup needs the essentials only: not a region or postal code, which some countries lack", () => {
     const p = emptyProfile();
-    expect(completeness(p)).toBe(0);
-    p.personal.firstName = "Ada";
-    p.preferences.willingToRelocate = "yes";
-    const c = completeness(p);
-    expect(c).toBeGreaterThan(0);
-    expect(c).toBeLessThan(10);
+    expect(missingEssentials(p)).toHaveLength(8);
+    Object.assign(p.personal, { firstName: "Ada", lastName: "Lovelace", email: "ada@example.com" });
+    p.personal.phone.number = "604-555-0142";
+    Object.assign(p.personal.address, { line1: "1 Example Street", city: "Singapore" });
+    const entry = WorkAuthEntrySchema.parse({ country: "Singapore" });
+    p.workAuthorization.entries = [entry];
+    expect(missingEssentials(p)).toEqual(["Country", "Where you can work"]);
+    p.personal.address.country = "Singapore";
+    entry.authorized = "no";
+    expect(missingEssentials(p)).toEqual([]);
   });
   it("leaves treats arrays as leaves; paths round-trip", () => {
     const o = { a: { b: "x", c: [1, 2] } };
