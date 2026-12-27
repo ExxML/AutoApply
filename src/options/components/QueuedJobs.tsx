@@ -147,7 +147,7 @@ function AddJobs(props: { onClose: (added?: string) => void }) {
             onInput={(e) => setText(e.currentTarget.value)}
           />
           <p class="help" id="queue-add-help">
-            YOLO applies to these as they are: your searches, title and date filters and the AI fit check are skipped.
+            Your searches, title and date filters and the AI fit check are skipped for these.
           </p>
         </>
       )}
@@ -219,8 +219,6 @@ export function QueuedJobs({ queue }: { queue: QueueItem[] }) {
     const overflow = root.style.overflow;
     root.style.overflow = "hidden";
     panel.showModal();
-    // showModal focuses the search box: an add form opened with the panel takes it instead.
-    panel.querySelector<HTMLElement>(".queue-add :invalid")?.focus();
     return () => {
       if (panel.open) panel.close();
       root.style.overflow = overflow;
@@ -232,15 +230,24 @@ export function QueuedJobs({ queue }: { queue: QueueItem[] }) {
     setError("");
     try {
       // Read at action time: discovery and YOLO may have changed the queue while the panel was open.
-      await store.set({
-        yoloQueue: key === undefined ? [] : (await store.get("yoloQueue")).filter((i) => i.key !== key),
-      });
-      search.current?.focus({ preventScroll: true });
+      const yoloQueue = key === undefined ? [] : (await store.get("yoloQueue")).filter((i) => i.key !== key);
+      await store.set({ yoloQueue });
+      // An empty queue has no search box.
+      (yoloQueue.length ? search : addToggle).current?.focus({ preventScroll: true });
     } catch {
       setError("Couldn't update the queue. Please try again.");
     } finally {
       setBusy(false);
     }
+  };
+
+  const clear = () => {
+    if (
+      window.confirm(
+        `Remove ${queue.length === 1 ? "the 1 queued job" : `all ${queue.length} queued jobs`}, including any hidden by search? YOLO can queue these jobs again the next time it checks. This cannot be undone.`,
+      )
+    )
+      void remove();
   };
 
   const nq = normalize(q);
@@ -263,8 +270,7 @@ export function QueuedJobs({ queue }: { queue: QueueItem[] }) {
           setQ("");
           setError("");
           setAddedText("");
-          // An empty queue opens on the one thing to do with it.
-          setAdding(queue.length === 0);
+          setAdding(false);
           setOpen(true);
         }}
       >
@@ -288,14 +294,16 @@ export function QueuedJobs({ queue }: { queue: QueueItem[] }) {
         <header class="queue-panel-header">
           <div>
             <h2 id="queued-jobs-title">Queued jobs</h2>
-            <p id="queued-jobs-description" class="help">
-              Jobs waiting for YOLO to apply.
+            <p id="queued-jobs-description" class="help" role="status">
+              {nq && queue.length
+                ? `Showing ${rows.length} of ${queue.length} queued jobs`
+                : `${queue.length} job${queue.length === 1 ? "" : "s"} waiting for YOLO to apply`}
             </p>
           </div>
           <div class="queue-panel-actions">
             <button
               type="button"
-              class="btn primary"
+              class={adding ? "btn" : "btn primary"}
               ref={addToggle}
               aria-expanded={adding}
               aria-controls="queue-add"
@@ -306,8 +314,14 @@ export function QueuedJobs({ queue }: { queue: QueueItem[] }) {
             >
               Add jobs
             </button>
-            <button type="button" class="btn" aria-label="Close queued jobs" onClick={() => dialog.current?.close()}>
-              Close
+            <button
+              type="button"
+              class="queue-icon"
+              title="Close"
+              aria-label="Close queued jobs"
+              onClick={() => dialog.current?.close()}
+            >
+              ×
             </button>
           </div>
         </header>
@@ -324,17 +338,13 @@ export function QueuedJobs({ queue }: { queue: QueueItem[] }) {
           <input
             ref={search}
             type="search"
+            hidden={queue.length === 0}
             aria-label="Search queued jobs"
             placeholder="Search by job, company, or source"
             value={q}
             onInput={(e) => setQ(e.currentTarget.value)}
             autoFocus
           />
-          <p class="help" role="status">
-            {nq
-              ? `Showing ${rows.length} of ${queue.length} queued jobs`
-              : `${queue.length} job${queue.length === 1 ? "" : "s"} waiting`}
-          </p>
           {error && (
             <p role="alert" class="err">
               {error}
@@ -359,38 +369,51 @@ export function QueuedJobs({ queue }: { queue: QueueItem[] }) {
                 {rows.map((i) => (
                   <li key={i.key}>
                     <div class="queued-job-info">
-                      <a href={i.url} target="_blank" rel="noreferrer">
-                        {i.company} – {i.title || "(untitled)"}
+                      <a
+                        href={i.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        aria-label={`${i.company} – ${i.title || "(untitled)"}`}
+                      >
+                        {i.title || "(untitled)"}
                       </a>
-                      <div class="muted">{[sourceName(i.source), i.location].filter(Boolean).join(" · ")}</div>
+                      <div class="help">
+                        {[i.company, i.location, sourceName(i.source)].filter(Boolean).join(" · ")}
+                      </div>
                     </div>
                     <button
                       type="button"
-                      class="btn small danger"
+                      class="queue-icon danger"
                       disabled={busy}
-                      title="Drop this job for now; YOLO can queue it again when it next checks"
+                      title="Remove this job for now; YOLO can queue it again when it next checks"
                       aria-label={`Remove ${i.company} – ${i.title} from the queue`}
                       onClick={() => void remove(i.key)}
                     >
-                      Remove
+                      ×
                     </button>
                   </li>
                 ))}
               </ul>
             ))}
         </div>
-        <footer class="queue-panel-footer">
-          <p class="help">Removed jobs may be queued again the next time YOLO checks.</p>
-          <button
-            type="button"
-            class="btn danger"
-            disabled={busy || queue.length === 0}
-            title="Drop every queued job, including jobs hidden by search"
-            onClick={() => void remove()}
-          >
-            Clear queue
-          </button>
-        </footer>
+        {queue.length > 0 && (
+          <footer class="queue-panel-footer">
+            <p class="help">
+              {nq
+                ? "Clear queue also removes the jobs your search hides."
+                : "YOLO may queue removed jobs again when it next checks."}
+            </p>
+            <button
+              type="button"
+              class="btn small danger"
+              disabled={busy}
+              title="Drop every queued job, including jobs hidden by search"
+              onClick={clear}
+            >
+              Clear queue
+            </button>
+          </footer>
+        )}
       </dialog>
     </>
   );

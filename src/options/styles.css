@@ -1035,8 +1035,7 @@ main:has(.applications-table-scroll) {
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
-  padding: 20px;
-  border-bottom: 1px solid var(--line);
+  padding: 20px 20px 0;
 }
 .queue-panel-header h2 {
   font-size: 20px;
@@ -1044,6 +1043,13 @@ main:has(.applications-table-scroll) {
 }
 .queue-panel-filters {
   padding: 16px 20px;
+}
+/* An empty queue hides the search: only the space above its message stays. */
+.queue-panel-filters:not(:has(> :not([hidden]))) {
+  padding-bottom: 0;
+}
+.queue-panel-body > .muted {
+  margin: 0;
 }
 .queue-panel-body {
   flex: 1;
@@ -1059,9 +1065,9 @@ main:has(.applications-table-scroll) {
 }
 .queued-jobs li {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 12px;
-  padding: 14px 0;
+  padding: 10px 0;
   border-bottom: 1px solid var(--line);
 }
 .queued-job-info {
@@ -1070,8 +1076,38 @@ main:has(.applications-table-scroll) {
   overflow-wrap: anywhere;
 }
 .queued-job-info a {
-  display: block;
+  color: var(--fg);
   font-weight: 600;
+  text-decoration: none;
+}
+.queued-job-info a:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+.queue-icon {
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--muted);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+.queue-icon:not(:disabled):hover {
+  background: color-mix(in srgb, var(--fg) 6%, transparent);
+  color: var(--fg);
+}
+.queue-icon.danger:not(:disabled):is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--bad) 8%, transparent);
+  color: var(--bad);
+}
+.queue-icon:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 .queue-panel-header,
 .queue-panel-filters,
@@ -1083,12 +1119,11 @@ main:has(.applications-table-scroll) {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 16px 20px;
+  padding: 10px 20px;
   border-top: 1px solid var(--line);
 }
 .queue-panel-footer .help {
   margin: 0;
-  max-width: 280px;
 }
 .queue-panel-footer .btn {
   flex-shrink: 0;
@@ -1102,8 +1137,9 @@ main:has(.applications-table-scroll) {
   flex-shrink: 0;
   max-height: 50dvh;
   overflow-y: auto;
+  margin-top: 16px;
   padding: 16px 20px;
-  border-bottom: 1px solid var(--line);
+  border-block: 1px solid var(--line);
   background: color-mix(in srgb, var(--accent) 4%, transparent);
 }
 .queue-add > label {
@@ -1120,10 +1156,16 @@ main:has(.applications-table-scroll) {
   margin: 8px 0 0;
 }
 .queue-add-placement {
-  display: inline-flex;
+  display: flex;
+  /* The list shrinks before the buttons beside it wrap. */
+  flex: 1 1 0;
   align-items: center;
   gap: 8px;
-  margin-right: auto;
+  min-width: 0;
+  white-space: nowrap;
+}
+.queue-add-placement select {
+  min-width: 0;
 }
 .queue-add-details,
 .queue-add-skipped {

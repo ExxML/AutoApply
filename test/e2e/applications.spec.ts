@@ -624,9 +624,20 @@ test("queue search and removal preserve other jobs; Clear queue also clears sear
   await expect(panel.getByText("No queued jobs match your search.", { exact: true })).toBeVisible();
   await expect(search).toBeFocused();
   expect((await storage<QueueItem[]>(sw, "yoloQueue")).map((i) => i.key)).toEqual(["queued-0", "queued-2"]);
-  await panel.getByRole("button", { name: "Clear queue", exact: true }).click();
+  const clear = panel.getByRole("button", { name: "Clear queue", exact: true });
+  page.once("dialog", async (dialog) => {
+    expect(dialog.message()).toContain("Remove all 2 queued jobs, including any hidden by search?");
+    await dialog.dismiss();
+  });
+  await clear.click();
+  expect(await storage(sw, "yoloQueue")).toHaveLength(2);
+  page.once("dialog", (dialog) => dialog.accept());
+  await clear.click();
   await expect(panel.getByText(EMPTY_QUEUE_TEXT, { exact: true })).toBeVisible();
-  await expect(panel.getByRole("button", { name: "Clear queue", exact: true })).toBeDisabled();
+  // An empty queue has nothing to search or clear.
+  await expect(panel.getByRole("button", { name: "Clear queue", exact: true })).toHaveCount(0);
+  await expect(search).not.toBeVisible();
+  await expect(panel.getByRole("button", { name: "Add jobs", exact: true })).toBeFocused();
   expect(await storage(sw, "yoloQueue")).toEqual([]);
   expect(await storage<unknown[]>(sw, "applications")).toHaveLength(2);
   await panel.getByRole("button", { name: "Close queued jobs" }).click();
@@ -640,13 +651,21 @@ test("an empty queue stays accessible and storage updates never open the panel",
   await page.getByRole("button", { name: "Queued jobs 0", exact: true }).click();
   await expect(panel.getByText(EMPTY_QUEUE_TEXT, { exact: true })).toBeVisible();
   const addForm = panel.getByRole("form", { name: "Add jobs to the queue", exact: true });
-  await expect(addForm).toBeVisible();
+  await expect(addForm).toHaveCount(0);
+  await panel.getByRole("button", { name: "Add jobs", exact: true }).click();
   await expect(addForm.getByRole("textbox", { name: "Job posting links", exact: true })).toBeFocused();
   // Escape closes the nested add form first, then the queue dialog.
   await page.keyboard.press("Escape");
   await expect(addForm).not.toBeVisible();
   await expect(panel).toBeVisible();
   await expect(panel.getByRole("button", { name: "Add jobs", exact: true })).toBeFocused();
+  // The search comes and goes with the jobs while the panel is open.
+  const search = panel.getByRole("searchbox", { name: "Search queued jobs" });
+  await expect(search).not.toBeVisible();
+  await sw.evaluate((item) => chrome.storage.local.set({ yoloQueue: [item] }), job);
+  await expect(search).toBeVisible();
+  await sw.evaluate(() => chrome.storage.local.set({ yoloQueue: [] }));
+  await expect(search).not.toBeVisible();
   await page.keyboard.press("Escape");
   await expect(panel).not.toBeVisible();
   await expect(page.getByRole("button", { name: "Queued jobs 0", exact: true })).toBeFocused();
