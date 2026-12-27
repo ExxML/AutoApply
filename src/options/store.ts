@@ -6,12 +6,24 @@ import { missingEssentials } from "./profileFields";
 
 export const store = createStorage("options");
 
-/** Subscribe to a storage key; returns undefined until loaded. */
+// Chrome reports a save only later: until then a re-render would put the old value back in the control just changed.
+const shown = new Set<(values: Partial<LocalValues>) => void>();
+const show = (values: Partial<LocalValues>) => shown.forEach((f) => f(values));
+
+/** Subscribe to a storage key, this page's own saves included at once; returns undefined until loaded. */
 export function useStored<K extends LocalKey>(key: K): LocalValues[K] | undefined {
   const [v, setV] = useState<LocalValues[K]>();
   useEffect(() => {
     void store.get(key).then(setV);
-    return store.onChange([key], (c) => setV(c[key] as LocalValues[K]));
+    const take = (c: Partial<LocalValues>) => {
+      if (key in c) setV(c[key] as LocalValues[K]);
+    };
+    shown.add(take);
+    const stop = store.onChange([key], take);
+    return () => {
+      shown.delete(take);
+      stop();
+    };
   }, [key]);
   return v;
 }
@@ -24,7 +36,13 @@ export const onSaved = (fn: (t: number) => void) => {
 export const markSaved = () => savedListeners.forEach((f) => f(Date.now()));
 
 export async function save(values: Partial<LocalValues>) {
-  await store.set(values);
+  show(values);
+  try {
+    await store.set(values);
+  } catch (e) {
+    show(await store.getMany(Object.keys(values) as LocalKey[]));
+    throw e;
+  }
   markSaved();
 }
 

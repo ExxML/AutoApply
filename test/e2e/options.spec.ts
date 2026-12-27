@@ -534,6 +534,33 @@ test("setup: adding a key fetches models; only text models, newest first; the ch
   }
 });
 
+test("a choice shows at once, and the next one keeps it, however late Chrome reports the save", async ({
+  sw,
+  page,
+}) => {
+  await seed(sw);
+  await page.addInitScript(() => {
+    const { onChanged } = chrome.storage;
+    const add = onChanged.addListener.bind(onChanged);
+    onChanged.addListener = (fn) => add((...args) => void setTimeout(() => fn(...args), 1500));
+  });
+  const options = `chrome-extension://${new URL(sw.url()).host}/src/options/index.html`;
+  await page.goto(`${options}#/ai`);
+  const primary = page.getByRole("radiogroup", { name: "Primary model (required)" });
+  await primary.getByRole("radio", { name: /gemini-2\.5-pro/ }).check();
+  await expect(page.getByText("✓ gemini-2.5-pro works")).toBeVisible();
+  await expect(primary.getByRole("radio", { name: /gemini-2\.5-pro/ })).toBeChecked();
+
+  await page.goto(`${options}#/behavior`);
+  const boxes = page.getByRole("checkbox");
+  await expect(boxes.first()).toBeVisible();
+  const before = [await boxes.nth(0).isChecked(), await boxes.nth(1).isChecked()];
+  await boxes.nth(0).click();
+  await boxes.nth(1).click();
+  await page.waitForTimeout(2000); // both late reports are in
+  expect([await boxes.nth(0).isChecked(), await boxes.nth(1).isChecked()]).toEqual(before.map((b) => !b));
+});
+
 test("invalid keys are rejected with the API's message", async () => {
   const dir = mkdtempSync(path.join(tmpdir(), "autoapply-"));
   const { context, id, mock } = await launch(dir);
