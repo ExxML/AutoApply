@@ -1,6 +1,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { toBase64 } from "../../shared/base64";
 import type { DocumentMeta } from "../../shared/types";
+import { CoverLetterPanel } from "../components/CoverLetters";
 import { Prefill } from "../components/Prefill";
 import { downloadDoc, ResumeModes, TailorPanel } from "../components/ResumeTailoring";
 import { pdfText } from "../pdf";
@@ -218,7 +219,7 @@ export function Documents() {
   return (
     <section class="documents">
       <h1>Documents</h1>
-      <p class="intro">The files AutoApply uploads for you, and the résumé text its AI reads.</p>
+      <p class="intro">The files AutoApply uploads or writes for you, and the résumé text its AI reads.</p>
       <ResumeModes />
       <div class="panel-box">
         <h2>Your documents</h2>
@@ -315,6 +316,7 @@ export function Documents() {
         </details>
       </div>
       <TailorPanel />
+      {profile && <CoverLetterPanel profile={profile} update={update} />}
       {profile && (
         <div class="panel-box">
           <h2>Résumé text</h2>

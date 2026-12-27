@@ -80,3 +80,23 @@ test("documents: the AI tailoring panel is open only while autofill or YOLO uses
   await expect(panel).toHaveAttribute("open");
   await expect(panel).not.toContainText("Not in use");
 });
+
+test("documents: cover letter settings save, and typing in two boxes at once loses neither", async ({ page, sw }) => {
+  await seed(sw);
+  const id = new URL(sw.url()).host;
+  await page.goto(`chrome-extension://${id}/src/options/index.html#/documents`);
+  await page.getByLabel("Extracted text (editable)").fill("Edited résumé");
+  await page.getByLabel("Cover letter template").fill("Dear team");
+  await expect
+    .poll(async () => {
+      const p = await storage<{ resumeText: string; essayGuidance: Record<string, string> }>(sw, "profile");
+      return [p.resumeText, p.essayGuidance?.coverLetterTemplate];
+    })
+    .toEqual(["Edited résumé", "Dear team"]);
+  await page.getByLabel("Cover letter length (words)").fill("5");
+  await page.getByLabel("Cover letter length (words)").blur();
+  const settings = () => storage<Record<string, unknown>>(sw, "settings");
+  await expect.poll(async () => (await settings()).coverLetterDefaultWords).toBe(10);
+  await page.getByRole("checkbox", { name: "Keep generated cover letters to one page" }).click();
+  await expect.poll(async () => (await settings()).coverLetterOnePage).toBe(false);
+});

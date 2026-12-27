@@ -18,7 +18,7 @@ export type FieldSpec = {
   label: string;
   help: string;
   extra?: FieldSpec;
-  wide?: true | "full";
+  wide?: true;
   /** Shown only for these profiles. */
   when?: (p: Profile) => boolean;
 } & (
@@ -732,7 +732,8 @@ export const PROFILE_GROUPS: GroupSpec[] = [
   {
     id: "essayGuidance",
     title: "Essay guidance",
-    intro: "Shapes AI-drafted answers to open-ended questions. Drafts are always marked “AI draft – review”.",
+    intro:
+      "Shapes what AI writes for open-ended questions and cover letters. Drafts it types into a page are marked “AI draft – review”.",
     items: [
       t("essayGuidance.aboutMe", "About me", "A 1–2 paragraph bio the AI may draw from.", "textarea"),
       t(
@@ -744,15 +745,6 @@ export const PROFILE_GROUPS: GroupSpec[] = [
       t("essayGuidance.strengthsToEmphasize", "Strengths to emphasize", "What drafts should highlight.", "textarea"),
       t("essayGuidance.tone", "Tone", "e.g. confident, warm, concise."),
       t("essayGuidance.thingsToAvoid", "Things to avoid", "Topics or phrases drafts must not use.", "textarea"),
-      {
-        ...t(
-          "essayGuidance.coverLetterTemplate",
-          "Cover letter template",
-          "Optional base cover letter the AI adapts when writing one: cover-letter text boxes, and uploads when Documents has no cover letter (Behavior / YOLO settings).",
-          "textarea",
-        ),
-        wide: "full",
-      },
     ],
   },
 ];

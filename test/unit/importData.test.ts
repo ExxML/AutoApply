@@ -75,9 +75,11 @@ describe("selective import planning", () => {
     profile.preferences.desiredCompensation.amount = "30";
     profile.highSchool.name = "School";
     profile.resumeText = "Résumé facts";
+    profile.essayGuidance.coverLetterTemplate = "Dear team";
     const settings = {
       ...defaultSettings(),
       essayDefaultWords: 200,
+      coverLetterDefaultWords: 250,
       tailorPrompt: "My prompt",
       overwritePrefilled: true,
       claude: { ...defaultSettings().claude, fill: { model: "sonnet", effort: "low" as const } },
@@ -95,6 +97,8 @@ describe("selective import planning", () => {
         ["Profile", "Education", "High school"],
         ["Profile", "Essay guidance", "Essay length (words)"],
         ["Documents", "Résumé text", "Résumé text"],
+        ["Documents", "Cover letters", "Cover letter template"],
+        ["Documents", "Cover letters", "Cover letter length (words)"],
         ["Documents", "AI tailoring prompt", "Tailor Prompt"],
         ["AI", "Models", "Claude › Fill › Model"],
         ["Behavior", "Filling", "Overwrite pre-filled fields"],

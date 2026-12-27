@@ -172,7 +172,7 @@ Fields with known answers are picked from a list rather than typed. Long ones (c
 | Background          | Driving/vehicle access, background/drug checks, criminal record, company ties, contacting employers, restrictions, deadlines, outside activities, government ties and communication/recording/AI-review consents |
 | Referral            | Default source, an actual referrer's name and your references (name, relationship, job title, company, email, phone)                                                                                             |
 | Self-identification | Voluntary demographic, disability, veteran and related answers, including decline-to-answer choices                                                                                                              |
-| Essay guidance      | Bio, goals, strengths, tone, things to avoid and a cover letter template                                                                                                                                         |
+| Essay guidance      | Bio, goals, strengths, tone, things to avoid and essay length                                                                                                                                                    |
 
 **Unset** differs from **No**. Eligibility and sensitive information require explicit profile values; missing values are left for you. **Decline** selects a prefer-not-to-say option when the form offers one.
 
@@ -210,9 +210,9 @@ You can upload a separate **fallback PDF** up to 5 MB. Otherwise the PDF compile
 
 ### Essays and cover letters
 
-Open-ended answers use your profile, résumé text, job description and essay guidance, and honor detected word/character limits. Default targets when no limit is given are **150 words for essays** and **300 for cover letters**, adjustable under **Profile → Essay guidance**.
+Open-ended answers use your profile, résumé text, job description and essay guidance, and honor detected word/character limits. Default targets when no limit is given are **150 words for essays** (adjustable under **Profile → Essay guidance**) and **300 for cover letters** (adjustable under **Documents → Cover letters**).
 
-The **Cover letter template** is an optional starting point for cover letter text boxes and generated PDFs. General essay questions do not receive that template.
+The **Cover letter template**, also under **Documents → Cover letters**, is an optional starting point for cover letter text boxes and generated PDFs. General essay questions do not receive that template.
 
 - **Manual autofill:** **Draft essays with AI** is on by default. **Behavior → Write cover letters** is off by default; enable it to generate a PDF when there is no uploaded cover letter.
 - **YOLO:** required cover letter uploads get a generated PDF when there is no stored letter. **Write optional cover letters** also generates optional uploads and is off by default.

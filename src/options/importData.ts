@@ -197,7 +197,8 @@ for (const group of PROFILE_GROUPS) {
 
 /** Page and subsection names mirror the settings UI, including settings stored on a different storage key. */
 const SETTINGS_GROUPS: [string, string, string[]][] = [
-  ["Profile", "Essay guidance", ["essayDefaultWords", "coverLetterDefaultWords", "coverLetterOnePage"]],
+  ["Profile", "Essay guidance", ["essayDefaultWords"]],
+  ["Documents", "Cover letters", ["coverLetterDefaultWords", "coverLetterOnePage"]],
   ["Documents", "AI tailoring prompt", ["tailorPrompt", "tailorOnePage"]],
   ["AI", "Provider", ["aiProvider", "geminiFill"]],
   ["AI", "Models", ["claude", "reviewTimeoutMs"]],
@@ -275,6 +276,8 @@ function location(key: LocalKey, path: string[]): { page: string; section: strin
   if (key === "profile") {
     if (first === "resumeText") return { page: "Documents", section: "Résumé text", label: "Résumé text" };
     if (first === "learnedAnswers") return { page: "Saved Answers", section: "Saved answers", label: "Saved answer" };
+    if (path.join(".") === "essayGuidance.coverLetterTemplate")
+      return { page: "Documents", section: "Cover letters", label: "Cover letter template" };
     const field = profileFields.get(path.join("."));
     return { page: "Profile", section: field?.section ?? importLabel(first), label: field?.label ?? label };
   }

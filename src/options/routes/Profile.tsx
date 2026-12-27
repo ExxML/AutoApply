@@ -1,8 +1,7 @@
 import { useEffect, useId, useRef } from "preact/hooks";
 import { unsetFields, type UnsetFields } from "../../background/services/unsetFields";
 import { availabilityWarnings } from "../../shared/availability";
-import { ONE_PAGE_WORDS } from "../../shared/constants";
-import type { Profile as ProfileData, Settings } from "../../shared/types";
+import type { Profile as ProfileData } from "../../shared/types";
 import {
   Cards,
   Checks,
@@ -174,7 +173,15 @@ export function Profile({ group }: { group: string }) {
   return (
     <section>
       <h1>{spec.title}</h1>
-      <p class="intro">{spec.intro}</p>
+      <p class="intro">
+        {spec.intro}
+        {spec.id === "essayGuidance" && (
+          <>
+            {" "}
+            The cover letter template and length are in <a href="#/documents">Documents</a>.
+          </>
+        )}
+      </p>
       <nav class="subnav" aria-label="Profile sections">
         {PROFILE_GROUPS.map((g) => (
           <a href={`#/profile/${g.id}`} aria-current={g.id === spec.id ? "page" : undefined}>
@@ -197,41 +204,24 @@ export function Profile({ group }: { group: string }) {
             renderField(item, profile, change, unset.has(item.path), warnings[item.path])
           ),
         )}
-        {spec.id === "essayGuidance" && <EssaySettings />}
+        {spec.id === "essayGuidance" && <EssayLength />}
       </div>
     </section>
   );
 }
 
-function EssaySettings() {
+function EssayLength() {
   const s = useStored("settings");
   if (!s) return <p>Loading…</p>;
-  const set = (patch: Partial<Settings>) => void save({ settings: { ...s, ...patch } });
   return (
-    <>
-      <NumberInput
-        label="Essay length (words)"
-        help="Target length when a question gives no limit."
-        value={s.essayDefaultWords}
-        min={10}
-        max={2000}
-        onChange={(essayDefaultWords) => set({ essayDefaultWords })}
-      />
-      <NumberInput
-        label="Cover letter length (words)"
-        help="Target length for cover-letter text boxes."
-        value={s.coverLetterDefaultWords}
-        min={10}
-        max={2000}
-        onChange={(coverLetterDefaultWords) => set({ coverLetterDefaultWords })}
-      />
-      <Toggle
-        label="Keep generated cover letters to one page"
-        help={`Cover letter PDFs written for autofill and YOLO. Their length target is at most ${ONE_PAGE_WORDS} words, and a letter that still runs past one page is written again shorter, once; if it still doesn't fit, the upload is left for you. Off: any length.`}
-        checked={s.coverLetterOnePage}
-        onChange={(coverLetterOnePage) => set({ coverLetterOnePage })}
-      />
-    </>
+    <NumberInput
+      label="Essay length (words)"
+      help="Target length when a question gives no limit."
+      value={s.essayDefaultWords}
+      min={10}
+      max={2000}
+      onChange={(essayDefaultWords) => void save({ settings: { ...s, essayDefaultWords } })}
+    />
   );
 }
 
