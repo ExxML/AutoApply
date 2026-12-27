@@ -3,7 +3,7 @@ import { namesPosting } from "../../background/yolo/jobKey";
 import { send, type Responses } from "../../shared/messages";
 import { normalize } from "../../shared/normalize";
 import { formatDateTime } from "../../shared/time";
-import { FORGETTABLE, isResumable, RESUMABLE, SOURCE_NAMES, type Application } from "../../shared/yolo";
+import { FORGETTABLE, isResumable, RESUMABLE, sourceName, type Application } from "../../shared/yolo";
 import { readPosting } from "../posting";
 import { useStored } from "../store";
 import { QueuedJobs } from "../components/QueuedJobs";
@@ -17,6 +17,13 @@ const STATUS: Record<Application["status"], string> = {
   failed: "Failed",
   skipped: "Skipped",
   review: "Ready for your review",
+};
+const CHIP: Record<Application["status"], string> = {
+  submitted: "good",
+  blocked: "warn",
+  failed: "bad",
+  skipped: "off",
+  review: "info",
 };
 
 export function Applications() {
@@ -120,6 +127,14 @@ export function Applications() {
       .catch(() => undefined)
       .finally(() => setForgetting(""));
   };
+  const forget = (a: Application) => {
+    if (
+      window.confirm(
+        `Forget ${a.company} – ${a.title || "(untitled)"}? This removes it from your history, with its saved answers and files, so YOLO may apply to this job again. This cannot be undone.`,
+      )
+    )
+      void send({ type: "YOLO_FORGET", key: a.key });
+  };
   const loadReviews = () =>
     void send({ type: "YOLO_REVIEW_LIST" })
       .then(setReviewTabs)
@@ -178,7 +193,7 @@ export function Applications() {
     .filter(
       (a) =>
         (!status || a.status === status) &&
-        (!nq || normalize(`${a.company} ${a.title} ${a.reason} ${a.source}`).includes(nq)),
+        (!nq || normalize(`${a.company} ${a.title} ${a.reason} ${a.source} ${sourceName(a.source)}`).includes(nq)),
     );
   // Only what's still saved counts as selected (a Forget or another tab may have deleted it).
   const chosen = [...selected].filter((k) => k in savedIndex);
@@ -240,23 +255,9 @@ export function Applications() {
         >
           Add application
         </button>
-        <div class="resume-all" role="group" aria-labelledby="resume-all-label">
-          <span id="resume-all-label">Resume all</span>
-          {RESUMABLE.map((status) => {
-            const count = apps.filter((a) => a.status === status).length;
-            return (
-              <button
-                type="button"
-                class="btn small primary"
-                disabled={!!resuming || count === 0}
-                title={`Resume every application marked "${STATUS[status]}", including those hidden by filters, one at a time`}
-                onClick={() => void resumeAll(status, count)}
-              >
-                {resuming === status ? "Queueing resumes…" : `${STATUS[status]} (${count})`}
-              </button>
-            );
-          })}
-          {reviewTabs.resumeAll && (
+        {reviewTabs.resumeAll && (
+          <div class="resuming" role="group" aria-label="Resuming applications">
+            <span aria-hidden="true">Resuming applications…</span>
             <button
               type="button"
               class="btn small danger"
@@ -266,56 +267,39 @@ export function Applications() {
             >
               Stop
             </button>
-          )}
-        </div>
-        <dialog
-          ref={stopDialog}
-          class="stop-resuming"
-          aria-labelledby="stop-resuming-title"
-          aria-describedby="stop-resuming-description"
-          onClose={(e) => {
-            const choice = e.currentTarget.returnValue;
-            e.currentTarget.returnValue = "";
-            if (choice) void stopResuming(choice === "now");
-          }}
-        >
-          <form method="dialog">
-            <h2 id="stop-resuming-title">Stop resuming all?</h2>
-            <p id="stop-resuming-description" class="help">
-              An application is being resumed now. Stopping now closes its tab before it finishes, and it keeps its
-              current status.
-            </p>
-            <div class="row">
-              <button class="btn small" value="">
-                Cancel
-              </button>
-              <button class="btn small" value="after">
-                Stop after this application
-              </button>
-              <button class="btn small danger" value="now">
-                Stop now
-              </button>
-            </div>
-          </form>
-        </dialog>
-        <div class="forget-all" role="group" aria-labelledby="forget-all-label">
-          <span id="forget-all-label">Forget all</span>
-          {FORGETTABLE.map((status) => {
-            const count = apps.filter((a) => a.status === status).length;
-            return (
-              <button
-                type="button"
-                class="btn small danger"
-                disabled={!!forgetting || count === 0}
-                title={`Remove every application marked "${STATUS[status]}" from the history, including those hidden by filters, so YOLO can queue them again`}
-                onClick={() => void forgetAll(status, count)}
-              >
-                {forgetting === status ? "Forgetting…" : `${STATUS[status]} (${count})`}
-              </button>
-            );
-          })}
-        </div>
+          </div>
+        )}
       </div>
+      <dialog
+        ref={stopDialog}
+        class="stop-resuming"
+        aria-labelledby="stop-resuming-title"
+        aria-describedby="stop-resuming-description"
+        onClose={(e) => {
+          const choice = e.currentTarget.returnValue;
+          e.currentTarget.returnValue = "";
+          if (choice) void stopResuming(choice === "now");
+        }}
+      >
+        <form method="dialog">
+          <h2 id="stop-resuming-title">Stop resuming all?</h2>
+          <p id="stop-resuming-description" class="help">
+            An application is being resumed now. Stopping now closes its tab before it finishes, and it keeps its
+            current status.
+          </p>
+          <div class="row">
+            <button class="btn small" value="">
+              Cancel
+            </button>
+            <button class="btn small" value="after">
+              Stop after this application
+            </button>
+            <button class="btn small danger" value="now">
+              Stop now
+            </button>
+          </div>
+        </form>
+      </dialog>
       {addOpen ? (
         <form
           ref={addForm}
@@ -380,29 +364,52 @@ export function Applications() {
           </p>
         )
       )}
-      <div class="saved-data" role="group" aria-labelledby="saved-data-label">
-        <span id="saved-data-label">
-          Saved responses and documents: {formatBytes(savedBytes)} for {savedCount} application
-          {savedCount === 1 ? "" : "s"}
-        </span>
-        <button
-          type="button"
-          class="btn small danger"
-          disabled={deletingSaved || chosen.length === 0}
-          title="Delete the saved answers, résumés and cover letters of the selected applications. The applications stay, so YOLO still won't apply to them again."
-          onClick={() => void deleteSaved(chosen)}
-        >
-          {deletingSaved ? "Deleting…" : `Delete saved data (${chosen.length} selected)`}
-        </button>
-        {savedCount > 0 && chosen.length === 0 && (
-          <span>Tick applications in the table's first column to choose them.</span>
-        )}
-      </div>
+      <details class="bulk-actions">
+        <summary>Bulk actions</summary>
+        <div class="resume-all" role="group" aria-labelledby="resume-all-label">
+          <span id="resume-all-label">Resume all</span>
+          {RESUMABLE.map((status) => {
+            const count = apps.filter((a) => a.status === status).length;
+            return (
+              <button
+                type="button"
+                class="btn small"
+                disabled={!!resuming || count === 0}
+                title={`Resume every application marked "${STATUS[status]}", including those hidden by filters, one at a time`}
+                onClick={() => void resumeAll(status, count)}
+              >
+                {resuming === status ? "Queueing resumes…" : `${STATUS[status]} (${count})`}
+              </button>
+            );
+          })}
+        </div>
+        <div class="forget-all" role="group" aria-labelledby="forget-all-label">
+          <span id="forget-all-label">Forget all</span>
+          {FORGETTABLE.map((status) => {
+            const count = apps.filter((a) => a.status === status).length;
+            return (
+              <button
+                type="button"
+                class="btn small danger"
+                disabled={!!forgetting || count === 0}
+                title={`Remove every application marked "${STATUS[status]}" from the history, including those hidden by filters, so YOLO can queue them again`}
+                onClick={() => void forgetAll(status, count)}
+              >
+                {forgetting === status ? "Forgetting…" : `${STATUS[status]} (${count})`}
+              </button>
+            );
+          })}
+        </div>
+        <p class="help">
+          Saved answers and files: {formatBytes(savedBytes)} for {savedCount} application
+          {savedCount === 1 ? "" : "s"}.{savedCount > 0 && " Tick applications in the list to delete theirs."}
+        </p>
+      </details>
       {rows.length === 0 ? (
         <p class="muted">{apps.length ? "No matches." : "Nothing yet."}</p>
       ) : (
         <div class="applications-table-scroll" role="region" aria-label="Application history" tabIndex={0}>
-          <table class="table applications-table">
+          <table class="table applications-table stacks">
             <thead>
               <tr>
                 <th scope="col" class="select-cell">
@@ -434,7 +441,6 @@ export function Applications() {
                 <th>When</th>
                 <th>Job</th>
                 <th>Status</th>
-                <th>Source</th>
                 <th scope="col" class="application-actions-cell">
                   Actions
                 </th>
@@ -455,7 +461,7 @@ export function Applications() {
                       </label>
                     )}
                   </td>
-                  <td class="muted">{formatDateTime(a.at)}</td>
+                  <td class="muted application-when">{formatDateTime(a.at)}</td>
                   <td>
                     <a
                       href={a.doneUrl || a.url}
@@ -470,6 +476,7 @@ export function Applications() {
                     >
                       {a.company} – {a.title || "(untitled)"}
                     </a>
+                    {a.source && <div class="muted application-source">{sourceName(a.source)}</div>}
                     {a.guesses.length > 0 && (
                       <details>
                         <summary class="muted">{a.guesses.length} guessed answers</summary>
@@ -488,12 +495,13 @@ export function Applications() {
                     {a.review && <div class="muted">Review rules: {a.review.reasons.join("; ")}</div>}
                     {a.key in savedIndex && <SavedResponses appKey={a.key} size={savedIndex[a.key]} />}
                   </td>
-                  <td>
-                    {STATUS[a.status]}
-                    {a.mode === "manual" || a.submittedBy === "user" ? " (by you)" : ""}
+                  <td class="application-status">
+                    <span class={`chip ${CHIP[a.status]}`}>
+                      {STATUS[a.status]}
+                      {a.mode === "manual" || a.submittedBy === "user" ? " (by you)" : ""}
+                    </span>
                     {a.reason && <div class="muted">{a.reason}</div>}
                   </td>
-                  <td class="muted">{a.source === "added" ? SOURCE_NAMES.added : a.source}</td>
                   <td class="application-actions-cell">
                     <div
                       class="application-actions"
@@ -592,7 +600,7 @@ export function Applications() {
                           type="button"
                           class="btn small danger forget"
                           title="Remove from the log, so YOLO may apply to it again"
-                          onClick={() => void send({ type: "YOLO_FORGET", key: a.key })}
+                          onClick={() => forget(a)}
                         >
                           Forget
                         </button>
@@ -603,6 +611,19 @@ export function Applications() {
               ))}
             </tbody>
           </table>
+        </div>
+      )}
+      {chosen.length > 0 && (
+        <div class="selection-bar">
+          <button
+            type="button"
+            class="btn small danger"
+            disabled={deletingSaved}
+            title="Delete the saved answers, résumés and cover letters of the selected applications. The applications stay, so YOLO still won't apply to them again."
+            onClick={() => void deleteSaved(chosen)}
+          >
+            {deletingSaved ? "Deleting…" : `Delete saved data (${chosen.length} selected)`}
+          </button>
         </div>
       )}
     </section>

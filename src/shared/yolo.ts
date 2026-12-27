@@ -56,6 +56,20 @@ export const SOURCE_NAMES: Record<SourceGroup, string> = {
   added: "Queued by you",
 };
 
+/** A stored `source` as shown. A job read from a company's board carries its ATS; other labels are already names. */
+export const sourceName = (source: string): string =>
+  (
+    ({
+      ...SOURCE_NAMES,
+      greenhouse: "Greenhouse",
+      lever: "Lever",
+      ashby: "Ashby",
+      smartrecruiters: "SmartRecruiters",
+      workday: "Workday",
+      manual: "Filled by you",
+    }) as Record<string, string>
+  )[source] ?? source;
+
 export function hasReviewRules(r: SubmissionReview): boolean {
   return r.sources.length > 0 || r.fortune !== "off" || r.companies.some((c) => c.trim()) || r.guessedAnswers;
 }

@@ -319,7 +319,7 @@ function location(key: LocalKey, path: string[]): { page: string; section: strin
     yoloRejected: ["YOLO Mode", "Jobs to find", "AI rejections"],
     yoloTabHosts: ["YOLO Mode", "Advanced", "Sites needing a background tab"],
     employerBoards: ["YOLO Mode", "Where to look", "Company board lookups"],
-    savedIndex: ["Applications", "Saved responses and documents", "Saved responses"],
+    savedIndex: ["Applications", "Saved answers and files", "Saved answers and files"],
     vault: ["YOLO Mode", "Accounts and email", "Site account"],
     gmailRefresh: ["YOLO Mode", "Accounts and email", "Gmail connection"],
   };

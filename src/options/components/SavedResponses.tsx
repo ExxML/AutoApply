@@ -23,7 +23,7 @@ export function SavedResponses({ appKey, size }: { appKey: string; size: number 
   }, [open, appKey, size]);
   return (
     <details class="saved-responses" onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary class="muted">Saved responses and documents ({formatBytes(size)})</summary>
+      <summary class="muted">Saved answers and files ({formatBytes(size)})</summary>
       {saved === undefined ? (
         <p class="muted">Loading…</p>
       ) : !saved ? (

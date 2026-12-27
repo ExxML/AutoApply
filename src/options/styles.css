@@ -19,6 +19,7 @@
     --muted: #9aa3b8;
     --line: #333a4d;
     --accent: #7c74ff;
+    --bad: #f87171;
   }
 }
 * {
@@ -912,7 +913,6 @@ main:has(.applications-table-scroll) {
 }
 .application-actions {
   --action-accent: color-mix(in srgb, var(--accent) 85%, var(--fg));
-  --action-danger: var(--bad);
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -957,7 +957,7 @@ main:has(.applications-table-scroll) {
   font-weight: 500;
 }
 .application-actions .btn.forget {
-  color: var(--action-danger);
+  color: var(--bad);
 }
 .application-actions .btn:not(:disabled):hover {
   color: var(--fg);
@@ -974,8 +974,8 @@ main:has(.applications-table-scroll) {
   outline-offset: 3px;
 }
 .application-actions .btn.danger:not(:disabled):hover {
-  color: var(--action-danger);
-  background: color-mix(in srgb, var(--action-danger) 8%, var(--panel));
+  color: var(--bad);
+  background: color-mix(in srgb, var(--bad) 8%, var(--panel));
 }
 .application-actions .review-actions {
   min-width: 0;
@@ -992,11 +992,6 @@ main:has(.applications-table-scroll) {
 }
 .application-actions .help {
   margin: 0;
-}
-@media (prefers-color-scheme: dark) {
-  .application-actions {
-    --action-danger: #f87171;
-  }
 }
 .queue-trigger {
   display: inline-flex;
@@ -1144,16 +1139,135 @@ main:has(.applications-table-scroll) {
   flex: 1 1 140px;
   width: auto;
 }
-.saved-data {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin: 12px 0 0;
+.bulk-actions {
+  margin: 0 0 12px;
 }
-.saved-data > span {
-  color: var(--muted);
-  font-size: 0.85em;
+.bulk-actions > summary {
+  width: fit-content;
+  color: var(--accent);
+  font-size: 13px;
+  cursor: pointer;
+}
+.bulk-actions > :is(.resume-all, .forget-all) {
+  display: flex;
+  margin-top: 8px;
+}
+/* Below the list and stuck to the window, so ticking an application never moves the rows. */
+.selection-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  padding: 10px 0;
+  background: var(--bg);
+  border-top: 1px solid var(--line);
+}
+.application-when {
+  white-space: nowrap;
+}
+.application-source {
+  font-size: 12px;
+}
+/* Text on a tint needs more contrast than the plain colors give. */
+.application-status .chip {
+  color: color-mix(in srgb, var(--chip) 65%, var(--fg));
+}
+.application-status .chip.good {
+  --chip: var(--good);
+}
+.application-status .chip.warn {
+  --chip: var(--warn);
+}
+.application-status .chip.bad {
+  --chip: var(--bad);
+}
+.application-status .chip.off {
+  --chip: var(--muted);
+}
+.application-status .chip.info {
+  --chip: var(--accent);
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+}
+.saved-answers td:nth-child(2) {
+  width: 42%;
+}
+.saved-answers td:nth-child(4) {
+  white-space: nowrap;
+}
+.saved-answers textarea {
+  /* Grows with the answer (Chrome 123); before that, three lines and a handle. */
+  field-sizing: content;
+  min-height: 38px;
+  max-height: 320px;
+}
+/* Narrow windows: each row's cells stack, rather than squeezing or scrolling sideways. */
+@media (max-width: 1000px) {
+  .stacks,
+  .stacks :is(thead, tbody) {
+    display: block;
+  }
+  .stacks tr {
+    display: grid;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .stacks :is(th, td) {
+    border: 0;
+    padding: 3px 8px;
+    overflow-wrap: anywhere;
+  }
+  .stacks th:not(.select-cell) {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  .applications-table tr {
+    grid-template-columns: 52px minmax(0, 1fr) 200px;
+  }
+  .applications-table td {
+    grid-column: 2;
+  }
+  .applications-table .select-cell {
+    grid-column: 1;
+    grid-row: 1 / span 3;
+    width: auto;
+    padding: 0;
+  }
+  .applications-table .application-actions-cell {
+    grid-column: 3;
+    grid-row: 1 / span 3;
+    width: auto;
+  }
+  /* The job first, then its status, then when. */
+  .applications-table .application-when {
+    grid-row: 3;
+  }
+  .saved-answers tr {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .saved-answers thead {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  .saved-answers td {
+    grid-column: 1;
+  }
+  .saved-answers td:nth-child(2) {
+    grid-column: 1 / -1;
+    width: auto;
+  }
+  .saved-answers td:last-child {
+    grid-column: 2;
+    grid-row: 1;
+  }
+}
+@media (max-width: 640px) {
+  .applications-table tr {
+    grid-template-columns: 52px minmax(0, 1fr);
+  }
+  .applications-table .application-actions-cell {
+    grid-column: 2;
+    grid-row: auto;
+    padding: 3px 0;
+  }
 }
 .applications-table .select-cell {
   width: 1%;
@@ -1213,14 +1327,14 @@ main:has(.applications-table-scroll) {
 }
 /* One label for the bulk resumes and forgets, each button naming its status and how many it touches. */
 .resume-all,
-.forget-all {
+.forget-all,
+.resuming {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
 }
-.resume-all > span,
-.forget-all > span {
+:is(.resume-all, .forget-all, .resuming) > span {
   color: var(--muted);
   font-size: 0.85em;
 }

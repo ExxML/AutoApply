@@ -30,8 +30,12 @@ async function applicationsPage(sw: Worker, page: Page, count = 90, queued = 45)
   await sw.evaluate(async (values) => chrome.storage.local.set(values), { applications, yoloQueue });
   await page.goto(`chrome-extension://${new URL(sw.url()).host}/src/options/index.html#/applications`);
   await expect(page.getByRole("button", { name: `Queued jobs ${queued}`, exact: true })).toBeVisible();
+  await openBulk(page);
   return yoloQueue;
 }
+
+/** Resume all and Forget all start closed. */
+const openBulk = (page: Page) => page.getByText("Bulk actions", { exact: true }).click();
 
 /** A bulk forget's button: its accessible name ends with how many it removes, which changes as it runs. */
 const resumeAllButton = (page: Page, status: string) =>
@@ -206,6 +210,7 @@ test("forgetting all failed applications requires confirmation and includes filt
   await expect(page.getByRole("combobox", { name: "Status", exact: true })).toHaveValue("submitted");
   await expect(button).toHaveText("Failed (0)");
   await page.reload();
+  await openBulk(page);
   await expect(button).toBeDisabled();
   expect(await storage(sw, "applications")).toEqual(remaining);
 
@@ -348,7 +353,7 @@ test("resume all can be stopped while an application runs: cancel, then stop now
   );
   await sw.evaluate((applications) => chrome.storage.local.set({ applications }), applications);
   await resumeAllButton(page, "Blocked").click();
-  const stop = page.getByRole("group", { name: "Resume all", exact: true }).getByRole("button", { name: "Stop" });
+  const stop = page.getByRole("button", { name: "Stop", exact: true });
   const running = () =>
     sw.evaluate(
       async () => (await chrome.storage.session.get<{ yoloRun?: { resumeKey?: string } }>("yoloRun")).yoloRun,
@@ -375,7 +380,7 @@ test("resume all's Stop hides once its run ends without the history changing", a
   ];
   await sw.evaluate((applications) => chrome.storage.local.set({ applications }), applications);
   await resumeAllButton(page, "Blocked").click();
-  const stop = page.getByRole("group", { name: "Resume all", exact: true }).getByRole("button", { name: "Stop" });
+  const stop = page.getByRole("button", { name: "Stop", exact: true });
   await expect(stop).toBeVisible();
   // Its page's first step saved: removed any sooner, that save would write the run back.
   await expect
@@ -429,10 +434,71 @@ test("a failed bulk forget keeps the history and allows retrying", async ({ sw, 
   await expect(page.locator("section").getByRole("status")).toHaveCount(0);
   expect(await storage(sw, "applications")).toEqual(applications);
   await page.reload();
+  await openBulk(page);
   page.once("dialog", (dialog) => dialog.accept());
   await button.click();
   await expect(button).toBeDisabled();
   await expect(page.locator("section").getByRole("status")).toHaveCount(0);
+});
+
+test("forgetting one application asks first, and only that one goes", async ({ sw, page }) => {
+  await applicationsPage(sw, page, 3, 0);
+  const before = await storage<Application[]>(sw, "applications");
+  const forget = page
+    .getByRole("group", { name: "Actions for History company 1 – Engineer", exact: true })
+    .getByRole("button", { name: "Forget", exact: true });
+  page.once("dialog", async (dialog) => {
+    expect(dialog.message()).toContain("Forget History company 1 – Engineer?");
+    expect(dialog.message()).toContain("YOLO may apply to this job again");
+    await dialog.dismiss();
+  });
+  await forget.click();
+  expect(await storage(sw, "applications")).toEqual(before);
+  page.once("dialog", (dialog) => dialog.accept());
+  await forget.click();
+  await expect(forget).toHaveCount(0);
+  expect(await storage(sw, "applications")).toEqual(before.filter((a) => a.key !== "history-1"));
+});
+
+test("saved answers keep their line breaks when edited, and are deleted only after asking", async ({ sw, page }) => {
+  const answer = (id: string, kind: string, text: string) => ({
+    id,
+    kind,
+    question: `Question ${id}?`,
+    normalizedQuestion: `question ${id}`,
+    answer: text,
+    host: "jobs.example.com",
+    createdAt: 1,
+    lastUsedAt: 0,
+  });
+  await seed(sw, {
+    profile: { learnedAnswers: [answer("essay", "textarea", "One.\nTwo."), answer("short", "text", "Yes")] },
+  });
+  await page.goto(`chrome-extension://${new URL(sw.url()).host}/src/options/index.html#/saved`);
+  const stored = async () =>
+    (await storage<{ learnedAnswers: { id: string; answer: string }[] }>(sw, "profile")).learnedAnswers.map((l) => [
+      l.id,
+      l.answer,
+    ]);
+  const essay = page.getByLabel("Answer to Question essay?");
+  await expect(essay).toHaveValue("One.\nTwo.");
+  await essay.press("ControlOrMeta+End");
+  await essay.pressSequentially(" Three.");
+  await expect.poll(stored).toEqual([
+    ["essay", "One.\nTwo. Three."],
+    ["short", "Yes"],
+  ]);
+  const remove = page.getByRole("row", { name: /Question essay\?/ }).getByRole("button", { name: "Delete" });
+  page.once("dialog", async (dialog) => {
+    expect(dialog.message()).toContain("Delete the saved answer to “Question essay?”?");
+    await dialog.dismiss();
+  });
+  await remove.click();
+  await expect(essay).toBeVisible();
+  page.once("dialog", (dialog) => dialog.accept());
+  await remove.click();
+  await expect(essay).toHaveCount(0);
+  await expect.poll(stored).toEqual([["short", "Yes"]]);
 });
 
 test("application totals separate outcomes, ignore filters, and refresh at local midnight", async ({ sw, page }) => {
@@ -655,22 +721,22 @@ test("shows each application's saved responses and deletes the selected ones' in
     "saved:history-1": record("One"),
     savedIndex: { "history-0": 2048, "history-1": 1024 },
   });
-  await expect(page.getByText("Saved responses and documents: 3.0 KB for 2 applications")).toBeVisible();
-  await page.getByText("Saved responses and documents (2.0 KB)").click();
+  await expect(page.getByText("Saved answers and files: 3.0 KB for 2 applications")).toBeVisible();
+  await page.getByText("Saved answers and files (2.0 KB)").click();
   await expect(page.getByText("Why us?: Zero [ai]")).toBeVisible();
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Download Ada_Resume.pdf" }).click();
   expect((await download).suggestedFilename()).toBe("Ada_Resume.pdf");
 
   const remove = page.getByRole("button", { name: /^Delete saved data/ });
-  await expect(remove).toBeDisabled();
+  await expect(remove).toHaveCount(0);
   await page.getByRole("checkbox", { name: "Select History company 0 – Engineer" }).check();
   page.once("dialog", async (dialog) => {
     expect(dialog.message()).toContain("Delete the saved answers, résumés and cover letters of 1 application?");
     await dialog.accept();
   });
   await remove.click();
-  await expect(page.getByText("Saved responses and documents: 1.0 KB for 1 application")).toBeVisible();
+  await expect(page.getByText("Saved answers and files: 1.0 KB for 1 application")).toBeVisible();
   expect(await storage(sw, "saved:history-0")).toBeUndefined();
   expect(await storage(sw, "saved:history-1")).toBeTruthy();
   expect(await storage<unknown[]>(sw, "applications")).toHaveLength(3);

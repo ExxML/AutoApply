@@ -407,7 +407,7 @@ Preparing a review consumes one batch slot; submitting it yourself does not cons
 - Reasons, guessed/screening-policy answers, review reasons, and why a résumé was uploaded untailored.
 - **Last source check**, with per-source found/new/matched/queued counts, filtering reasons and sign-in/fetch problems.
 
-**Add application** records a job you submitted outside AutoApply; those records always prevent YOLO from applying again. Duplicate detection also uses posting identities, employer links and company/title matching across sources. **Re-apply to jobs I submitted myself** is off by default for submissions detected after manual autofill. **Warn me on jobs already applied to** is on by default.
+**Resume all** and **Forget all** are under **Bulk actions**. **Add application** records a job you submitted outside AutoApply; those records always prevent YOLO from applying again. Duplicate detection also uses posting identities, employer links and company/title matching across sources. **Re-apply to jobs I submitted myself** is off by default for submissions detected after manual autofill. **Warn me on jobs already applied to** is on by default.
 
 | Recovery action                            | Effect                                                                                                                                       |
 | ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -416,10 +416,10 @@ Preparing a review consumes one batch slot; submitting it yourself does not cons
 | **Stop** (Resume all)                      | Stop resuming the rest; while one runs, choose to stop after it finishes or stop it now (it keeps its status)                                |
 | **Review application / Refill for review** | Return to a live held form, or explicitly rebuild it for manual submission                                                                   |
 | **Mark submitted**                         | Record that you already submitted on the job site                                                                                            |
-| **Forget**                                 | Remove a history entry so the job may become eligible again                                                                                  |
+| **Forget**                                 | After confirmation, remove a history entry so the job may become eligible again                                                              |
 | **Forget all**                             | After confirmation, remove all Failed, Blocked or Skipped entries of the selected status, including filtered-out rows                        |
 
-Every application AutoApply fills, in YOLO or by hand (once you submit it), keeps its answers and the résumé and cover letter it went with: open **Saved responses and documents** under its row to read the answers or download the tailored résumé and generated cover letter. They are kept until you delete them: the page shows how much storage they use, and **Delete saved data** removes the selected applications' saved data while keeping the applications themselves. Forgetting an application deletes its saved data too. JSON exports include saved data unless you clear its checkbox.
+Every application AutoApply fills, in YOLO or by hand (once you submit it), keeps its answers and the résumé and cover letter it went with: open **Saved answers and files** under its row to read the answers or download the tailored résumé and generated cover letter. They are kept until you delete them: **Bulk actions** shows how much storage they use. Tick applications in the list and **Delete saved data** appears, which removes their saved data while keeping the applications themselves. Forgetting an application deletes its saved data too. JSON exports include saved data unless you clear its checkbox.
 
 ## Saved answers and backups
 

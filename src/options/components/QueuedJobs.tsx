@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { namesPosting } from "../../background/yolo/jobKey";
 import { isErr, send } from "../../shared/messages";
 import { normalize } from "../../shared/normalize";
-import { SOURCE_NAMES, type AddedPlacement, type QueueItem } from "../../shared/yolo";
+import { sourceName, type AddedPlacement, type QueueItem } from "../../shared/yolo";
 import { readPosting } from "../posting";
 import { save, store, useStored } from "../store";
 
@@ -246,7 +246,10 @@ export function QueuedJobs({ queue }: { queue: QueueItem[] }) {
   const nq = normalize(q);
   // A closed panel does not build a potentially large job list.
   const rows = open
-    ? queue.filter((i) => !nq || normalize(`${i.company} ${i.title} ${i.source} ${i.location}`).includes(nq))
+    ? queue.filter(
+        (i) =>
+          !nq || normalize(`${i.company} ${i.title} ${i.source} ${sourceName(i.source)} ${i.location}`).includes(nq),
+      )
     : [];
 
   return (
@@ -359,9 +362,7 @@ export function QueuedJobs({ queue }: { queue: QueueItem[] }) {
                       <a href={i.url} target="_blank" rel="noreferrer">
                         {i.company} – {i.title || "(untitled)"}
                       </a>
-                      <div class="muted">
-                        {[i.source === "added" ? SOURCE_NAMES.added : i.source, i.location].filter(Boolean).join(" · ")}
-                      </div>
+                      <div class="muted">{[sourceName(i.source), i.location].filter(Boolean).join(" · ")}</div>
                     </div>
                     <button
                       type="button"
