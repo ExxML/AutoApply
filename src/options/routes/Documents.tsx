@@ -56,11 +56,11 @@ function ReloadResumeText() {
   const [profile, update] = useProfile();
   const primary = useStored("documentsIndex")?.find((d) => d.isPrimaryResume);
   const tailor = useStored("tailorResume");
-  const [pick, setPick] = useState<"pdf" | "tex" | null>(null);
+  const pick = useStored("resumeTextSource");
   const [confirm, setConfirm] = useState<"pdf" | "tex" | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
-  if (!profile || (!primary && !tailor)) return null;
+  if (!profile || !pick || (!primary && !tailor)) return null;
   // Re-derived each render, so removing either file never leaves a stale pick.
   const source = tailor && (pick === "tex" || !primary) ? "tex" : "pdf";
 
@@ -102,12 +102,17 @@ function ReloadResumeText() {
                   name="reload-source"
                   checked={source === "pdf"}
                   disabled={!primary}
-                  onChange={() => setPick("pdf")}
+                  onChange={() => void save({ resumeTextSource: "pdf" })}
                 />
                 Primary résumé (.pdf) <span class="muted">{primary ? `· ${primary.label}` : "· none chosen"}</span>
               </label>
               <label class="inline">
-                <input type="radio" name="reload-source" checked={source === "tex"} onChange={() => setPick("tex")} />
+                <input
+                  type="radio"
+                  name="reload-source"
+                  checked={source === "tex"}
+                  onChange={() => void save({ resumeTextSource: "tex" })}
+                />
                 AI tailoring résumé (.tex) <span class="muted">· {tailor.fileName}, before tailoring</span>
               </label>
               {buttons}
@@ -154,6 +159,7 @@ export function DocumentUpload() {
       if (primary) {
         const text = await docText(meta);
         update((p) => void (p.resumeText = text));
+        await save({ resumeTextSource: "pdf" });
       }
     } catch (e) {
       setErr(`Could not read the file: ${(e as Error).message}`);
@@ -205,6 +211,7 @@ export function Documents() {
     await save({ documentsIndex: docs.map((x) => ({ ...x, isPrimaryResume: x.id === d.id })) });
     const text = await docText(d);
     update((p) => void (p.resumeText = text));
+    await save({ resumeTextSource: "pdf" });
   };
 
   const edit = (id: string, patch: Partial<DocumentMeta>) =>

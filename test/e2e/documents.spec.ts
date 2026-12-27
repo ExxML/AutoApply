@@ -100,3 +100,28 @@ test("documents: cover letter settings save, and typing in two boxes at once los
   await page.getByRole("checkbox", { name: "Keep generated cover letters to one page" }).click();
   await expect.poll(async () => (await settings()).coverLetterOnePage).toBe(false);
 });
+
+test("documents: the résumé that Résumé text extracts from is remembered until a primary résumé replaces the text", async ({
+  page,
+  sw,
+}) => {
+  await seed(sw);
+  await sw.evaluate(async () => {
+    const { documentsIndex } = (await chrome.storage.local.get("documentsIndex")) as { documentsIndex: object[] };
+    await chrome.storage.local.set({
+      tailorResume: { fileName: "ada.tex", size: 1, uploadedAt: 1, pages: 1, fallback: null },
+      documentsIndex: [...documentsIndex, { ...documentsIndex[0], id: "b", label: "Systems", isPrimaryResume: false }],
+    });
+  });
+  const id = new URL(sw.url()).host;
+  await page.goto(`chrome-extension://${id}/src/options/index.html#/documents`);
+  const pdf = page.getByRole("radio", { name: /^Primary résumé \(\.pdf\)/ });
+  const tex = page.getByRole("radio", { name: /^AI tailoring résumé \(\.tex\)/ });
+  await expect(pdf).toBeChecked();
+  await tex.check();
+  await expect.poll(() => storage(sw, "resumeTextSource")).toBe("tex");
+  await page.reload();
+  await expect(tex).toBeChecked();
+  await page.getByRole("radio", { name: "Make Systems the primary résumé" }).check();
+  await expect(pdf).toBeChecked();
+});

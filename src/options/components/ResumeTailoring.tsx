@@ -160,7 +160,10 @@ function TailorUpload({ used }: { used: boolean }) {
       // With no PDF résumé, its text is the AI's résumé context too.
       if (profile && !profile.resumeText.trim()) {
         const text = await pdfText(bytesOf(r.pdf).buffer).catch(() => "");
-        if (text) update((p) => void (p.resumeText = text));
+        if (text) {
+          update((p) => void (p.resumeText = text));
+          await save({ resumeTextSource: "tex" });
+        }
       }
     } catch (e) {
       setErrors([`Could not check the file: ${(e as Error).message}`]);

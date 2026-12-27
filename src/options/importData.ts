@@ -25,6 +25,7 @@ export const CARRIED = [
   "yoloRejected",
   "yoloTabHosts",
   "employerBoards",
+  "resumeTextSource",
 ] as const satisfies LocalKey[];
 
 export const ExportSchema = z.object({
@@ -306,6 +307,7 @@ function location(key: LocalKey, path: string[]): { page: string; section: strin
   const groups: Partial<Record<LocalKey, [string, string, string]>> = {
     documentsIndex: ["Documents", "Upload", "Document"],
     tailorResume: ["Documents", "Résumé for AI tailoring (.tex)", "AI tailoring résumé and fallback PDF"],
+    resumeTextSource: ["Documents", "Résumé text", "Extract from"],
     apiKeys: ["AI", "API keys", "API key"],
     keyState: ["AI", "API key status", "Key status"],
     selectedModel: ["AI", "Model", "Selected model"],

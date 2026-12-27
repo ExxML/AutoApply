@@ -174,6 +174,8 @@ export const LOCAL_SCHEMAS = {
     .catch(null),
   /** Résumé document id → its extracted text, for matching résumé variants to jobs (options keeps it in sync). */
   resumeTexts: rec(z.string()),
+  /** Which résumé Documents → Résumé text extracts from: the primary PDF or the AI tailoring .tex. */
+  resumeTextSource: z.enum(["pdf", "tex"]).catch("pdf"),
 };
 
 /** An application's answers and the résumé and cover letter it went with, kept under saved:<application key>. */
