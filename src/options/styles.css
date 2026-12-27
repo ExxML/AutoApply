@@ -1247,7 +1247,7 @@ main:has(.applications-table-scroll) {
   /* Two columns in a panel, so settings sit in pairs; one when narrow. */
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
 }
-:is(.yolo, .behavior) .panel-box > .form:last-child > .field:last-child,
+.panels .panel-box > .form:last-child > :is(.field, .cards):last-child,
 .yolo .panel-part > .form:last-child > .field:last-child {
   margin-bottom: 0;
 }
@@ -1605,9 +1605,13 @@ main:has(.applications-table-scroll) {
 .section-heading :is(h2, h3) {
   margin: 0;
 }
-/* Documents, Behavior and YOLO: each panel is a title, one line of help, its controls, then closed details. */
+/* Settings pages: each panel is a title, one line of help, its controls, then closed details. */
 .panels {
   max-width: 960px;
+}
+/* A first panel with no intro above it. */
+.panels > h1 + :not(.intro) {
+  margin-top: 12px;
 }
 .panels .panel-box {
   padding: 18px 20px;
@@ -1616,7 +1620,7 @@ main:has(.applications-table-scroll) {
 .panels .panel-box > h2 {
   margin-bottom: 4px;
 }
-.panels .panel-box > h2 + .form {
+.panels .panel-box > h2 + :is(.form, .seg) {
   margin-top: 10px;
 }
 .panels summary {
@@ -1630,6 +1634,14 @@ main:has(.applications-table-scroll) {
 }
 .panels legend {
   padding: 0;
+}
+/* On a border, which it needs to interrupt. */
+.panels .model-list legend {
+  padding: 0 6px;
+}
+/* Repeated entries inside a panel: the page's color sets them off from it. */
+.panels .card {
+  background: var(--bg);
 }
 .panels :is(.row > .btn.small, .field + .btn.small) {
   margin-left: 0;
@@ -1740,6 +1752,15 @@ main:has(> .panels) {
 .panels .table td {
   vertical-align: middle;
   min-width: 120px;
+}
+.panels .table.compact {
+  margin-bottom: 16px;
+}
+.panels .table.compact td {
+  min-width: 0;
+}
+.panels .table.compact select {
+  min-width: 115px;
 }
 .panels .table tr:last-child td {
   border-bottom: 0;

@@ -50,7 +50,7 @@ export function Keys() {
   return (
     <section class="panel-box">
       <h2>API keys</h2>
-      <p>
+      <p class="help above">
         Get a free key at{" "}
         <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">
           aistudio.google.com/apikey
@@ -59,45 +59,47 @@ export function Keys() {
       </p>
       <p class="note">{QUOTA_NOTE}</p>
       {keys.length > 0 && (
-        <table class="table">
-          <thead>
-            <tr>
-              <th>Label</th>
-              <th>Key</th>
-              <th>Status</th>
-              <th>
-                <button type="button" class="btn small" disabled={testingAll} onClick={() => void testAll()}>
-                  {testingAll ? "Testing…" : "Test all"}
-                </button>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {keys.map((k) => {
-              const status = keyStatusText(state[k.id], model);
-              return (
-                <tr>
-                  <td>{k.label}</td>
-                  <td class="mono">{mask(k.key)}</td>
-                  <td>
-                    <span class={`chip ${status === "Healthy" ? "good" : status === "Invalid key" ? "bad" : "warn"}`}>
-                      {status}
-                    </span>
-                    {rowMsg[k.id] && <div class="help">{rowMsg[k.id]}</div>}
-                  </td>
-                  <td class="row-actions">
-                    <button type="button" class="btn small" onClick={() => void test(k.id)}>
-                      Test
-                    </button>
-                    <button type="button" class="btn small danger" onClick={() => remove(k.id)}>
-                      Remove
-                    </button>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+        <div class="table-scroll">
+          <table class="table compact">
+            <thead>
+              <tr>
+                <th>Label</th>
+                <th>Key</th>
+                <th>Status</th>
+                <th>
+                  <button type="button" class="btn small" disabled={testingAll} onClick={() => void testAll()}>
+                    {testingAll ? "Testing…" : "Test all"}
+                  </button>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {keys.map((k) => {
+                const status = keyStatusText(state[k.id], model);
+                return (
+                  <tr>
+                    <td>{k.label}</td>
+                    <td class="mono">{mask(k.key)}</td>
+                    <td>
+                      <span class={`chip ${status === "Healthy" ? "good" : status === "Invalid key" ? "bad" : "warn"}`}>
+                        {status}
+                      </span>
+                      {rowMsg[k.id] && <div class="help">{rowMsg[k.id]}</div>}
+                    </td>
+                    <td class="row-actions">
+                      <button type="button" class="btn small" onClick={() => void test(k.id)}>
+                        Test
+                      </button>
+                      <button type="button" class="btn small danger" onClick={() => remove(k.id)}>
+                        Remove
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       )}
       <form class="inline-form" onSubmit={add}>
         <label>

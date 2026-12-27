@@ -165,11 +165,13 @@ export function Data() {
   };
 
   return (
-    <section>
+    <section class="panels">
       <h1>Data</h1>
       <div class="panel-box">
         <h2>Export</h2>
-        <p>Profile, settings, models, site rules and YOLO's applications and queue as one JSON file. Also include:</p>
+        <p class="help above">
+          Profile, settings, models, site rules and YOLO's applications and queue as one JSON file. Also include:
+        </p>
         <label class="inline">
           <input type="checkbox" checked={withKeys} onChange={(e) => setWithKeys(e.currentTarget.checked)} /> API keys
         </label>
@@ -197,9 +199,10 @@ export function Data() {
       </div>
       <div class="panel-box">
         <h2>Import</h2>
-        <p>Choose an AutoApply JSON export to review its changes before importing.</p>
+        <p class="help above">Choose an AutoApply JSON export to review its changes before importing.</p>
         <input
           type="file"
+          class="file-input"
           accept="application/json,.json"
           aria-label="Import JSON file"
           disabled={busy}

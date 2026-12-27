@@ -7,7 +7,7 @@ export function AI() {
   const settings = useStored("settings");
   const provider = settings?.aiProvider;
   return (
-    <section>
+    <section class="panels">
       <h1>AI</h1>
       <ProviderPicker />
       {provider === "claude" && (

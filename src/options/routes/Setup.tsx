@@ -23,7 +23,7 @@ export function Setup({ step }: { step: number }) {
   const s = Math.min(Math.max(step, 1), 4);
   const go = (n: number) => (location.hash = `#/setup/${n}`);
   return (
-    <section>
+    <section class="panels">
       <h1>Setup</h1>
       <ol class="steps">
         {STEPS.map((t, i) => (
@@ -45,7 +45,9 @@ export function Setup({ step }: { step: number }) {
       {s === 3 && (
         <div class="panel-box">
           <h2>Upload your résumé (PDF)</h2>
-          <p>It is attached to résumé fields automatically, and its text helps the AI answer questions.</p>
+          <p class="help above">
+            It is attached to résumé fields automatically, and its text helps the AI answer questions.
+          </p>
           <DocumentUpload />
           {docs.some((d) => d.isPrimaryResume) && <Prefill />}
         </div>
@@ -53,7 +55,9 @@ export function Setup({ step }: { step: number }) {
       {s === 4 && (
         <div class="panel-box">
           <h2>Complete your profile</h2>
-          <p>The more you fill in, the fewer fields need you. Every field explains how it is used.</p>
+          <p class="help above">
+            The more you fill in, the fewer fields need you. Every field explains how it is used.
+          </p>
           <a class="btn primary" href="#/profile/personal">
             Open the profile editor
           </a>

@@ -49,6 +49,9 @@ export interface GroupSpec {
   id: string;
   title: string;
   intro: string;
+  /** Titles of the page's panels, by the path of the item each starts at; without them, one untitled panel. */
+  panels?: Record<string, string>;
+  /** In the order the AI is told of blank ones (unsetFields.ts), too. */
   items: (FieldSpec | CardSpec)[];
 }
 
@@ -77,6 +80,12 @@ export const PROFILE_GROUPS: GroupSpec[] = [
     id: "personal",
     title: "Personal",
     intro: "Contact details. These fill instantly without AI when a field's label or autocomplete hint is unambiguous.",
+    panels: {
+      "personal.firstName": "Name",
+      "personal.email": "Contact and date of birth",
+      "personal.address.line1": "Address",
+      "personal.links.linkedin": "Links",
+    },
     items: [
       t("personal.firstName", "First name", "Your legal first name, used for “First name” fields."),
       t("personal.middleName", "Middle name", "Used only when a form asks for a middle name."),
@@ -164,6 +173,10 @@ export const PROFILE_GROUPS: GroupSpec[] = [
     id: "workAuthorization",
     title: "Work authorization",
     intro: "Eligibility questions are answered only from these explicit values; anything unset is flagged for you.",
+    panels: {
+      "workAuthorization.entries": "Countries",
+      "workAuthorization.securityClearance": "Eligibility",
+    },
     items: [
       {
         card: true,
@@ -212,6 +225,10 @@ export const PROFILE_GROUPS: GroupSpec[] = [
     id: "education",
     title: "Education",
     intro: "The first entry is treated as your current/most relevant program.",
+    panels: {
+      education: "Schools",
+      "highSchool.name": "High school",
+    },
     items: [
       {
         card: true,
@@ -272,6 +289,11 @@ export const PROFILE_GROUPS: GroupSpec[] = [
     id: "coop",
     title: "Co-op / internship",
     intro: "Answers co-op specific questions such as work-term number and when you can intern.",
+    panels: {
+      "coop.inCoopProgram": "Program and experience",
+      "coop.availableMonths": "Availability",
+      "coop.advisorName": "Advisor and program details",
+    },
     items: [
       t("coop.inCoopProgram", "In a co-op program", "Answers “Are you enrolled in a co-op program?”.", "yn"),
       t("coop.programName", "Program name", "e.g. Science Co-op."),
@@ -420,6 +442,11 @@ export const PROFILE_GROUPS: GroupSpec[] = [
     id: "skills",
     title: "Skills",
     intro: "Used for skill checklists and essays.",
+    panels: {
+      "skills.technical": "Skills",
+      "skills.languages": "Languages",
+      "skills.certifications": "Certifications",
+    },
     items: [
       t("skills.technical", "Technical skills", "e.g. Python, React. Press Enter after each.", "tags"),
       t(
@@ -462,6 +489,12 @@ export const PROFILE_GROUPS: GroupSpec[] = [
     id: "preferences",
     title: "Preferences",
     intro: "Availability, location and compensation answers.",
+    panels: {
+      "preferences.willingToRelocate": "Location",
+      "preferences.earliestStartDate": "Availability",
+      "preferences.desiredCompensation.amount": "Pay",
+      "preferences.willingToTravelPercent": "Job type, hours and travel",
+    },
     items: [
       t("preferences.willingToRelocate", "Willing to relocate", "Answers relocation questions by meaning.", "yn"),
       t("preferences.relocationNotes", "Relocation notes", "e.g. Anywhere in Canada."),
@@ -555,6 +588,13 @@ export const PROFILE_GROUPS: GroupSpec[] = [
     id: "background",
     title: "Background",
     intro: "Legal and background-check answers. Unset values are always flagged for you.",
+    panels: {
+      "background.hasDriversLicense": "Driving",
+      "background.consentToBackgroundCheck": "Background checks",
+      "background.previouslyEmployedHereDefault": "Employers",
+      "background.nonCompeteOrRestrictions": "Commitments and conflicts",
+      "background.consentToInterviewRecording": "Consents",
+    },
     items: [
       t("background.hasDriversLicense", "Driver's license", "Answers “Do you have a valid driver's license?”.", "yn"),
       t("background.hasVehicle", "Access to a vehicle", "Answers vehicle-access questions.", "yn"),
@@ -654,6 +694,10 @@ export const PROFILE_GROUPS: GroupSpec[] = [
     title: "Referral and references",
     intro:
       "How you usually find jobs, and who can speak for you. References are filled only where a form asks for them, in this order: Reference 1 goes into a form's first.",
+    panels: {
+      "referral.howDidYouHearDefault": "Referral",
+      "referral.references": "References",
+    },
     items: [
       pick(
         "referral.howDidYouHearDefault",

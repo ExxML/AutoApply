@@ -169,9 +169,15 @@ export function Profile({ group }: { group: string }) {
     });
   const warnings = availabilityWarnings(profile);
   const unset = unsetFields(profile);
+  const panels: { title?: string; items: typeof spec.items }[] = [];
+  for (const item of spec.items) {
+    const title = spec.panels?.[item.path];
+    if (title || !panels.length) panels.push({ title, items: [] });
+    panels.at(-1)!.items.push(item);
+  }
   const blanksIn = (id: string) => [...unset.values()].filter((u) => u.group === id).length;
   return (
-    <section>
+    <section class="panels">
       <h1>{spec.title}</h1>
       <p class="intro">
         {spec.intro}
@@ -195,17 +201,22 @@ export function Profile({ group }: { group: string }) {
           </a>
         ))}
       </nav>
-      <div class="form">
-        {spec.items.map((item) =>
-          "card" in item ? (
-            <CardList card={item} profile={profile} unset={unset} change={change} />
-          ) : (
-            (!item.when || item.when(profile)) &&
-            renderField(item, profile, change, unset.has(item.path), warnings[item.path])
-          ),
-        )}
-        {spec.id === "essayGuidance" && <EssayLength />}
-      </div>
+      {panels.map(({ title, items }) => (
+        <div class="panel-box" key={items[0].path}>
+          {title && <h2>{title}</h2>}
+          <div class="form">
+            {items.map((item) =>
+              "card" in item ? (
+                <CardList card={item} profile={profile} unset={unset} change={change} />
+              ) : (
+                (!item.when || item.when(profile)) &&
+                renderField(item, profile, change, unset.has(item.path), warnings[item.path])
+              ),
+            )}
+            {spec.id === "essayGuidance" && <EssayLength />}
+          </div>
+        </div>
+      ))}
     </section>
   );
 }

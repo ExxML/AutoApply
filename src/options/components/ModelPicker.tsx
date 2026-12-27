@@ -86,7 +86,7 @@ export function ModelPicker(props: { showFallback?: boolean; showReview?: boolea
   return (
     <section class="panel-box">
       <h2>Model</h2>
-      <p>Only text models that support generateContent are listed, newest-added first.</p>
+      <p class="help above">Only text models that support generateContent are listed, newest-added first.</p>
       <div class="row">
         <button type="button" class="btn" onClick={() => void refresh(true)} disabled={refreshing}>
           {refreshing ? "Refreshing…" : "Refresh list"}
@@ -132,7 +132,7 @@ export function ModelPicker(props: { showFallback?: boolean; showReview?: boolea
         />
       )}
       {props.showReview && (
-        <p class="muted">
+        <p class="help">
           The AI review of each filled page and YOLO's navigator use this model, thinking as hard as it allows. A
           stronger (Pro) model catches more mistakes.
         </p>

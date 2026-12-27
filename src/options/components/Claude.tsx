@@ -220,7 +220,7 @@ export function ClaudeModels() {
   return (
     <section class="panel-box">
       <h2>Models</h2>
-      <p>
+      <p class="help above">
         A model and effort for each kind of work; Default uses Claude Code's own setting. Haiku at Low effort answers
         fastest; larger models and higher effort are slower and use more of your plan's limits.
       </p>
@@ -233,49 +233,51 @@ export function ClaudeModels() {
         </div>
       )}
       {ready && refreshErr && <p class="err">{refreshErr}</p>}
-      <table class="table">
-        <thead>
-          <tr>
-            <th>Work</th>
-            <th>Model</th>
-            <th>Effort</th>
-          </tr>
-        </thead>
-        <tbody>
-          {TASKS.map(([k, label, help]) => (
+      <div class="table-scroll">
+        <table class="table compact">
+          <thead>
             <tr>
-              <td>
-                {label}
-                <div class="help">{help}</div>
-              </td>
-              <td>
-                <select
-                  aria-label={`${label}: model`}
-                  value={s.claude[k].model}
-                  onChange={(e) => set(k, { model: e.currentTarget.value })}
-                >
-                  {modelOptions(listed, s.claude[k].model).map(([v, t, d]) => (
-                    <option value={v} title={d}>
-                      {t}
-                    </option>
-                  ))}
-                </select>
-              </td>
-              <td>
-                <select
-                  aria-label={`${label}: effort`}
-                  value={s.claude[k].effort}
-                  onChange={(e) => set(k, { effort: e.currentTarget.value as ClaudeTask["effort"] })}
-                >
-                  {EFFORTS.map(([v, t]) => (
-                    <option value={v}>{t}</option>
-                  ))}
-                </select>
-              </td>
+              <th>Work</th>
+              <th>Model</th>
+              <th>Effort</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {TASKS.map(([k, label, help]) => (
+              <tr>
+                <td>
+                  {label}
+                  <div class="help">{help}</div>
+                </td>
+                <td>
+                  <select
+                    aria-label={`${label}: model`}
+                    value={s.claude[k].model}
+                    onChange={(e) => set(k, { model: e.currentTarget.value })}
+                  >
+                    {modelOptions(listed, s.claude[k].model).map(([v, t, d]) => (
+                      <option value={v} title={d}>
+                        {t}
+                      </option>
+                    ))}
+                  </select>
+                </td>
+                <td>
+                  <select
+                    aria-label={`${label}: effort`}
+                    value={s.claude[k].effort}
+                    onChange={(e) => set(k, { effort: e.currentTarget.value as ClaudeTask["effort"] })}
+                  >
+                    {EFFORTS.map(([v, t]) => (
+                      <option value={v}>{t}</option>
+                    ))}
+                  </select>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       <Toggle
         label="Autofill with Gemini"
         help="Field answers, dropdown picks, the answer check and YOLO's relevance check use your Gemini API keys and model (below) instead of Claude, so your plan's limits go to essays, résumés, navigation and the answer review, which still checks every answer. Enabling this setting saves ~30% more Claude tokens, with no accuracy cost, as long as AI review is enabled (if AI review is disabled, there will likely be noticeable effects on accuracy, depending on the Gemini model used). Claude answers when Gemini can't (no keys, or all out of quota)."
