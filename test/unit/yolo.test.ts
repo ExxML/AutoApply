@@ -141,6 +141,18 @@ describe("job keys", () => {
     expect(ef("446721156615")).not.toBe(ef("446721229661"));
   });
 
+  it("matches an Avature posting's long and short links (IBM)", () => {
+    const at = (path: string) => jobKey(`https://careers.example.com/${path}`);
+    const long = at("en_US/careers/JobDetail/Developer-Intern-May-2027-4-Months/148001");
+    expect(sameKey(long, at("en_US/careers/JobDetail?jobId=148001"))).toBe(true);
+    expect(sameKey(long, at("fr_CA/careers/JobDetail/148001"))).toBe(true);
+    expect(sameKey(long, at("en_US/careers/JobDetail?jobId=148002"))).toBe(false);
+    expect(sameKey(long, jobKey("https://careers.example.org/en_US/careers/JobDetail?jobId=148001"))).toBe(false);
+    expect(sameKey(long, at("en_US/students/JobDetail?jobId=148001"))).toBe(false);
+    // Neither names one: never the same by both having no id.
+    expect(sameKey(at("en_US/careers/JobDetail"), at("en_US/careers/SearchJobs"))).toBe(false);
+  });
+
   it("keys custom-domain pid links apart and knows SuccessFactors' shared page names no posting", () => {
     const qc = (id: string) => jobKey(`https://careers.qualcomm.com/careers/apply?pid=${id}&domain=qualcomm.com`);
     expect(qc("446721229661")).not.toBe(qc("446721156615"));

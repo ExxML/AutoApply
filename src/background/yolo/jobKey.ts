@@ -80,11 +80,21 @@ export function jobKey(raw: string): string {
 /** An Eightfold posting's id, on its own host or the employer's: careers.qualcomm.com/careers/job/<id>, …?pid=<id>. */
 const eightfoldId = (key: string) => /(?:^eightfold:[^:]+:|\/careers(?:\/job\/|\?pid=))(\d{9,})(?!\d)/.exec(key)?.[1];
 
-/** Whether two job keys name one posting: Qualcomm's was applied to again under its employer-domain address. */
+/** An Avature posting's site, in any language, and id: …/JobDetail/<title>/<id>, …/JobDetail?jobId=<id>. */
+const avatureId = (key: string) =>
+  /^([^/]+)(?:\/[a-z]{2}_[a-z]{2})?(?:\/([^?]+))?\/jobdetail(?:\/(?:[^/?]+\/)?|\?jobid=)(\d+)$/
+    .exec(key)
+    ?.slice(1)
+    .join(":");
+
+/**
+ * Whether two job keys name one posting: Qualcomm's was applied to again under its employer-domain address, IBM's by
+ * its other link.
+ */
 export function sameKey(a: string, b: string): boolean {
   if (a === b) return true;
-  const id = eightfoldId(a);
-  return !!id && id === eightfoldId(b);
+  const id = eightfoldId(a) ?? avatureId(a);
+  return !!id && id === (eightfoldId(b) ?? avatureId(b));
 }
 
 /** A record's key; one written before its posting's id was part of the key is read from its address instead. */
