@@ -1,9 +1,9 @@
 {
   "name": "autoapply",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
-  "description": "Chrome MV3 extension that fills job applications from your profile using Google Gemini.",
+  "description": "Chrome MV3 extension that fills job applications from your profile using Google Gemini or Claude.",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
@@ -13,7 +13,7 @@
     "lint": "eslint . && prettier --check ."
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22.13"
   },
   "dependencies": {
     "dom-accessibility-api": "^0.7.1",

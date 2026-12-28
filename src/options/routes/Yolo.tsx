@@ -432,7 +432,8 @@ export function Yolo() {
         </div>
         <p class="help">
           Higher numbers use more AI and make it likelier that a job site flags your account. If a batch is still
-          running when the next batch is due, the next one starts counting from zero and any jobs left stay in the queue.
+          running when the next batch is due, the next one starts counting from zero and any jobs left stay in the
+          queue.
         </p>
       </div>
 
