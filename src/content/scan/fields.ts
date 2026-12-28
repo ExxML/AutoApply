@@ -8,6 +8,7 @@ import {
   RE_CONSENT_YES,
   RE_COOKIE_CONTAINER,
   RE_INTERVIEW_RECORDING,
+  RE_MATCH_UPLOAD,
   RE_NEWSLETTER,
   RE_OPTIONAL_CONSENT,
   RE_ENTRY_SECTION,
@@ -56,6 +57,8 @@ export interface FieldHandle {
   sections?: HTMLInputElement[];
   container: HTMLElement;
   prefilled: boolean;
+  /** YOLO: the file this box holds came from another application, and this upload takes its place. */
+  replace?: boolean;
   sensitive: boolean;
   consent: boolean;
 }
@@ -518,6 +521,10 @@ function readFields(state: ScanState, root: Element | null): ScanResult {
     }
     if (kind === "file" && RE_AUTOFILL_UPLOAD.test(`${label} ${d.hint ?? ""} ${ownRegionText(el, u, units)}`)) {
       skip("résumé parser that rewrites the form (never used)");
+      continue;
+    }
+    if (kind === "file" && !d.required && RE_MATCH_UPLOAD.test(label)) {
+      skip("job matcher, not the application's (never used)");
       continue;
     }
 

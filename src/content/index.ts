@@ -12,6 +12,7 @@ import {
   asksCoverLetter,
   RE_COVER_LETTER,
   RE_ENTRY_SECTION,
+  RE_NAMELESS_UPLOAD,
   RE_OPTIONAL_CONSENT,
   RE_RESUME_ONLY,
   sinAnswer,
@@ -143,9 +144,12 @@ const BADGE: Partial<Record<Status, [BadgeColor, string]>> = {
 const TOP = window === window.top || DRIVER_FRAME;
 const HOST = location.hostname;
 
-/** A résumé on its way in, or being read (Eightfold: "Scanning…"; Ashby: "Parsing your resume. Autofilling key fields..."). */
+/**
+ * A résumé on its way in, or being read (Eightfold: "Scanning…", "Ada_Resume.pdf Reading…"; Ashby: "Parsing your
+ * resume. Autofilling key fields...").
+ */
 const RE_UPLOADING =
-  /\b(scanning|uploading|analy[sz]ing|parsing|autofilling)\b.{0,20}(…|\.\.\.)|\bupload is in progress\b/i;
+  /\b(scanning|uploading|analy[sz]ing|parsing|autofilling)\b.{0,20}(…|\.\.\.)|\bupload is in progress\b|\.(pdf|docx?)\s+reading(…|\.\.\.)/i;
 const PARSE_MAX_MS = 20_000;
 const uploading = () => RE_UPLOADING.test(document.body.innerText);
 const AUTOFILL_MS = 6000;
@@ -442,14 +446,18 @@ function stop() {
   for (const [id, s] of states) if (s.status === "working") setStatus(handles.get(id)!, "needs", "Stopped");
 }
 
+/** The words naming the document an upload wants. */
+const uploadText = ({ desc }: FieldHandle) =>
+  `${yolo && RE_NAMELESS_UPLOAD.test(desc.label) ? `${desc.section ?? ""} ` : ""}${desc.label} ${desc.hint ?? ""}`;
+
 /** A résumé/CV upload (not a cover letter's), the fields Upload résumés decides. */
 const isResumeUpload = (h: FieldHandle) => {
-  const text = `${h.desc.label} ${h.desc.hint ?? ""}`;
+  const text = uploadText(h);
   return h.desc.kind === "file" && !asksCoverLetter(text) && (RE_RESUME_ONLY.test(text) || resumeAndTranscript(h));
 };
 
 function primaryDocFor(h: FieldHandle): string | null | undefined {
-  const text = `${h.desc.label} ${h.desc.hint ?? ""}`;
+  const text = uploadText(h);
   const docs = config.documentsIndex;
   if (asksCoverLetter(text)) return docs.find((d) => d.kind === "cover_letter")?.id ?? null;
   // "Additional Document" beside "Have you uploaded your unofficial transcript?": the transcript's.
@@ -916,6 +924,30 @@ const RE_CHECK_CONSENTS: [RegExp, string][] = [
   [/\bdrug\b/i, "background.consentToDrugTest"],
 ];
 
+/** A cover-letter upload that gets one written for the job, when Documents has none. */
+const writesLetter = (h: FieldHandle) =>
+  RE_COVER_LETTER.test(h.desc.label) && ((yolo && h.desc.required) || config.settings.coverLetterPdfs);
+
+/**
+ * YOLO: a box holding a résumé, or a cover letter we would write, that this run didn't upload. Eightfold keeps the last
+ * application's, tailored to another job (Autodesk). Once a run: iCIMS reloads its page for each upload. Not a box for
+ * several files (Workday's): the new one would go in beside it.
+ */
+function holdsOldDocument(h: FieldHandle): boolean {
+  if (!yolo || h.desc.kind !== "file" || !h.prefilled || (h.el as HTMLInputElement).multiple) return false;
+  if (isResumeUpload(h)) return !config.sentKinds?.includes("resume");
+  return primaryDocFor(h) === null && writesLetter(h) && !config.sentKinds?.includes("cover_letter");
+}
+
+/** Uploads this job's document over the one the box holds, which stays when the new one can't go in. */
+async function replaceDocument(h: FieldHandle, groupId: string, ctrl: AbortController) {
+  h.replace = true;
+  const old = h.desc.currentValue ?? "";
+  await (isResumeUpload(h) ? uploadDocument(h, groupId, ctrl, "Replaces an old résumé") : coverLetter(h, ctrl));
+  const failed = ["needs", "failed"].includes(states.get(h.id)?.status ?? "");
+  if (failed && h.el.isConnected && h.container.innerText.includes(old)) setStatus(h, "prefilled");
+}
+
 /** PHASE A for one field: deterministic and learned answers, no AI. False: the AI is to map it. */
 function localFill(h: FieldHandle, env: LocalEnv): boolean {
   const { det, cityField, usedLearned, ctrl, jobs, groupId } = env;
@@ -923,6 +955,10 @@ function localFill(h: FieldHandle, env: LocalEnv): boolean {
   const entry = parsedEntry(h);
   if (entry && entry.n > config.entryCounts[entry.kind]) {
     skipOrClear(h, ctrl, jobs);
+    return true;
+  }
+  if (holdsOldDocument(h)) {
+    jobs.push(replaceDocument(h, groupId, ctrl));
     return true;
   }
   // Not one the page rejected: what it holds is ours, and wrong (a typed place never picked from its list).
@@ -975,12 +1011,7 @@ function localFill(h: FieldHandle, env: LocalEnv): boolean {
       const own = config.documentsIndex.find((d) => d.id === doc);
       const label = doc === resumeId || own?.kind === "transcript" ? own?.label : undefined;
       jobs.push(doFill(h, { type: "file", documentId: doc }, "filled", label ?? "Primary résumé", ctrl));
-    } else if (
-      doc === null &&
-      RE_COVER_LETTER.test(h.desc.label) &&
-      ((yolo && h.desc.required) || config.settings.coverLetterPdfs)
-    )
-      jobs.push(coverLetter(h, ctrl));
+    } else if (doc === null && writesLetter(h)) jobs.push(coverLetter(h, ctrl));
     else if (doc === null && yolo && RE_COVER_LETTER.test(h.desc.label)) setStatus(h, "skipped");
     else if (doc === null)
       setStatus(h, "needs", RE_COVER_LETTER.test(h.desc.label) ? "No cover letter uploaded" : "No résumé uploaded");
@@ -1413,8 +1444,13 @@ function reviewField(h: FieldHandle): ReviewField {
   };
 }
 
-/** A file the review says is missing: the same résumé or cover letter a fill would upload. */
-function reviewUpload(h: FieldHandle, groupId: string, ctrl: AbortController, why: string): Promise<void> | undefined {
+/** A file the review says is missing, or an old one to replace: the same résumé or cover letter a fill would upload. */
+function uploadDocument(
+  h: FieldHandle,
+  groupId: string,
+  ctrl: AbortController,
+  why: string,
+): Promise<void> | undefined {
   dropUntaken(h);
   if (isResumeUpload(h) && config.settings.resumeUpload === "tailor") return tailoredUpload(h, groupId, ctrl);
   const doc = primaryDocFor(h);
@@ -1514,7 +1550,7 @@ async function reviewPage(groupId: string, ctrl: AbortController): Promise<"none
       }
       changed ||= relabeled;
       if (h.desc.kind === "file") {
-        const upload = reviewUpload(h, groupId, ctrl, why);
+        const upload = uploadDocument(h, groupId, ctrl, why);
         if (upload) {
           changed = true;
           jobs.push(upload);

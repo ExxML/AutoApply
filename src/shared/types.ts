@@ -244,6 +244,8 @@ export interface RuntimeConfig {
   profileSnapshotForDeterministic: DeterministicProfile;
   /** YOLO: paths of the Profile's blank fields (background/services/unsetFields.ts). */
   unset?: string[];
+  /** YOLO: the kinds of document this run already uploaded, on this page or an earlier one. */
+  sentKinds?: DocumentMeta["kind"][];
   entryCounts: EntryCounts;
   documentsIndex: DocumentMeta[];
   /** A LaTeX résumé for AI tailoring is uploaded (and compiled). */

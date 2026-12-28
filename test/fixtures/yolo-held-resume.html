@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Submit application for Software Engineer Intern</title>
+    <style>
+      [role="dialog"] {
+        position: fixed;
+        inset: 0;
+        margin: auto;
+        width: 420px;
+        height: 300px;
+        background: #fff;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- A site that kept the last application's résumé, under the name this job's has. ?eightfold: its box is named by the
+         files it takes, and uploads once a notice is accepted. ?icims: each upload loads the page again. ?several: the
+         box takes several files. ?docx: it takes no PDF. ?letter: it holds a cover letter. ?signedin: a list of the
+         account's résumés, and a box beside it for a new one. `sent` is what each application went out with, `uploads`
+         how often a file was chosen. -->
+    <h1>Application Form</h1>
+    <form onsubmit="return false;">
+      <fieldset>
+        <legend>Resume</legend>
+        <div id="box"></div>
+      </fieldset>
+      <p><label for="fn">First Name *</label> <input id="fn" required /></p>
+      <p><label for="ln">Last Name *</label> <input id="ln" required /></p>
+      <button type="button" id="go">Submit application</button>
+    </form>
+    <div id="modal"></div>
+    <script>
+      const mode = location.search.slice(1);
+      const OLD = { name: "ada-resume.pdf", text: "old" };
+      const several = mode === "several";
+      let files = JSON.parse(sessionStorage.getItem("files") ?? "null") ?? [OLD];
+      const count = (k) => localStorage.setItem(k, String(Number(localStorage.getItem(k) ?? 0) + 1));
+      const box = document.getElementById("box");
+      const modal = document.getElementById("modal");
+
+      const show = (busy) => {
+        const label =
+          {
+            eightfold: `<span id="fmt">Accepted file format: .pdf, .doc, .docx</span>`,
+            letter: `<label for="r">Cover letter *</label>`,
+            signedin: `<p><label for="l">Your resumes</label> <select id="l"><option>${files[0].name}</option></select></p>
+            <label for="r">Upload new</label>`,
+          }[mode] ?? `<label for="r">Upload your resume</label>`;
+        const rows = (mode === "signedin" ? [] : files).map(
+          (f) => `<div>${f.name} ${busy ?? `<button type="button">${several ? "Delete" : "Replace"}</button>`}</div>`,
+        );
+        box.innerHTML = `${label}<input type="file" id="r" ${several ? "multiple" : ""}
+          accept="${mode === "docx" ? ".docx" : ".pdf,.doc,.docx"}"
+          ${mode === "eightfold" ? `aria-labelledby="fmt"` : ""}/>${rows.join("")}`;
+        document.getElementById("r").addEventListener("change", choose);
+      };
+      async function choose(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+        count("uploads");
+        const taken = { name: file.name, text: (await file.text()).slice(0, 8) };
+        const take = () => {
+          files = several ? [...files, taken] : [taken];
+          show();
+          if (mode !== "icims") return;
+          sessionStorage.setItem("files", JSON.stringify(files));
+          location.reload();
+        };
+        if (mode !== "eightfold") return take();
+        show();
+        modal.innerHTML = `<div role="dialog" aria-modal="true"><h2>Data Privacy Agreement</h2>
+          <p>By uploading your resume, you acknowledge our privacy policy.</p>
+          <button type="button">Cancel</button> <button type="button">I Agree</button></div>`;
+        modal.querySelectorAll("button")[1].addEventListener("click", () => {
+          modal.innerHTML = "";
+          show("Scanning…");
+          setTimeout(() => show("Reading…"), 1000);
+          setTimeout(take, 6000);
+        });
+      }
+      show();
+      document.getElementById("go").addEventListener("click", () => {
+        if ([...document.querySelectorAll("[required]")].some((el) => !el.value)) return;
+        localStorage.setItem("sent", JSON.stringify(files));
+        location.href = "yolo-thanks.html";
+      });
+    </script>
+  </body>
+</html>

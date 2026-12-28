@@ -4,7 +4,7 @@ import { createStorage, migrate, session } from "../shared/storage";
 import { normalize } from "../shared/normalize";
 import { needsNoCanadianPermit } from "../shared/constants";
 import { formatTime } from "../shared/time";
-import type { ApiError, EntryCounts, ModelCaps, Profile, Settings } from "../shared/types";
+import type { ApiError, DocumentMeta, EntryCounts, ModelCaps, Profile, Settings } from "../shared/types";
 import { defaultSettings, type AiTask, type ClaudeTask } from "../shared/settings";
 import { createClaude } from "./claude/client";
 import { createGemini, listModels, type CallSpec } from "./gemini/client";
@@ -320,6 +320,13 @@ function entryCounts(p: Profile): EntryCounts {
   };
 }
 
+/** What an uploaded document is: one made for the job (tailored, written) isn't in Documents. */
+function kindOfUpload(id: string, docs: DocumentMeta[]): DocumentMeta["kind"] | undefined {
+  if (isTailoredDoc(id)) return "resume";
+  if (isYoloDoc(id)) return "cover_letter";
+  return docs.find((d) => d.id === id)?.kind;
+}
+
 // ---------- router ----------
 type Handler<T extends Message["type"]> = (
   msg: Extract<Message, { type: T }>,
@@ -357,6 +364,7 @@ const handlers: Handlers = {
       },
       ...(y && {
         unset: [...unsetFields({ ...s.profile, personal: { ...s.profile.personal, email: y.email } }).keys()],
+        sentKinds: y.uploads.flatMap((id) => kindOfUpload(id, s.documentsIndex) ?? []),
       }),
       entryCounts: entryCounts(s.profile),
       documentsIndex: s.documentsIndex,

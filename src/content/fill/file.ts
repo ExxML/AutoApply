@@ -188,7 +188,7 @@ export async function fillFile(h: FieldHandle, meta: DocumentMeta, base64: strin
   if (inAttachments(h, meta.fileName)) return { outcome: "ok", shown: meta.fileName };
   // CNL's Taleo posts the page to its parser as "Upload resume" gets the file, and shows the form again, filled from it
   // and its box empty: uploaded again each time, the run never got past that step.
-  if (parsed().includes(uploadKey(h))) return { outcome: "ok", shown: meta.fileName };
+  if (!h.replace && parsed().includes(uploadKey(h))) return { outcome: "ok", shown: meta.fileName };
   const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
   const current = (fileInputIn(h.el) ?? fileInputIn(h.container))?.files?.[0];
   // Regenerated documents keep their filename: skip an upload only when its bytes also match.
@@ -200,6 +200,7 @@ export async function fillFile(h: FieldHandle, meta: DocumentMeta, base64: strin
     if (previous && bytes.every((b, i) => b === previous[i])) return { outcome: "ok", shown: meta.fileName };
   }
   const before = collapse(deepText(h.container));
+  const dialogsBefore = uploadDialogs();
   const file = new File([bytes], meta.fileName, { type: meta.mimeType });
   const dt = new DataTransfer();
   dt.items.add(file);
@@ -254,6 +255,12 @@ export async function fillFile(h: FieldHandle, meta: DocumentMeta, base64: strin
     );
     if (b) realClick(b);
   }
+  // The old file often has the new one's name: taken once the box says something else, or a notice asks first.
+  if (h.replace)
+    await waitFor(
+      () => collapse(deepText(h.container)) !== before || uploadDialogs().some((d) => !dialogsBefore.includes(d)),
+      3000,
+    );
   const ok = await waitFor(() => uploadedIn(h, meta.fileName, before), 3000);
   return ok ? { outcome: "ok", shown: meta.fileName } : { outcome: "flag", note: "Upload the file manually" };
 }

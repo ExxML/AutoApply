@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { installChromeMock } from "./chromeMock";
 import { deleteSaved, saveResponses } from "../../src/background/yolo/savedStore";
-import { yoloHandlers } from "../../src/background/yolo";
+import { yoloAlive, yoloHandlers, yoloOverrides, yoloUpload } from "../../src/background/yolo";
+import { getRun, saveRun, type Run } from "../../src/background/yolo/runner";
 import { ApplicationSchema } from "../../src/shared/yolo";
 
 const letter = { meta: { fileName: "Ann_Cover_Letter.pdf" }, base64: "JVBERi0=" };
@@ -23,6 +24,27 @@ beforeEach(async () => {
         uploadedAt: 1,
       },
     ],
+  });
+});
+
+describe("a run's uploads", () => {
+  it("are kept when another message saves the run at the same moment", async () => {
+    await saveRun({
+      id: "a",
+      item: {},
+      mode: "apply",
+      host: "tab",
+      tabId: 1,
+      steps: [],
+      guesses: [],
+    } as unknown as Run);
+    const sender = { tab: { id: 1 } } as chrome.runtime.MessageSender;
+    await Promise.all([yoloUpload(sender, "r1"), yoloAlive(sender), yoloUpload(sender, "yolo-1"), yoloAlive(sender)]);
+    expect((await getRun())?.uploads).toEqual(["r1", "yolo-1"]);
+    expect((await yoloOverrides(sender))?.uploads).toEqual(["r1", "yolo-1"]);
+    // The next run starts with none.
+    await saveRun({ ...(await getRun())!, id: "b", uploads: undefined });
+    expect((await getRun())?.uploads).toBeUndefined();
   });
 });
 

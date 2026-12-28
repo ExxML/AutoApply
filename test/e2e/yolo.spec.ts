@@ -563,6 +563,61 @@ test("opens a posting whose application is collapsed in the page", async ({ sw, 
   expect((await saved(sw)).text).toContain("Résumé: Résumé\nCover letter: None");
 });
 
+test.describe("a résumé the site kept from another application", () => {
+  /** What the application went out with, and how often a file was chosen. */
+  const apply = async (sw: Worker, page: Page, mode: string, resumeUpload = "variants") => {
+    test.setTimeout(120_000);
+    await seed(sw, { caps: true });
+    if (resumeUpload === "tailor") {
+      await page.goto(`chrome-extension://${new URL(sw.url()).host}/src/options/index.html#/documents`);
+      await page.getByLabel("Résumé for AI tailoring (.tex)").setInputFiles("test/fixtures/latex/jake.tex");
+      await expect.poll(() => storage(sw, "tailorResume"), { timeout: 30_000 }).toBeTruthy();
+    }
+    const url = `${BASE}yolo-held-resume.html?${mode}`;
+    await queue(sw, url, { reviewFills: false, aiNavigation: false, resumeUpload });
+    await outcome(sw).toBe("submitted");
+    await page.goto(BASE + "no-form.html");
+    const [sent, uploads] = await page.evaluate(() => ["sent", "uploads"].map((k) => localStorage.getItem(k)));
+    return { sent: JSON.parse(sent!) as { name: string; text: string }[], uploads };
+  };
+  const ours = { name: "ada-resume.pdf", text: "%PDF-1.4" };
+
+  for (const mode of ["plain", "eightfold", "icims"])
+    test(`is replaced once (${mode})`, async ({ sw, page }) => {
+      expect(await apply(sw, page, mode)).toEqual({ sent: [ours], uploads: "1" });
+      expect((await saved(sw)).resume).toEqual(["Résumé"]);
+    });
+
+  test("is replaced by the one tailored for this job", async ({ sw, page }) => {
+    const { sent, uploads } = await apply(sw, page, "eightfold", "tailor");
+    expect([sent.length, sent[0].text.slice(0, 4), uploads]).toEqual([1, "%PDF", "1"]);
+    expect((await saved(sw)).resume[0]).toMatch(/_Resume\.pdf|Untailored/);
+  });
+
+  test("is replaced through the box beside the account's résumés, without asking the AI", async ({
+    sw,
+    page,
+    mock,
+  }) => {
+    expect(await apply(sw, page, "signedin")).toEqual({ sent: [ours], uploads: "1" });
+    expect(JSON.stringify(mock.calls_("map"))).not.toContain("Upload new");
+  });
+
+  test("is replaced by a new letter where it is a cover letter", async ({ sw, page }) => {
+    const { sent, uploads } = await apply(sw, page, "letter");
+    expect([sent.length, sent[0].text, uploads]).toEqual([1, "%PDF-1.4", "1"]);
+    expect((await saved(sw)).letter).toEqual([expect.stringMatching(/^Generated/)]);
+  });
+
+  for (const [mode, why] of [
+    ["several", "in a box for several files (Workday)"],
+    ["docx", "when the box refuses ours"],
+  ])
+    test(`goes out as before ${why}`, async ({ sw, page }) => {
+      expect(await apply(sw, page, mode)).toEqual({ sent: [{ name: "ada-resume.pdf", text: "old" }], uploads: null });
+    });
+});
+
 test("fills again a field the page rejected, though it holds what we typed", async ({ sw, page }) => {
   test.setTimeout(120_000);
   await seed(sw, { caps: true });

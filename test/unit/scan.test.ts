@@ -221,6 +221,18 @@ describe("grouping (§11.5)", () => {
     expect(fields()[0].prefilled).toBe(false);
   });
 
+  it("leaves out uploaders that match the visitor to jobs (Eightfold)", () => {
+    for (const label of [
+      "Get personalized job recommendations. Upload resume",
+      "Use AI to find out how well you match with this job. Upload resume",
+    ]) {
+      setBody(`<label for="r">${label}</label><input type="file" id="r">`);
+      expect(fields()).toEqual([]);
+    }
+    setBody(`<label for="r">Upload your resume</label><input type="file" id="r">`);
+    expect(fields()).toHaveLength(1);
+  });
+
   it("names a file box in an attachment menu by the document it offers, not its opener (Jobvite)", () => {
     const menu = (i: number, doc: string) =>
       `<div role="dialog" aria-label="Attachment Options"><span role="button">Dropbox</span><label for="file-input-${i}">File</label><input id="file-input-${i}" type="file"><span role="button">Type or Paste ${doc}</span></div>`;

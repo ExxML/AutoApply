@@ -121,6 +121,7 @@ import { indeedCardsInPage, JOBRIGHT_PING } from "./sources";
 import { failSourceCheck, plainError } from "./sourceCheck";
 import { letterText, textPdf } from "./pdf";
 import {
+  addUpload,
   adoptTab,
   credit,
   end,
@@ -1148,6 +1149,8 @@ export async function yoloOverrides(sender: chrome.runtime.MessageSender): Promi
   settings: Partial<Settings>;
   email: string;
   visible: boolean;
+  /** The documents the run uploaded so far. */
+  uploads: string[];
 } | null> {
   const run = await getRun();
   if (!fromRun(run, sender)) return null;
@@ -1162,6 +1165,7 @@ export async function yoloOverrides(sender: chrome.runtime.MessageSender): Promi
     },
     email: await accountEmail(),
     visible: run.host === "visible",
+    uploads: run.uploads ?? [],
   };
 }
 
@@ -1202,8 +1206,7 @@ export async function yoloNote(sender: chrome.runtime.MessageSender, note: strin
 /** A document the run's page fetched to upload, kept with the application (savedStore.ts). */
 export async function yoloUpload(sender: chrome.runtime.MessageSender, id: string) {
   const run = await getRun();
-  if (!fromRun(run, sender) || run.mode !== "apply" || run.uploads?.includes(id)) return;
-  await saveRun({ ...run, uploads: [...(run.uploads ?? []), id] });
+  if (fromRun(run, sender) && run.mode === "apply") await addUpload(run.id, id);
 }
 
 export { isYoloDoc, yoloDoc };

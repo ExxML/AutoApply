@@ -322,6 +322,10 @@ export const RE_ACTION_LABEL =
 export const RE_DROPZONE = /drag|drop|upload|attach/i;
 /** Uploaders that parse a résumé to prefill the form rather than attach it. */
 export const RE_AUTOFILL_UPLOAD = /\bauto-?(fill|complete)/i;
+/** Uploaders that match the visitor to jobs, no part of an application (Eightfold's jobs and posting pages). */
+export const RE_MATCH_UPLOAD = /\bpersonali[sz]ed job recommendations\b|\bhow (well )?you match\b/i;
+/** An upload box named only by what it accepts or does (Eightfold's): its section says which document it wants. */
+export const RE_NAMELESS_UPLOAD = /^(accepted file (format|type)s?\b|upload new$)/i;
 /**
  * A page that fills its form from the résumé, some without saying when (Ashby: "Autofill from resume"; Rippling: "The CV
  * will be parsed to fill in the application details").

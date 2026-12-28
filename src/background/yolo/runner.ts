@@ -7,6 +7,7 @@ import { createStorage, session } from "../../shared/storage";
 import type { Guess, QueueItem, SubmissionReview } from "../../shared/yolo";
 import { expandGroup, GROUPS, leaveGroup } from "../tabStrip";
 import { giveBack } from "../takeover";
+import { serial } from "./applicationStore";
 import { closeTab, openFrame, openTab } from "./host";
 import { applyUrl } from "./jobKey";
 import type { Link } from "./sources";
@@ -33,7 +34,7 @@ export interface Run {
   embedUrl?: string;
   /** Debug logging: every field the run filled and its answer, by document and field. */
   answers?: Record<string, Guess>;
-  /** Debug logging: the documents fetched for upload, in order. */
+  /** The documents fetched for upload, in order (addUpload). */
   uploads?: string[];
   /** What the confirmation page said. */
   confirmation?: string;
@@ -81,8 +82,28 @@ const RUN_MS = 12 * 60_000;
 /** With AI review or navigation, an application can take several times as long. */
 export const REVIEW_RUN_MS = 45 * 60_000;
 
-export const getRun = () => session.get<Run>(KEY);
+/**
+ * The run's uploads, kept apart from it: handlers save the whole run as they read it, and one answering another message
+ * at that moment dropped an upload.
+ */
+const UPLOADS = "yoloUploads";
+const uploadWrites = serial();
+const uploadsOf = async (runId: string) => {
+  const u = await session.get<{ run: string; ids: string[] }>(UPLOADS);
+  return u && u.run === runId ? u.ids : [];
+};
+
+export const getRun = async (): Promise<Run | null> => {
+  const run = await session.get<Run>(KEY);
+  const ids = run ? await uploadsOf(run.id) : [];
+  return run && ids.length ? { ...run, uploads: [...new Set([...(run.uploads ?? []), ...ids])] } : run;
+};
 export const saveRun = (r: Run) => session.set(KEY, r);
+export const addUpload = (runId: string, id: string) =>
+  uploadWrites(async () => {
+    const ids = await uploadsOf(runId);
+    if (!ids.includes(id)) await session.set(UPLOADS, { run: runId, ids: [...ids, id] });
+  });
 
 /** Messages from the run's page: any frame of the hidden host (no tab), or of the run's tab. */
 export function fromRun(run: Run | null, s: chrome.runtime.MessageSender): run is Run {
