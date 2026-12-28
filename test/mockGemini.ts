@@ -14,6 +14,7 @@ export type CallKind =
   | "resume"
   | "guess"
   | "relevance"
+  | "term"
   | "tailor"
   | "review"
   | "navigate";
@@ -191,6 +192,8 @@ export class MockGemini {
   tailorOps: ((payload: Json) => Json) | null = null;
   navigation: ((payload: Json) => Json) | null = null;
   /** The mapping's reading of internship length questions: each option's months, by the question's label. */
+  /** A posting offers other dates too (background/services/findTerm.ts). */
+  termOpen = false;
   lengths: Record<string, { min: number; max: number }[]> = {};
   /** The Profile field a question asks for, by its label: named when the Profile leaves it blank. */
   unset: Record<string, string> = {};
@@ -279,13 +282,15 @@ export class MockGemini {
                 ? "guess"
                 : system.startsWith("You screen job postings")
                   ? "relevance"
-                  : system.startsWith("You tailor")
-                    ? "tailor"
-                    : system.startsWith("You review")
-                      ? "review"
-                      : system.startsWith("You navigate")
-                        ? "navigate"
-                        : "resume";
+                  : system.startsWith("You receive a job posting's")
+                    ? "term"
+                    : system.startsWith("You tailor")
+                      ? "tailor"
+                      : system.startsWith("You review")
+                        ? "review"
+                        : system.startsWith("You navigate")
+                          ? "navigate"
+                          : "resume";
     const payload = kind === "resume" ? { text } : (JSON.parse(text) as Json);
     const call = { kind, key, model, payload };
     const gc = body.generationConfig as Json;
@@ -379,6 +384,14 @@ export class MockGemini {
               }
             : { state: "other", action: "stop", reason: "No way on" },
         ),
+        call,
+      );
+    }
+    if (kind === "term") {
+      const said = payload.sentences as { i: number; text: string }[];
+      return send(
+        200,
+        reply({ term: said.filter((s) => /term/i.test(s.text)).map((s) => s.i), open: this.termOpen }),
         call,
       );
     }

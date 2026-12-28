@@ -89,7 +89,8 @@ import {
   verifyFailed,
   workdaySent,
 } from "./classify";
-import { applied, discover, indeedSignedOutNow, inQueueOrder, readIndeed, RETRY, runnable } from "./discover";
+import { applied, discover, indeedSignedOutNow, inQueueOrder, readIndeed, RETRY, runnable, standing } from "./discover";
+import { postingOutside, whenFree, type AskTerm } from "./term";
 import {
   checkGmail,
   connectGmail,
@@ -631,8 +632,9 @@ async function pump() {
     // Requeued jobs were put back on purpose.
     else {
       const states = await accountStates();
+      const open = standing(apps, whenFree(await store.get("profile"), yolo));
       await updateQueue((q) => {
-        const ok = (i: QueueItem) => runnable(apps, i, yolo.reapplyManual);
+        const ok = (i: QueueItem) => runnable(open, i, yolo.reapplyManual);
         const rest = inQueueOrder(q.filter(ok), yolo);
         // Not one whose account is left alone for now (accounts.ts): it keeps its place.
         const first = rest.find((i) => !jobWaits(i, states));
@@ -929,6 +931,7 @@ async function outcome(run: Run, r: YoloResult): Promise<Application> {
     mode: "yolo",
     status: r.status === "hostBlocked" || r.status === "scraped" ? "failed" : r.status,
     reason: "reason" in r ? r.reason : "",
+    ...(run.term && r.status === "skipped" ? { term: run.term } : {}),
     guesses: mergeGuesses(mergeGuesses(previous?.guesses ?? [], run.guesses), "guesses" in r ? r.guesses : []),
     notes: [...new Set([...(previous?.notes ?? []), ...(run.notes ?? [])])],
     at: Date.now(),
@@ -1184,6 +1187,33 @@ export async function yoloRunInfo(sender: chrome.runtime.MessageSender) {
   const run = await getRun();
   if (!fromRun(run, sender)) return null;
   return { company: run.item.company, title: run.item.title, steps: run.steps };
+}
+
+/** Whether the dates of the run's job are still to be checked: a job found by YOLO, before its application is filled. */
+const termDue = (run: Run) =>
+  yolo.skipOutsideAvailability &&
+  queuedRun(run) &&
+  run.item.source !== "added" &&
+  !run.item.anyTerm &&
+  !run.steps.slice(0, -1).some((s) => s.startsWith("form|") && Number(s.split("|").pop()) > 2);
+
+/** Why the job on the run's page is outside the user's availability; "" when it isn't, or nothing says so clearly. */
+export async function yoloTerm(sender: chrome.runtime.MessageSender, job: JobContext | null, ask: AskTerm) {
+  const run = await getRun();
+  const free = fromRun(run, sender) && termDue(run) ? whenFree(await store.get("profile"), yolo) : null;
+  if (!run || !free) return "";
+  // An application form's own words name other dates.
+  // Nor is the last job's posting this one's: the hidden page keeps one for every run.
+  const text = job?.text && !job.form && job.capturedAt >= run.startedAt ? `${job.title}\n${job.text}` : "";
+  const posted = run.item.postedKnown && run.item.postedAt !== RETRY ? run.item.postedAt : undefined;
+  const place = [run.item.location, job?.location].filter(Boolean).join("; ");
+  const { outside, asked } = await postingOutside({ title: run.item.title, place, text, posted }, free, ask);
+  if (!outside && !asked) return "";
+  const now = await getRun();
+  if (now?.id !== run.id) return "";
+  // Asked once a job, whatever page or tab its run goes on to.
+  await saveRun({ ...now, item: { ...now.item, anyTerm: true }, ...(outside ? { term: outside.term } : {}) });
+  return outside?.reason ?? "";
 }
 
 /**
@@ -1665,6 +1695,20 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
   },
 
   YOLO_MARK_SUBMITTED: ({ key }) => markByUser(key, markApplicationSubmitted),
+  async YOLO_APPLY_ANYWAY({ key }) {
+    const a = (await store.get("applications")).find((a) => a.key === key && a.status === "skipped" && a.term);
+    if (!a) return { error: { kind: "other", message: "This application is no longer skipped." } };
+    if ((await getRun())?.item.key === key) return { ok: true };
+    const { alt, url, company, title, location, source, sourceGroups } = a;
+    const item = { key, alt, listing: "", url, company, title, location, source, sourceGroups };
+    await updateQueue((q) => [
+      { ...item, postedAt: RETRY, addedAt: Date.now(), anyTerm: true },
+      ...q.filter((i) => i.key !== key),
+    ]);
+    void pump();
+    return { ok: true };
+  },
+
   YOLO_MARK_SKIPPED: ({ key }) => markByUser(key, markApplicationSkipped),
 
   async YOLO_ADD_APPLICATION({ job }) {
@@ -1861,6 +1905,7 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
       title: run.item.title,
       visible: run.host === "visible",
       aiNavigation: yolo.aiNavigation,
+      checkTerm: termDue(run),
       realInput: run.host !== "frame" && realInputReady() ? yolo.realInput : "off",
       ...(skipped ? { posting: run.item.url } : {}),
     };
@@ -1945,7 +1990,11 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
         applied(
           // Never the run's own record: a resumed Blocked job (Teck, from Indeed) matched itself.
           (await store.get("applications")).filter(
-            (a) => a.key !== (run.reviewKey ?? run.resumeKey) && a.key !== run.item.key,
+            (a) =>
+              a.key !== (run.reviewKey ?? run.resumeKey) &&
+              a.key !== run.item.key &&
+              // Skipped for its dates, under another link, and since found to fit.
+              !(a.status === "skipped" && a.term),
           ),
           jobKey(url),
           run.item.alt,

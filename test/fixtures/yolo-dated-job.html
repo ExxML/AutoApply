@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Developer Intern – Acme Careers</title>
+  </head>
+  <body>
+    <h1>Developer Intern</h1>
+    <p>Acme · Vancouver, BC, Canada</p>
+    <h2>Job description</h2>
+    <div class="job-description">
+      <p>Build tools our customers love, with a small team that ships every week and reviews each other's work.</p>
+      <p>Responsibilities: write code, test it, and talk to the people who use it.</p>
+      <p>Applications close on October 15, 2088.</p>
+      <p id="term"></p>
+    </div>
+    <a href="yolo-apply.html">Apply now</a>
+    <script>
+      // Named, not dated: digits in the address would read as the posting's number.
+      const year = location.search === "?fits" ? 2090 : 2089;
+      document.getElementById("term").textContent = `Work term: January - April ${year}.`;
+    </script>
+  </body>
+</html>

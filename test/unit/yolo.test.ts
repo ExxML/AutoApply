@@ -1268,6 +1268,60 @@ describe("discovery", () => {
     expect(seenHeaders[1]).toEqual({ "if-none-match": '"v1"' });
   });
 
+  it("leaves out jobs dated outside the availability, and applies to those it fits by now", async () => {
+    const now = Date.parse("2036-12-10T12:00:00Z");
+    const job = (id: string, title: string) => ({
+      company_name: id,
+      title,
+      url: `https://jobs.lever.co/${id}/${id}1`,
+      locations: [],
+      date_posted: now / 1000,
+      active: true,
+    });
+    const rows = [
+      job("early", "Developer Intern - January-April 2037"),
+      job("fits", "Developer Intern - Fall 2037"),
+      job("undated", "Developer Intern"),
+      job("skipped", "Developer Intern"),
+    ];
+    const term = [[{ from: 24444, to: 24447, start: 24444, end: 24447 }]]; // January to April 2037
+    const at = (earliestStartDate: string) =>
+      chrome.storage.local.set({
+        yoloQueue: [],
+        applications: [
+          {
+            key: "lever:skipped1",
+            alt: altKey("skipped", "Developer Intern"),
+            url: "",
+            mode: "yolo",
+            status: "skipped",
+            term,
+            at: 1,
+          },
+        ],
+        profile: { preferences: { earliestStartDate } },
+      });
+    const run = async (patch = {}) => {
+      const y = {
+        ...defaultYolo(),
+        queries: ["Developer Intern"],
+        feeds: ["https://example.com/listings.json"],
+        boards: [],
+      };
+      await discover({ yolo: { ...y, ...patch }, fetch: async () => new Response(JSON.stringify(rows)), now });
+      const { yoloQueue } = (await chrome.storage.local.get("yoloQueue")) as { yoloQueue: { company: string }[] };
+      return yoloQueue.map((i) => i.company).sort();
+    };
+    await at("2037-09-01");
+    expect(await run()).toEqual(["fits", "undated"]);
+    await at("2037-09-01");
+    expect(await run({ skipOutsideAvailability: false })).toEqual(["early", "fits", "skipped", "undated"]);
+    await at("2037-01-01");
+    expect(await run()).toEqual(["early", "fits", "skipped", "undated"]);
+    await at("");
+    expect(await run()).toEqual(["early", "fits", "skipped", "undated"]);
+  });
+
   it("pages LinkedIn to the end of its results, and reads on after other sources from a page a lasting 429 stopped", async () => {
     const card = (id: number, title = `Software Engineer Intern ${id}`, company = "Acme") =>
       `<li data-entity-urn="urn:li:jobPosting:${id}"><h3 class="base-search-card__title">${title}</h3>

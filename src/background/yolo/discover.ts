@@ -18,6 +18,7 @@ import { loadPlaces } from "./places";
 import { updateQueue } from "./applicationStore";
 import { getRun } from "./runner";
 import { plainError, startSourceCheck } from "./sourceCheck";
+import { titleOutside, verdict, whenFree, type Free } from "./term";
 import {
   glassdoorMore,
   glassdoorSearch,
@@ -95,6 +96,10 @@ export function applied(apps: Application[], key: string, alt: string, reapplyMa
       (a.mode === "yolo" || a.mode === "added" || (a.status === "submitted" && !reapplyManual)),
   );
 }
+
+/** The applications but those skipped for dates the user is free for by now: YOLO may apply to them after all. */
+export const standing = (apps: Application[], free: Free | null) =>
+  apps.filter((a) => !(a.status === "skipped" && a.term && (!free || verdict(a.term, free) !== "out")));
 
 /** A requeued job's `postedAt`: it runs next, whatever the order. */
 export const RETRY = Number.MAX_SAFE_INTEGER;
@@ -198,9 +203,12 @@ export async function discover(d: DiscoverDeps): Promise<number> {
   const { yolo: y } = d;
   const now = d.now ?? Date.now();
   const [s, running] = await Promise.all([
-    store.getMany(["yoloRejected", "applications", "yoloQueue", "feedCache", "employerBoards"]),
+    store.getMany(["yoloRejected", "applications", "yoloQueue", "feedCache", "employerBoards", "profile"]),
     getRun(),
   ]);
+  const free = whenFree(s.profile, y);
+  const apps = standing(s.applications, free);
+  const reject = (l: Listing) => rejectReason(l, y, now) ?? titleOutside(l.title, l.location, free)?.reason ?? null;
   const found: Listing[] = [];
   const t = await startSourceCheck(y, !!d.topUp, now);
   const safely = async (row: SourceRow, fn: () => Promise<Listing[]>) => {
@@ -281,8 +289,8 @@ export async function discover(d: DiscoverDeps): Promise<number> {
     !rejected[key] &&
     !rejected[alt] &&
     !taken(key, alt) &&
-    !rejectReason(l, y, now) &&
-    !applied(s.applications, key, alt, y.reapplyManual, l.title);
+    !reject(l) &&
+    !applied(apps, key, alt, y.reapplyManual, l.title);
   const boards = new Map<string, Listing[] | null>();
   // LinkedIn shows logged-out visitors no way to the employer, so each fitting card is looked up on the employer's own
   // board while paging: about 3 in 4 have none (live, 2026-11-03).
@@ -507,8 +515,7 @@ export async function discover(d: DiscoverDeps): Promise<number> {
     keys.add(key);
     keys.add(alt);
     t.count(l, "fresh");
-    const why =
-      rejectReason(l, y, now) ?? (applied(s.applications, key, alt, y.reapplyManual, l.title) ? "Already applied" : "");
+    const why = reject(l) ?? (applied(apps, key, alt, y.reapplyManual, l.title) ? "Already applied" : "");
     if (why) {
       t.drop(l, why);
       continue;
@@ -552,7 +559,7 @@ export async function discover(d: DiscoverDeps): Promise<number> {
       }
     }
     const k = jobKey(url);
-    if (k !== key && (queued.has(k) || applied(s.applications, k, alt, y.reapplyManual, l.title))) {
+    if (k !== key && (queued.has(k) || applied(apps, k, alt, y.reapplyManual, l.title))) {
       t.drop(l, "Employer's posting already queued or applied to");
       continue;
     }
@@ -569,6 +576,7 @@ export async function discover(d: DiscoverDeps): Promise<number> {
       source: l.source,
       sourceGroups: groupsFor(l),
       postedAt: l.postedAt ?? now,
+      ...(l.postedAt ? { postedKnown: true } : {}),
       addedAt: now,
     });
   }

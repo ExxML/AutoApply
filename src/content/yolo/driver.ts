@@ -88,6 +88,8 @@ export interface DriverDeps {
   answers(): Record<string, Guess>;
   /** Shares the posting's description and pay before the run leaves its page, for later pages' answers. */
   posting(): Promise<void>;
+  /** Shares the job an application's page shows, as filling it does. */
+  shareJob(): Promise<void>;
   /** The same for a posting the run went past, read from its address. */
   readPosting(url: string): Promise<void>;
   /** The AI navigator's next step on this page (background/services/navigate.ts), with the control it names. */
@@ -296,6 +298,15 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
         .join("\n")}`,
       guesses: deps.guesses(),
     });
+  /** The job's dates are outside the user's availability: the run ends here, nothing pressed or filled. */
+  const outside = async () => {
+    if (!hello.checkTerm) return false;
+    const { skip } = await send({ type: "YOLO_TERM" }).catch(() => ({ skip: "" }));
+    if (skip) result({ status: "skipped", reason: skip });
+    return !!skip;
+  };
+  /** The first form of this page load has been checked for its job's dates. */
+  let formChecked = false;
   let navCalls = 0;
   /**
    * When the wording rules are stuck, the navigator reads the page and names the next step, which is checked before
@@ -384,7 +395,11 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
       await sleep(1500); // result lists often render after the page goes quiet
       return result({ status: "scraped", links: scrapeLinks(), walled: botWall() });
     }
-    if (hello.posting) await deps.readPosting(hello.posting);
+    if (hello.posting) {
+      await deps.readPosting(hello.posting);
+      // Before an account is made for it: Workday's application opens on its sign-up.
+      if (await outside()) return;
+    }
     let refills = 0;
     /** The step those refusals were on: a single-page application's next one gets its own (Mastercard's third page). */
     let refused = "";
@@ -547,6 +562,7 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
           }
           sessionStorage.setItem("autoapply-embedded", JSON.stringify([...seen, src].slice(-10)));
           await deps.posting();
+          if (await outside()) return;
           // In the hidden host the form loads inside its frame, as embedded; a tab's page is its own top.
           location.href = IN_HOST ? src : topLevelUrl(src);
           return;
@@ -614,6 +630,7 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
           if (RE_EASY_APPLY.test(b.innerText) || (board && !toEmployer))
             return result({ status: "skipped", reason: "Easy Apply only (not supported yet)" });
           await deps.posting();
+          if (await outside()) return;
           const linked = !!b.closest("a[href]");
           press(b);
           // An Apply that opens a menu of ways in (Paccar's SuccessFactors: "Apply Now" beside LinkedIn and the like):
@@ -651,6 +668,11 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
           continue;
         }
         case "form": {
+          if (hello.checkTerm && !formChecked) {
+            formChecked = true;
+            await deps.shareJob().catch(() => undefined);
+            if (await outside()) return;
+          }
           const from = location.href;
           const inputs = deepQueryAll("input,select,textarea").filter(isVisible);
           const rep = await fill();

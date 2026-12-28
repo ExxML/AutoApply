@@ -2295,7 +2295,7 @@ const bothYears = (text: string) =>
     return `${a}${rest} ${later ? Number(year) - 1 : year}${to}${b}${end}${year}`;
   });
 
-const RE_INTERN_TITLE = /\b(?:intern(?:ship)?s?|co-?ops?|work terms?|placements?)\b/i;
+export const RE_INTERN_TITLE = /\b(?:intern(?:ship)?s?|co-?ops?|work terms?|placements?)\b/i;
 const internshipJob = (job?: Pick<JobContext, "jobTitle" | "title"> | null) =>
   !!job && RE_INTERN_TITLE.test(job.jobTitle || job.title || "");
 /** Asks whether the candidate can work or is available: "Can you commit to…", "Are you able to work…", "I am available…". */

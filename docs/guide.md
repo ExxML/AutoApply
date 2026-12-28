@@ -187,6 +187,8 @@ On a timer, YOLO Mode checks your sources, adds matching jobs to a queue, and ap
 
 A job's title must contain every word of at least one search query. **Check matches with AI** then drops poor fits by title, company and location. It doesn't read job descriptions.
 
+**Skip jobs outside my availability** (on by default) compares a job's dates with **Earliest start date**, **Available until** and **Available months** in your Profile. It checks the title while searching, then the description when YOLO opens the job. If the dates are missing or unclear, YOLO applies. **Jobs that partly fit my availability** sets what happens when only some of the job's dates suit you. Jobs skipped for their description are listed under **Applications**, where you can choose **Apply anyway**.
+
 | Source                   | Needs you signed in? | Good to know                                                                                                    |
 | ------------------------ | -------------------- | --------------------------------------------------------------------------------------------------------------- |
 | LinkedIn, Glassdoor      | No                   | Searched without your account                                                                                   |

@@ -162,7 +162,12 @@ export function Applications() {
   }, [resumingAll]);
   const applicationAction = async (
     type:
-      "YOLO_REVIEW_OPEN" | "YOLO_REVIEW_REFILL" | "YOLO_REVIEW_DISMISS" | "YOLO_MARK_SUBMITTED" | "YOLO_MARK_SKIPPED",
+      | "YOLO_REVIEW_OPEN"
+      | "YOLO_REVIEW_REFILL"
+      | "YOLO_REVIEW_DISMISS"
+      | "YOLO_MARK_SUBMITTED"
+      | "YOLO_MARK_SKIPPED"
+      | "YOLO_APPLY_ANYWAY",
     key: string,
   ) => {
     setBusy(key);
@@ -556,6 +561,17 @@ export function Applications() {
                             {reviewTabs.refilling.includes(a.key) ? "Resume pending…" : "Resume"}
                           </button>
                         )
+                      )}
+                      {a.status === "skipped" && a.term && (
+                        <button
+                          type="button"
+                          class="btn small primary"
+                          disabled={busy === a.key || queue?.some((i) => i.key === a.key)}
+                          title="Queues it first, whatever its dates"
+                          onClick={() => void applicationAction("YOLO_APPLY_ANYWAY", a.key)}
+                        >
+                          {queue?.some((i) => i.key === a.key) ? "Queued" : "Apply anyway"}
+                        </button>
                       )}
                       {a.status === "skipped" ? (
                         <button

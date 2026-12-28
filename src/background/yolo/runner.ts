@@ -11,6 +11,7 @@ import { serial } from "./applicationStore";
 import { closeTab, openFrame, openTab } from "./host";
 import { applyUrl } from "./jobKey";
 import type { Link } from "./sources";
+import type { Term } from "./termText";
 
 export interface Run {
   id: string;
@@ -68,6 +69,8 @@ export interface Run {
   hasGuessedAnswers?: boolean;
   reviewTab?: boolean;
   documentId?: string;
+  /** Its job is skipped for these dates (YOLO_TERM). */
+  term?: Term[];
   /** Carries on a run parked at a CAPTCHA (parked.ts), in its own tab, once the user opens it. */
   adopted?: boolean;
 }

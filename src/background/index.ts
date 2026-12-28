@@ -25,6 +25,7 @@ import { VALIDATION_SCHEMA, ValidationZ } from "./gemini/schemas";
 import { adoptPosting, getJobContext, getJobPay, setJobContext, setJobPay } from "./jobContext";
 import { currentJob, jobCountry, mapFields, type ServiceCtx } from "./services/mapFields";
 import { unsetFields } from "./services/unsetFields";
+import { findTerm } from "./services/findTerm";
 import { navigate } from "./services/navigate";
 import { reviewForm } from "./services/reviewForm";
 import { chooseOptions } from "./services/chooseOptions";
@@ -48,6 +49,7 @@ import {
   yoloNote,
   yoloRunInfo,
   yoloOverrides,
+  yoloTerm,
   yoloUpload,
 } from "./yolo";
 
@@ -584,6 +586,22 @@ const handlers: Handlers = {
     }).finally(() => clearInterval(alive));
     await yoloAlive(sender);
     return r;
+  },
+
+  async YOLO_TERM(_, sender) {
+    const [tab, run] = await Promise.all([runTab(sender), yoloJob(sender)]);
+    const job = tab?.id !== undefined ? await getJobContext(tab.id, run) : null;
+    // Nothing that fails here stops an application.
+    const skip = await yoloTerm(sender, job, async (title, parts) => {
+      const ctx = await serviceCtx();
+      if ("error" in ctx) return { term: [], open: true };
+      return findTerm(ctx, title, parts).catch((e) => {
+        // Out of usage, the job goes back to the queue to be checked then; any other failure isn't asked about again.
+        if (e instanceof AllKeysExhaustedError) throw e;
+        return { term: [], open: true };
+      });
+    }).catch(() => "");
+    return { skip };
   },
 
   async CHOOSE_OPTIONS({ items, groupId }, sender) {

@@ -4,6 +4,7 @@ import { save, useStored } from "../store";
 import { isErr, send, type Responses } from "../../shared/messages";
 import { SubmissionReview } from "../components/SubmissionReview";
 import { normalize } from "../../shared/normalize";
+import { monthSet } from "../../shared/availability";
 import { formatDateTime } from "../../shared/time";
 import {
   accountLabel,
@@ -400,6 +401,74 @@ const RESUME_HELP: Record<YoloConfig["resumeUpload"], string> = {
     "Your LaTeX résumé, tailored to the job. Slower, uses AI. If tailoring fails, the untailored version is sent.",
 };
 
+const PARTIAL_NAMES: [YoloConfig["partialAvailability"], string][] = [
+  ["apply", "Apply"],
+  ["start", "Apply if I’m free at the start"],
+  ["skip", "Skip"],
+];
+const PARTIAL_HELP: Record<YoloConfig["partialAvailability"], string> = {
+  apply: "Skips only jobs you aren’t free for at all. Least likely to miss a job you could take.",
+  start: "You must be free within about a month of the start, even if you can’t stay to the end.",
+  skip: "You must be free for the whole job. Can miss jobs whose dates are negotiable.",
+};
+
+/** Whether the job's dates are checked against the Profile's, and how strictly. */
+function AvailabilityFilter(props: { y: YoloConfig; set: (p: Partial<YoloConfig>) => void }) {
+  const { y, set } = props;
+  const profile = useStored("profile");
+  const unset =
+    !!profile && !profile.preferences.earliestStartDate && !profile.preferences.availableUntil && !monthSet(profile);
+  return (
+    <div class="panel-part">
+      <div class="form">
+        <Toggle
+          label="Skip jobs outside my availability"
+          help="Checks the title, then the job description, for the job’s dates. If they’re unclear, YOLO applies."
+          checked={y.skipOutsideAvailability}
+          onChange={(skipOutsideAvailability) => set({ skipOutsideAvailability })}
+        />
+        {y.skipOutsideAvailability && (
+          <SelectInput
+            label="Jobs that partly fit my availability"
+            help={PARTIAL_HELP[y.partialAvailability]}
+            value={y.partialAvailability}
+            options={PARTIAL_NAMES}
+            onChange={(v) => set({ partialAvailability: v as YoloConfig["partialAvailability"] })}
+          />
+        )}
+      </div>
+      {y.skipOutsideAvailability && unset && (
+        <p class="help" role="status">
+          Nothing is skipped yet: set your start date, end date or available months in <a href="#/profile">Profile</a>.
+        </p>
+      )}
+      <details>
+        <summary>How dates are checked</summary>
+        <ul class="help">
+          <li>
+            They’re compared with Earliest start date, Available until and Available months in your{" "}
+            <a href="#/profile">Profile</a>.
+          </li>
+          <li>
+            A title with clear dates, like “January–April 2027”, is checked while searching. Otherwise YOLO checks the
+            description when it opens the job, using at most one small AI call.
+          </li>
+          <li>If a job offers several terms, one that fits is enough.</li>
+          <li>
+            “Summer” with no year means the next summer after the job was posted. “Winter 2027” can mean early 2027 or
+            the winter that starts in December 2027.
+          </li>
+          <li>
+            Jobs skipped for their description are listed in <a href="#/applications">Applications</a>, where you can
+            choose Apply anyway. If your availability changes, YOLO can apply to them the next time it finds them.
+          </li>
+          <li>Jobs you queue yourself are never skipped.</li>
+        </ul>
+      </details>
+    </div>
+  );
+}
+
 const REAL_INPUT_NAMES: [YoloConfig["realInput"], string][] = [
   ["off", "Off"],
   ["clicks", "Clicks"],
@@ -522,6 +591,7 @@ export function Yolo() {
             </li>
           </ul>
         </details>
+        <AvailabilityFilter y={y} set={set} />
         <div class="panel-part">
           <div class="form">
             <Toggle

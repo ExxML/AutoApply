@@ -207,6 +207,14 @@ export const RELEVANCE_SCHEMA = {
 };
 export const RelevanceZ = z.object({ keep: z.array(z.number()) });
 
+/** Which of a posting's dated sentences give its work term (services/findTerm.ts). */
+export const TERM_SCHEMA = {
+  type: "OBJECT",
+  properties: { term: { type: "ARRAY", items: { type: "INTEGER" } }, open: { type: "BOOLEAN" } },
+  required: ["term", "open"],
+};
+export const TermZ = z.object({ term: z.array(z.number()), open: z.boolean() });
+
 // Résumé tailoring: edit operations on the LaTeX body's numbered units (shared/latex.ts).
 export const TAILOR_SCHEMA = {
   type: "OBJECT",

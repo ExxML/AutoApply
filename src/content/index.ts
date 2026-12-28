@@ -2132,6 +2132,7 @@ async function startYolo() {
     email: () => config.profileSnapshotForDeterministic.personal.email,
     answers,
     posting: () => sharePosting(document, location),
+    shareJob: shareJobContext,
     readPosting: async (url) => {
       // One request, nothing rendered: the description and pay are in its HTML or JSON-LD.
       const html = await fetch(url, { credentials: "include" })

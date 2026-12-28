@@ -23,6 +23,9 @@ export type AddedPlacement = (typeof ADDED_PLACEMENTS)[number];
 /** The most YOLO applies to in one batch, and so the most applications' debug logs worth keeping. */
 export const MAX_BATCH_APPLICATIONS = 500;
 
+/** What YOLO does with a job whose dates only partly fit the user's availability (yolo/term.ts). */
+export const PARTIAL_AVAILABILITY = ["apply", "start", "skip"] as const;
+
 export const REAL_INPUT = ["off", "clicks", "typing", "both"] as const;
 
 const reviewBase = z.object({
@@ -83,6 +86,9 @@ const base = z.object({
   postedWithinDays: n(14, 1, 90),
   excludeTitleWords: strs(),
   skipCompanies: strs(),
+  /** Skips jobs whose title or description gives dates outside the Profile's availability. */
+  skipOutsideAvailability: b(true),
+  partialAvailability: z.enum(PARTIAL_AVAILABILITY).catch("apply"),
   aiRelevanceCheck: b(true),
   /** Days a job the AI judged not a fit is skipped without asking again (yolo/discover.ts). */
   aiRejectDays: n(90, 1, 365),
@@ -173,6 +179,10 @@ export const QueueItemSchema = z.object({
   companyGuessed: z.boolean().optional().catch(undefined),
   /** The site account it was put back to wait for (background/yolo/accounts.ts). */
   account: z.string().optional().catch(undefined),
+  /** `postedAt` is the posting's own date, not when it was found. */
+  postedKnown: z.boolean().optional().catch(undefined),
+  /** Applied to whatever its dates: the user said so, or they were already checked. */
+  anyTerm: z.boolean().optional().catch(undefined),
 });
 export type QueueItem = z.infer<typeof QueueItemSchema>;
 
@@ -188,7 +198,14 @@ export const ApplicationSchema = QueueItemSchema.omit({
   tabId: true,
   companyGuessed: true,
   account: true,
+  postedKnown: true,
+  anyTerm: true,
 }).extend({
+  /** Skipped for its dates: the terms it offers (yolo/term.ts), to apply after all once the user is free for one. */
+  term: z
+    .array(z.array(z.object({ from: z.number(), to: z.number(), start: z.number(), end: z.number() })))
+    .optional()
+    .catch(undefined),
   /** The confirmation page a submission ended on. */
   doneUrl: z.string().catch(""),
   /** "manual": submitted by the user after an AutoApply fill. "added": entered by hand on the Applications page. */
