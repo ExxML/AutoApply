@@ -5,7 +5,7 @@ import { Keys } from "../components/Keys";
 import { ModelPicker } from "../components/ModelPicker";
 import { Prefill } from "../components/Prefill";
 import { ESSENTIALS, missingEssentials, PROFILE_GROUPS } from "../profileFields";
-import { useSetupSteps, useStored } from "../store";
+import { store, useSetupSteps, useStored } from "../store";
 import { DocumentUpload } from "./Documents";
 import { PRACTICE_URL } from "./Guide";
 import { ProfilePanels } from "./Profile";
@@ -16,12 +16,13 @@ const TRY = 4;
 /** `step`: 0 is the welcome; undefined, wherever the user got to. */
 export function Setup({ step }: { step?: number }) {
   const steps = useSetupSteps();
+  const practiced = useStored("practiceOpened");
   const start = steps && (steps.some((x) => x.done) ? steps.findIndex((x) => !x.done) + 1 || TRY : 0);
   // Only on the way in: finishing a step must not turn the page on its user.
   useLayoutEffect(() => {
     if (step === undefined && start !== undefined) location.replace(`#/setup/${start}`);
   }, [step, start]);
-  if (!steps || step === undefined) return <p>Loading…</p>;
+  if (!steps || practiced === undefined || step === undefined) return <p>Loading…</p>;
   if (step === 0) return <Welcome />;
   const s = Math.min(step, TRY);
   const left = steps.filter((x) => !x.done);
@@ -35,7 +36,7 @@ export function Setup({ step }: { step?: number }) {
           : "✓ You're all set. Open a job application and click Fill this page in the AutoApply popup."}
       </p>
       <ol class="steps">
-        {[...steps, { title: "Try it", done: false }].map(({ title, done }, i) => (
+        {[...steps, { title: "Try it", done: practiced }].map(({ title, done }, i) => (
           <li class={`${i + 1 === s ? "current" : ""} ${done ? "done" : ""}`}>
             <a href={`#/setup/${i + 1}`} aria-current={i + 1 === s ? "step" : undefined}>
               <span class="step-mark">{done ? "✓" : i + 1}</span>
@@ -251,7 +252,13 @@ function TryIt({ ai }: { ai: boolean }) {
           </li>
         </ol>
         <div class="row">
-          <a class="btn primary" href={PRACTICE_URL} target="_blank" rel="noreferrer">
+          <a
+            class="btn primary"
+            href={PRACTICE_URL}
+            target="_blank"
+            rel="noreferrer"
+            onClick={() => void store.set({ practiceOpened: true })}
+          >
             Open practice application
           </a>
         </div>

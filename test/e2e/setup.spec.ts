@@ -21,6 +21,21 @@ test("a new user starts at the welcome, and goes through Setup step by step", as
   await expect(page.getByRole("heading", { name: "Welcome to AutoApply" })).toBeVisible();
 });
 
+test("opening the practice application checks off Try it, for good", async ({ context, sw, page }) => {
+  await context.route(/exxml\.github\.io/, (r) => r.fulfill({ contentType: "text/html", body: "" }));
+  await page.goto(`${extension(sw)}/options/index.html#/setup/4`);
+  const mark = page.getByRole("listitem").filter({ hasText: "Try it" }).locator(".step-mark");
+  await expect(mark).toHaveText("4");
+  const opened = context.waitForEvent("page");
+  await page.getByRole("link", { name: "Open practice application" }).click();
+  await expect(await opened).toHaveURL(PRACTICE_URL);
+  await expect(mark).toHaveText("✓");
+  await page.reload();
+  await expect(mark).toHaveText("✓");
+  // Practice is optional: it isn't one of the steps that count.
+  await expect(page.getByText("0 of 3 done. Left: Connect AI, Add résumé, Your profile.")).toBeVisible();
+});
+
 test("the profile step saves the essentials, and is done with them", async ({ sw, page }) => {
   await seed(sw, { profile: emptyProfile() as unknown as Record<string, unknown> });
   await page.goto(`${extension(sw)}/options/index.html#/setup`);

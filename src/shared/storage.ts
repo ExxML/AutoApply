@@ -120,6 +120,8 @@ export const LOCAL_SCHEMAS = {
   claudeRestart: z.string().catch(""),
   /** The CAPTCHA helper passed its Test (background/takeover.ts). */
   takeoverReady: z.boolean().catch(false),
+  /** Setup's practice application was opened: checks off its "Try it" step. */
+  practiceOpened: z.boolean().catch(false),
   /** The models Claude Code offers the user's sign-in, in its order (background CLAUDE_MODELS). */
   claudeModels: list(ClaudeModelSchema),
   claudeModelsFetchedAt: z.number().catch(0),
