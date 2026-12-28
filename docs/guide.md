@@ -219,7 +219,7 @@ YOLO Mode applies to one job at a time, in a hidden page. Sites that don't work 
 
 ### Site accounts
 
-Some sites need an account to apply. YOLO Mode creates one, saves its password encrypted in your browser and signs in with it next time. Find these under **YOLO Mode → Site accounts**, where you can also add accounts you already have.
+Some sites need an account to apply. YOLO Mode creates one, saves its password encrypted in your browser and signs in with it next time. Find these under **YOLO Mode → Site accounts**, listed by company. Search there by company, site or email to find a login. You can also add accounts you already have.
 
 If a site refuses a password, YOLO Mode doesn't try it again, so your account isn't locked. It asks for one password reset by email. If that fails, jobs needing that account wait until you finish the blocked job or add the right password.
 

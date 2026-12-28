@@ -453,7 +453,8 @@ export interface Responses {
   YOLO_FORGET_ALL: { ok: true; forgotten: number } | Err;
   YOLO_GMAIL_CONNECT: Ok | Err;
   YOLO_GMAIL_CHECK: Ok;
-  YOLO_ACCOUNTS: { site: string; email: string; createdAt: number; refused: boolean }[];
+  /** `company`: "" when unknown. */
+  YOLO_ACCOUNTS: { site: string; company: string; email: string; createdAt: number; refused: boolean }[];
   YOLO_REVEAL: { password: string } | Err;
   YOLO_DELETE_ACCOUNT: Ok;
   YOLO_ADD_ACCOUNT: Ok | Err;

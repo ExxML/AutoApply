@@ -5,6 +5,7 @@ import { RE_SF_HOST } from "../../shared/constants";
 import { normalize } from "../../shared/normalize";
 import { createStorage } from "../../shared/storage";
 import { workdayTenant } from "../../shared/workday";
+import type { Application } from "../../shared/yolo";
 import { siteOf } from "./gmail";
 
 const store = createStorage("background");
@@ -69,23 +70,41 @@ export async function getAccount(site: string): Promise<{ email: string; passwor
   return e ? { email: e.email, password: await decrypt(await deviceKey(), e) } : null;
 }
 
-export async function saveAccount(site: string, email: string, password: string, createdAt = Date.now()) {
+export async function saveAccount(site: string, email: string, password: string, createdAt = Date.now(), company = "") {
   const vault = await store.get("vault");
-  vault[site] = { email, ...(await encrypt(await deviceKey(), password)), createdAt };
+  company ||= vault[site]?.company ?? "";
+  vault[site] = {
+    email,
+    ...(await encrypt(await deviceKey(), password)),
+    createdAt,
+    ...(company ? { company } : {}),
+  };
+  await store.set({ vault });
+}
+
+/** Names an account saved without its company. */
+export async function nameAccount(site: string, company: string) {
+  const vault = await store.get("vault");
+  if (!company || !vault[site] || vault[site].company) return;
+  vault[site].company = company;
   await store.set({ vault });
 }
 
 /** Saved before the sign-up form is submitted, so a crash mid-signup never loses a password. */
-export async function createAccount(site: string, email: string): Promise<{ email: string; password: string }> {
+export async function createAccount(
+  site: string,
+  email: string,
+  company = "",
+): Promise<{ email: string; password: string }> {
   const password = newPassword();
-  await saveAccount(site, email, password);
+  await saveAccount(site, email, password, undefined, company);
   return { email, password };
 }
 
 /** An account the user made themselves: YOLO signs in with it instead of signing up. False if the site has one that works. */
-export async function addAccount(site: string, email: string, password: string): Promise<boolean> {
+export async function addAccount(site: string, email: string, password: string, company = ""): Promise<boolean> {
   if ((await store.get("vault"))[site] && !(await store.get("accountState"))[site]?.refused) return false;
-  await saveAccount(site, email, password);
+  await saveAccount(site, email, password, undefined, company);
   return true;
 }
 
@@ -117,6 +136,25 @@ export function accountKey(page: string, company: string): string {
     .trim();
   if (!c || page.startsWith("workday:") || /^sf:.+:.+$/.test(page) || page === "dfid.dayforcehcm.com") return page;
   return `${siteOf(page.replace(/^sf:|:$/g, ""))}|${c}`;
+}
+
+/** The company of an account saved without one, from the latest application whose address leads to it; "" if none. */
+export function accountCompany(site: string, applications: Application[]): string {
+  return (
+    applications.findLast(
+      (a) =>
+        a.company &&
+        a.source !== "careers" &&
+        [a.url, a.doneUrl].some((href) => {
+          if (!URL.canParse(href)) return false;
+          const page = accountSite(href);
+          if (!page || accountKey(page, a.company) !== site) return false;
+          // Not a guess from the address (companyFromHost), spelled as it is there: "career2" for SuccessFactors.
+          const { hostname, pathname } = new URL(href);
+          return !`${hostname}${pathname}`.replace(/[-_]+/g, " ").split(/[./]/).includes(a.company);
+        }),
+    )?.company ?? ""
+  );
 }
 
 export async function deleteAccount(site: string) {

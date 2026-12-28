@@ -1,9 +1,9 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { ServiceCtx } from "../../src/background/services/mapFields";
 import type { Run } from "../../src/background/yolo/runner";
 import type { PageFacts } from "../../src/shared/messages";
 import { ApplicationSchema, defaultYolo, QueueItemSchema, type Yolo, type YoloState } from "../../src/shared/yolo";
-import { installChromeMock } from "./chromeMock";
+import { installChromeMock, installIndexedDbMock } from "./chromeMock";
 
 let coordinator: typeof import("../../src/background/yolo");
 let runner: typeof import("../../src/background/yolo/runner");
@@ -329,6 +329,23 @@ describe("apply queued jobs", () => {
       );
       expect(await runner.getRun()).toBeNull();
       expect((await status()).phase).toBe("waiting");
+    });
+
+    it("saves an account's company at sign-up, and learns it for one saved without", async () => {
+      const saved = globalThis.indexedDB;
+      onTestFinished(() => void Object.assign(globalThis, { indexedDB: saved }));
+      installIndexedDbMock();
+      await setup();
+      await chrome.storage.local.set({ vault: { "example.com|first": vaulted } });
+      const vault = async () => (await chrome.storage.local.get("vault")).vault as Record<string, object>;
+      await request();
+      const first = await running("first");
+      await credential(first);
+      expect(await vault()).toEqual({ "example.com|first": { ...vaulted, company: first.item.company } });
+      await submitted(first);
+      const second = await running("second");
+      await credential(second, true);
+      expect((await vault())["example.com|second"]).toMatchObject({ company: second.item.company });
     });
 
     it("asks a site for one password reset a day, unless the user starts it, and never while locked", async () => {

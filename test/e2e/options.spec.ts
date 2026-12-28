@@ -129,6 +129,53 @@ test("every panel and card has even space around what it holds", async ({ sw, pa
   expect(found).toEqual([]);
 });
 
+test("site accounts are listed and found by company", async ({ sw, page }, testInfo) => {
+  await seed(sw);
+  await page.goto(`chrome-extension://${new URL(sw.url()).host}/src/options/index.html#/yolo`);
+  const add = (url: string, company: string, password: string) =>
+    page.evaluate((m) => chrome.runtime.sendMessage(m) as Promise<unknown>, {
+      type: "YOLO_ADD_ACCOUNT",
+      url,
+      company,
+      email: "ada@example.com",
+      password,
+    });
+  const sf = "https://career2.successfactors.eu/career?company=lvlace";
+  for (const [url, company, password] of [
+    ["https://recruiting.ultipro.ca/x", "Zuse Works", "made-up-1"],
+    [sf, "", "made-up-2"],
+    ["https://babbage.wd3.myworkdayjobs.com/jobs", "Babbage Mills", "made-up-3"],
+  ])
+    expect(await add(url, company, password)).toEqual({ ok: true });
+  // Saved without its company: its application names it.
+  await sw.evaluate(async (url) => {
+    const a = { key: "job", url, company: "Lovelace Power", title: "Engineer", status: "submitted", at: 1 };
+    await chrome.storage.local.set({ applications: [a] });
+  }, sf);
+  await page.reload();
+  const names = page.getByRole("columnheader", { name: "Company" }).locator("xpath=ancestor::table//tbody/tr/td[1]");
+  await expect(names).toHaveText([
+    "Babbage MillsWorkday · babbage",
+    "Lovelace Powercareer2.successfactors.eu · lvlace",
+    "Zuse Worksultipro.ca",
+  ]);
+  const panel = page.locator(".panel-part", { has: page.getByRole("heading", { name: "Site accounts" }) });
+  await panel.screenshot({ path: testInfo.outputPath("accounts.png") });
+  await page.setViewportSize({ width: 600, height: 900 });
+  await panel.screenshot({ path: testInfo.outputPath("accounts-narrow.png") });
+  const search = page.getByRole("searchbox", { name: "Search site accounts", exact: true });
+  for (const q of ["lovelace", "successfactors.eu", "sf:career2.successfactors.eu:lvlace"]) {
+    await search.fill(q);
+    await expect(names).toHaveText([/^Lovelace Power/]);
+  }
+  await page.getByRole("button", { name: "Reveal password for Lovelace Power", exact: true }).click();
+  await expect(panel.getByText("made-up-2", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Forget Lovelace Power", exact: true }).click();
+  await expect(panel.getByText("No matches.", { exact: true })).toBeVisible();
+  await search.fill("");
+  await expect(names).toHaveText([/^Babbage Mills/, /^Zuse Works/]);
+});
+
 test("every YOLO setting saves what its control says, and rare ones start closed", async ({ sw, page }) => {
   await seed(sw);
   await page.goto(`chrome-extension://${new URL(sw.url()).host}/src/options/index.html#/yolo`);

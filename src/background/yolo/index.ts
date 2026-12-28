@@ -151,7 +151,16 @@ import {
   RESET_MS,
   updateAccount,
 } from "./accounts";
-import { accountKey, accountSite, addAccount, createAccount, deleteAccount, getAccount } from "./vault";
+import {
+  accountCompany,
+  accountKey,
+  accountSite,
+  addAccount,
+  createAccount,
+  deleteAccount,
+  getAccount,
+  nameAccount,
+} from "./vault";
 
 const store = createStorage("background");
 const CHECK = "yolo";
@@ -1780,8 +1789,10 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
 
   async YOLO_ACCOUNTS() {
     const states = await accountStates();
+    const apps = await store.get("applications");
     return Object.entries(await store.get("vault")).map(([site, e]) => ({
       site,
+      company: e.company || accountCompany(site, apps),
       email: e.email,
       createdAt: e.createdAt,
       refused: !!states[site]?.refused,
@@ -1811,7 +1822,7 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
     if (!/^(workday|sf):/.test(page) && !company.trim()) return fail("Enter the company the account is for.");
     const site = accountKey(page, company);
     if (!email || !password) return fail("Enter the account's email and password.");
-    if (!(await addAccount(site, email, password)))
+    if (!(await addAccount(site, email, password, company.trim())))
       return fail(`An account for ${site} is already saved: forget it first to replace it.`);
     await clearAccount(site);
     void pump();
@@ -2083,7 +2094,8 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
     const run = await getRun();
     if (!fromRun(run, sender)) return null;
     // The job's company tells apart the companies sharing a site; accounts saved before stay under the page's key.
-    const key = accountKey(site, listedCompany(run));
+    const company = listedCompany(run);
+    const key = accountKey(site, company);
     const own = await getAccount(key).catch(() => null);
     const shared = own || key === site ? null : await getAccount(site).catch(() => null);
     const account = shared && !create ? site : key;
@@ -2092,6 +2104,7 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
     if (run.account !== account || (held && !run.accountHeld))
       await saveRun(Object.assign(run, { account, ...(held ? { accountHeld: true } : {}) }));
     if (held) return { held };
+    await nameAccount(key, company);
     if (!create) {
       const a = own ?? shared;
       return a && { ...a, created: false, refused: !!state?.refused, exists: !!state?.exists };
@@ -2107,7 +2120,7 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
     }
     run.madeAccounts = [...(run.madeAccounts ?? []), key];
     await saveRun(run);
-    return { ...(await createAccount(key, await accountEmail())), created: true };
+    return { ...(await createAccount(key, await accountEmail(), company)), created: true };
   },
 
   async YOLO_ACCOUNT({ event }, sender) {

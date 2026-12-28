@@ -30,7 +30,7 @@ beforeEach(newBrowser);
 
 describe("account backups", () => {
   it("moves logins, with what is known against them, to a browser with another key", async () => {
-    await saveAccount("a.test", "ada@example.com", "made-up-1", 5);
+    await saveAccount("a.test", "ada@example.com", "made-up-1", 5, "Acme");
     await saveAccount("b.test", "ada@example.com", "made-up-2", 6);
     await updateAccount("b.test", { refused: true, resetAt: 7 });
     await updateAccount("c.test", { exists: true });
@@ -51,6 +51,8 @@ describe("account backups", () => {
     });
     expect(await refreshToken()).toBe("token");
     expect((await exportAccounts()).accounts).toEqual(accounts);
+    expect(accounts["a.test"].login?.company).toBe("Acme");
+    expect(accounts["b.test"].login?.company).toBeUndefined();
   });
 
   it("never replaces a login this browser has, nor what is known against it", async () => {

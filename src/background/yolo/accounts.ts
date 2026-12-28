@@ -36,7 +36,7 @@ export async function exportAccounts() {
     if (vault[site] && !login) unreadable.push(site);
     else
       accounts[site] = {
-        ...(login ? { login: { ...login, createdAt: vault[site].createdAt } } : {}),
+        ...(login ? { login: { ...login, createdAt: vault[site].createdAt, company: vault[site].company } } : {}),
         ...(states[site] ? { state: states[site] } : {}),
       };
   }
@@ -54,7 +54,7 @@ export async function importAccounts(accounts: Record<string, AccountBackup>) {
     // Its state first: no run may see the password without what is known against it.
     await clearAccount(site);
     if (state) await updateAccount(site, state);
-    if (login) await saveAccount(site, login.email, login.password, login.createdAt);
+    if (login) await saveAccount(site, login.email, login.password, login.createdAt, login.company);
   }
 }
 

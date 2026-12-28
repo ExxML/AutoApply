@@ -50,7 +50,14 @@ import {
 } from "../../src/background/yolo/gmail";
 import { letterText, LINES_PER_PAGE, textLines, textPdf, wrap } from "../../src/background/yolo/pdf";
 import { ONE_PAGE_WORDS, topLevelUrl } from "../../src/shared/constants";
-import { accountKey, accountSite, decrypt, encrypt, newPassword } from "../../src/background/yolo/vault";
+import {
+  accountCompany,
+  accountKey,
+  accountSite,
+  decrypt,
+  encrypt,
+  newPassword,
+} from "../../src/background/yolo/vault";
 import { applied, discover, inQueueOrder, RETRY, runnable } from "../../src/background/yolo/discover";
 import { credit, overdue, woke, type Run } from "../../src/background/yolo/runner";
 import { mapFields } from "../../src/background/services/mapFields";
@@ -58,6 +65,8 @@ import type { Gemini } from "../../src/background/gemini/client";
 import { defaultSettings } from "../../src/shared/settings";
 import { emptyProfile } from "../../src/shared/profileSchema";
 import {
+  accountLabel,
+  ApplicationSchema,
   defaultYolo,
   YoloSchema,
   type Application,
@@ -1050,6 +1059,47 @@ describe("vault", () => {
     // No company known: the page's key, as before.
     expect(accountKey("signin-ca.ultipro.ca", "")).toBe("signin-ca.ultipro.ca");
     expect(accountKey("sf:career4.successfactors.com:", "")).toBe("sf:career4.successfactors.com:");
+  });
+
+  it("lists an account by its company, or the most readable part of its key", () => {
+    const label = (site: string, company?: string) => Object.values(accountLabel(site, company));
+    expect(label("sf:career2.successfactors.eu:lvlace", "Lovelace Power")).toEqual([
+      "Lovelace Power",
+      "career2.successfactors.eu · lvlace",
+    ]);
+    expect(label("sf:career2.successfactors.eu:lvlace")).toEqual(["lvlace", "career2.successfactors.eu"]);
+    expect(label("workday:acme", "Acme Corporation")).toEqual(["Acme Corporation", "Workday · acme"]);
+    expect(label("workday:acme")).toEqual(["acme", "Workday"]);
+    expect(label("ultipro.ca|acme foods", "Acme Foods Limited")).toEqual(["Acme Foods Limited", "ultipro.ca"]);
+    expect(label("ultipro.ca|acme foods")).toEqual(["acme foods", "ultipro.ca"]);
+    // One account for several companies: none of them names it.
+    expect(label("dfid.dayforcehcm.com", "Acme")).toEqual(["Dayforce (all employers)", "dfid.dayforcehcm.com"]);
+    expect(label("careers.example.com", "Acme")).toEqual(["careers.example.com", ""]);
+    expect(label("sf:career4.successfactors.com:", "Acme")).toEqual(["career4.successfactors.com", ""]);
+  });
+
+  it("finds an account's company in the applications made with it", () => {
+    const app = (company: string, url: string, more = {}) =>
+      ApplicationSchema.parse({ key: url, url, company, status: "submitted", ...more });
+    const sf = (company: string) => `https://career2.successfactors.eu/career?company=${company}`;
+    const apps = [
+      app("Old Name", "https://acme.wd5.myworkdayjobs.com/en-US/careers/job/x_R1"),
+      app("Acme Corporation", "https://acme.wd5.myworkdayjobs.com/en-US/careers/job/x_R2"),
+      app("acme", "https://acme.wd5.myworkdayjobs.com/en-US/careers/job/x_R3"), // guessed from the address
+      app("Wrong", "https://acme.wd5.myworkdayjobs.com/en-US/careers/job/x_R4", { source: "careers" }),
+      app("Lovelace Power", "https://jobs.example.com/job/1", { doneUrl: sf("LVLACE") }),
+      app("Babbage Mills", sf("babbage")),
+      app("career2", sf("hopper")),
+      app("Acme Foods Limited", "https://recruiting.ultipro.ca/ACM1/JobBoard/1"),
+      app("No Link", "not a link"),
+    ];
+    const company = (site: string) => accountCompany(site, apps);
+    expect(company("workday:acme")).toBe("Acme Corporation");
+    expect(company("sf:career2.successfactors.eu:lvlace")).toBe("Lovelace Power");
+    expect(company("sf:career2.successfactors.eu:babbage")).toBe("Babbage Mills");
+    expect(company("sf:career2.successfactors.eu:hopper")).toBe("");
+    expect(company("ultipro.ca|acme foods")).toBe("Acme Foods Limited");
+    expect(company("ultipro.ca|other")).toBe("");
   });
 
   it("round-trips passwords and makes ones every ATS accepts", async () => {

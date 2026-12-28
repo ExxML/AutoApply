@@ -300,7 +300,20 @@ export const VaultEntrySchema = z.object({
   iv: z.string(),
   ct: z.string(),
   createdAt: z.number().catch(0),
+  /** The company it was made for, as its job's source or the user named it: shown only. */
+  company: z.string().optional().catch(undefined),
 });
+
+/** How a site account is listed: its company, and the site with what tells apart the companies on it. */
+export function accountLabel(site: string, company = ""): { name: string; detail: string } {
+  if (site === "dfid.dayforcehcm.com") return { name: "Dayforce (all employers)", detail: site };
+  const [, where, slug] = /^(workday|sf:.+):(.+)$/.exec(site) ?? /^([^|]+)\|(.+)$/.exec(site) ?? [];
+  // The site alone can stand for several companies.
+  if (!slug) return { name: site.replace(/^sf:|:$/g, ""), detail: "" };
+  const host = where === "workday" ? "Workday" : where.replace(/^sf:/, "");
+  const name = company || slug;
+  return { name, detail: name === slug || site.includes("|") ? host : `${host} · ${slug}` };
+}
 
 /** What is known against a site account (background/yolo/accounts.ts), by its vault key. */
 export const AccountStateSchema = z.object({
@@ -322,7 +335,14 @@ export type AccountState = z.infer<typeof AccountStateSchema>;
 /** A site account in an export: its password readable, as the key that encrypts the vault never leaves its browser. */
 export const AccountBackupSchema = z.object({
   /** Absent for a site only something is known about (it said the address has an account). */
-  login: z.object({ email: z.string(), password: z.string(), createdAt: z.number().catch(0) }).optional(),
+  login: z
+    .object({
+      email: z.string(),
+      password: z.string(),
+      createdAt: z.number().catch(0),
+      company: z.string().optional().catch(undefined),
+    })
+    .optional(),
   state: AccountStateSchema.optional(),
 });
 export type AccountBackup = z.infer<typeof AccountBackupSchema>;

@@ -3,8 +3,10 @@ import { NumberInput, SelectInput, TagInput, TextInput, Toggle } from "../compon
 import { save, useStored } from "../store";
 import { isErr, send, type Responses } from "../../shared/messages";
 import { SubmissionReview } from "../components/SubmissionReview";
+import { normalize } from "../../shared/normalize";
 import { formatDateTime } from "../../shared/time";
 import {
+  accountLabel,
   MAX_BATCH_APPLICATIONS,
   SOURCE_NAMES,
   type AddedPlacement,
@@ -222,58 +224,86 @@ function SiteAccounts(props: { email: string }) {
 function Accounts() {
   const [rows, setRows] = useState<Responses["YOLO_ACCOUNTS"]>([]);
   const [shown, setShown] = useState<Record<string, string>>({});
+  const [q, setQ] = useState("");
   const load = () => void send({ type: "YOLO_ACCOUNTS" }).then(setRows);
   useEffect(load, []);
   if (!rows.length) return <p class="muted">None yet. YOLO creates one when a site requires it (Workday does).</p>;
+  const nq = normalize(q);
+  // The key too: messages name an account by it.
+  const found = rows
+    .map((a) => ({ ...a, ...accountLabel(a.site, a.company) }))
+    .filter((a) => [a.name, a.detail, a.site, a.email].some((s) => normalize(s).includes(nq)))
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
   return (
-    <div class="table-scroll">
-      <table class="table">
-        <thead>
-          <tr>
-            <th>Site</th>
-            <th>Email</th>
-            <th>Created</th>
-            <th>Password</th>
-            <th />
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((a) => (
-            <tr>
-              <td>{a.site.replace("|", " · ")}</td>
-              <td>{a.email}</td>
-              <td class="muted">{formatDateTime(a.createdAt)}</td>
-              <td>
-                {a.refused && <p class="muted">The site refused it. YOLO will reset it, or add the right one above.</p>}
-                {shown[a.site] ? (
-                  <code>{shown[a.site]}</code>
-                ) : (
-                  <button
-                    type="button"
-                    class="btn small"
-                    onClick={async () => {
-                      const r = await send({ type: "YOLO_REVEAL", site: a.site });
-                      setShown({ ...shown, [a.site]: isErr(r) ? r.error.message : r.password });
-                    }}
-                  >
-                    Reveal
-                  </button>
-                )}
-              </td>
-              <td>
-                <button
-                  type="button"
-                  class="btn small danger"
-                  onClick={() => void send({ type: "YOLO_DELETE_ACCOUNT", site: a.site }).then(load)}
-                >
-                  Forget
-                </button>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <>
+      <input
+        type="search"
+        class="search"
+        placeholder="Search by company, site, or email"
+        aria-label="Search site accounts"
+        value={q}
+        onInput={(e) => setQ(e.currentTarget.value)}
+      />
+      {found.length === 0 ? (
+        <p class="muted">No matches.</p>
+      ) : (
+        <div class="table-scroll">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Company</th>
+                <th>Email</th>
+                <th>Created</th>
+                <th>Password</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {found.map((a) => (
+                <tr key={a.site}>
+                  <td>
+                    {a.name}
+                    {a.detail && <div class="muted">{a.detail}</div>}
+                  </td>
+                  <td>{a.email}</td>
+                  <td class="muted">{formatDateTime(a.createdAt)}</td>
+                  <td>
+                    {a.refused && (
+                      <p class="muted">The site refused it. YOLO will reset it, or add the right one above.</p>
+                    )}
+                    {shown[a.site] ? (
+                      <code>{shown[a.site]}</code>
+                    ) : (
+                      <button
+                        type="button"
+                        class="btn small"
+                        aria-label={`Reveal password for ${a.name}`}
+                        onClick={async () => {
+                          const r = await send({ type: "YOLO_REVEAL", site: a.site });
+                          setShown({ ...shown, [a.site]: isErr(r) ? r.error.message : r.password });
+                        }}
+                      >
+                        Reveal
+                      </button>
+                    )}
+                  </td>
+                  <td>
+                    <button
+                      type="button"
+                      class="btn small danger"
+                      aria-label={`Forget ${a.name}`}
+                      onClick={() => void send({ type: "YOLO_DELETE_ACCOUNT", site: a.site }).then(load)}
+                    >
+                      Forget
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </>
   );
 }
 
