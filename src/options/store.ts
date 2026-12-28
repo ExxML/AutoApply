@@ -10,11 +10,19 @@ export const store = createStorage("options");
 const shown = new Set<(values: Partial<LocalValues>) => void>();
 const show = (values: Partial<LocalValues>) => shown.forEach((f) => f(values));
 
+let reading = 0;
+/** Whether a value to show is still being read: what shows it may not be drawn yet. */
+export const isLoading = () => reading > 0;
+const load = <K extends LocalKey>(key: K) => {
+  reading++;
+  return store.get(key).finally(() => reading--);
+};
+
 /** Subscribe to a storage key, this page's own saves included at once; returns undefined until loaded. */
 export function useStored<K extends LocalKey>(key: K): LocalValues[K] | undefined {
   const [v, setV] = useState<LocalValues[K]>();
   useEffect(() => {
-    void store.get(key).then(setV);
+    void load(key).then(setV);
     const take = (c: Partial<LocalValues>) => {
       if (key in c) setV(c[key] as LocalValues[K]);
     };
@@ -55,7 +63,7 @@ export function useProfile(): [Profile | undefined, (fn: (p: Profile) => void) =
   const pending = useRef<ReturnType<typeof setTimeout> | null>(null);
   const latest = useRef<Profile>();
   useEffect(() => {
-    void store.get("profile").then((p) => {
+    void load("profile").then((p) => {
       latest.current = p;
       setProfile(p);
     });

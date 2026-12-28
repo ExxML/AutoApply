@@ -93,12 +93,18 @@ export function aim(p: CaptchaPoint, zoom: number, linux: boolean): number[] {
   return [p.x * p.dpr, p.y * p.dpr, p.innerWidth * p.dpr, p.innerHeight * p.dpr, x * scale, y * scale];
 }
 
-/** Where the frame's CAPTCHA is in the tab's page area, or null: none shown, or a page too busy to say. */
-async function locate(tabId: number, frameId: number, url: string, shown: boolean): Promise<CaptchaPoint | null> {
-  const ask = (msg: Message, frameId: number): Promise<CaptchaPoint | null> =>
+/** Where a CAPTCHA is; null: none shown; undefined: the page was too busy to say. */
+type Look = CaptchaPoint | null | undefined;
+
+/** Where the frame's CAPTCHA is in the tab's page area. */
+async function locate(tabId: number, frameId: number, url: string, shown: boolean): Promise<Look> {
+  const ask = (msg: Message, frameId: number): Promise<Look> =>
     Promise.race([
-      chrome.tabs.sendMessage(tabId, msg, { frameId }).catch(() => null),
-      new Promise<null>((r) => setTimeout(() => r(null), 500)),
+      chrome.tabs.sendMessage(tabId, msg, { frameId }).then(
+        (p) => p ?? null,
+        () => null,
+      ),
+      new Promise<undefined>((r) => setTimeout(() => r(undefined), 500)),
     ]);
   const p = await ask({ type: "CAPTCHA_POINT", shown }, frameId);
   if (!p || !frameId) return p;
@@ -111,14 +117,16 @@ const ready = async (tabId: number, p: CaptchaPoint) =>
   !p.box || !!(await chrome.tabs.sendMessage(tabId, { type: "CAPTCHA_DRAWN" }).catch(() => false));
 
 /** Where the CAPTCHA is, `ready` once a click would count, waited on for up to `ms`. Throws if it passes meanwhile. */
-async function settled(at: () => Promise<CaptchaPoint | null>, tabId: number, ms: number) {
+async function settled(at: () => Promise<Look>, tabId: number, ms: number) {
   const end = Date.now() + ms;
   let p = await at();
   while (p) {
     if (await ready(tabId, p)) return { p, ready: true };
     if (Date.now() > end) break;
     await new Promise((r) => setTimeout(r, 30));
-    if (!(p = await at())) throw new TakeoverError("The CAPTCHA passed by itself.");
+    const now = await at();
+    if (now === null) throw new TakeoverError("The CAPTCHA passed by itself.");
+    p = now ?? p;
   }
   return { p, ready: false };
 }

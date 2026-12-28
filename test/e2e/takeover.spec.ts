@@ -60,6 +60,14 @@ test("takes the user to a YOLO tab's CAPTCHA, mouse first, and back once it is s
   test.setTimeout(120_000);
   await seed(sw, { caps: true, settings: { captchaTakeover: true } });
   await stub(sw);
+  // The page is too busy to answer the second look: its CAPTCHA hasn't passed.
+  await sw.evaluate(() => {
+    const send = chrome.tabs.sendMessage.bind(chrome.tabs) as (...args: unknown[]) => Promise<unknown>;
+    let looks = 0;
+    const busy = (id: number, msg: { type: string; shown?: boolean }, ...rest: unknown[]) =>
+      msg.type === "CAPTCHA_POINT" && !msg.shown && ++looks === 2 ? new Promise(() => {}) : send(id, msg, ...rest);
+    Object.assign(chrome.tabs, { sendMessage: busy });
+  });
   await page.goto(`${BASE}plain.html`);
   await queue(sw);
   const tab = await taken(context, sw);
@@ -84,7 +92,7 @@ test("takes the user to a YOLO tab's CAPTCHA, mouse first, and back once it is s
   expect(after[2]).toBeLessThan(box.bottom);
   await tab.evaluate(() => document.querySelector("iframe")?.remove());
   await activeUrl(sw).toContain("plain.html");
-  expect((await names(sw)).slice(4)).toEqual(["back", "disconnect"]);
+  await expect.poll(async () => (await names(sw)).slice(4)).toEqual(["back", "disconnect"]);
   await outcome(sw).toBe("submitted");
 });
 

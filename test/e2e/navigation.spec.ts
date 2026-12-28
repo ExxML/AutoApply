@@ -130,13 +130,19 @@ test("switching pages folds one list of sections as the next unfolds, each only 
   const yolo = page.getByRole("navigation", { name: "YOLO Mode sections" });
   const documents = page.getByRole("navigation", { name: "Documents sections" });
   await expect(yolo.getByRole("link")).toHaveCount(8);
+  // Slow storage: "Your documents" is drawn at once, the page's other panels only as what they show is read.
+  await page.evaluate(() => {
+    const get = chrome.storage.local.get.bind(chrome.storage.local) as (keys: string) => Promise<unknown>;
+    const slow = (keys: string) => new Promise((done) => setTimeout(done, 80)).then(() => get(keys));
+    Object.assign(chrome.storage.local, { get: slow });
+  });
   // Every frame of the switch: both lists' heights and the new one's links.
   const frames = page.evaluate(async () => {
     const list = (name: string) => document.querySelector<HTMLElement>(`[aria-label="${name} sections"]`)!;
     const height = (name: string) => list(name).parentElement!.getBoundingClientRect().height;
     const seen: { yolo: number; documents: number; links: string }[] = [];
     location.hash = "#/documents";
-    for (const start = performance.now(); performance.now() - start < 700;) {
+    for (const start = performance.now(); performance.now() - start < 1000;) {
       await new Promise(requestAnimationFrame);
       const links = [...list("Documents").querySelectorAll("a")].map((a) => a.textContent).join(", ");
       seen.push({ yolo: height("YOLO Mode"), documents: height("Documents"), links });

@@ -1,6 +1,7 @@
 // The settings pages, the open page's sections (its panels), and jumps to a section or one setting in it.
 import { useEffect, useRef, useState } from "preact/hooks";
 import { normalize } from "../shared/normalize";
+import { isLoading } from "./store";
 
 /** Each page's route and name. */
 export const PAGES = {
@@ -88,7 +89,7 @@ export function useJump(hash: string) {
   }, [hash]);
 }
 
-/** Long enough for a page's panels, drawn as their settings load, to all be there. */
+/** Long enough for a panel just drawn to start reading what it shows. */
 const SETTLE_MS = 50;
 
 /**
@@ -107,6 +108,7 @@ export function useSections(page: Page) {
     const read = () => {
       // Still loading.
       if (!document.querySelector("main h1")) return;
+      if (isLoading()) return settle();
       const titles = heads().map((h) => h.textContent!);
       setDrawn((old) =>
         old.open === page && old.titles[page]?.join("\n") === titles.join("\n")
