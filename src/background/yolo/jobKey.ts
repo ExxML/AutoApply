@@ -182,6 +182,13 @@ const TITLE_FORMS: [RegExp, string][] = [
   [/\b(internships?|interns|co ?op|coop)\b/g, "intern"],
 ];
 
+/** A company's normalized name without its legal form: "Acme, Inc." is "acme". */
+export const companyName = (company: string): string =>
+  normalize(company)
+    .replace(/\b(inc|llc|ltd|corp|corporation|co)\b/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
 /**
  * Company and title, as boards and the employer's own posting both word them: the same job reached through
  * another source ("Software Engineering Intern (Summer 2027)" on Glassdoor, "Software Engineer Intern" on the ATS)
@@ -190,8 +197,7 @@ const TITLE_FORMS: [RegExp, string][] = [
 export function altKey(company: string, title: string): string {
   let t = normalize(title);
   for (const [re, to] of TITLE_FORMS) t = t.replace(re, to);
-  const c = normalize(company).replace(/\b(inc|llc|ltd|corp|corporation|co)\b/g, "");
-  return `${c.replace(/\s+/g, " ").trim()}|${t.replace(/\s+/g, " ").trim()}`;
+  return `${companyName(company)}|${t.replace(/\s+/g, " ").trim()}`;
 }
 
 const TERMS = [/\b(summer|fall|autumn|winter|spring)\b/g, /\b(20\d\d)\b/g, /\b(\d+) ?months?\b/g];

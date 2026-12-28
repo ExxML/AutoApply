@@ -2209,6 +2209,7 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
             strange,
             used,
             () => mine === emailWait,
+            listedCompany(run),
           )
         : await waitForFeedCode(email, since, EMAIL_WAIT_MS, used);
       if (!found)

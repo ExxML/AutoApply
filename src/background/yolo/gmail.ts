@@ -2,9 +2,11 @@
 // Connect signs in once (OAuth code flow) and keeps Google's refresh token, encrypted with the vault's device key:
 // later access tokens need no one, whichever Google account is signed in to the browser, across reloads and restarts.
 import { EMAIL_WAIT_MS, SLEPT_MS } from "../../shared/constants";
+import { normalize } from "../../shared/normalize";
 import { createStorage, session } from "../../shared/storage";
 import { workdayTenant } from "../../shared/workday";
 import type { Yolo } from "../../shared/yolo";
+import { companyName } from "./jobKey";
 import { decrypt, deviceKey, encrypt } from "./vault";
 
 export class GmailAuthError extends Error {}
@@ -247,9 +249,20 @@ const strangeSites = (body: string, sites: string[]) =>
     .filter((u) => RE_LINK.test(u) && !RE_NOT_LINK.test(u) && !sites.includes(siteOfUrl(u)))
     .map(siteOfUrl);
 
+/** Whether an email's From names the page asking for it (its site) or the employer: "Autodesk Careers <confirm@eightfold.ai>". */
+function sentBy(from: string, site: string, company: string): boolean {
+  const [, name, host] = /^(.*?)<?[^\s<>@]+@([\w.-]+)>?\s*$/.exec(from) ?? [];
+  if (!host) return false;
+  const c = companyName(company);
+  return siteOf(host) === site.split("/")[0] || (!!c && ` ${normalize(name)} `.includes(` ${c} `));
+}
+
 /**
  * Polls the mailbox for a message to `to` received after `since` that holds what `want`s (a link for `sites`, looked
  * for in Spam too: it can lead nowhere else); null after 5 minutes. `strange` collects the other sites linked to.
+ * A site may write to the account's address without its +tag (Autodesk's Eightfold did). That one gets the user's other
+ * mail too, so there only a sender naming the page's site (the first of `sites`) or `company` counts: a code from
+ * anyone else is not for this page.
  */
 export async function waitForEmail(
   token: () => Promise<string>,
@@ -262,6 +275,7 @@ export async function waitForEmail(
   used: string[] = [],
   /** False once its page moved on: a later mail is another wait's. */
   live = () => true,
+  company = "",
 ): Promise<string | null> {
   const api = async <T>(path: string): Promise<T> => {
     const r = await fetch(`${API}/${path}`, { headers: { authorization: `Bearer ${await token()}` } });
@@ -271,19 +285,25 @@ export async function waitForEmail(
   };
   const tried = new Set<string>();
   for (let end = Date.now() + timeoutMs; Date.now() < end && live(); end += await nap()) {
-    const q = `to:${to} after:${Math.floor(since / 1000) - 120}`;
-    const list = await api<{ messages?: { id: string }[] }>(
-      `messages?maxResults=10&includeSpamTrash=${want === "link"}&q=${encodeURIComponent(q)}`,
-    );
-    for (const { id } of list.messages ?? []) {
-      if (tried.has(id)) continue;
-      tried.add(id);
-      const m = await api<{ internalDate: string; payload: Part }>(`messages/${id}?format=full`);
-      if (Number(m.internalDate) < since - 60_000) continue;
-      const body = bodyOf(m.payload);
-      const found = extract(body, want, sites);
-      if (found && !used.includes(found)) return found;
-      if (want === "link") for (const s of strangeSites(body, sites)) strange.add(s);
+    for (const address of new Set([to, to.replace(/\+[^@]*@/, "@")])) {
+      const q = `to:${address} after:${Math.floor(since / 1000) - 120}`;
+      const list = await api<{ messages?: { id: string }[] }>(
+        `messages?maxResults=10&includeSpamTrash=${want === "link"}&q=${encodeURIComponent(q)}`,
+      );
+      for (const { id } of list.messages ?? []) {
+        if (tried.has(id)) continue;
+        tried.add(id);
+        const m = await api<{ internalDate: string; payload: Part & { headers?: { name: string; value: string }[] } }>(
+          `messages/${id}?format=full`,
+        );
+        if (Number(m.internalDate) < since - 60_000) continue;
+        const from = m.payload.headers?.find((h) => /^from$/i.test(h.name))?.value ?? "";
+        if (address !== to && !sentBy(from, sites[0] ?? "", company)) continue;
+        const body = bodyOf(m.payload);
+        const found = extract(body, want, sites);
+        if (found && !used.includes(found)) return found;
+        if (want === "link") for (const s of strangeSites(body, sites)) strange.add(s);
+      }
     }
   }
   return null;

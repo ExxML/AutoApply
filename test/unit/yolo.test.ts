@@ -975,6 +975,51 @@ describe("verification emails", () => {
     expect(await ask(["111111"])).toBe("222222");
     vi.unstubAllGlobals();
   });
+
+  it("reads mail to the address without its +tag only from the site or the employer (Autodesk's Eightfold)", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "Date"] });
+    let inbox: { to: string; from: string; code: string }[] = [];
+    vi.stubGlobal("fetch", async (url: string) => {
+      const u = new URL(url);
+      const id = /messages\/(\d+)$/.exec(u.pathname)?.[1];
+      if (!id) {
+        const to = /^to:(\S+) /.exec(u.searchParams.get("q")!)![1];
+        const hits = inbox.flatMap((m, i) => (m.to === to ? [{ id: String(i) }] : []));
+        return new Response(JSON.stringify({ messages: hits }));
+      }
+      const m = inbox[Number(id)];
+      const headers = [{ name: "From", value: m.from }];
+      const payload = { mimeType: "text/plain", headers, body: { data: btoa(`Your code is ${m.code}`) } };
+      return new Response(JSON.stringify({ internalDate: String(Date.now()), payload }));
+    });
+    const ask = async (mail: typeof inbox) => {
+      inbox = mail;
+      const found = waitForEmail(
+        async () => "t",
+        "ada+jobs@x.com",
+        Date.now(),
+        "code",
+        ["eightfold.ai"],
+        5000,
+        undefined,
+        [],
+        undefined,
+        "Acme Inc",
+      );
+      await vi.advanceTimersByTimeAsync(20_000);
+      return found;
+    };
+    const bank = { to: "ada@x.com", from: "First Bank <codes@bank.com>", code: "999999" };
+    const site = { to: "ada@x.com", from: "Careers <confirm@eightfold.ai>", code: "111111" };
+    expect(await ask([bank, site])).toBe("111111");
+    expect(await ask([bank, { ...site, from: "Acme Careers <no-reply@mailer.com>" }])).toBe("111111");
+    expect(await ask([bank])).toBeNull();
+    expect(await ask([{ ...bank, from: "Eightfold.ai <codes@eightfold.ai.bank.com>" }])).toBeNull();
+    // To the run's own address, any sender's, as before.
+    expect(await ask([{ ...bank, to: "ada+jobs@x.com" }])).toBe("999999");
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
 });
 
 describe("cover letter PDF", () => {
