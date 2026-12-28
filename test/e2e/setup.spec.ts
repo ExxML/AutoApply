@@ -71,19 +71,37 @@ test("every link in the Guide leads where it says, and its shortcuts are the bro
   }
 });
 
-test("the popup leads to Setup until AI is connected, and to the Guide", async ({ context, sw, page }) => {
+test("the popup leads to Setup until AI is connected, and its icons to the settings pages", async ({
+  context,
+  sw,
+  page,
+}) => {
   await seed(sw, { keys: 0 });
   await page.goto(`${extension(sw)}/popup/index.html`);
   const opened = context.waitForEvent("page");
   await page.getByRole("link", { name: "Finish setup" }).click();
-  await expect((await opened).getByRole("heading", { name: "Setup", exact: true })).toBeVisible();
+  const setup = await opened;
+  await expect(setup.getByRole("heading", { name: "Setup", exact: true })).toBeVisible();
+  // Settings goes to an options tab that is already open, if any: none is left open here.
+  await setup.close();
   await seed(sw);
   await sw.evaluate(() => chrome.storage.local.get("apiKeys"));
   await expect(page.getByText("Ready · Model:")).toBeVisible();
   await expect(page.getByRole("link", { name: "Finish setup" })).toHaveCount(0);
-  const guide = context.waitForEvent("page");
-  await page.getByRole("link", { name: "Guide" }).click();
-  await expect((await guide).getByRole("heading", { name: "Guide", exact: true })).toBeVisible();
+  for (const [name, url] of [
+    ["Edit profile", /#\/profile\/personal$/],
+    ["Applications", /#\/applications$/],
+    ["Guide", /#\/guide$/],
+    ["Settings", /options\/index\.html/],
+  ] as const) {
+    const link = page.getByRole("link", { name, exact: true });
+    await expect(link).toHaveAttribute("title", name);
+    const tab = context.waitForEvent("page");
+    await link.click();
+    const settings = await tab;
+    await expect(settings).toHaveURL(url);
+    await settings.close();
+  }
 });
 
 test("the practice application fills like a real one, sends nothing, and isn't kept as an application", async ({

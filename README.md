@@ -86,7 +86,7 @@ npm run build
 3. Follow **Setup**, which opens on first install: connect an AI provider, add a résumé, fill in the profile essentials, then practice on a [made-up application](https://exxml.github.io/AutoApply/docs/practice.html) that sends nothing.
 4. Open a job application and choose **Fill this page**.
 
-The **Guide**, at the bottom of the settings sidebar and in the popup, explains how a fill works, what the colors mean, the popup, YOLO Mode, every settings page and your shortcuts.
+The icons at the top of the popup open your profile, your applications, the Guide and Settings. The **Guide**, also at the bottom of the settings sidebar, explains how a fill works, what the colors mean, the popup, YOLO Mode, every settings page and your shortcuts.
 
 Other Chromium browsers with Manifest V3 support may work; Chrome/Chromium is the test target. Claude's bridge installer also supports Edge and Brave.
 
@@ -480,6 +480,7 @@ The extension requests broad site access because applications can be hosted anyw
 | Symptom                                             | What to check                                                                                                                                                      |
 | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Nothing fills                                       | Trigger Fill this page; check excluded hosts/site permissions, provider readiness and profile data. Reload pages opened before an extension install/update.        |
+| **Fill this page** is greyed out                    | AutoApply can't run on the browser's own pages, new tabs or files on your computer. It's never greyed out on a website, job page or not.                           |
 | No API key / no model selected                      | Open AI settings, add a valid Gemini key and choose a primary model, or connect Claude.                                                                            |
 | Model unavailable on this key                       | Choose an available model or another key; check its status in AI settings.                                                                                         |
 | Model overloaded / 503                              | Retries and the configured fallback may recover; try another primary/fallback model.                                                                               |

@@ -1,13 +1,16 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import {
+  canRunIn,
   ensureContentScript,
   isErr,
   send,
+  siteUrl,
   type AiStatusResponse,
   type MadeDoc,
   type MadeDocKind,
   type Responses,
 } from "../shared/messages";
+import { Icon } from "../shared/icons";
 import type { YoloStatus } from "../shared/yolo";
 
 /** The YOLO card's text while it's on: what YOLO is doing, the job it's on, then the rest, a line each. */
@@ -69,7 +72,7 @@ function YoloProgress({ yolo }: { yolo: YoloStatus }) {
 /** The job-tabs run's progress, or what the button does. */
 export function tabsText(y: YoloStatus): string {
   const left = (y.tabJobs ?? 0) + (y.tabRun ? 1 : 0);
-  if (!left) return "Applies to each job posting open in this window, one at a time.";
+  if (!left) return "Submits an application to each job open in this window, one at a time.";
   return [
     y.tabRun && y.running ? `Applying: ${y.running}` : "",
     `${left} job tab${left === 1 ? "" : "s"} left`,
@@ -84,6 +87,14 @@ const SKIPPED_SHOWN = 2;
 
 const openOptions = (hash: string) =>
   void chrome.tabs.create({ url: chrome.runtime.getURL(`src/options/index.html#${hash}`) });
+
+/** The header's icons, each named by its tooltip. */
+const LINKS = [
+  ["profile", "Edit profile", () => openOptions("/profile/personal")],
+  ["applications", "Applications", () => openOptions("/applications")],
+  ["guide", "Guide", () => openOptions("/guide")],
+  ["settings", "Settings", () => void chrome.runtime.openOptionsPage()],
+] as const;
 
 /** Saves a made document to Downloads; false when it's no longer kept (the browser restarted). */
 async function download(id: string): Promise<boolean> {
@@ -102,7 +113,7 @@ const DOC_NAMES: [MadeDocKind, string][] = [
 ];
 
 /** Generate a résumé or cover letter for the tab's job, to attach by hand where autofill can't. */
-function MakeDocs({ tabId }: { tabId: number }) {
+function MakeDocs({ tabId, canRun }: { tabId: number; canRun: boolean }) {
   const [made, setMade] = useState<Responses["MADE_DOCS"] | null>(null);
   const [gone, setGone] = useState<Partial<Record<MadeDocKind, boolean>>>({});
   const set = (kind: MadeDocKind, d: MadeDoc | undefined) => setMade((m) => m && { ...m, [kind]: d });
@@ -156,7 +167,7 @@ function MakeDocs({ tabId }: { tabId: number }) {
               type="button"
               class="btn"
               onClick={() => void make(kind)}
-              disabled={!pending && kind === "resume" && !made.tailorReady}
+              disabled={!pending && (!canRun || (kind === "resume" && !made.tailorReady))}
               aria-busy={pending}
             >
               {pending ? `Cancel ${name}` : `${d && "meta" in d ? "Regenerate" : "Generate"} ${name}`}
@@ -165,9 +176,7 @@ function MakeDocs({ tabId }: { tabId: number }) {
         })}
       </div>
       {/* Once one is made, its file line says the rest. */}
-      {!made.resume && !made.cover_letter && (
-        <p class="help">Made for this page's job with your autofill settings, to attach yourself.</p>
-      )}
+      {!made.resume && !made.cover_letter && <p class="help">Tailored to this job and downloaded for you to attach.</p>}
       {!made.tailorReady && (
         <p class="help">
           To generate résumés,{" "}
@@ -220,6 +229,8 @@ function MakeDocs({ tabId }: { tabId: number }) {
 
 export function Popup() {
   const [tab, setTab] = useState<chrome.tabs.Tab | null>(null);
+  /** Whether AutoApply can run in the tab; null until known. */
+  const [canRun, setCanRun] = useState<boolean | null>(null);
   const [info, setInfo] = useState<AiStatusResponse | null>(null);
   const [msg, setMsg] = useState("");
   const [yolo, setYolo] = useState<YoloStatus | null>(null);
@@ -233,16 +244,29 @@ export function Popup() {
   const tabsResult = tabsRead && !("error" in tabsRead) ? tabsRead : null;
   const tabsFailure = tabsError || (tabsRead && "error" in tabsRead ? tabsRead.error : "");
 
-  const host = (() => {
-    try {
-      return new URL(tab?.url ?? "").hostname;
-    } catch {
-      return "";
-    }
-  })();
+  const site = tab && siteUrl(tab);
+  const pageName = site ? new URL(site).hostname : canRun ? tab?.title || "This page" : "";
 
   useEffect(() => {
-    void chrome.tabs.query({ active: true, currentWindow: true }).then(([t]) => setTab(t ?? null));
+    let latest = 0;
+    const load = async () => {
+      const turn = ++latest;
+      const [t] = await chrome.tabs.query({ active: true, currentWindow: true });
+      if (turn !== latest) return;
+      setTab(t ?? null);
+      const runs = !!t && (await canRunIn(t));
+      if (turn === latest) setCanRun(runs);
+    };
+    void load();
+    // Opened before the tab's next page arrives, the popup follows it there.
+    const updated = (_id: number, _change: chrome.tabs.OnUpdatedInfo, t: chrome.tabs.Tab) => {
+      if (t.active) void load();
+    };
+    chrome.tabs.onUpdated.addListener(updated);
+    return () => chrome.tabs.onUpdated.removeListener(updated);
+  }, []);
+
+  useEffect(() => {
     const loadYolo = () => void send({ type: "YOLO_STATUS" }).then(setYolo);
     loadYolo();
     // Watch key names only; the background supplies the popup's status without exposing raw settings or jobs.
@@ -321,17 +345,31 @@ export function Popup() {
 
   return (
     <div class="popup">
-      <h1 class="brand">
-        <a href="https://github.com/ExxML/AutoApply" target="_blank" rel="noreferrer">
-          <img src="/icons/48.png" alt="" width={24} height={24} /> AutoApply
-        </a>
-      </h1>
-      <div class="host">{host || "No page"}</div>
-      <button type="button" class="btn primary" onClick={() => void fill()} disabled={!host}>
-        Fill this page
-      </button>
-      {msg && <p class="err">{msg}</p>}
-      {host && tab?.id !== undefined && <MakeDocs tabId={tab.id} />}
+      <header class="popup-head">
+        <h1 class="brand">
+          <a href="https://github.com/ExxML/AutoApply" target="_blank" rel="noreferrer">
+            <img src="/icons/48.png" alt="" width={24} height={24} /> AutoApply
+          </a>
+        </h1>
+        <nav class="links" aria-label="Settings pages">
+          {LINKS.map(([icon, name, open]) => (
+            <a
+              href="#"
+              title={name}
+              aria-label={name}
+              onClick={(e) => {
+                e.preventDefault();
+                open();
+              }}
+            >
+              <Icon name={icon} />
+            </a>
+          ))}
+        </nav>
+      </header>
+      <div class="host" title={pageName}>
+        {canRun === false ? "AutoApply can't run on this page" : pageName || "\u00a0"}
+      </div>
       <div class="meta">
         {!info ? (
           "Checking…"
@@ -351,6 +389,11 @@ export function Popup() {
         · Model: {info?.model ?? "none"}
         {info?.provider !== "claude" && ` · ${info?.keysTotal ?? 0} keys · ${info?.keysHealthy ?? 0} healthy`}
       </div>
+      <button type="button" class="btn primary" onClick={() => void fill()} disabled={!canRun}>
+        Fill this page
+      </button>
+      {msg && <p class="err">{msg}</p>}
+      {canRun !== null && tab?.id !== undefined && <MakeDocs tabId={tab.id} canRun={canRun} />}
       {yolo && (
         <button
           type="button"
@@ -364,7 +407,7 @@ export function Popup() {
         >
           <span class="yolo-head">
             <span id="yolo-label">YOLO Mode</span>
-            <span class={`btn small${yolo.enabled ? " primary" : ""}`}>{yolo.enabled ? "On" : "Off"}</span>
+            <span class="switch" />
           </span>
           <span id="yolo-help" class="help">
             {!yolo.searches ? (
@@ -511,44 +554,6 @@ export function Popup() {
           )}
         </div>
       )}
-      <div class="links">
-        <a
-          href="#"
-          onClick={(e) => {
-            e.preventDefault();
-            openOptions("/profile/personal");
-          }}
-        >
-          Edit profile
-        </a>
-        <a
-          href="#"
-          onClick={(e) => {
-            e.preventDefault();
-            openOptions("/applications");
-          }}
-        >
-          Applications
-        </a>
-        <a
-          href="#"
-          onClick={(e) => {
-            e.preventDefault();
-            void chrome.runtime.openOptionsPage();
-          }}
-        >
-          Settings
-        </a>
-        <a
-          href="#"
-          onClick={(e) => {
-            e.preventDefault();
-            openOptions("/guide");
-          }}
-        >
-          Guide
-        </a>
-      </div>
     </div>
   );
 }

@@ -64,10 +64,12 @@ test("popup generates a cover letter and a tailored résumé for the tab's job, 
   await expect(page.locator(".made-doc")).toHaveCount(2);
 });
 
-test("popup refuses to write for a page it can't read a job from", async ({ page, sw, mock }) => {
+test("popup refuses to write for a page it can't read a job from", async ({ context, page, sw, mock }) => {
   await seed(sw);
-  // The popup's own tab: no content script, so no job.
-  await page.goto(`chrome-extension://${new URL(sw.url()).host}/src/popup/index.html`);
+  const blank = BASE + "blank.html";
+  await context.route(blank, (r) => r.fulfill({ contentType: "text/html", body: "" }));
+  await (await context.newPage()).goto(blank);
+  await popupFor(page, sw, blank);
   await page.getByRole("button", { name: "Generate cover letter" }).click();
   await expect(page.getByRole("alert")).toContainText("No job description found on this page");
   expect(mock.calls_("essay")).toHaveLength(0);

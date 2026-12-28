@@ -1,5 +1,6 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
+import { Icon } from "../../shared/icons";
 import { PAGES, type Page } from "../sections";
 
 /** docs/practice.html, on GitHub Pages: extensions can't fill their own pages. */
@@ -83,27 +84,38 @@ function Marked(props: { n: number; children: ComponentChildren }) {
 function PopupPicture() {
   return (
     <div class="popup" aria-hidden="true" inert>
-      <div class="brand">
-        <img src="/icons/48.png" alt="" width={24} height={24} /> AutoApply
-      </div>
-      <div class="host">jobs.example.com</div>
       <Marked n={1}>
+        <div class="popup-head">
+          <div class="brand">
+            <img src="/icons/48.png" alt="" width={24} height={24} /> AutoApply
+          </div>
+          <div class="links">
+            {(["profile", "applications", "guide", "settings"] as const).map((name) => (
+              <span>
+                <Icon name={name} />
+              </span>
+            ))}
+          </div>
+        </div>
+      </Marked>
+      <div class="host">jobs.example.com</div>
+      <Marked n={2}>
         <span class="btn primary">Fill this page</span>
       </Marked>
-      <Marked n={2}>
+      <Marked n={3}>
         <div class="tabs-row">
           <span class="btn">Generate résumé</span>
           <span class="btn">Generate cover letter</span>
         </div>
       </Marked>
-      <Marked n={3}>
+      <Marked n={4}>
         <div class="yolo">
           <span class="yolo-head">
-            YOLO Mode <span class="btn small">Off</span>
+            YOLO Mode <span class="switch" />
           </span>
         </div>
       </Marked>
-      <Marked n={4}>
+      <Marked n={5}>
         <span class="btn">YOLO apply to job tabs</span>
       </Marked>
     </div>
@@ -162,6 +174,10 @@ export function Guide() {
         <div class="popup-tour">
           <PopupPicture />
           <ol class="plain-list">
+            <li>
+              The icons open your <b>profile</b>, your <b>applications</b>, this <b>Guide</b> and <b>Settings</b>. Point
+              at one for its name.
+            </li>
             <li>
               <b>Fill this page</b> fills the application in the open tab.
             </li>

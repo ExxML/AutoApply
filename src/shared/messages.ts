@@ -499,6 +499,27 @@ export async function ensureContentScript(tabId: number): Promise<boolean> {
   return !probes.some((p) => p.result === "dead");
 }
 
+/** The address of the site a tab shows, else of the one it's loading (its `url` stays the old page's until then). */
+export const siteUrl = (t: chrome.tabs.Tab): string | undefined =>
+  [t.url, t.pendingUrl].find((u) => /^https?:\/\//i.test(u ?? ""));
+
+/**
+ * Whether AutoApply can run in a tab, never whether it shows a job: every site counts. Any other page does only if one
+ * of its frames is a site's: a blank window the site wrote its form into, or a saved page that embeds one.
+ */
+export async function canRunIn(t: chrome.tabs.Tab): Promise<boolean> {
+  if (siteUrl(t)) return true;
+  if (t.id === undefined) return false;
+  const frames = await chrome.scripting
+    .executeScript({
+      target: { tabId: t.id, allFrames: true },
+      injectImmediately: true,
+      func: () => /^https?:$/.test(location.protocol),
+    })
+    .catch(() => []); // a browser page, or another extension's
+  return frames.some((f) => f.result);
+}
+
 export function isErr(r: unknown): r is Err {
   return !!r && typeof r === "object" && "error" in r;
 }

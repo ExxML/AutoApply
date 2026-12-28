@@ -404,7 +404,7 @@ describe("jobContext", () => {
 describe("tabsText", () => {
   const y = { running: "Acme – SWE", paused: "Review limit reached" } as YoloStatus;
   it("shows the run's progress, else what the button does", () => {
-    expect(tabsText(y)).toMatch(/^Applies to each job posting open in this window/);
+    expect(tabsText(y)).toMatch(/^Submits an application to each job open in this window/);
     expect(tabsText({ ...y, tabJobs: 2, tabRun: true })).toBe("Applying: Acme – SWE · 3 job tabs left");
     expect(tabsText({ ...y, tabJobs: 1 })).toBe("1 job tab left · Review limit reached");
   });
