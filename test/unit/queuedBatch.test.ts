@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ServiceCtx } from "../../src/background/services/mapFields";
 import type { Run } from "../../src/background/yolo/runner";
+import type { PageFacts } from "../../src/shared/messages";
 import { ApplicationSchema, defaultYolo, QueueItemSchema, type Yolo, type YoloState } from "../../src/shared/yolo";
 import { installChromeMock } from "./chromeMock";
 
@@ -411,5 +412,51 @@ describe("apply queued jobs", () => {
     );
     await vi.waitFor(async () => expect((await status()).paused).toContain("Review limit reached"));
     expect(discovery.discover).not.toHaveBeenCalled();
+  });
+});
+
+describe("a posting a link led to in another language", () => {
+  const facts: PageFacts = {
+    text: "Ingénierie, stage. Postuler maintenant",
+    title: "Ingénierie, stage",
+    path: "/job/Montreal-Stage/1616-fr_CA/",
+    headings: "Ingénierie, stage",
+    alerts: "",
+    fields: 0,
+    passwords: 0,
+    codeInput: false,
+    captcha: false,
+    scored: false,
+    embedded: false,
+    apply: true,
+    applyKind: "entry",
+    applyInForm: false,
+    requiredFields: 0,
+    onward: false,
+  };
+  const step = async (path: string) => {
+    const url = `https://careers.example.com${path}`;
+    const run = (await runner.getRun())!;
+    const msg = { type: "YOLO_STEP" as const, facts: { ...facts, path }, url, guesses: [] };
+    return coordinator.yoloHandlers.YOLO_STEP!(msg, { ...sender(run), url });
+  };
+
+  it("is opened in English, once (Deloitte's, behind a job list's own link)", async () => {
+    await setup({ enabled: true });
+    await request();
+    await running("first");
+    expect(await step("/job/Montreal-Stage/1616-fr_CA/")).toMatchObject({
+      kind: "job",
+      goto: "https://careers.example.com/job/Montreal-Stage/1616-en_US/",
+    });
+    // The site sends its English address back: applied to as it is, not opened over and over.
+    expect(await step("/job/Montreal-Stage/1616-fr_CA/")).not.toHaveProperty("goto");
+  });
+
+  it("leaves an English posting where it is", async () => {
+    await setup({ enabled: true });
+    await request();
+    await running("first");
+    expect(await step("/job/Toronto-Intern/1616-en_GB/")).not.toHaveProperty("goto");
   });
 });

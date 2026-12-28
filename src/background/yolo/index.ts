@@ -107,6 +107,7 @@ import { closeFrame, closeTab, openTab } from "./host";
 import {
   altKey,
   applyUrl,
+  englishPosting,
   jobKey,
   leftPosting,
   namesPosting,
@@ -1884,7 +1885,7 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
     // Back from an account step (a sign-up, a password set, an emailed link) on a page without the posting's number:
     // EA sent a run to its careers home once its password was reset, and the navigator gave the job up. Once a run.
     const id = postingNumber(run.item.url);
-    const goto =
+    const returning =
       !run.returned &&
       !stop &&
       /^(signup|reset|verify)\|/.test(run.steps.at(-1) ?? "") &&
@@ -1893,7 +1894,10 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
       postingNumber(sender.url ?? url, id) !== id
         ? applyUrl(run.item.url)
         : undefined;
-    if (goto) run.returned = run.steps.length;
+    if (returning) run.returned = run.steps.length;
+    // A link led to the posting in another language, which applyUrl couldn't tell from it (a job list's, to Deloitte's).
+    const english = kind === "job" && !run.steps.some((s) => s.startsWith("job|")) ? englishPosting(url) : undefined;
+    const goto = returning ?? english;
     const sig = signature(kind, facts);
     run.guesses = mergeGuesses(run.guesses, guesses);
     // The page reloads to retry a submission flagged as spam: its steps repeat from the start, only the flags count.

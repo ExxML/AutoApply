@@ -224,6 +224,18 @@ export function restartUrl(raw: string): string {
   return `${u.origin}/career?career_ns=job_listing&company=${encodeURIComponent(company)}&career_job_req_id=${encodeURIComponent(id)}`;
 }
 
+/**
+ * SuccessFactors' newer career sites keep a posting's languages side by side ("…/1616-fr_CA/"): the wording rules are
+ * English, and CN's French application stuck at its sign-up. The posting's English address, if it is another's.
+ */
+export function englishPosting(raw: string): string | undefined {
+  const u = parse(raw);
+  const path = u?.pathname.replace(/\/+$/, "") ?? "";
+  if (!u || !/\/job\/.*\/\d+-(?!en_)[a-z]{2}_[A-Z]{2}$/.test(path)) return undefined;
+  u.pathname = path.replace(/[a-z]{2}_[A-Z]{2}$/, "en_US/");
+  return u.toString();
+}
+
 /** Where an application starts: the ATS's own form page, skipping its description page where the URL allows. */
 export function applyUrl(raw: string): string {
   const u = parse(raw);
@@ -236,10 +248,7 @@ export function applyUrl(raw: string): string {
   else if (host === "jobs.ashbyhq.com" && path.split("/").length === 3) u.pathname = `${path}/application`;
   else if (/\.myworkday(jobs|site)\.com$/.test(host) && path.includes("/job/") && !path.includes("/apply"))
     u.pathname = `${path}/apply/applyManually`;
-  // SuccessFactors' newer career sites keep a posting's languages side by side ("…/1616-fr_CA/"): the wording rules are
-  // English, and CN's French application stuck at its sign-up.
-  else if (/\/job\/.*\/\d+-(?!en_)[a-z]{2}_[A-Z]{2}$/.test(path))
-    u.pathname = path.replace(/[a-z]{2}_[A-Z]{2}$/, "en_US/");
+  else if (englishPosting(u.toString())) return englishPosting(u.toString())!;
   // The short link job lists carry opens ADP's sign-in for employees; the posting is on its recruitment page.
   else if (host === "workforcenow.adp.com" && path === "/job" && u.searchParams.has("cid"))
     u.pathname = "/mascsr/default/mdf/recruitment/recruitment.html";
