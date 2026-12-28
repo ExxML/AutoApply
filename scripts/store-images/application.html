@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Software Engineer | Northwind Robotics</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        padding: 22px 26px 40px;
+        background: #fff;
+        color: #1b2130;
+        font:
+          15px/1.4 "Segoe UI",
+          system-ui,
+          sans-serif;
+      }
+      header {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        margin-bottom: 16px;
+      }
+      header i {
+        width: 46px;
+        height: 46px;
+        border-radius: 12px;
+        background: linear-gradient(135deg, #0e9384, #15b79e);
+      }
+      h1 {
+        margin: 0;
+        font-size: 24px;
+      }
+      header p {
+        margin: 0;
+        color: #667085;
+      }
+      form {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 16px 20px;
+      }
+      .wide {
+        grid-column: 1 / -1;
+      }
+      label {
+        display: block;
+        margin-bottom: 7px;
+        font-weight: 600;
+      }
+      input,
+      select,
+      textarea {
+        width: 100%;
+        padding: 9px 11px;
+        border: 1px solid #cfd5df;
+        border-radius: 8px;
+        background: #fff;
+        color: inherit;
+        font: inherit;
+      }
+      textarea {
+        height: 132px;
+        resize: none;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <i></i>
+      <div>
+        <h1>Software Engineer</h1>
+        <p>Northwind Robotics · Chicago, IL</p>
+      </div>
+    </header>
+    <form>
+      <div><label for="first">First name</label><input id="first" name="first_name" /></div>
+      <div><label for="last">Last name</label><input id="last" name="last_name" /></div>
+      <div><label for="email">Email</label><input id="email" name="email" type="email" /></div>
+      <div><label for="phone">Phone</label><input id="phone" name="phone" type="tel" /></div>
+      <div><label for="resume">Résumé</label><input id="resume" name="resume" type="file" accept=".pdf" /></div>
+      <div>
+        <label for="years">Years of experience: TypeScript</label>
+        <select id="years" name="years">
+          <option value="">Select…</option>
+          <option>None</option>
+          <option>1 to 2 years</option>
+          <option>3 to 5 years</option>
+          <option>More than 5 years</option>
+        </select>
+      </div>
+      <div class="wide">
+        <label for="why">Why do you want to work at Northwind Robotics?</label>
+        <textarea id="why" name="why"></textarea>
+      </div>
+      <div><label for="referrer">Who referred you?</label><input id="referrer" name="referrer" /></div>
+      <div>
+        <label for="auth">Authorized to work in the US?</label>
+        <select id="auth" name="auth">
+          <option value="">Select…</option>
+          <option>Yes</option>
+          <option>No</option>
+        </select>
+      </div>
+    </form>
+    <section class="description" style="margin-top: 60px">
+      <h2>About the role</h2>
+      <p>
+        Northwind Robotics builds the software that runs warehouse robots. You will write TypeScript services that plan
+        work for robot fleets, improve the tools our operators use every day, and own features from design to release.
+      </p>
+      <p>We are looking for 3 or more years of experience with TypeScript, Node.js and PostgreSQL.</p>
+    </section>
+  </body>
+</html>

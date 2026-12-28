@@ -42,12 +42,17 @@ A Chrome extension (Manifest V3) that fills job applications from your profile w
 ## App preview
 
 <div align="center">
-  <img src="docs/app_previews/extension_popup.png" alt="AutoApply Popup" height="247">
-  <img src="docs/app_previews/settings_setup.png" alt="AutoApply Setup Settings" height="247">
+  <img src="docs/store/1-autofill.png" alt="A job application filled in one click, with every answer marked" width="800">
 </div>
 
 <div align="center">
-  <img src="docs/app_previews/settings_autofill.png" alt="AutoApply Autofill Settings" width="800">
+  <img src="docs/store/2-yolo-mode.png" alt="YOLO Mode applying to jobs in the background" width="397">
+  <img src="docs/store/3-tailored-documents.png" alt="A résumé and cover letter tailored to the job" width="397">
+</div>
+
+<div align="center">
+  <img src="docs/store/4-applications.png" alt="The Applications page: every application sent, with its status" width="397">
+  <img src="docs/store/5-free-and-open-source.png" alt="The AI provider choice and the profile, kept in the browser" width="397">
 </div>
 
 ## Features
@@ -554,6 +559,8 @@ $chromium = node -p "require('@playwright/test').chromium.executablePath()"
 - Don't run the Claude bridge or CAPTCHA helper setup command from this profile. It registers the helper to the test extension's ID in every browser, disconnecting your regular install until you rerun setup from there.
 
 **Live-site sweeps:** [tools/yolo-sweep/README.md](tools/yolo-sweep/README.md) documents the separate manual/YOLO harness, reports, isolated fix workflow and explicit real-submission options. Read its setup and mode descriptions before running it.
+
+**Store images:** `docs/store` holds the Chrome Web Store screenshots (also shown above) and promo tiles. After a UI change, run `npm run build`, then `npx playwright test -c scripts/store-images` to retake the screenshots: it drives the built extension on a made-up application with canned AI replies, then lays the captures out in `scripts/store-images/scenes.html`. The promo tiles are not generated.
 
 **LaTeX bundle:** `public/latex` contains SwiftLaTeX's WebAssembly pdfTeX engine; `public/texlive` contains the fixed TeX Live subset and format. Generated assets are committed. `node scripts/vendor-latex.mjs` downloads the engine/packages, builds the format and compiles all `test/fixtures/latex/*.tex` against the bundle. Rerun it to change bundled support; set `CHROMIUM` if the Playwright browser is unavailable.
 

@@ -1,0 +1,173 @@
+%-------------------------
+% Resume in Latex
+% Author : Jake Gutierrez
+% Based off of: https://github.com/sb2nov/resume
+% License : MIT
+%------------------------
+
+\documentclass[letterpaper,11pt]{article}
+
+\usepackage{latexsym}
+\usepackage[empty]{fullpage}
+\usepackage{titlesec}
+\usepackage{marvosym}
+\usepackage[usenames,dvipsnames]{color}
+\usepackage{verbatim}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+\usepackage{fancyhdr}
+\usepackage[english]{babel}
+\usepackage{tabularx}
+\input{glyphtounicode}
+
+
+%----------FONT OPTIONS----------
+% sans-serif
+% \usepackage[sfdefault]{FiraSans}
+% \usepackage[sfdefault]{roboto}
+% \usepackage[sfdefault]{noto-sans}
+% \usepackage[default]{sourcesanspro}
+
+% serif
+% \usepackage{CormorantGaramond}
+% \usepackage{charter}
+
+
+\pagestyle{fancy}
+\fancyhf{} % clear all header and footer fields
+\fancyfoot{}
+\renewcommand{\headrulewidth}{0pt}
+\renewcommand{\footrulewidth}{0pt}
+
+% Adjust margins
+\addtolength{\oddsidemargin}{-0.5in}
+\addtolength{\evensidemargin}{-0.5in}
+\addtolength{\textwidth}{1in}
+\addtolength{\topmargin}{-.5in}
+\addtolength{\textheight}{1.0in}
+
+\urlstyle{same}
+
+\raggedbottom
+\raggedright
+\setlength{\tabcolsep}{0in}
+
+% Sections formatting
+\titleformat{\section}{
+  \vspace{-4pt}\scshape\raggedright\large
+}{}{0em}{}[\color{black}\titlerule \vspace{-5pt}]
+
+% Ensure that generate pdf is machine readable/ATS parsable
+\pdfgentounicode=1
+
+%-------------------------
+% Custom commands
+\newcommand{\resumeItem}[1]{
+  \item\small{
+    {#1 \vspace{-2pt}}
+  }
+}
+
+\newcommand{\resumeSubheading}[4]{
+  \vspace{-2pt}\item
+    \begin{tabular*}{0.97\textwidth}[t]{l@{\extracolsep{\fill}}r}
+      \textbf{#1} & #2 \\
+      \textit{\small#3} & \textit{\small #4} \\
+    \end{tabular*}\vspace{-7pt}
+}
+
+\newcommand{\resumeSubSubheading}[2]{
+    \item
+    \begin{tabular*}{0.97\textwidth}{l@{\extracolsep{\fill}}r}
+      \textit{\small#1} & \textit{\small #2} \\
+    \end{tabular*}\vspace{-7pt}
+}
+
+\newcommand{\resumeProjectHeading}[2]{
+    \item
+    \begin{tabular*}{0.97\textwidth}{l@{\extracolsep{\fill}}r}
+      \small#1 & #2 \\
+    \end{tabular*}\vspace{-7pt}
+}
+
+\newcommand{\resumeSubItem}[1]{\resumeItem{#1}\vspace{-4pt}}
+
+\renewcommand\labelitemii{$\vcenter{\hbox{\tiny$\bullet$}}$}
+
+\newcommand{\resumeSubHeadingListStart}{\begin{itemize}[leftmargin=0.15in, label={}]}
+\newcommand{\resumeSubHeadingListEnd}{\end{itemize}}
+\newcommand{\resumeItemListStart}{\begin{itemize}}
+\newcommand{\resumeItemListEnd}{\end{itemize}\vspace{-5pt}}
+
+%-------------------------------------------
+%%%%%%  RESUME STARTS HERE  %%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+
+\begin{document}
+
+\begin{center}
+    \textbf{\Huge \scshape Ada Lovelace} \\ \vspace{1pt}
+    \small 312-555-0142 $|$ \href{mailto:ada@example.com}{\underline{ada@example.com}} $|$
+    \href{https://linkedin.com/in/ada-example}{\underline{linkedin.com/in/ada-example}}
+\end{center}
+
+\section{Experience}
+  \resumeSubHeadingListStart
+    \resumeSubheading
+      {Software Engineer}{June 2023 -- Present}
+      {Fabrikam}{Chicago, IL}
+      \resumeItemListStart
+        \resumeItem{Built the scheduling service that assigns jobs to 400 delivery vehicles}
+        \resumeItem{Cut order lookup time from 900 ms to 120 ms by redesigning PostgreSQL indexes}
+        \resumeItem{Led the move from a single Node.js app to four TypeScript services with no downtime}
+        \resumeItem{Mentored two new engineers through their first releases}
+      \resumeItemListEnd
+    \resumeSubheading
+      {Software Engineer}{July 2021 -- May 2023}
+      {Proseware}{Chicago, IL}
+      \resumeItemListStart
+        \resumeItem{Developed the React dashboard that operations staff use to track daily shipments}
+        \resumeItem{Wrote an import tool that replaced eight hours of manual data entry each week}
+        \resumeItem{Added end-to-end tests that caught 30 regressions before release in the first year}
+      \resumeItemListEnd
+    \resumeSubheading
+      {Software Engineering Intern}{May 2020 -- Aug. 2020}
+      {Litware}{Evanston, IL}
+      \resumeItemListStart
+        \resumeItem{Built an internal search page in React and Flask used by 60 support agents}
+        \resumeItem{Automated a weekly sales report in Python, saving the team half a day}
+      \resumeItemListEnd
+  \resumeSubHeadingListEnd
+
+\section{Projects}
+    \resumeSubHeadingListStart
+      \resumeProjectHeading
+          {\textbf{Route Sketch} $|$ \emph{TypeScript, Node.js, PostgreSQL}}{2024}
+          \resumeItemListStart
+            \resumeItem{Wrote an open source planner that finds short routes through a warehouse floor plan}
+            \resumeItem{Handled live updates over WebSockets as shelves and aisles change}
+          \resumeItemListEnd
+      \resumeProjectHeading
+          {\textbf{Analytical Notes} $|$ \emph{React, SQLite}}{2022}
+          \resumeItemListStart
+            \resumeItem{Made a note-taking app that works offline and syncs when back online}
+          \resumeItemListEnd
+    \resumeSubHeadingListEnd
+
+\section{Education}
+  \resumeSubHeadingListStart
+    \resumeSubheading
+      {Lakeview State University}{Chicago, IL}
+      {Bachelor of Science in Computer Science}{Aug. 2017 -- May 2021}
+  \resumeSubHeadingListEnd
+
+\section{Technical Skills}
+ \begin{itemize}[leftmargin=0.15in, label={}]
+    \small{\item{
+     \textbf{Languages}{: TypeScript, JavaScript, Python, SQL} \\
+     \textbf{Frameworks}{: Node.js, React, Express, Flask} \\
+     \textbf{Tools}{: PostgreSQL, Redis, Docker, Git, GitHub Actions}
+    }}
+ \end{itemize}
+
+\end{document}
