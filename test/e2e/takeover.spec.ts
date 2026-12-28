@@ -109,7 +109,9 @@ test("an unclicked CAPTCHA is set aside after 10 s and the user put back", async
   expect(Date.now() - t0).toBeLessThan(16_000);
   await activeUrl(sw).toContain("plain.html");
   expect(tab.isClosed()).toBe(false);
-  expect(await sw.evaluate(async () => Object.keys(await chrome.notifications.getAll()))).toContain(`yolo:${URL_}`);
+  await expect
+    .poll(() => sw.evaluate(async () => Object.keys(await chrome.notifications.getAll())))
+    .toContain(`yolo:${URL_}`);
 });
 
 test("a clicked CAPTCHA gets longer than 10 s, and a user who leaves is not moved", async ({ context, sw, page }) => {

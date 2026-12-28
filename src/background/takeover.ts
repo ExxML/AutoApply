@@ -122,11 +122,15 @@ async function settled(at: () => Promise<Look>, tabId: number, ms: number) {
   let p = await at();
   while (p) {
     if (await ready(tabId, p)) return { p, ready: true };
-    if (Date.now() > end) break;
-    await new Promise((r) => setTimeout(r, 30));
-    const now = await at();
-    if (now === null) throw new TakeoverError("The CAPTCHA passed by itself.");
-    p = now ?? p;
+    let now: Look;
+    // Too busy to say: asked again, as only this question has a time limit.
+    do {
+      if (Date.now() > end) return { p, ready: false };
+      await new Promise((r) => setTimeout(r, 30));
+      now = await at();
+    } while (now === undefined);
+    if (!now) throw new TakeoverError("The CAPTCHA passed by itself.");
+    p = now;
   }
   return { p, ready: false };
 }

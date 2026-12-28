@@ -196,6 +196,7 @@ test("the sidebar counts what needs the user, and Setup moves down once it is do
   });
   await expect(page.getByText(/You're all set/)).toBeVisible();
   await expect(pages.getByRole("link").first()).toHaveText(/^Profile/);
-  await expect(pages.getByRole("link").last()).toHaveText("Setup");
+  // Its own sections unfold below it.
+  await expect(pages.locator(".page-link").last()).toHaveText("Setup");
   await expect(page).toHaveURL(/#\/setup\/1$/);
 });
