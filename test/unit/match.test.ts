@@ -299,6 +299,37 @@ describe("deterministic matching (§13.2)", () => {
     expect(deterministicValue(f("Location", { section: "Work Experience 1" }), q)).toBeNull();
     expect(deterministicValue(f("City", { section: "Education", autocomplete: "address-level2" }), q)).toBeNull();
   });
+  it("answers a location asked by its parts with the home address", () => {
+    const q = { ...p, address: { ...p.address, city: "Nelson", region: "British Columbia", country: "Canada" } };
+    const path = "personal.address.city + region + country";
+    const whole = "Nelson, British Columbia, Canada";
+    const list = { kind: "typeahead" as const };
+    for (const label of [
+      "Location (City, State, Country)",
+      "Current Location (City, Province/State, Country)",
+      "Location (City, State, and Country)",
+    ]) {
+      expect(deterministicValue(f(label, list), q), label).toEqual({ value: whole, path, query: "Nelson" });
+      expect(deterministicValue(f(label), q), label).toEqual({ value: whole, path });
+    }
+    // No country asked: none typed in a box, though a list is still searched for the whole place.
+    expect(deterministicValue(f("Location (City/State)"), q)?.value).toBe("Nelson, British Columbia");
+    expect(deterministicValue(f("Location (City/State)", list), q)?.value).toBe(whole);
+    expect(deterministicValue(f("Location (City, Country)"), q)?.value).toBe("Nelson, Canada");
+    // A job's or school's own place, a wanted one, and a list already read are not this question.
+    for (const section of ["Work Experience 1", "Education 1"])
+      expect(deterministicValue(f("Location (City, State)", { section }), q), section).toBeNull();
+    for (const label of [
+      "Preferred Location (City, State)",
+      "Office Location (City, State, Country)",
+      "Location Desired (City, State)",
+      "Job Location (City, State)",
+      "Is your location (city, state) in the US?",
+    ])
+      expect(deterministicValue(f(label), q), label).toBeNull();
+    const read = { kind: "dropdown" as const, optionsKnown: true, options: ["Nelson"] };
+    expect(deterministicValue(f("Location (City, State)", read), q)).toBeNull();
+  });
   it("returns empty values for recognized fields unset in the profile", () => {
     expect(deterministicValue(f("GitHub"), p)).toEqual({ value: "", path: "personal.links.github" });
     expect(deterministicValue(f("Address 1"), p)).toEqual({ value: "", path: "personal.address.line1" });

@@ -73,6 +73,12 @@ export const RE_CITY_FIELD = /^((current|home) )?(city|town)(\/town)?$/i;
 /** An address form's province box by any of its names ("State", "County / State"), and nothing else. A county alone is none. */
 const RE_REGION_LIST =
   /^(?!county$)(province|state|region|county)( ?(\/|or|,) ?(province|state|region|county|territory))*$/i;
+/**
+ * "Location (City, State, Country)": one question, though its parts match the city and region rules too. As ambiguous it
+ * went to the AI, which could answer another city of the résumé's.
+ */
+const RE_LOCATION_PARTS =
+  /^(current )?location \((?=.*\b(state|province|region)\b)city(\W+(state|province|region|country|and|or))+\)$/i;
 const PLACES = new Set<DetKey>(["location", "city", "region", "postalCode", "streetAddress", "line1", "line2"]);
 const LINKS = new Set<DetKey>(["linkedin", "github", "portfolio"]);
 /** A link the profile has no field for: the AI decides. */
@@ -109,6 +115,7 @@ function keyFor(d: FieldDescriptor): DetKey | null {
   if (/^if\b/i.test(d.label)) return null;
   // So may one naming what to type instead: "Zip Code (Non-U.S. based candidates, please enter "00000")" got V1A 2B3.
   if (/\b(enter|type|put|use|write)\s+["“'][^"”']+["”']/i.test(d.label)) return null;
+  if (RE_LOCATION_PARTS.test(d.label)) return "location";
   const keys = new Set(LABEL_RULES.filter(([re]) => re.test(d.label)).map(([, k]) => k));
   return keys.size === 1 ? [...keys][0] : null;
 }
@@ -179,6 +186,8 @@ export function deterministicValue(
   const a = p.address;
   const l = p.links;
   const join = (...xs: string[]) => xs.filter(Boolean).join(" ");
+  // A box for "(City/State)" doesn't ask the country; a list is searched for the whole place.
+  const noCountry = !typeahead && RE_LOCATION_PARTS.test(d.label) && !/\bcountry\b/i.test(d.label);
   const values: Record<DetKey, () => string> = {
     fullName: () => join(p.firstName, p.lastName),
     legalName: () => join(p.firstName, p.middleName, p.lastName),
@@ -213,7 +222,7 @@ export function deterministicValue(
     postalCode: () => a.postalCode,
     country: () => a.country,
     countryCode: () => a.countryCode,
-    location: () => [a.city, a.region, a.country].filter(Boolean).join(", "),
+    location: () => [a.city, a.region, noCountry ? "" : a.country].filter(Boolean).join(", "),
     url: () => l.portfolio || l.website || l.linkedin,
     linkedin: () => l.linkedin,
     github: () => l.github,
