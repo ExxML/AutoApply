@@ -43,7 +43,7 @@ describe("unsetFields", () => {
   it("lists blank fields by path, naming the entry, but not those whose blank says something", () => {
     const profile = ProfileSchema.parse({
       personal: { firstName: "Ada" },
-      education: [{ school: "Example University", gpa: "3.8", endDate: "2028-05" }],
+      education: [{ school: "Example University", gpa: "3.8", endDate: "2028-04" }],
       experience: [{ title: "Developer Intern", company: "Acme Labs" }],
       referral: { references: [{ name: "Grace Hopper" }] },
     });

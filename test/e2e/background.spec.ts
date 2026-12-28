@@ -257,7 +257,7 @@ function expectFilled(fg: Result, bg: Result) {
       country: "Canada",
       type: "Co-op / Internship",
       dial: "Canada",
-      school: "University of British Columbia",
+      school: "Massachusetts Institute of Technology",
     });
   expect(bg.badges).toEqual(fg.badges);
 }

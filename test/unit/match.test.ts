@@ -61,9 +61,9 @@ describe("localMatch (§13.3)", () => {
     expect(localMatch("No", ["None", "Not sure"])).toBeNull();
   });
   it("matches an option worded with a leading 'The' (Intel's Workday schools)", () => {
-    const schools = ["The University of British Columbia", "University of Northern British Columbia"];
-    expect(localMatch("University of British Columbia", schools)).toBe(0);
-    expect(localMatch("The University of British Columbia", ["University of British Columbia"])).toBe(0);
+    const schools = ["The Massachusetts Institute of Technology", "Massachusetts Northern Institute of Technology"];
+    expect(localMatch("Massachusetts Institute of Technology", schools)).toBe(0);
+    expect(localMatch("The Massachusetts Institute of Technology", ["Massachusetts Institute of Technology"])).toBe(0);
     // Both wordings listed: the exact one; two bare matches: none.
     expect(localMatch("University of Toronto", ["The University of Toronto", "University of Toronto"])).toBe(1);
     expect(localMatch("Other", ["The Other", "the other"])).toBeNull();

@@ -205,7 +205,7 @@
       // Greenhouse-like async select: the server sends 50 schools per page, the next one 700 ms after the list
       // is scrolled to the bottom, with a spinner in the control meanwhile; typing searches the server instead.
       const schools = Array.from({ length: 120 }, (_, i) => `College ${100 + i}`);
-      schools.push("University of British Columbia");
+      schools.push("Massachusetts Institute of Technology");
       const school = document.getElementById("school");
       const schoolControl = document.getElementById("school-control");
       let schoolMenu = null;

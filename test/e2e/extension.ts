@@ -39,15 +39,15 @@ export const PROFILE = {
   },
   education: [
     {
-      school: "University of British Columbia",
+      school: "Massachusetts Institute of Technology",
       degree: "BSc",
       major: "Computer Science",
-      expectedGraduation: "2028-05",
+      expectedGraduation: "2028-04",
     },
   ],
   preferences: { willingToRelocate: "yes", workArrangement: ["hybrid", "remote"], earliestStartDate: "2027-05-01" },
   demographics: { gender: "decline", veteranStatus: "decline", raceEthnicity: ["decline"] },
-  resumeText: "Ada Lovelace — Computer Science student at UBC. Built analytics tooling in TypeScript.",
+  resumeText: "Ada Lovelace — Computer Science student at MIT. Built analytics tooling in TypeScript.",
   learnedAnswers: [],
 };
 

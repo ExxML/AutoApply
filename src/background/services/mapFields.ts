@@ -983,7 +983,7 @@ function statusDecision(f: FieldDescriptor, entries: Profile["workAuthorization"
   };
 }
 
-/** Months of work experience in the profile, end dates included ("2026-01" to "2026-08" is 8). */
+/** Months of work experience in the profile, end dates included ("2025-02" to "2025-09" is 8). */
 function experienceMonths(experience: Profile["experience"]): number {
   const month = (d: string) => {
     const [y, m] = d.split("-").map(Number);
@@ -1714,7 +1714,7 @@ function relocateAllDecision(
 
 /**
  * An undergraduate GPA among 4.0-scale options ("3.9 out of 4.0", "3.5 - 3.99"), converted from the profile's scale
- * (a 4.33 scale tops out at 4.0). SpaceX's got "Not applicable" for a full GPA on a 4.33 scale: the model would not convert.
+ * (a 4.33 scale tops out at 4.0). The model would not convert one and picked "Not applicable".
  * A bare value ("3.9", "4.0") is the floor of its step: Akuna's list got ">4.0", which the audit rejected.
  */
 function gpaDecision(f: FieldDescriptor, education: Profile["education"]): Decision | null {
@@ -1722,7 +1722,7 @@ function gpaDecision(f: FieldDescriptor, education: Profile["education"]): Decis
   const [gpa, scale] = [Number(e?.gpa), Number(e?.gpaScale || 4)];
   if (isMulti(f) || !/\bGPA\b|grade point/i.test(f.label) || !e) return null;
   if (/\b(graduate|doctorate|master'?s?|ph\.?d|high school)\b/i.test(f.label)) return null;
-  // A percentage is the Profile's own, never scaled from grade points: a full GPA on a 4.33 scale made Deloitte's and CC&L's "100".
+  // A percentage is the Profile's own, never scaled from grade points: a full GPA became "100".
   const asked = `${f.label} ${f.hint ?? ""}`;
   if (!f.options && /^(text|number)$/.test(f.kind) && /\bpercent|%|\bout of 100\b/i.test(asked))
     return e.gpaPercent
@@ -2929,7 +2929,7 @@ function monthSpan(option: string): number[] | null {
 }
 
 /**
- * A year or month option picked for the profile date the model cites ("education.0.endDate" → "2028-05"), checked
+ * A year or month option picked for the profile date the model cites ("education.0.endDate" → "2028-04"), checked
  * against it: the model miscounts numeric lists, and Plaid's end year got "2025". Corrected to the right option, or
  * flagged when the list lacks it (Plaid's years stop at 2027).
  */
@@ -3032,9 +3032,9 @@ function entryUnknownDecision(f: FieldDescriptor): Decision | null {
 const RE_GRADUATION = /graduat|\b(complet|finish)\w*\b[^?]{0,25}\bdegree\b|\bdegree (completion|end)\b/i;
 
 /**
- * A graduation date among options, matched by year and month or season ("2028-05" → "Spring/Summer 2028"). The
- * model picked "Other" for Lyft's "anticipated graduation month and year?" with the note "Graduation is May 2028".
- * High school by its year alone (Akuna's 2024 got "Earlier than the above options" beside "Spring/Summer 2024"); a
+ * A graduation date among options, matched by year and month or season ("2028-04" → "Spring/Summer 2028"). The
+ * model picked "Other" for Lyft's "anticipated graduation month and year?" with the note "Graduation is April 2028".
+ * High school by its year alone (Akuna's 2023 got "Earlier than the above options" beside "Spring/Summer 2023"); a
  * master's or PhD the profile doesn't plan stays with the model (Akuna's got the bachelor's date).
  */
 function graduationDecision(f: FieldDescriptor, profile: Profile): Decision | null {
@@ -3060,7 +3060,7 @@ function graduationDecision(f: FieldDescriptor, profile: Profile): Decision | nu
     if (soon) return soon;
     const d = school || !month ? null : graduationText(f, year, month);
     // Asked with the major (John Deere: "please indicate your major AND your anticipated graduation date"), which
-    // was left out ("May 2028").
+    // was left out ("April 2028").
     if (d?.text && when?.major && /\bmajor\b|\bfield of study\b/i.test(f.label)) d.text = `${when.major}, ${d.text}`;
     return d;
   }
@@ -3097,7 +3097,7 @@ function graduationDecision(f: FieldDescriptor, profile: Profile): Decision | nu
 
 /**
  * "Are you graduating in the next 6-12 months or recently graduated?" (Yes/No), against the graduation month: HeyGen's
- * got "Yes" for a May 2028 graduate in October 2026. Also "graduating in 2027?" and "graduated by June 2027?".
+ * got "Yes" for an April 2028 graduate in October 2026. Also "graduating in 2027?" and "graduated by June 2027?".
  */
 function graduatingSoonDecision(f: FieldDescriptor, year: number, month = 12): Decision | null {
   const [ty, tm] = todayIso().split("-").map(Number);
@@ -3154,8 +3154,8 @@ function yesNoDecision(f: FieldDescriptor, yes: boolean, sources: string[], bare
 const yesNoAnswer = (f: FieldDescriptor, yes: boolean) => yesNoDecision(f, yes, ["education"], true);
 
 /**
- * A profile month as text ("May 2028"): asked for a full date, the fill writes it in the input's format on the 1st
- * ("05/01/2028", "2028-05-01").
+ * A profile month as text ("April 2028"): asked for a full date, the fill writes it in the input's format on the 1st
+ * ("04/01/2028", "2028-04-01").
  */
 const monthYear = (year: number, month: number) =>
   new Date(Date.UTC(year, month - 1)).toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
@@ -3164,7 +3164,7 @@ const monthYear = (year: number, month: number) =>
 function graduationText(f: FieldDescriptor, year: number, month: number): Decision | null {
   const typed = f.kind === "date" || f.kind === "month";
   if (!typed && (f.kind !== "text" || !/\b(date|when|month|year|term)\b/i.test(f.label))) return null;
-  // Also a date's own year box (iCIMS's "Graduation Date Year"): "May 2028" cut to its 4 characters was "May".
+  // Also a date's own year box (iCIMS's "Graduation Date Year"): "April 2028" cut to its 4 characters was "Apri".
   const yearOnly =
     !typed &&
     /\byear\b/i.test(f.label) &&
@@ -3261,7 +3261,7 @@ export function validateDecisions(fields: FieldDescriptor[], raw: RawDecision[],
     const f = byId.get(r.fieldId);
     if (!f || out.has(r.fieldId)) continue;
     let d: Decision = { ...r };
-    // A search alone names the answer (Squarespace's school list: searchQuery "University of British Columbia").
+    // A search alone names the answer (Squarespace's school list: searchQuery "Massachusetts Institute of Technology").
     if (d.action === "fill" && !d.text && !d.intendedAnswer && !d.optionIndexes?.length && d.searchQuery)
       d.intendedAnswer = d.searchQuery;
     if (d.action === "fill" && CHOICE_KINDS.has(f.kind) && f.optionsKnown && f.options?.length) {

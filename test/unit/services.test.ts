@@ -78,9 +78,9 @@ describe("response validation (§10.8.1)", () => {
   it("reads a fill given only as a search query as its answer", () => {
     const out = validateDecisions(
       [field("school", { kind: "dropdown", optionsKnown: false })],
-      [{ fieldId: "school", action: "fill", searchQuery: "UBC", confidence: "high", sources: ["education"] }],
+      [{ fieldId: "school", action: "fill", searchQuery: "MIT", confidence: "high", sources: ["education"] }],
     );
-    expect(out[0]).toMatchObject({ action: "fill", intendedAnswer: "UBC" });
+    expect(out[0]).toMatchObject({ action: "fill", intendedAnswer: "MIT" });
   });
 
   it("leaves an optional box unticked without a source, but flags a required one", () => {
@@ -178,7 +178,7 @@ describe("response validation (§10.8.1)", () => {
       [
         { fieldId: "q1", action: "fill", optionIndexes: [1], confidence: "high", sources: [] },
         { fieldId: "q2", action: "fill", text: "Toronto", confidence: "high", sources: ["job.descriptionExcerpt"] },
-        { fieldId: "q3", action: "fill", text: "UBC", confidence: "high", sources: ["profile.education"] },
+        { fieldId: "q3", action: "fill", text: "MIT", confidence: "high", sources: ["profile.education"] },
         { fieldId: "q4", action: "fill", documentId: "t", confidence: "high" },
         { fieldId: "q5", action: "fill", checked: true, confidence: "high" },
         { fieldId: "q6", action: "fill", text: `${today[1]}/${today[2]}/${today[0]}`, confidence: "high" },
@@ -194,7 +194,7 @@ describe("response validation (§10.8.1)", () => {
 
   it("gives the Profile's completed work terms (OPG)", () => {
     const profile = emptyProfile();
-    profile.coop.workTermNumber = "3rd work term";
+    profile.coop.workTermNumber = "4th work term";
     profile.coop.workTermsCompleted = "2";
     const label =
       "Since the start of your current academic program, how many work terms have you completed? A work term is any full-time opportunity.";
@@ -1481,8 +1481,8 @@ describe("mapFields chunking and splitting (§10.7)", () => {
         company: "",
         location: "",
         employmentType: "",
-        startDate: "2026-01",
-        endDate: "2026-08",
+        startDate: "2025-02",
+        endDate: "2025-09",
         current: false,
         reasonForLeaving: "",
         description: "",
@@ -1492,8 +1492,8 @@ describe("mapFields chunking and splitting (§10.7)", () => {
         company: "",
         location: "",
         employmentType: "",
-        startDate: "2023-06",
-        endDate: "2023-08",
+        startDate: "2022-05",
+        endDate: "2022-07",
         current: false,
         reasonForLeaving: "",
         description: "",
@@ -1547,9 +1547,9 @@ describe("mapFields chunking and splitting (§10.7)", () => {
     } as unknown as Gemini;
     const profile = emptyProfile();
     profile.education = [
-      { ...profile.education[0], school: "UBC", expectedGraduation: "2028-05", major: "Computer Science" },
+      { ...profile.education[0], school: "MIT", expectedGraduation: "2028-04", major: "Computer Science" },
     ];
-    profile.highSchool.graduationYear = "2024";
+    profile.highSchool.graduationYear = "2023";
     const label = "What is your anticipated graduation month and year?";
     const ask = (options: string[]) => field(options.join(), { label, kind: "select", options });
     const r = await mapFields(
@@ -1557,7 +1557,7 @@ describe("mapFields chunking and splitting (§10.7)", () => {
       {
         fields: [
           ask(["December 2027", "Spring/Summer 2028", "Other"]),
-          ask(["May 2028", "Dec 2028"]),
+          ask(["April 2028", "Dec 2028"]),
           ask(["2027", "2028", "2029+"]),
           ask(["Fall 2028", "Winter 2028"]),
           ask(["Fall (September-December)", "Spring (January-June)", "Summer (July-August)"]),
@@ -1565,7 +1565,7 @@ describe("mapFields chunking and splitting (§10.7)", () => {
           field("hs", {
             label: "Please confirm the month and year of your high school graduation",
             kind: "select",
-            options: ["Spring/Summer 2025", "Spring/Summer 2024", "Earlier than the above options"],
+            options: ["Spring/Summer 2024", "Spring/Summer 2023", "Earlier than the above options"],
           }),
           field("ms", {
             label: "If considering a master's degree, when is your potential master's graduation date?",
@@ -1591,20 +1591,20 @@ describe("mapFields chunking and splitting (§10.7)", () => {
     );
     expect(r.decisions.map((d) => d.intendedAnswer ?? d.text ?? d.action)).toEqual([
       "Spring/Summer 2028",
-      "May 2028",
+      "April 2028",
       "2028",
       "flag",
       "Spring (January-June)",
       "Spring",
-      "Spring/Summer 2024",
+      "Spring/Summer 2023",
       "flag",
-      "May 2028",
-      "May 2028",
+      "April 2028",
+      "April 2028",
       "2028",
       "2028",
-      "May 2028",
+      "April 2028",
       "flag",
-      "Computer Science, May 2028",
+      "Computer Science, April 2028",
     ]);
   });
 
@@ -1653,7 +1653,7 @@ describe("mapFields chunking and splitting (§10.7)", () => {
     profile.education = [
       {
         ...profile.education[0],
-        school: "UBC",
+        school: "MIT",
         expectedGraduation: `${gy}-${String(grad.getUTCMonth() + 1).padStart(2, "0")}`,
       },
     ];
@@ -2063,9 +2063,9 @@ describe("mapFields chunking and splitting (§10.7)", () => {
       },
     } as unknown as Gemini;
     const profile = emptyProfile();
-    profile.highSchool.graduationYear = "2024";
+    profile.highSchool.graduationYear = "2023";
     profile.education = [
-      { ...emptyProfile().education[0], school: "UBC", endDate: "2099-05", currentlyEnrolled: "yes" },
+      { ...emptyProfile().education[0], school: "MIT", endDate: "2099-05", currentlyEnrolled: "yes" },
     ];
     const levels = ["High School Diploma/GED", "Associate’s Degree", "Bachelor’s Degree", "Master’s Degree"];
     const ask = async () =>
@@ -2219,11 +2219,11 @@ describe("mapFields chunking and splitting (§10.7)", () => {
       },
     } as unknown as Gemini;
     const profile = emptyProfile();
-    profile.highSchool.graduationYear = "2024";
+    profile.highSchool.graduationYear = "2023";
     profile.education = [
       {
         ...emptyProfile().education[0],
-        school: "UBC",
+        school: "MIT",
         degree: "Bachelor of Science",
         expectedGraduation: "2099-05",
         currentlyEnrolled: "yes",
@@ -2633,16 +2633,16 @@ describe("mapFields chunking and splitting (§10.7)", () => {
       );
       return r.decisions.map((d) => d.intendedAnswer ?? d.text ?? d.action);
     };
-    expect(await ask("4.33", "4.33")).toEqual(["4.0 out of 4.0", "flag", "3.5 - 4.0", "4.0", "5", "4"]);
+    expect(await ask("4.3", "4.3")).toEqual(["4.0 out of 4.0", "flag", "3.5 - 4.0", "4.0", "5", "4"]);
     expect(await ask("3.85", "4.0")).toEqual(["3.8 out of 4.0", "flag", "3.5 - 4.0", "3.8", "4.81", "3.85"]);
     expect(await ask("3.2", "4.33")).toEqual(["flag", "flag", "3.0 - 3.49", "flag", "3.7", "2.96"]);
   });
 
   it("gives a GPA as a percentage from its own Profile field alone", () => {
     const profile = emptyProfile();
-    profile.resumeText = "3rd year B.Sc. Computer Science (GPA: 88% / 4.33)";
+    profile.resumeText = "2nd year B.A. Economics (GPA: 88% / 4.3)";
     const ask = (label: string, gpaPercent: string) => {
-      profile.education = [{ ...profile.education[0], gpa: "4.33", gpaScale: "4.33", gpaPercent }];
+      profile.education = [{ ...profile.education[0], gpa: "4.3", gpaScale: "4.3", gpaPercent }];
       return localDecisions({ fields: [field("g", { label })], profile, documents: [], job: null }).get("g");
     };
     expect(ask("Please provide your undergraduate GPA (out of 100)", "91")?.text).toBe("91");
@@ -2684,7 +2684,7 @@ describe("mapFields chunking and splitting (§10.7)", () => {
 
   it("reads a window whose year is said once", () => {
     const profile = emptyProfile();
-    Object.assign(profile.preferences, { earliestStartDate: "2027-09-01", availableUntil: "2029-01-01" });
+    Object.assign(profile.preferences, { earliestStartDate: "2027-08-15", availableUntil: "2028-12-01" });
     const ask = (label: string) => {
       const f = field("q", { label, kind: "radio_group", options: ["Yes", "No"] });
       return localDecisions({ fields: [f], profile, documents: [], job: null }).get("q")?.intendedAnswer;
@@ -2727,7 +2727,7 @@ describe("mapFields chunking and splitting (§10.7)", () => {
 
   it("isn't a student of another school the question names", () => {
     const profile = emptyProfile();
-    const ask = (label: string, school = "University of British Columbia") => {
+    const ask = (label: string, school = "Massachusetts Institute of Technology") => {
       profile.education = [{ ...profile.education[0], school, currentlyEnrolled: "yes" }];
       const f = field("s", { label, kind: "radio_group", options: ["Yes", "No"] });
       return localDecisions({ fields: [f], profile, documents: [], job: null }).get("s")?.intendedAnswer;
@@ -2735,8 +2735,8 @@ describe("mapFields chunking and splitting (§10.7)", () => {
     const waterloo = "Are you currently enrolled at the University of Waterloo and eligible for its co-op work term?";
     expect(ask(waterloo)).toBe("No");
     expect(ask(waterloo, "University of Waterloo")).toBe("Yes");
-    expect(ask("Are you currently enrolled at the University of British Columbia?")).toBe("Yes");
-    expect(ask("Are you currently enrolled at the University of British Columbia?", "UBC")).toBe("Yes");
+    expect(ask("Are you currently enrolled at the Massachusetts Institute of Technology?")).toBe("Yes");
+    expect(ask("Are you currently enrolled at the University of Toronto?", "UT")).toBe("Yes");
     expect(ask("Are you currently enrolled at the University of Waterloo or another Canadian university?")).toBe("Yes");
     expect(ask("Are you currently enrolled in a University Co-op program?")).toBe("Yes");
     // Named the other way round, it could be the candidate's under a former name: left to the model, never "Yes".
@@ -2770,7 +2770,7 @@ describe("mapFields chunking and splitting (§10.7)", () => {
       },
     } as unknown as Gemini;
     const profile = emptyProfile();
-    profile.education = [{ ...profile.education[0], school: "UBC", startDate: "2024-09", endDate: "2028-05" }];
+    profile.education = [{ ...profile.education[0], school: "MIT", startDate: "2023-09", endDate: "2028-04" }];
     profile.preferences.earliestStartDate = "2027-01-01";
     const sel = (id: string, options: string[]) => field(id, { label: "", kind: "select", options });
     const r = await mapFields(
@@ -2778,9 +2778,9 @@ describe("mapFields chunking and splitting (§10.7)", () => {
       {
         fields: [
           sel("y1", ["2027", "2026", "2025", "2024"]),
-          sel("y2", ["2025", "2024", "2023"]),
+          sel("y2", ["2024", "2023", "2022"]),
           sel("y3", ["2029", "2028", "2027"]),
-          sel("m1", ["January", "May"]),
+          sel("m1", ["January", "April"]),
           sel("m2", ["June", "April", "May"]),
         ],
         profile,
@@ -2790,9 +2790,9 @@ describe("mapFields chunking and splitting (§10.7)", () => {
     );
     expect(r.decisions.map((d) => (d.action === "flag" ? d.note : d.intendedAnswer))).toEqual([
       "No option for 2028",
-      "2024",
+      "2023",
       undefined,
-      "May",
+      "April",
       "April",
     ]);
   });
@@ -2862,10 +2862,10 @@ describe("mapFields chunking and splitting (§10.7)", () => {
       reasonForLeaving: "",
     };
     profile.experience = [
-      { ...job, startDate: "2026-01", endDate: "2026-08" },
-      { ...job, startDate: "2023-06", endDate: "2023-08", location: "Vancouver, BC" },
+      { ...job, startDate: "2025-02", endDate: "2025-09" },
+      { ...job, startDate: "2022-05", endDate: "2022-07", location: "Nelson, BC" },
     ];
-    profile.education = [{ ...emptyProfile().education[0], startDate: "2024-09", expectedGraduation: "2028-05" }];
+    profile.education = [{ ...emptyProfile().education[0], startDate: "2023-09", expectedGraduation: "2028-04" }];
     profile.personal.address.country = "Canada";
     const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September"];
     const r = await mapFields(
@@ -2892,16 +2892,16 @@ describe("mapFields chunking and splitting (§10.7)", () => {
       },
     );
     expect(r.decisions.map((d) => d.intendedAnswer ?? d.text ?? d.action)).toEqual([
-      "January",
-      "2026",
-      "June",
+      "February",
+      "2025",
       "May",
+      "April",
       "skip",
-      "January 2026",
-      "August 2023",
-      "May 2028",
+      "February 2025",
+      "July 2022",
+      "April 2028",
       "skip",
-      "Vancouver, BC",
+      "Nelson, BC",
       "skip",
       "skip",
     ]);
@@ -3107,7 +3107,7 @@ describe("mapFields chunking and splitting (§10.7)", () => {
       },
     } as unknown as Gemini;
     const profile = emptyProfile();
-    profile.education = [{ ...profile.education[0], school: "University of British Columbia" }];
+    profile.education = [{ ...profile.education[0], school: "Massachusetts Institute of Technology" }];
     const r = await mapFields(
       { ai: gemini, settings: defaultSettings(), model: "m", fallback: null },
       {
@@ -3117,7 +3117,7 @@ describe("mapFields chunking and splitting (§10.7)", () => {
         job: null,
       },
     );
-    expect(r.decisions.map((d) => d.text ?? d.action)).toEqual(["University of British Columbia", "skip"]);
+    expect(r.decisions.map((d) => d.text ?? d.action)).toEqual(["Massachusetts Institute of Technology", "skip"]);
   });
 
   it("picks the gender option for the profile's male/female", async () => {
@@ -3400,7 +3400,7 @@ describe("mapFields chunking and splitting (§10.7)", () => {
     const profile = emptyProfile();
     profile.preferences.earliestStartDate = "2027-01-01";
     profile.preferences.availableUntil = "2028-05-01";
-    profile.education = [{ ...emptyProfile().education[0], expectedGraduation: "2028-05" }];
+    profile.education = [{ ...emptyProfile().education[0], expectedGraduation: "2028-04" }];
     const ask = async (
       label: string,
       kind: FieldKind = "select",
@@ -3422,10 +3422,10 @@ describe("mapFields chunking and splitting (§10.7)", () => {
     expect(await ask(offer, "text")).toBe("flag");
     profile.preferences.fullTimeStart = "graduation";
     expect(await ask(offer, "text")).toBe("2028");
-    expect(await ask(fullTime, "select", months)).toBe("June");
+    expect(await ask(fullTime, "select", months)).toBe("May");
     // Named beside the graduation: its own date, not that one's.
     const after = "After graduation and if hired, when would you be able to start in a full-time role?";
-    expect(await ask(after, "date")).toBe("2028-06-01");
+    expect(await ask(after, "date")).toBe("2028-05-01");
     profile.preferences.fullTimeStart = "2029-07-02";
     expect(await ask(offer, "text")).toBe("2029");
     expect(await ask(fullTime, "select", months)).toBe("July");
@@ -3563,7 +3563,7 @@ describe("mapFields chunking and splitting (§10.7)", () => {
     const profile = emptyProfile();
     profile.preferences.earliestStartDate = "2027-01-01";
     profile.preferences.availableUntil = "2028-05-01";
-    profile.education = [{ ...emptyProfile().education[0], currentlyEnrolled: "yes", expectedGraduation: "2028-05" }];
+    profile.education = [{ ...emptyProfile().education[0], currentlyEnrolled: "yes", expectedGraduation: "2028-04" }];
     // Celestica's: at least 2 years of study is not a 24-month commitment.
     const job = {
       text: "Must have completed at least 2 years of study and be enrolled in a co-op or internship program.",
@@ -3637,7 +3637,7 @@ describe("mapFields chunking and splitting (§10.7)", () => {
     const profile = emptyProfile();
     profile.preferences.earliestStartDate = "2027-01-01";
     profile.preferences.availableUntil = "2028-05-01";
-    profile.education = [{ ...emptyProfile().education[0], currentlyEnrolled: "yes", expectedGraduation: "2028-05" }];
+    profile.education = [{ ...emptyProfile().education[0], currentlyEnrolled: "yes", expectedGraduation: "2028-04" }];
     const intern = { title: "Software Engineering Intern - Summer 2027", jobTitle: "", text: "" } as JobContext;
     const fullTimeJob = { title: "Software Engineer", jobTitle: "", text: "" } as JobContext;
     const ask = async (label: string, kind: FieldKind = "select", options?: string[], job = intern) => {
@@ -3743,7 +3743,7 @@ describe("mapFields chunking and splitting (§10.7)", () => {
     } as unknown as Gemini;
     const ctx = { ai: gemini, settings: defaultSettings(), model: "m", fallback: null };
     const profile = emptyProfile();
-    profile.education = [{ ...emptyProfile().education[0], expectedGraduation: "2028-05", currentlyEnrolled: "yes" }];
+    profile.education = [{ ...emptyProfile().education[0], expectedGraduation: "2028-04", currentlyEnrolled: "yes" }];
     const ask = async (label: string, options = ["Yes", "No"], p = profile) => {
       const r = await mapFields(ctx, {
         fields: [field("s", { label, kind: "radio_group", options })],
@@ -3769,8 +3769,8 @@ describe("mapFields chunking and splitting (§10.7)", () => {
     expect(await ask("Will you have at least one semester remaining after the internship?")).toBe("Yes");
     // A named start: from a month before graduating.
     expect(await ask("Would you be able to start full-time in Summer 2028?")).toBe("Yes");
-    expect(await ask("Are you available to begin full-time employment in April 2028?")).toBe("Yes");
-    expect(await ask("Are you available to begin full-time employment in March 2028?")).toBe("No");
+    expect(await ask("Are you available to begin full-time employment in March 2028?")).toBe("Yes");
+    expect(await ask("Are you available to begin full-time employment in February 2028?")).toBe("No");
     expect(await ask("Could you start a full-time position by January 2028?")).toBe("No");
     expect(await ask("Could you join full-time in 2029?")).toBe("Yes");
     // Permanent, regular or long-term work, or a role, right after the internship.
@@ -3821,17 +3821,19 @@ describe("mapFields chunking and splitting (§10.7)", () => {
     const summer = ["I can start full-time in Summer 2028", "I can start full-time in January 2028"];
     expect(await ask("When could you start full-time?", summer)).toBe(summer[0]);
     // Another question with such a statement among its options stays with the model.
-    const status = ["Graduating in May 2028", "Returning to school in Fall 2027"];
+    const status = ["Graduating in April 2028", "Returning to school in Fall 2027"];
     expect(await ask("What is your current academic status?", status)).not.toBe(status[1]);
     const decide = async (label: string, kind: FieldKind) =>
       (await mapFields(ctx, { fields: [field("s", { label, kind })], profile, documents: [], job: null })).decisions[0];
     expect((await decide(can, "checkbox")).checked).toBe(false);
     expect((await decide(cannot, "checkbox")).checked).toBe(true);
-    expect((await decide(shopify, "textarea")).text).toBe("No, I graduate in May 2028 and could start full-time then.");
-    expect((await decide("Will you return to school after your internship?", "text")).text).toBe(
-      "Yes, I'll be returning to school to finish my degree, graduating in May 2028.",
+    expect((await decide(shopify, "textarea")).text).toBe(
+      "No, I graduate in April 2028 and could start full-time then.",
     );
-    expect((await decide("Can you start full-time in June 2028?", "text")).text).toBe("Yes, I graduate in May 2028.");
+    expect((await decide("Will you return to school after your internship?", "text")).text).toBe(
+      "Yes, I'll be returning to school to finish my degree, graduating in April 2028.",
+    );
+    expect((await decide("Can you start full-time in June 2028?", "text")).text).toBe("Yes, I graduate in April 2028.");
     // Options found late (a dropdown opened after the scan).
     const late = await chooseOptions(
       ctx,
@@ -3876,12 +3878,12 @@ describe("mapFields chunking and splitting (§10.7)", () => {
         ...emptyProfile().education[0],
         degree: "BSc Computer Science",
         degreeLevel: "bachelor",
-        startDate: "2024-09",
-        expectedGraduation: "2028-05",
+        startDate: "2023-09",
+        expectedGraduation: "2028-04",
         currentlyEnrolled: "yes",
       },
     ];
-    profile.highSchool.graduationYear = "2024";
+    profile.highSchool.graduationYear = "2023";
     profile.referral.howDidYouHearDefault = "LinkedIn";
     profile.workAuthorization.securityClearance = "None";
     profile.preferences.earliestStartDate = "2027-01-01";
@@ -4215,7 +4217,7 @@ describe("mapFields chunking and splitting (§10.7)", () => {
 
   it("fills a school email from its own field alone", async () => {
     const profile = emptyProfile();
-    profile.personal.schoolEmail = "me@student.ubc.ca";
+    profile.personal.schoolEmail = "me@school.example";
     const local = localDecisions({
       fields: [
         field("a", { label: "University email address", kind: "email" }),
@@ -4227,7 +4229,7 @@ describe("mapFields chunking and splitting (§10.7)", () => {
       job: null,
     });
     expect([local.get("a")?.text, local.get("b")?.checked, local.get("c")]).toEqual([
-      "me@student.ubc.ca",
+      "me@school.example",
       false,
       undefined,
     ]);

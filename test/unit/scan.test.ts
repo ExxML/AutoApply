@@ -584,7 +584,7 @@ describe("widget classification (Appendix C.3)", () => {
     setBody(`<form><div class="form-field"><p>Select your college *</p><div class="standard-dropdown">
       <div role="button" tabindex="0" aria-expanded="false" aria-controls="opts"><p>Select an option</p>
         <input type="hidden" name="college"></div>
-      <div id="opts"><ul><li>Aalto University</li><li>University of British Columbia</li></ul></div>
+      <div id="opts"><ul><li>Aalto University</li><li>Massachusetts Institute of Technology</li></ul></div>
       </div></div></form>`);
     const [h] = fields();
     expect(h.desc).toMatchObject({ kind: "dropdown", label: "Select your college" });
@@ -653,7 +653,7 @@ describe("widget classification (Appendix C.3)", () => {
     setBody(`<div><label>Country</label><div role="combobox" aria-expanded="true" aria-controls="pop">Select…</div></div>
       <div id="pop"><input type="text" placeholder="Filter"><div role="listbox"><div role="option">Canada</div></div></div>
       <div><label>School</label><input role="combobox" aria-controls="sugg">
-      <ul id="sugg" role="listbox"><li role="option">UBC</li></ul></div>
+      <ul id="sugg" role="listbox"><li role="option">MIT</li></ul></div>
       <div><label>Pick one</label><div role="listbox"><div role="option">A</div></div></div>`);
     expect(fields().map((h) => [h.desc.label, h.desc.kind])).toEqual([
       ["Country", "dropdown"],

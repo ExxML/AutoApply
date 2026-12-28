@@ -513,7 +513,7 @@ async function pickOne(h: FieldHandle, text: string, within?: string): Promise<s
   if (shows(h, text)) return text;
   let c = await openDropdown(h);
   if (!c) return null;
-  // Exactly, else but for a leading "The": Intel's Workday search lists "The University of British Columbia".
+  // Exactly, else but for a leading "The": Intel's Workday search lists "The University of …".
   const bare = (t: string) => normalize(t).replace(/^the /, "");
   const exact = (t: string) => normalize(t) === normalize(text);
   const match = (t: string) => exact(t) || bare(t) === bare(text);

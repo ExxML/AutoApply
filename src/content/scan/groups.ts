@@ -321,13 +321,13 @@ export function buildUnits(c: Collected): Unit[] {
   }
 
   // 5. A date split into Month / Day / Year boxes: one question, not a "Month" and a bare "Year" (Workday's expected
-  // graduation got 08/2027 for May 2028).
+  // graduation got 08/2027 for April 2028).
   const parts = cands.filter(
     (e): e is HTMLInputElement => e instanceof HTMLInputElement && !taken.has(e) && !!datePart(e) && isVisible(e),
   );
   for (const g of groupBy(parts, (e) => e.closest("[role=group]") ?? sharedParent(e, parts))) {
     const kinds = g.map(datePart);
-    // A lone Year spinbutton too (Workday's education "To"): "May 2028" typed into it read "2805".
+    // A lone Year spinbutton too (Workday's education "To"): "April 2028" typed into it read "2804".
     const lone = g.length === 1 && g[0].getAttribute("role") === "spinbutton";
     if ((g.length < 2 && !lone) || g.length > 3 || !kinds.includes("y") || new Set(kinds).size !== g.length) continue;
     take({ kind: "date", el: g[0], groupEl: g[0].closest("[role=group]") ?? sharedParent(g[0], g), sections: g });

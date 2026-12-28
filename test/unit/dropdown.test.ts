@@ -578,7 +578,10 @@ describe("remote dropdowns (Select2 AJAX)", () => {
     input.addEventListener("keydown", (e) => {
       if (e.key === "Escape") popup?.remove();
       if (e.key === "Enter")
-        setTimeout(() => show(["The University of British Columbia", "University of Northern British Columbia"]), 100);
+        setTimeout(
+          () => show(["The Massachusetts Institute of Technology", "Massachusetts Northern Institute of Technology"]),
+          100,
+        );
     });
     document.addEventListener("click", (e) => {
       const label = (e.target as Element).closest?.('[data-automation-id="promptOption"]');
@@ -586,8 +589,8 @@ describe("remote dropdowns (Select2 AJAX)", () => {
       input.insertAdjacentHTML("afterend", `<div>${label.textContent}</div>`);
       popup?.remove();
     });
-    expect(await fillDropdown(h, ["University of British Columbia"])).toMatchObject({ outcome: "ok" });
-    expect(h.container.textContent).toContain("The University of British Columbia");
+    expect(await fillDropdown(h, ["Massachusetts Institute of Technology"])).toMatchObject({ outcome: "ok" });
+    expect(h.container.textContent).toContain("The Massachusetts Institute of Technology");
   });
 
   it("searches a Workday prompt for how they heard when its list shows only categories", async () => {
@@ -719,13 +722,13 @@ describe("remote dropdowns (Select2 AJAX)", () => {
       const q = box.value;
       setTimeout(() => {
         if (box.value !== q) return;
-        const hits = ["University of British Columbia", "University of Northern British Columbia"];
+        const hits = ["Massachusetts Institute of Technology", "Massachusetts Northern Institute of Technology"];
         ul.innerHTML = hits.map((t) => `<li role="option">${t}</li>`).join("");
       }, 1000);
     });
-    expect(await searchOptions(h, "British Columbia")).toEqual([
-      "University of British Columbia",
-      "University of Northern British Columbia",
+    expect(await searchOptions(h, "Massachusetts")).toEqual([
+      "Massachusetts Institute of Technology",
+      "Massachusetts Northern Institute of Technology",
     ]);
     expect(ul.hidden).toBe(true);
   });
@@ -761,7 +764,7 @@ describe("native selects too long to scan", () => {
   it("a 300+ option select is filled from the AI's choice among the options containing the query (Lever)", async () => {
     const schools = Array.from({ length: 400 }, (_, i) => `<option>School ${i}</option>`).join("");
     setBody(`<label>School <select><option value="">Click Here</option>${schools}
-      <option>University of British Columbia - UBC</option><option>University of Northern British Columbia - UNBC</option>
+      <option>Massachusetts Institute of Technology - MIT</option><option>Massachusetts Northern Institute of Technology - MNIT</option>
       </select></label>`);
     const h = scan(newScanState()).handles[0];
     expect(h.desc).toMatchObject({ kind: "select", optionsKnown: false });
@@ -774,12 +777,12 @@ describe("native selects too long to scan", () => {
       harvested: new Map<string, string[]>(),
       signal: new AbortController().signal,
     };
-    const op = { type: "intended", answer: "University of British Columbia", query: "British Columbia" } as const;
+    const op = { type: "intended", answer: "Massachusetts Institute of Technology", query: "Massachusetts" } as const;
     expect(await fill(h, op, deps)).toMatchObject({ outcome: "ok" });
     expect(offered).toEqual([
-      ["University of British Columbia - UBC", "University of Northern British Columbia - UNBC"],
+      ["Massachusetts Institute of Technology - MIT", "Massachusetts Northern Institute of Technology - MNIT"],
     ]);
-    expect((h.el as HTMLSelectElement).value).toBe("University of British Columbia - UBC");
+    expect((h.el as HTMLSelectElement).value).toBe("Massachusetts Institute of Technology - MIT");
   });
 
   it("offers options holding the answer's words apart (Trane's fields of study)", async () => {
@@ -799,7 +802,7 @@ describe("native selects too long to scan", () => {
       setBody(`<label>${label} <select><option value="">Please Select</option>${list}
         <option>The Ohio State University - Other</option><option>Other</option></select></label>`);
       const h = scan(newScanState()).handles[0];
-      const op = { type: "intended", answer: "University of British Columbia", query: "British Columbia" } as const;
+      const op = { type: "intended", answer: "Massachusetts Institute of Technology", query: "Massachusetts" } as const;
       const r = await fill(h, op, deps());
       return [r.outcome, (h.el as HTMLSelectElement).value];
     };
@@ -1119,9 +1122,9 @@ describe("dates split into Month / Day / Year boxes (Workday)", () => {
       placeholder: "MM/YYYY",
     });
     expect(start.desc.placeholder).toBe("MM/DD/YYYY");
-    expect(await fill(grad, { type: "text", value: "May 2028" }, deps())).toMatchObject({
+    expect(await fill(grad, { type: "text", value: "April 2028" }, deps())).toMatchObject({
       outcome: "ok",
-      shown: "05/2028",
+      shown: "04/2028",
     });
     expect(await fill(start, { type: "text", value: "2027-01-01" }, deps())).toMatchObject({
       outcome: "ok",
@@ -1174,7 +1177,10 @@ describe("dates split into Month / Day / Year boxes (Workday)", () => {
       <div><label id="t-label">To (Actual or Expected)</label><div role="group" aria-labelledby="t-label">${box("Year")}</div></div>`);
     const [, to] = scan(newScanState()).handles;
     expect(to.desc).toMatchObject({ kind: "date", label: "To (Actual or Expected)", placeholder: "YYYY" });
-    expect(await fill(to, { type: "text", value: "May 2028" }, deps())).toMatchObject({ outcome: "ok", shown: "2028" });
+    expect(await fill(to, { type: "text", value: "April 2028" }, deps())).toMatchObject({
+      outcome: "ok",
+      shown: "2028",
+    });
     expect(await fill(to, { type: "text", value: "2029" }, deps())).toMatchObject({ outcome: "ok", shown: "2029" });
   });
 });
@@ -1187,9 +1193,9 @@ describe("a year picker (react-datepicker, Mastercard)", () => {
     input.addEventListener("blur", () => /^\d{4}$/.test(input.value) || (input.value = ""));
     const [h] = scan(newScanState()).handles;
     expect(h.desc.label).toBe("From");
-    expect(await fill(h, { type: "text", value: "September 2024" }, deps())).toMatchObject({
+    expect(await fill(h, { type: "text", value: "September 2023" }, deps())).toMatchObject({
       outcome: "ok",
-      shown: "2024",
+      shown: "2023",
     });
   });
 });
@@ -1239,7 +1245,7 @@ describe("select2 3.x AJAX search over a hidden input (legacy Greenhouse's schoo
     const hidden = document.getElementById("school") as HTMLInputElement;
     const focusser = document.getElementById("s2id_autogen1") as HTMLInputElement;
     const chosen = document.getElementById("select2-chosen-1")!;
-    const schools = ["University of Alberta", "University of British Columbia", "University of Calgary"];
+    const schools = ["Massachusetts College of Art", "Massachusetts Institute of Technology", "Merrimack College"];
     let drop: HTMLElement | null = null;
     // The first key opens the list, moves to its search box and is typed there; results come after a short delay,
     // the first ones for that one key.
@@ -1278,11 +1284,11 @@ describe("select2 3.x AJAX search over a hidden input (legacy Greenhouse's schoo
     expect(h.desc).toMatchObject({ kind: "typeahead", label: "School", required: true });
     const op = {
       type: "intended",
-      answer: "University of British Columbia",
-      query: "University of British Columbia",
+      answer: "Massachusetts Institute of Technology",
+      query: "Massachusetts Institute of Technology",
     } as const;
-    expect(await fill(h, op, deps())).toMatchObject({ outcome: "ok", shown: "University of British Columbia" });
-    expect(hidden.value).toBe("University of British Columbia");
+    expect(await fill(h, op, deps())).toMatchObject({ outcome: "ok", shown: "Massachusetts Institute of Technology" });
+    expect(hidden.value).toBe("Massachusetts Institute of Technology");
   });
 });
 
@@ -1966,8 +1972,8 @@ describe("typeText", () => {
       },
       { once: true },
     );
-    await typeText(cur, "UBC", 0);
-    expect([cur.value, popup.value]).toEqual(["U", "BC"]);
+    await typeText(cur, "MIT", 0);
+    expect([cur.value, popup.value]).toEqual(["M", "IT"]);
   });
 });
 

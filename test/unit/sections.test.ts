@@ -438,7 +438,7 @@ describe("entry editors with their own Save (SmartRecruiters)", () => {
 describe("entries the site marks invalid (Oracle's imported profile)", () => {
   it("opens an invalid tile's editor through its Edit, and returns that editor's Save", async () => {
     const tile = (cls: string) =>
-      `<article class="apply-flow-profile-item-tile ${cls}"><div role="group" aria-label="Computer Science University of British Columbia">
+      `<article class="apply-flow-profile-item-tile ${cls}"><div role="group" aria-label="Computer Science Massachusetts Institute of Technology">
         <span>Computer Science</span><span>Fields to fix: 1</span><button aria-label="Edit"></button><button aria-label="Delete"></button></div></article>`;
     setBody(`<h2>Education</h2>${tile("apply-flow-profile-item-tile--invalid")}${tile("")}
       <div class="input-row input-row--invalid"><label for="x">City</label><input id="x"><button>Edit</button></div>
