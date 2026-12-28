@@ -522,12 +522,12 @@ describe("a run back at the same step", () => {
     clock.mockReturnValue(at);
     for (const _ of [1, 2]) expect(await step()).not.toHaveProperty("wait");
     const third = await step();
-    expect(third).toMatchObject({ kind: "form", wait: 10_000 });
+    expect(third).toMatchObject({ kind: "form", wait: 15_000 });
     expect(third).not.toHaveProperty("stop");
     clock.mockReturnValue(at + 4000);
-    expect(await step()).toMatchObject({ wait: 6000 });
+    expect(await step()).toMatchObject({ wait: 11_000 });
     expect((await runner.getRun())!.steps).toHaveLength(2);
-    clock.mockReturnValue(at + 10_000);
+    clock.mockReturnValue(at + 15_000);
     const last = await step();
     expect(last).toMatchObject({ stop: "Stuck at the same form step" });
     expect(last).not.toHaveProperty("wait");
