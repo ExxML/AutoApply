@@ -4,6 +4,7 @@ import { SettingsSchema } from "./settings";
 import type { ClaudeModel, DocumentMeta, JobContext, Pay } from "./types";
 import {
   ApplicationSchema,
+  AttemptSchema,
   migrateYoloReview,
   QueueItemSchema,
   SourceCheckSchema,
@@ -129,6 +130,8 @@ export const LOCAL_SCHEMAS = {
   yoloState: YoloStateSchema.catch(() => YoloStateSchema.parse({})),
   /** Every application YOLO made and every one the user submitted after a fill: what is never applied to twice. */
   applications: list(ApplicationSchema),
+  /** The latest YOLO runs and how each ended, for debugging: not shown, not exported (yolo/attempts.ts). */
+  yoloAttempts: list(AttemptSchema),
   yoloQueue: list(QueueItemSchema),
   /** The job a hidden YOLO run is applying to, until it ends: put back in the queue if a browser restart lost the run. */
   yoloInFlight: QueueItemSchema.nullable().catch(null),

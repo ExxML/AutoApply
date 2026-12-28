@@ -288,6 +288,8 @@ export const RE_HELPER_CLASS = /help|hint|description|desc|subtext|instructions/
 export const CAPTCHA_WAIT_MS = 10 * 60_000;
 /** How long a YOLO run in a background tab gives a CAPTCHA to pass by itself before handing it to the user. */
 export const CAPTCHA_SELF_CLEAR_MS = 20_000;
+/** How long a YOLO run that keeps coming back to a step gives the page to move on before it stops as stuck. */
+export const STUCK_WAIT_MS = 10_000;
 /** How long a YOLO run blocked on a verification email waits for it to arrive. */
 export const EMAIL_WAIT_MS = 5 * 60_000;
 export const NO_EMAIL = "No verification email arrived";

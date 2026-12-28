@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Your application</title>
+  </head>
+  <body>
+    <!-- Next is taken at once, but the page shows its form again after each press, and goes on only some seconds later:
+         a run that looked three times gave up as stuck. `presses` counts them. -->
+    <main id="app">
+      <h1>Your application</h1>
+      <p id="said"></p>
+      <p><label for="fn">First Name *</label> <input id="fn" required /></p>
+      <p><label for="ln">Last Name *</label> <input id="ln" required /></p>
+      <p><label for="em">Email *</label> <input id="em" type="email" required /></p>
+      <button type="button">Next</button>
+    </main>
+    <script>
+      const app = document.getElementById("app");
+      let presses = 0;
+      app.querySelector("button").addEventListener("click", () => {
+        if ([...app.querySelectorAll("[required]")].some((el) => !el.value)) return;
+        localStorage.setItem("presses", String(++presses));
+        document.getElementById("said").textContent = `Saved ${presses}`;
+        if (presses === 2 && !location.search.includes("never"))
+          setTimeout(
+            () => (app.innerHTML = "<h1>Thank you for applying</h1><p>We received your application.</p>"),
+            6000,
+          );
+      });
+    </script>
+  </body>
+</html>

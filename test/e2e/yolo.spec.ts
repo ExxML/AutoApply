@@ -95,6 +95,28 @@ test("waits for a page that shows only that it is loading instead of giving up o
   expect(mock.calls_("navigate")).toHaveLength(0);
 });
 
+test("gives a page that keeps showing the same step a while to move on, pressing nothing", async ({ sw, page }) => {
+  test.setTimeout(90_000);
+  await seed(sw, { caps: true });
+  await queue(sw, `${BASE}yolo-slow-step.html`, { aiNavigation: false });
+  await outcome(sw).toBe("submitted");
+  await page.goto(BASE + "no-form.html");
+  expect(await page.evaluate(() => localStorage.getItem("presses"))).toBe("2");
+});
+
+test("still stops at a step the page never leaves, and logs the attempt", async ({ sw, page }) => {
+  test.setTimeout(90_000);
+  await seed(sw, { caps: true });
+  await queue(sw, `${BASE}yolo-slow-step.html?never`, { aiNavigation: false });
+  await outcome(sw).toBe("failed");
+  expect((await storage<Application[]>(sw, "applications"))[0].reason).toMatch(/^Stuck at the same form step/);
+  await expect
+    .poll(() => storage(sw, "yoloAttempts"))
+    .toMatchObject([{ first: true, status: "failed", site: "localhost", page: expect.stringContaining("Saved 2") }]);
+  await page.goto(BASE + "no-form.html");
+  expect(await page.evaluate(() => localStorage.getItem("presses"))).toBe("2");
+});
+
 test("never sends a form again when the page after Submit isn't known as its confirmation", async ({ sw, page }) => {
   test.setTimeout(90_000);
   await seed(sw, { caps: true });

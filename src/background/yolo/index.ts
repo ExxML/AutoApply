@@ -1,7 +1,7 @@
 // YOLO coordinator: the check timer, the queue, the application log, and every message of a run. With YOLO off no
 // alarm exists, so none of this runs.
 import { ensureContentScript, type Message, type Responses, type YoloResult } from "../../shared/messages";
-import { EMAIL_WAIT_MS, NO_EMAIL, RE_APPLIED, SENT_UNSAID, SLEPT_MS } from "../../shared/constants";
+import { EMAIL_WAIT_MS, NO_EMAIL, RE_APPLIED, SENT_UNSAID, SLEPT_MS, STUCK_WAIT_MS } from "../../shared/constants";
 import { resumeProblem } from "../../shared/resumeMode";
 import { collapse } from "../../shared/normalize";
 import { createStorage, session } from "../../shared/storage";
@@ -138,6 +138,7 @@ import {
   woke,
   type Run,
 } from "./runner";
+import { logAttempt } from "./attempts";
 import { deleteSaved, isYoloDoc, saveResponses, yoloDoc } from "./savedStore";
 import {
   accountStates,
@@ -208,9 +209,14 @@ function notify(id: string, title: string, message: string) {
 /** Later answers to the same question replace earlier ones (a page re-filled after a validation error). */
 const mergeGuesses = (a: Guess[], b: Guess[] = []) => [...a.filter((g) => !b.some((x) => x.q === g.q)), ...b];
 
-/** One record per posting: a later outcome (the user resuming a blocked one) replaces the earlier one. */
-async function record(a: Application) {
+/**
+ * One record per posting: a later outcome (the user resuming a blocked one) replaces the earlier one. `run`: the YOLO
+ * run it ends, null when a restart lost it; none for the user's own application.
+ */
+async function record(a: Application, run?: Run | null) {
   await recordApplication(a);
+  // For debugging only: never what stops an outcome being handled.
+  if (run !== undefined) await logAttempt(a, run, !!run && (resumed(run) || !!run.reviewKey)).catch(() => undefined);
 }
 
 // ---------- timer ----------
@@ -233,6 +239,7 @@ async function schedule() {
       if (run.confirming)
         await record(
           await outcome(run, { status: "blocked", reason: "YOLO was turned off before the emailed confirmation" }),
+          run,
         );
       else await requeue(run.item);
     }
@@ -728,19 +735,22 @@ export async function recoverLost() {
   // crashing the browser would loop.
   const { submitted, ...job } = item;
   if (submitted || (item.retries ?? 0) >= 2)
-    return record({
-      ...job,
-      url: applyUrl(item.url),
-      doneUrl: "",
-      mode: "yolo",
-      status: submitted ? "blocked" : "failed",
-      reason: submitted
-        ? "The browser restarted before the emailed confirmation"
-        : "The browser restarted during this application twice",
-      guesses: [],
-      notes: [],
-      at: Date.now(),
-    });
+    return record(
+      {
+        ...job,
+        url: applyUrl(item.url),
+        doneUrl: "",
+        mode: "yolo",
+        status: submitted ? "blocked" : "failed",
+        reason: submitted
+          ? "The browser restarted before the emailed confirmation"
+          : "The browser restarted during this application twice",
+        guesses: [],
+        notes: [],
+        at: Date.now(),
+      },
+      null,
+    );
   // A job tab's id is gone with the restart: dropped unrecorded, like a job tab closed before its turn.
   if (item.tabId !== undefined) return;
   await requeue({ ...item, retries: (item.retries ?? 0) + 1 });
@@ -827,7 +837,7 @@ async function finish(run: Run, r: YoloResult, fromPage = false) {
     return;
   }
   const a = await outcome(run, r);
-  await record(a);
+  await record(a, run);
   await keepResponses(a.key, run);
   // A parked tab the user opened: they solved its CAPTCHA and left it to finish.
   if (run.adopted && a.status === "submitted" && !ownTab(run)) await closeTab(run.tabId!);
@@ -865,7 +875,7 @@ async function waitForUser(run: Run, r: YoloResult): Promise<boolean> {
   const a: Application = { ...(await outcome(run, r)), status: "blocked" };
   const text = `${a.company} – ${a.title}: ${a.reason}`;
   if (!(await park(a.key, run, text))) return false;
-  await record(a);
+  await record(a, run);
   if (!(await end(run.id, true))) return true;
   await releaseRealInput(run.tabId);
   await keepResponses(a.key, run);
@@ -938,7 +948,7 @@ async function holdForReview(run: Run, status: "review" | "blocked", reason = ""
     },
     at: Date.now(),
   };
-  await record(a);
+  await record(a, run);
   if (!(await end(run.id, true))) return;
   await releaseRealInput(run.tabId);
   await retainReview(key, run.tabId, run.documentId);
@@ -1601,7 +1611,7 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
       // Past Submit it may have gone through: left for the user to check rather than applied to twice. Otherwise its
       // application keeps the outcome it had before resuming.
       if (run.confirming)
-        await record(await outcome(run, { status: "blocked", reason: "Stopped before the emailed confirmation" }));
+        await record(await outcome(run, { status: "blocked", reason: "Stopped before the emailed confirmation" }), run);
     }
     void pump();
     return { ok: true };
@@ -1718,7 +1728,7 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
       await releaseRealInput(run.item.tabId);
       // Past Submit it may have gone through: left for the user to check rather than applied to twice.
       if (run.confirming)
-        await record(await outcome(run, { status: "blocked", reason: "Stopped before the emailed confirmation" }));
+        await record(await outcome(run, { status: "blocked", reason: "Stopped before the emailed confirmation" }), run);
       // Unrecorded, as for a tab closed before its turn. Loading the tab's posting again ends its page's driver
       // mid-step, before it can press anything more.
       else await chrome.tabs.update(run.item.tabId, { url: run.item.url }).catch(() => undefined);
@@ -1899,6 +1909,7 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
     const english = kind === "job" && !run.steps.some((s) => s.startsWith("job|")) ? englishPosting(url) : undefined;
     const goto = returning ?? english;
     const sig = signature(kind, facts);
+    run.page = { site: hostOf(url), text: [facts.alerts, facts.text].filter(Boolean).join("\n").slice(0, 2000) };
     run.guesses = mergeGuesses(run.guesses, guesses);
     // The page reloads to retry a submission flagged as spam: its steps repeat from the start, only the flags count.
     if (kind === "flagged") run.steps = run.steps.filter((s) => s.startsWith("flagged|"));
@@ -1971,6 +1982,14 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
       else if (known.until && !known.locked) await updateAccount(run.account, { until: 0 });
     }
     if (run.steps.length > 40) stop = "Too many steps";
+    // Back too often may only mean a slow page: one was read three times in four seconds. It gets a while longer, with
+    // nothing pressed, and these looks don't count as steps.
+    let wait = 0;
+    if (stop?.startsWith("Stuck") && !tab) {
+      if (run.stuck?.step !== sig) run.stuck = { step: sig, until: Date.now() + STUCK_WAIT_MS };
+      wait = Math.max(0, run.stuck.until - Date.now());
+      if (wait) run.steps.pop();
+    }
     const sent = unanswered(run) && new URL(url).pathname === run.sent!.path;
     await saveRun(run);
     return {
@@ -1981,11 +2000,13 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
       // Turned down as a bot each time (a visible tab, the user's browser, usually passes), or already sent: the
       // user's to finish, never a failure.
       ...(tab ? { tab } : {}),
-      ...(stop
-        ? { stop, blocked: resent || !!question || kind === "flagged" || kind === "captcha" || !!run.confirming }
-        : goto
-          ? { goto }
-          : {}),
+      ...(wait
+        ? { wait }
+        : stop
+          ? { stop, blocked: resent || !!question || kind === "flagged" || kind === "captcha" || !!run.confirming }
+          : goto
+            ? { goto }
+            : {}),
     };
   },
 
@@ -2122,7 +2143,7 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
     const a = await outcome(run, { status: "blocked", reason, guesses: run.guesses });
     const text = `${a.company} – ${a.title}: solve the CAPTCHA`;
     if (!(await park(a.key, run, undefined, text))) return { parked: false };
-    await record(a);
+    await record(a, run);
     if (!(await end(run.id, true))) return { parked: true };
     await releaseRealInput(run.tabId);
     await keepResponses(a.key, run);

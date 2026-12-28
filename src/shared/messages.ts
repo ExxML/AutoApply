@@ -379,6 +379,7 @@ export interface Responses {
   /** `taken`: a sign-up refused for its address, which has an account. */
   /** `tab`: a `stop` of the hidden frame's own making; start over in a background tab. */
   /** `sent`: an unknown page where a final Submit was just pressed. */
+  /** `wait`: back at a step too often; for this many ms, press nothing and see whether the page moves on. */
   YOLO_STEP: {
     kind: StepKind;
     stop?: string;
@@ -388,6 +389,7 @@ export interface Responses {
     goto?: string;
     tab?: boolean;
     sent?: boolean;
+    wait?: number;
   };
   YOLO_RESULT: Ok;
   /** `ok` false: not done (no debugger, the user cancelled the debugging bar): the caller uses script input. */

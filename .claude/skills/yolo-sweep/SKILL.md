@@ -33,6 +33,13 @@ State is in `.yolo-sweep/` at the main checkout (gitignored). Your profile comes
 2. Grep, never read whole: `<out>.html` (final DOM), `<out>.snaps.txt` (one JSON dump per page/step), `<out>.log` (SW log, `YOLO FACTS` per step), `<out>.ai.json` (AI requests/responses).
 3. Live DOM facts: write a small `EARLY`/`EXP` script that returns a short summary (never raw HTML).
 
+## Real runs: the attempt log
+
+`yoloAttempts` in `chrome.storage.local` (`src/background/yolo/attempts.ts`) holds the latest 300 real YOLO runs, oldest first: `site`, `status`, `reason`, `first`, `steps` (every step's signature) and, for a failed or blocked run, `page` (its alerts, then its text). Read it in the service worker's console, or from a copy of the extension's storage. It holds the user's data: never paste it into the repo.
+
+- Judge YOLO by first runs only: `submitted / (submitted + failed + blocked)` over `first` entries. A job rerun until it passes says nothing about the next one. Leave out blocks no code can fix (a CAPTCHA, an employer's application limit) and say how many.
+- Group the failures by `site` and last step before fixing: prefer a cause that shows up twice, or on a whole ATS, to one employer's wording.
+
 ## Expected stops (not bugs)
 
 - Email needed: Workday "verify your account", Oracle emailed PIN, Greenhouse security code, verification links. Gmail can't connect headless.

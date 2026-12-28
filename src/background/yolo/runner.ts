@@ -22,6 +22,10 @@ export interface Run {
   stepAt: number;
   helloAt: number;
   steps: string[];
+  /** The last page it read, for the attempt log (attempts.ts). */
+  page?: { site: string; text: string };
+  /** The step it came back to too often, and until when it may still change (YOLO_STEP). */
+  stuck?: { step: string; until: number };
   guesses: Guess[];
   /** The employer's posting the run reached, when the queued link was a job board's. */
   atsUrl?: string;

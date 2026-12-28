@@ -459,6 +459,11 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
           guesses: deps.guesses(),
         });
       const before = snapshot();
+      if (step.wait) {
+        const moved = () => snapshot() !== before || headings() !== facts.headings || captchaShown() !== facts.captcha;
+        await waitFor(() => leaving || (!loading() && moved()), step.wait);
+        continue;
+      }
       const blocked = (reason: string) => result({ status: "blocked", reason, guesses: deps.guesses() });
       // A sign-in that opens on a choice of providers, before any field shows (Workday's, again after signing up).
       const viaEmail =

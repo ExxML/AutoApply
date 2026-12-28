@@ -460,3 +460,103 @@ describe("a posting a link led to in another language", () => {
     expect(await step("/job/Toronto-Intern/1616-en_GB/")).not.toHaveProperty("goto");
   });
 });
+
+describe("a run back at the same step", () => {
+  const facts: PageFacts = {
+    text: "Your application. Signed in as ada@example.com",
+    title: "Apply",
+    path: "/apply",
+    headings: "Your application",
+    alerts: "Something is missing",
+    fields: 4,
+    passwords: 0,
+    codeInput: false,
+    captcha: false,
+    scored: false,
+    embedded: false,
+    apply: false,
+    applyKind: "none",
+    applyInForm: false,
+    requiredFields: 4,
+    onward: true,
+  };
+  const step = async (over: Partial<PageFacts> = {}) => {
+    const run = (await runner.getRun())!;
+    const { url } = run.item;
+    const msg = { type: "YOLO_STEP" as const, facts: { ...facts, ...over }, url, guesses: [] };
+    return coordinator.yoloHandlers.YOLO_STEP!(msg, { ...sender(run), url });
+  };
+  const attempts = async () => (await chrome.storage.local.get("yoloAttempts")).yoloAttempts;
+  const fail = (run: Run) =>
+    coordinator.yoloHandlers.YOLO_RESULT!(
+      { type: "YOLO_RESULT", runId: run.id, result: { status: "failed", reason: "Stuck at the same form step" } },
+      sender(run),
+    );
+  const start = async () => {
+    await setup({ enabled: true });
+    await request();
+    return running("first");
+  };
+
+  it("waits for the page once before it stops, for all its looks meanwhile", async () => {
+    await start();
+    const clock = vi.spyOn(Date, "now");
+    const at = Date.now();
+    clock.mockReturnValue(at);
+    for (const _ of [1, 2]) expect(await step()).not.toHaveProperty("wait");
+    const third = await step();
+    expect(third).toMatchObject({ kind: "form", wait: 10_000 });
+    expect(third).not.toHaveProperty("stop");
+    clock.mockReturnValue(at + 4000);
+    expect(await step()).toMatchObject({ wait: 6000 });
+    expect((await runner.getRun())!.steps).toHaveLength(2);
+    clock.mockReturnValue(at + 10_000);
+    const last = await step();
+    expect(last).toMatchObject({ stop: "Stuck at the same form step" });
+    expect(last).not.toHaveProperty("wait");
+    clock.mockRestore();
+  });
+
+  it("goes on when the page moves on meanwhile", async () => {
+    await start();
+    for (const _ of [1, 2]) await step();
+    expect(await step()).toHaveProperty("wait");
+    const next = await step({ headings: "Review", fields: 6 });
+    expect(next).not.toHaveProperty("wait");
+    expect(next).not.toHaveProperty("stop");
+  });
+
+  it("never waits on a page flagging it as automated", async () => {
+    await start();
+    const flagged = { text: "Flagged as possible spam", alerts: "", fields: 0, requiredFields: 0, onward: false };
+    await chrome.storage.session.set({ yoloRun: { ...(await runner.getRun())!, host: "visible" } });
+    for (const _ of [1, 2]) await step(flagged);
+    expect(await step(flagged)).toMatchObject({ stop: "The site kept flagging it as automated" });
+  });
+
+  it("logs every attempt, and keeps nothing naming the job once it is forgotten", async () => {
+    const run = await start();
+    await step();
+    await fail(run);
+    await submitted(await running("second"));
+    const failed = {
+      key: "first",
+      company: "first",
+      first: true,
+      status: "failed",
+      site: "example.com",
+      steps: ["form|/apply|Your application|4"],
+      page: "Something is missing\nYour application. Signed in as ada@example.com",
+    };
+    expect(await attempts()).toMatchObject([failed, { key: "second", first: true, status: "submitted", page: "" }]);
+    // Another run of the job adds to the log, where the Applications list replaces its outcome.
+    await coordinator.yoloHandlers.YOLO_RESUME!({ type: "YOLO_RESUME", key: "first" }, {});
+    await submitted(await running("first"));
+    expect(await attempts()).toMatchObject([failed, {}, { key: "first", first: false, status: "submitted" }]);
+    await coordinator.yoloHandlers.YOLO_FORGET!({ type: "YOLO_FORGET", key: "first" }, {});
+    const log = (await attempts()) as object[];
+    expect(log[0]).toMatchObject({ first: true, status: "failed", steps: ["form"] });
+    expect(JSON.stringify([log[0], log[2]])).not.toMatch(/example|first"[^:]|ada|Your application|Stuck/);
+    expect(log[1]).toMatchObject({ key: "second" });
+  });
+});

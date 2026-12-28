@@ -6,6 +6,7 @@ import type { DocumentMeta } from "../../shared/types";
 import type { Guess } from "../../shared/yolo";
 import { FALLBACK, tailoredDoc } from "../services/tailorResume";
 import { serial } from "./applicationStore";
+import { forgetAttempts } from "./attempts";
 
 const store = createStorage("background");
 const saves = serial();
@@ -61,8 +62,9 @@ export const saveResponses = (key: string, answers: Guess[], uploads: string[]) 
   });
 
 /** Deletes the saved answers and files of these applications; the applications themselves stay. */
-export const deleteSaved = (keys: string[]) =>
-  saves(async () => {
+export async function deleteSaved(keys: string[]) {
+  await forgetAttempts(keys);
+  await saves(async () => {
     const index = await store.get("savedIndex");
     const gone = keys.filter((k) => k in index);
     if (!gone.length) return;
@@ -70,3 +72,4 @@ export const deleteSaved = (keys: string[]) =>
     await chrome.storage.local.remove(gone.map((k) => `saved:${k}`));
     await store.set({ savedIndex: index });
   });
+}

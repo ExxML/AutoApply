@@ -221,6 +221,24 @@ export const ApplicationSchema = QueueItemSchema.omit({
 export type Application = z.infer<typeof ApplicationSchema>;
 export type Guess = Application["guesses"][number];
 
+/** One finished YOLO run (background/yolo/attempts.ts): kept for debugging, never shown. */
+export const AttemptSchema = z.object({
+  key: z.string().catch(""),
+  company: z.string().catch(""),
+  title: z.string().catch(""),
+  /** The host of the last page it read. */
+  site: z.string().catch(""),
+  at: z.number().catch(0),
+  /** The first run of its job, as far as the log goes back. */
+  first: b(false),
+  status: ApplicationSchema.shape.status,
+  reason: z.string().catch(""),
+  /** The signature of every step (yolo/classify.ts). */
+  steps: strs(),
+  /** What the last page said, when it failed or was blocked. */
+  page: z.string().catch(""),
+});
+
 /** The unfinished outcomes counted as pending on the Applications page. */
 export const isPendingApplication = (a: Application) => a.status === "blocked" || a.status === "review";
 
