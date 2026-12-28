@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Submit application for Software Engineer Intern</title>
+    <style>
+      [role="dialog"] {
+        position: fixed;
+        inset: 0;
+        margin: auto;
+        width: 420px;
+        height: 300px;
+        background: #fff;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Eightfold's (Autodesk), for an address it knows: a notice over the form, then a dialog on Submit for an emailed
+         code in boxes named only "Digit n of 6". The site then sends the form itself, seconds later, the form still
+         shown. `sends` counts what was sent. -->
+    <h1>Application Form</h1>
+    <div role="alert">Verify your identity to review and update your profile.</div>
+    <form onsubmit="return false;">
+      <p><label for="fn">First Name *</label> <input id="fn" required /></p>
+      <p><label for="ln">Last Name *</label> <input id="ln" required /></p>
+      <p><label for="em">Email *</label> <input id="em" type="email" required /></p>
+      <button type="button" id="go">Submit application</button>
+    </form>
+    <div id="modal"></div>
+    <script>
+      const modal = document.getElementById("modal");
+      let verified = false;
+      const send = () => {
+        localStorage.setItem("sends", String(Number(localStorage.getItem("sends") ?? 0) + 1));
+        setTimeout(() => (location.href = "yolo-thanks.html"), 5000);
+      };
+      const dialog = (title, body) =>
+        (modal.innerHTML = `<div role="dialog" aria-modal="true" aria-labelledby="t"><span id="t">${title}</span>${body}</div>`);
+      document.getElementById("go").addEventListener("click", () => {
+        if ([...document.querySelectorAll("[required]")].some((el) => !el.value)) return;
+        if (verified) return send();
+        dialog(
+          "Verify your email",
+          `<p>We will send a verification code to this email address.</p>
+           <label for="ve">Email</label> <input id="ve" type="email" readonly value="ada@example.com" />
+           <button type="button">Send code</button>`,
+        );
+        modal.querySelector("button").addEventListener("click", () => {
+          const boxes = [1, 2, 3, 4, 5, 6].map((n) => `<input autocomplete="off" aria-label="Digit ${n} of 6" />`);
+          dialog(
+            "Check your email",
+            `<p>Enter one-time code</p><fieldset><div>${boxes.join("")}</div></fieldset>
+             <button type="button">Verify</button>`,
+          );
+          modal.querySelector("button").addEventListener("click", () => {
+            if ([...modal.querySelectorAll("input")].map((i) => i.value).join("") !== "482913") return;
+            verified = true;
+            modal.innerHTML = "";
+            send();
+          });
+        });
+      });
+    </script>
+  </body>
+</html>

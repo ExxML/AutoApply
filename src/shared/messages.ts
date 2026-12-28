@@ -29,6 +29,8 @@ export interface PageFacts {
   headings: string;
   /** Visible error and alert messages. */
   alerts: string;
+  /** What a dialog over the page says, when it asks for a box or two of its own or an emailed code. */
+  dialog?: string;
   /** Fields the fill scan sees. */
   fields: number;
   passwords: number;

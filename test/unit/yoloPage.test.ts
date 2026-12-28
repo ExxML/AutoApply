@@ -1166,6 +1166,25 @@ describe("YOLO buttons", () => {
     sessionStorage.clear();
   });
 
+  it("tells a dialog asking for an emailed code from a notice over the form (Autodesk's Eightfold)", () => {
+    const form = `<h1>Application Form</h1><div role="alert">Verify your identity to review and update your profile.</div>
+      <label>First name <input></label><label>Last name <input></label><label>Email <input type="email" value="me@x.com"></label>
+      <button>Submit application</button>`;
+    setBody(form);
+    expect(classify(16)).toBe("form");
+    const dialog = (html: string) => setBody(`${form}<div role="dialog" aria-modal="true">${html}</div>`);
+    dialog(`<h2>Verify your email</h2><input type="email" readonly value="me@x.com"><button>Send code</button>`);
+    expect(classify(17)).toBe("verify");
+    const boxes = [1, 2, 3, 4, 5, 6].map((n) => `<input autocomplete="off" aria-label="Digit ${n} of 6">`).join("");
+    dialog(`<h2>Check your email</h2><p>Enter one-time code</p><div>${boxes}</div><button>Verify</button>`);
+    expect(classify(22)).toBe("verify");
+    expect(pageFacts({ fields: 22, requiredFields: 0 }).codeInput).toBe(true);
+    // The application itself in a dialog, a word about email in it, is a form.
+    setBody(`<div role="dialog" aria-modal="true"><p>We will send a confirmation email.</p><input><input><input>
+      <button>Submit application</button></div>`);
+    expect(classify(3)).toBe("form");
+  });
+
   it("stops waiting for a code once the page took the last one (Honeywell's Oracle)", async () => {
     vi.stubGlobal("chrome", { runtime: { sendMessage: () => new Promise(() => undefined) } });
     setBody(`<h2>Confirm Your Identity</h2><input autocomplete="one-time-code"><button>Verify</button>`);

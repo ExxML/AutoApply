@@ -57,9 +57,20 @@ export function codeInput(): HTMLInputElement | null {
     boxes.find((i) => {
       if (i.autocomplete === "one-time-code" && (marked.length === 1 || i.maxLength === 1)) return true;
       const words = `${i.id} ${i.name} ${i.getAttribute("aria-label") ?? ""} ${i.placeholder}`;
-      return /code|otp|pin|token|verif/i.test(words) && !RE_OTHER_CODE.test(words);
+      // "Digit 1 of 6", its only name (Eightfold's "Verify your email").
+      return /code|otp|pin|token|verif|\bdigit \d+ of \d/i.test(words) && !RE_OTHER_CODE.test(words);
     }) ?? null
   );
+}
+
+/** The text of an open dialog that is a small step of its own (Eightfold's "Verify your email", over the form it holds). */
+function stepDialog(): string {
+  const code = codeInput();
+  const d = deepQueryAll("dialog[open],[aria-modal=true]").find((d) => {
+    const boxes = isVisible(d) ? deepQueryAll("input:not([type=hidden]),select,textarea", d).filter(isVisible) : [];
+    return boxes.length > 0 && (boxes.length < 3 || (!!code && boxes.includes(code)));
+  });
+  return (d?.innerText ?? "").slice(0, 600);
 }
 
 /** A challenge someone must solve: a visible image/checkbox frame, never the invisible score badge or one solved. */
@@ -151,6 +162,7 @@ export function pageFacts({ fields, requiredFields }: Pick<PageFacts, "fields" |
     path: location.pathname,
     headings: headings(),
     alerts: alertText().slice(0, 600),
+    dialog: stepDialog(),
     fields,
     passwords: visiblePasswords().length,
     codeInput: !!codeInput(),

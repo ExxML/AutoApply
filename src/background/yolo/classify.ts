@@ -78,8 +78,15 @@ function stepKind(f: PageFacts, hidden: boolean, sent: boolean): StepKind {
   if (f.fields < 2 && RE_CLOSED.test(f.text)) return "closed";
   if (!f.fields && !f.onward && RE_FLAGGED.test(f.text)) return hidden ? "blocked" : "flagged";
   // Only a page the run can't get past otherwise: a code box, a "check your inbox" page with little else, or Workday's
-  // sign-in turning an unverified account away with an alert over its form. A form merely mentioning email is a form.
-  if ((RE_VERIFY.test(f.text) && (f.codeInput || (!f.passwords && f.fields < 3))) || RE_VERIFY.test(f.alerts))
+  // sign-in turning an unverified account away with an alert over its form. A form merely mentioning email is a form, in
+  // an alert too: Eightfold's keeps "Verify your identity to review and update your profile" over the application of an
+  // address it knows.
+  if (
+    (RE_VERIFY.test(f.text) && (f.codeInput || (!f.passwords && f.fields < 3))) ||
+    (RE_VERIFY.test(f.alerts) && (f.codeInput || f.passwords > 0 || f.fields < 3)) ||
+    // Its Submit then opens a dialog of its own for the emailed code.
+    RE_VERIFY.test(f.dialog ?? "")
+  )
     return "verify";
   // Not a posting for that work, or a form step of one's application.
   if (RE_SECOND_STEP.test(f.headings) && !f.passwords && f.fields < 3 && !f.requiredFields && !f.apply) return "verify";

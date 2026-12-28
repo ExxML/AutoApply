@@ -245,21 +245,38 @@ test("leaves an account its site locked alone, and goes on once the lock is over
   expect(await tried(page)).toEqual(["refused", "sent 1", "sent 2"]);
 });
 
-test("resets a refused password by its emailed link once, then signs in for every job", async ({ sw, page }) => {
-  test.setTimeout(200_000);
-  await sw.evaluate(async () => {
+/** Stands in for the YOLO inbox: every mail in it is `html`. */
+const inbox = (sw: Worker, html: string) =>
+  sw.evaluate(async (html) => {
     const real = fetch;
     globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input instanceof Request ? input.url : input);
       if (!url.startsWith("https://gmail.googleapis.com/")) return real(input, init);
-      const data = btoa(`<a href="http://localhost:5501/jobs/yolo-account.html?reset">Reset password</a>`);
       const body = /\/messages\?/.test(url)
         ? { messages: [{ id: "m1" }] }
-        : { internalDate: String(Date.now()), payload: { mimeType: "text/html", body: { data } } };
+        : { internalDate: String(Date.now()), payload: { mimeType: "text/html", body: { data: btoa(html) } } };
       return new Response(JSON.stringify(body), { status: 200 });
     }) as typeof fetch;
     await chrome.storage.session.set({ gmailToken: { token: "t", exp: Date.now() + 3600e3 } });
+  }, html);
+
+test("types the emailed code a form's Submit asks for in a dialog, and sends the form once", async ({ sw, page }) => {
+  test.setTimeout(90_000);
+  await inbox(sw, `<p>Your verification code is 482913.</p>`);
+  await seed(sw, { caps: true });
+  await queue(sw, `${BASE}yolo-verify-dialog.html`, {
+    aiNavigation: false,
+    gmailClientId: "c",
+    gmailClientSecret: "s",
   });
+  await outcome(sw).toBe("submitted");
+  await page.goto(BASE + "no-form.html");
+  expect(await page.evaluate(() => localStorage.getItem("sends"))).toBe("1");
+});
+
+test("resets a refused password by its emailed link once, then signs in for every job", async ({ sw, page }) => {
+  test.setTimeout(200_000);
+  await inbox(sw, `<a href="http://localhost:5501/jobs/yolo-account.html?reset">Reset password</a>`);
   // Workday's words for a password that works no more (Thomson Reuters).
   const said = "You need to reset your password due to an administrator request. Click Forgot Password to continue.";
   await accountJobs(sw, page, 3, { said });

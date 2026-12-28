@@ -391,6 +391,8 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
     let pickedWay = false;
     /** The page at a CAPTCHA has been filled for the user. */
     let prefilled = false;
+    /** A final Submit was pressed on this page load. */
+    let sentHere = false;
     /** Presses of Next/Submit in a row that changed nothing. */
     let idle = 0;
     /** Unknown steps in a row at one address on this page load. */
@@ -547,6 +549,12 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
         case "verify": {
           const r = await handleVerify(Date.now() - 15 * 60_000, deps.email());
           if (!("ok" in r)) return blocked("held" in r ? r.held : r.fail);
+          // The code its Submit asked for, in a dialog: the site then sends the form itself (Eightfold), still shown
+          // meanwhile, and pressing Submit again would send it twice.
+          if (sentHere && facts.dialog && facts.codeInput) {
+            await answered();
+            continue;
+          }
           break;
         }
         case "signin":
@@ -702,6 +710,7 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
           const [path, thanks] = [location.pathname, confirmations()];
           alerted = "";
           if (final) await sending();
+          sentHere ||= final;
           if (!(realFor("clicks") && (await realPress(b)))) press(b);
           await waitFor(
             () =>

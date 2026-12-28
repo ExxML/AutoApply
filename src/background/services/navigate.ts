@@ -15,7 +15,7 @@ export interface NavigateInput {
 }
 
 export async function navigate(ctx: ServiceCtx, input: NavigateInput): Promise<NavReply & { usedModel: string }> {
-  const { text: _t, ...facts } = input.facts;
+  const { text: _t, dialog: _d, ...facts } = input.facts;
   const r = await ctx.ai.call(
     {
       system: NAVIGATE_PROMPT,
