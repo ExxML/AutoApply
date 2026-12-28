@@ -106,6 +106,17 @@ test("never sends a form again when the page after Submit isn't known as its con
   expect(await page.evaluate(() => localStorage.getItem("sends"))).toBe("1");
 });
 
+test("never applies again when Submit leads back to the posting", async ({ sw, page }) => {
+  test.setTimeout(90_000);
+  await seed(sw, { caps: true });
+  await queue(sw, `${BASE}yolo-sent-back.html`, { aiNavigation: false });
+  await expect
+    .poll(async () => (await storage<Application[] | undefined>(sw, "applications"))?.[0], { timeout: 60_000 })
+    .toMatchObject({ status: "blocked", reason: expect.stringMatching(/^Submit was pressed/) });
+  await page.goto(BASE + "no-form.html");
+  expect(await page.evaluate(() => localStorage.getItem("sends"))).toBe("1");
+});
+
 test("sends a form once when it stays, emptied, over its confirmation", async ({ sw, page }) => {
   test.setTimeout(90_000);
   await seed(sw, { caps: true });

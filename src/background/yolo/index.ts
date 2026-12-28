@@ -104,7 +104,17 @@ import {
 import { expandGroup, GROUPS, joinGroup, leaveGroup } from "../tabStrip";
 import { giveBack } from "../takeover";
 import { closeFrame, closeTab, openTab } from "./host";
-import { altKey, applyUrl, jobKey, leftPosting, namesPosting, postingNumber, restartUrl, strayed } from "./jobKey";
+import {
+  altKey,
+  applyUrl,
+  jobKey,
+  leftPosting,
+  namesPosting,
+  postingNumber,
+  restartUrl,
+  sameKey,
+  strayed,
+} from "./jobKey";
 import { findOnEmployerBoard } from "./careers";
 import { indeedCardsInPage, JOBRIGHT_PING } from "./sources";
 import { failSourceCheck, plainError } from "./sourceCheck";
@@ -1930,6 +1940,15 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
       !!stop?.startsWith("Stuck") && run.host === "frame" && yolo.tabFallback && !applying && signingIn(kind, facts);
     // Oracle's email step after a few codes (Honeywell): each press of its Continue is one more attempt.
     if (!facts.fields && /\btoo many attempts\b/i.test(facts.headings)) stop = "Too many attempts: try again later";
+    // Back on the posting after a filled form's Submit, with no word of it (IBM's, applied to before): its Apply pressed
+    // again would fill and send the application twice.
+    const back = `job|${facts.path}|`;
+    const resent =
+      kind === "job" &&
+      !!run.sent &&
+      applying &&
+      (sameKey(jobKey(url), run.item.key) || run.steps.slice(0, run.sent.step).some((s) => s.startsWith(back)));
+    if (resent) stop = SENT_UNSAID;
     const question = securityQuestion(kind, facts);
     if (question) stop = `${landed} asks a security question only you can answer: "${question.slice(0, 120)}"`;
     if (lockedOut(kind, facts, run.steps.at(-2))) {
@@ -1959,7 +1978,7 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
       // user's to finish, never a failure.
       ...(tab ? { tab } : {}),
       ...(stop
-        ? { stop, blocked: !!question || kind === "flagged" || kind === "captcha" || !!run.confirming }
+        ? { stop, blocked: resent || !!question || kind === "flagged" || kind === "captcha" || !!run.confirming }
         : goto
           ? { goto }
           : {}),

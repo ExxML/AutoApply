@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Software Engineer Intern</title>
+  </head>
+  <body>
+    <!-- IBM's: a job applied to before takes the whole application again, then shows its posting, with no word of why.
+         `sends` counts what was sent. -->
+    <main id="app"></main>
+    <script>
+      const app = document.getElementById("app");
+      const posting = () => {
+        app.innerHTML =
+          '<h1>Software Engineer Intern</h1><p>Build tools our customers love.</p><button type="button">Apply now</button>';
+        app.querySelector("button").addEventListener("click", form);
+      };
+      const form = () => {
+        app.innerHTML = `<h1>Your application</h1>
+          <p><label for="fn">First Name *</label> <input id="fn" required /></p>
+          <p><label for="ln">Last Name *</label> <input id="ln" required /></p>
+          <p><label for="em">Email *</label> <input id="em" type="email" required /></p>
+          <button type="button">Submit Application</button>`;
+        app.querySelector("button").addEventListener("click", () => {
+          if ([...app.querySelectorAll("[required]")].some((el) => !el.value)) return;
+          localStorage.setItem("sends", String(Number(localStorage.getItem("sends") ?? 0) + 1));
+          posting();
+        });
+      };
+      posting();
+    </script>
+  </body>
+</html>
