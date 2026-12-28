@@ -62,6 +62,20 @@ describe("French postings", () => {
     expect(findNext() ?? findSubmit() ?? findApply()).toBeFalsy();
   });
 
+  it("takes the posting's own Apply over one in the site's menus (Deloitte's footer)", () => {
+    const menu = `<footer><nav><a href="/search/?locale=fr_CA">Postuler</a></nav></footer>`;
+    setBody(`<main><button type="button">Postuler maintenant</button></main>${menu}`);
+    expect(findApply()?.textContent).toBe("Postuler maintenant");
+    // Nor is it the page's Submit, which would make the posting, its cookie boxes and all, a form.
+    expect(findSubmit()).toBeNull();
+    expect(classify(3)).toBe("job");
+    // The only one there is, or a button in the page's sticky footer, is still taken.
+    setBody(menu);
+    expect(findApply()?.textContent).toBe("Postuler");
+    setBody(`<main><a href="/apply">Apply</a></main><footer><button type="button">Apply now</button></footer>`);
+    expect(findApply()?.textContent).toBe("Apply now");
+  });
+
   it("reads sent, sent before and closed", () => {
     setBody(`<h1>Merci d’avoir postulé!</h1>`);
     expect(classify(0)).toBe("success");

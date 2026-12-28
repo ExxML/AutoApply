@@ -122,11 +122,20 @@ function looseApply(): HTMLElement | null {
   return matches.find((el) => !matches.some((m) => m !== el && el.contains(m))) ?? null;
 }
 
-export const findApply = () => findButton(RE_APPLY, WORKDAY.apply) ?? looseApply();
+/**
+ * An Apply that is a link in the site's own menus: Deloitte's French footer has a "Postuler" to its job search, below
+ * the posting's own.
+ */
+const menuApply = (el: HTMLElement) =>
+  RE_APPLY.test(labelOf(el)) &&
+  applyInfo(el).kind === "link" &&
+  !!el.closest("nav,footer,[role=navigation],[role=contentinfo]");
+export const findApply = () =>
+  findButton(RE_APPLY, WORKDAY.apply, undefined, menuApply) ?? findButton(RE_APPLY, WORKDAY.apply) ?? looseApply();
 /** The progress bar's own "Review" (Phenom's <li role=button>): on the review page it was pressed in place of Submit. */
 const stepTab = (el: HTMLElement) => /^review$/i.test(labelOf(el)) && !!el.closest("li,[role=tab]");
 export const findNext = () => findButton(RE_NEXT, WORKDAY.next, undefined, stepTab);
-export const findSubmit = () => findButton(RE_SUBMIT);
+export const findSubmit = () => findButton(RE_SUBMIT, [], undefined, menuApply);
 const RE_SEND_APPLICATION =
   /^(submit( (my |your |the )?application)?|send (my )?application|complete (my )?application|submit and finish|confirm (and|&) submit|soumettre( (ma|la|votre) (candidature|demande))?|envoyer (ma|la|votre) (candidature|demande))$/i;
 export const findSend = () => findButton(RE_SEND_APPLICATION);
