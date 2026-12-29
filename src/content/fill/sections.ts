@@ -267,6 +267,12 @@ export const moreEntries = (want: EntryCounts, saved: Set<Kind>): boolean =>
   findAdders().some((a) => (saved.has(a.kind) || (saved.size > 0 && waiting.has(a.kind))) && a.count < want[a.kind]);
 
 /**
+ * An Add button of Oracle's timeline, ours alone: the AI review pressed it for a job it missed there, and the entry that
+ * opened, not known as that job's, got the first one again.
+ */
+export const addsToTimeline = (el: Element): boolean => RE_ADD.test(textOf(el)) && !!el.closest(TIMELINE);
+
+/**
  * Clicks Add until each section holds as many entries as the profile; resolves once they are on the page, with the
  * Save buttons of the entry editors those clicks opened (for saveEntries).
  */

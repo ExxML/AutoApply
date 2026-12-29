@@ -2,6 +2,7 @@ import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { setBody, stubLayout } from "./dom";
 import {
   addEntries,
+  addsToTimeline,
   clearLeftovers,
   describesEntry,
   editInvalidEntries,
@@ -491,9 +492,11 @@ describe("an entry's save worded as the button that opened it (Oracle)", () => {
     expect(await passes(want)).toEqual([1, 2, 1]); // which job or degree each is for
     expect(saved).toEqual(["Add Experience", "Add Experience", "Add Education"]);
     expect(sent()).toBe(0);
-    // A later pass over the same page adds none.
+    // A later pass over the same page adds none, nor may the AI review.
     await passes(want);
     expect(saved).toHaveLength(3);
+    const [add, , send] = document.querySelectorAll("button");
+    expect([addsToTimeline(add), addsToTimeline(send)]).toEqual([true, false]);
   }, 15_000);
 
   it("saves entries listed as tiles, one at a time", async () => {
