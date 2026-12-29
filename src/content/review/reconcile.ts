@@ -92,8 +92,9 @@ export function adoption(
   }
   // SuccessFactors' "Read and accept the data privacy statement." opens the statement, accepted there: taken for a box,
   // it "did not toggle" and stopped the sign-up.
+  // Nor a dialog's own "Agree" button, which the fill never presses (Oracle's terms and conditions).
   if (m.kind === "checkbox")
-    return first.matches('[aria-haspopup="dialog"]:not([role=checkbox])')
+    return first.matches('[aria-haspopup="dialog"]:not([role=checkbox])') || isForbiddenClick(first)
       ? null
       : [first, { ...base, kind: "checkbox" }];
   if (m.kind === "file") {

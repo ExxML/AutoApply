@@ -648,6 +648,16 @@ describe("reconcile", () => {
     expect(adoption({ ...m, refs: ["b"] }, refs)?.[1]).toMatchObject({ kind: "checkbox", required: true });
   });
 
+  it("takes no dialog's Agree button, a submit by default, for a checkbox (Oracle)", () => {
+    setBody(`<div role="dialog" aria-label="Terms and Conditions"><p>By submitting you agree to …</p>
+      <button id="agree">Agree</button></div><button type="button" id="own" aria-pressed="false">I agree</button>`);
+    const refs = new Map(["agree", "own"].map((id) => [id, document.getElementById(id)!]));
+    const m = { question: "Terms and Conditions", kind: "checkbox" as const, required: true };
+    expect(adoption({ ...m, refs: ["agree"] }, refs)).toBeNull();
+    // One that ticks in place stays an answer.
+    expect(adoption({ ...m, refs: ["own"] }, refs)?.[1]).toMatchObject({ kind: "checkbox", required: true });
+  });
+
   it("scans an adopted control as given, with a stable id", () => {
     setBody(`<div>Authorized?<span id="y" tabindex="0">Yes</span><span id="n" tabindex="0">No</span></div>`);
     const state = newScanState();
