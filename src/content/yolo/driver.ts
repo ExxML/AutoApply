@@ -8,6 +8,7 @@ import type { NavReply } from "../../background/gemini/schemas";
 import { collapse } from "../../shared/normalize";
 import type { Guess } from "../../shared/yolo";
 import { sleep, waitFor } from "../fill/events";
+import { setUploadRun } from "../fill/file";
 import { revealOnScroll } from "../fill/sections";
 import { pressableByPeople } from "../scan/traps";
 import { deepQueryAll } from "../scan/traverse";
@@ -259,6 +260,7 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
   if (!hello.visible) document.dispatchEvent(new Event("autoapply-yolo"));
   siteKey(); // a SuccessFactors page's company, for its sign-in pages that leave it out of the address
   setRealMode(hello.realInput);
+  setUploadRun(hello.runId);
   const result = (r: YoloResult) =>
     void send({ type: "YOLO_RESULT", result: r, runId: hello.runId }).catch(() => undefined);
   // The fill pipeline marks its own end; the run is still working after it.

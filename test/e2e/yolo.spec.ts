@@ -1244,6 +1244,23 @@ for (const reviewFills of [false, true]) {
   });
 }
 
+test("uploads the résumé to a site's second job too, though its page loaded itself again for the first", async ({
+  sw,
+  page,
+}) => {
+  test.setTimeout(90_000);
+  await seed(sw, { caps: true });
+  await queue(sw, `${BASE}yolo-reload-upload.html?jobid=1111`, { reviewFills: false, aiNavigation: false });
+  await outcome(sw).toBe("submitted");
+  await queue(sw, `${BASE}yolo-reload-upload.html?jobid=2222`, { reviewFills: false, aiNavigation: false });
+  await expect.poll(async () => (await storage<Application[]>(sw, "applications")).length, { timeout: 60_000 }).toBe(2);
+  await page.goto(BASE + "no-form.html");
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("sent")!) as unknown)).toEqual([
+    ["1111", "ada-resume.pdf"],
+    ["2222", "ada-resume.pdf"],
+  ]);
+});
+
 test("applies with the browser's session storage full of earlier jobs' PDFs", async ({ sw }) => {
   test.setTimeout(60_000);
   await seed(sw, { caps: true });

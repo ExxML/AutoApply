@@ -149,7 +149,10 @@ export function dropUntaken(h: FieldHandle) {
 /** In the tab's sessionStorage: uploads the page took and loaded itself again for (a résumé parser's). */
 const PARSED = "autoapply-parsed";
 const PARSER_MS = 5000;
-const uploadKey = (h: FieldHandle) => `${location.pathname}|${h.desc.label}`;
+/** YOLO's run: the hidden page keeps its sessionStorage from one job to the next, and a site's jobs can share a path. */
+let uploadRun = "";
+export const setUploadRun = (id: string) => void (uploadRun = id);
+const uploadKey = (h: FieldHandle) => `${uploadRun}${location.pathname}|${h.desc.label}`;
 const parsed = (): string[] => {
   try {
     return JSON.parse(sessionStorage.getItem(PARSED) ?? "[]") as string[];

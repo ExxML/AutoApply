@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Application</title>
+  </head>
+  <body>
+    <!-- A résumé parser that loads the page again on upload (CNL's Taleo), one address for every job but its query. -->
+    <h1>Application</h1>
+    <form onsubmit="return false;">
+      <p><label for="r">Upload your resume *</label> <input type="file" id="r" required /></p>
+      <p><label for="fn">First Name *</label> <input id="fn" required /></p>
+      <button type="button" id="go">Submit application</button>
+      <p id="held"></p>
+    </form>
+    <script>
+      const id = new URLSearchParams(location.search).get("jobid");
+      const [file, first] = [document.getElementById("r"), document.getElementById("fn")];
+      const held = sessionStorage.getItem(`held-${id}`);
+      if (held) {
+        file.required = false;
+        document.getElementById("held").textContent = `Current file: ${held}`;
+      }
+      file.addEventListener("change", () => {
+        if (!file.files[0]) return;
+        sessionStorage.setItem(`held-${id}`, file.files[0].name);
+        location.reload();
+      });
+      document.getElementById("go").addEventListener("click", () => {
+        if (!first.value) return;
+        const sent = JSON.parse(localStorage.getItem("sent") ?? "[]");
+        localStorage.setItem("sent", JSON.stringify([...sent, [id, held]]));
+        location.href = "yolo-thanks.html";
+      });
+    </script>
+  </body>
+</html>
