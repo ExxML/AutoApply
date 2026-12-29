@@ -2,6 +2,7 @@
 import { computeAccessibleName } from "dom-accessibility-api";
 import type { PageFacts } from "../../shared/messages";
 import { collapse } from "../../shared/normalize";
+import { controlLabel } from "../scan/labels";
 import { deepQueryAll } from "../scan/traverse";
 import { seenBox } from "../scan/traps";
 import { isVisible } from "../scan/visibility";
@@ -53,10 +54,12 @@ export function codeInput(): HTMLInputElement | null {
   // Eightfold marks most of its application's boxes one-time-code, to keep the browser from filling them: only a lone
   // one, or a code's one-character boxes, says what it is.
   const marked = boxes.filter((i) => i.autocomplete === "one-time-code");
+  // Named by its label alone (ADP's "Passcode", in a component of its own): only where nothing else is asked.
+  const lone = boxes.length === 1 ? controlLabel(boxes[0]) : "";
   return (
     boxes.find((i) => {
       if (i.autocomplete === "one-time-code" && (marked.length === 1 || i.maxLength === 1)) return true;
-      const words = `${i.id} ${i.name} ${i.getAttribute("aria-label") ?? ""} ${i.placeholder}`;
+      const words = `${i.id} ${i.name} ${i.getAttribute("aria-label") ?? ""} ${i.placeholder} ${lone}`;
       // "Digit 1 of 6", its only name (Eightfold's "Verify your email").
       return /code|otp|pin|token|verif|\bdigit \d+ of \d/i.test(words) && !RE_OTHER_CODE.test(words);
     }) ?? null

@@ -1335,3 +1335,41 @@ describe("YOLO buttons", () => {
     expect(siteKey("https://wd3.myworkdaysite.com/en-US/recruiting/magna/Magna/login")).toBe("workday:magna");
   });
 });
+
+describe("a code asked for by ADP", () => {
+  it("is typed in a box only its label names, where nothing else is asked", () => {
+    setBody(
+      `<p>Please check your email for the security code</p><label for="input">Passcode</label><input id="input" name="x">`,
+    );
+    expect(pageFacts({ fields: 1, requiredFields: 0 }).codeInput).toBe(true);
+    expect(classify(1)).toBe("verify");
+    setBody(`<label for="a">Passcode</label><input id="a"><label for="b">First name</label><input id="b">`);
+    expect(pageFacts({ fields: 2, requiredFields: 0 }).codeInput).toBe(false);
+    setBody(`<label for="a">Postal code</label><input id="a">`);
+    expect(pageFacts({ fields: 1, requiredFields: 0 }).codeInput).toBe(false);
+  });
+
+  it("is sent to the run's email, not the phone, when it asks where", async () => {
+    sessionStorage.clear();
+    const sent: unknown[] = [];
+    vi.stubGlobal("chrome", { runtime: { sendMessage: async (m: unknown) => (sent.push(m), null) } });
+    const page = (first: string, second: string) =>
+      setBody(`<button id="bg">Continue</button><div role="dialog"><h2>Get your verification code</h2>
+        <p>Where would you like to receive a verification code?</p>
+        <label><input type="radio" name="r"> ${first}</label><label><input type="radio" name="r"> ${second}</label>
+        <button id="send">Send</button></div>`);
+    for (const shown of ["ada+jobs@example.com", "a•••@example.com"]) {
+      sessionStorage.clear();
+      page("+1-604-555-0142", shown);
+      let picked = "";
+      document
+        .querySelector("#send")!
+        .addEventListener("click", () => (picked = document.querySelector("input:checked")!.parentElement!.innerText));
+      expect(await handleVerify(0, "ada+jobs@example.com")).toEqual({ ok: true });
+      expect(picked.trim()).toBe(shown);
+    }
+    expect(sent).toEqual([]);
+    sessionStorage.clear();
+    vi.unstubAllGlobals();
+  });
+});

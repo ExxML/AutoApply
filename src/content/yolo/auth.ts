@@ -17,6 +17,7 @@ import { isOn } from "../fill/verify";
 import { collapse } from "../../shared/normalize";
 import { deepQueryAll } from "../scan/traverse";
 import { pageLayout } from "../scan/cover";
+import { labelElementFor } from "../scan/labels";
 import { pressableByPeople, seenBox } from "../scan/traps";
 import { isVisible } from "../scan/visibility";
 import { codeInput, headings, visiblePasswords } from "./classify";
@@ -475,6 +476,24 @@ function emailMethod(): HTMLElement | null {
   return cards.find((e) => !cards.some((c) => c !== e && e.contains(c))) ?? null;
 }
 
+/** "Where would you like to receive a verification code?", above the phone and the email it can go to (ADP's). */
+const RE_CODE_ROUTE = /\b(where|how)\b[^.?!\n]{0,60}\b(receive|get|sen[dt])\b[^.?!\n]{0,60}\bcode\b/i;
+/** Of the places a code can be sent, the run's email: only it can be read. */
+function emailRoute(email: string): HTMLElement | null {
+  if (!RE_CODE_ROUTE.test(document.body.innerText)) return null;
+  const options = deepQueryAll("*").filter(
+    (e) => e.matches("input[type=radio],[role=radio],label") || /-radio(-button)?$/i.test(e.tagName),
+  );
+  const address = email.toLowerCase();
+  const named = options.filter((e) => {
+    const words = collapse((e instanceof HTMLInputElement ? labelElementFor(e) : e)?.textContent ?? "").toLowerCase();
+    // Part of it may be masked: "a•••@example.com".
+    return words.includes(address) || /^(e-?mail\b|[\w.+-]{0,3}[*•.…]{2,}[\w.+-]*@)/.test(words);
+  });
+  const o = named.at(-1);
+  return o instanceof HTMLInputElement ? (labelElementFor(o) ?? o) : (o ?? null);
+}
+
 /** A "check your inbox" page: follows the emailed link, or types the emailed code. */
 export async function handleVerify(since: number, email: string): Promise<AuthOutcome> {
   // Not a sign-in's address, under "An email has been sent to you. Please verify your account." (Hydro Ottawa's Workday).
@@ -482,6 +501,17 @@ export async function handleVerify(since: number, email: string): Promise<AuthOu
   const method = ask || codeInput() ? null : emailMethod();
   if (method) {
     press(method);
+    return { ok: true };
+  }
+  const route = codeInput() ? null : emailRoute(email);
+  if (route && !Number(remember(EMAIL_ASKED, String(Date.now())))) {
+    press(route);
+    const b = await waitFor(
+      () => findButton(/^(send|get|request)( (me )?(a |the |my )?code)?$/i) ?? findButton(RE_SEND_BTN),
+      3000,
+    );
+    if (!b) return { fail: "No button to send the emailed code" };
+    press(b);
     return { ok: true };
   }
   // The email is one press away, its address known: an "account already exists" page's reset (Celestica), Amazon's
