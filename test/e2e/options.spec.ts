@@ -322,6 +322,14 @@ test("Autofill keeps its technical numbers closed and explains the chosen résum
   await parallel.fill("99");
   await parallel.blur();
   await saved("maxConcurrentRequests").toBe(16);
+  const review = page.getByLabel("AI review timeout (ms)");
+  await expect(review).toHaveValue("180000");
+  await review.fill("5000");
+  await review.blur();
+  await saved("reviewTimeoutMs").toBe(60000);
+  await review.fill("240000");
+  await review.blur();
+  await saved("reviewTimeoutMs").toBe(240000);
 });
 
 test("available months and internship lengths are picked from buttons and warn when the dates disagree", async ({

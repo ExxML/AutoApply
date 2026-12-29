@@ -203,12 +203,12 @@ export const SETTINGS_GROUPS: [string, string, string[]][] = [
   ["Documents", "Cover letters", ["coverLetterDefaultWords", "coverLetterOnePage"]],
   ["Documents", "AI tailoring", ["tailorPrompt", "tailorOnePage"]],
   ["AI", "Provider", ["aiProvider", "geminiFill"]],
-  ["AI", "Models", ["claude", "reviewTimeoutMs"]],
+  ["AI", "Models", ["claude"]],
   ["Autofill", "Filling", ["overwritePrefilled", "reviewFills", "showBadges", "learnPrompts"]],
   ["Autofill", "Documents and essays", ["resumeUpload", "coverLetterPdfs", "draftEssays"]],
   ["Autofill", "Consents", ["autoAcceptAcknowledgements", "optionalConsents"]],
   ["Autofill", "Sites and CAPTCHAs", ["excludedHosts", "captchaTakeover"]],
-  ["Autofill", "Advanced", ["maxFieldsPerRequest", "requestTimeoutMs", "maxConcurrentRequests"]],
+  ["Autofill", "Advanced", ["maxFieldsPerRequest", "requestTimeoutMs", "reviewTimeoutMs", "maxConcurrentRequests"]],
 ];
 export const YOLO_GROUPS: [string, string[]][] = [
   ["Schedule", ["enabled", "intervalMin", "batchSize"]],
@@ -247,6 +247,7 @@ export const LABELS: Record<string, string> = {
   "settings.maxFieldsPerRequest": "Fields per AI request",
   "settings.maxConcurrentRequests": "Parallel AI requests",
   "settings.requestTimeoutMs": "AI request timeout (ms)",
+  "settings.reviewTimeoutMs": "AI review timeout (ms)",
   "settings.excludedHosts": "Excluded sites",
   "settings.captchaTakeover": "Click CAPTCHAs for me",
   "settings.essayDefaultWords": "Essay length (words)",

@@ -165,6 +165,14 @@ export function Behavior() {
             1000,
             120000,
           )}
+          {number(
+            "reviewTimeoutMs",
+            "AI review timeout (ms)",
+            "For double-checking a page and YOLO's AI navigation. Claude gets twice this. If time runs out, the page isn't double-checked.",
+            // Higher than storage allows: shorter reviews mostly time out, which skips them without an error.
+            60000,
+            600000,
+          )}
           {number("maxConcurrentRequests", "Parallel AI requests", "How many AI calls may run at once.", 1, 16)}
         </div>
       </details>
