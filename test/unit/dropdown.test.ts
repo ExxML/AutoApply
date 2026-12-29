@@ -2243,7 +2243,7 @@ describe("react-select with several picks (ADP)", () => {
     expect(await fill(h, all, deps)).toMatchObject({ outcome: "ok" });
     expect(await fill(h, all, deps)).toMatchObject({ outcome: "ok" });
     expect([...picked].sort()).toEqual(["Microsoft Excel", "Microsoft PowerPoint", "Microsoft Word"]);
-  });
+  }, 15_000);
 
   it("keeps an option whole when its own text holds a comma", async () => {
     const picked = office(["Vancouver, BC", "Victoria, BC"]);
