@@ -41,12 +41,25 @@ const BUTTONS = "button,[role=button]";
 const textOf = (el: Element) =>
   collapse(shownText(el).replace(/\p{Co}/gu, "")) || collapse(el.getAttribute("aria-label") ?? "");
 
+const RE_CANCEL = /^cancel$/i;
+/**
+ * An entry editor's Save worded as the button that opened it, right beside the editor's own Cancel: Oracle's "Cancel ·
+ * Add Experience". Unsaved, the jobs and degrees typed there were dropped.
+ */
+const addsEntry = (b: Element) =>
+  RE_ADD.test(textOf(b)) &&
+  !!kindOf(textOf(b)) &&
+  [...(b.parentElement?.children ?? [])].some((x) => x.matches(BUTTONS) && RE_CANCEL.test(textOf(x))) &&
+  // The opener is there still, if hidden: not one that stands beside a page's Cancel itself.
+  deepQueryAll(BUTTONS).some((x) => x !== b && collapse(x.textContent ?? "") === collapse(b.textContent ?? ""));
+
 /** An entry editor's Save by any name: Workable's is a bare "Update" beside its Cancel, and unsaved, Submit did nothing. */
 const isSave = (b: Element) =>
   RE_SAVE.test(textOf(b)) ||
   savesRecord(b) ||
+  addsEntry(b) ||
   (/^update$/i.test(textOf(b)) &&
-    deepQueryAll(BUTTONS, b.parentElement?.parentElement ?? b).some((x) => /^cancel$/i.test(textOf(x))));
+    deepQueryAll(BUTTONS, b.parentElement?.parentElement ?? b).some((x) => RE_CANCEL.test(textOf(x))));
 
 /** Elements in document order, through shadow roots (SmartRecruiters' sections live in them). */
 function* deepElements(root: ParentNode): Generator<Element> {
@@ -103,12 +116,35 @@ function widen(section: Element, head: Element): Element {
   return section;
 }
 
-/** Would submit a form: an entry Save never does, the application's own button may. */
+/** Would submit a form: an entry Save never does, the application's own button may. Oracle's saves have no type, though
+ * the whole application is one form: their click alone saves (saveEntries holds the form back). */
 const submitsForm = (b: Element) =>
-  b instanceof HTMLButtonElement && b.type === "submit" && !!b.form && !savesRecord(b);
+  b instanceof HTMLButtonElement && b.type === "submit" && !!b.form && !savesRecord(b) && !addsEntry(b);
 
 const saveButtons = () =>
   deepQueryAll(`${BUTTONS},a`).filter((b) => isSave(b) && !submitsForm(b) && pressableByPeople(b, textOf(b)));
+
+const TIMELINE = ".timeline-container";
+/** Entries on Oracle's timeline, which holds the fields of none and draws their Remove only while pointed at. */
+const onTimeline = (timeline: Element, kind: Kind) =>
+  deepQueryAll(`[class*="timeline-item--${kind}"]`, timeline).length;
+
+/** Oracle empties its timeline to draw it again, up to 0.6 s, once each entry is checked: counted then, it had none. */
+async function timelineDrawn() {
+  let last: string | undefined;
+  let since = 0;
+  await waitFor(() => {
+    const now = deepQueryAll(TIMELINE)
+      .map((t) => t.textContent)
+      .join();
+    if (now !== last) [last, since] = [now, Date.now()];
+    return Date.now() - since >= 1000;
+  }, 5000);
+}
+
+/** Kinds whose entry we saved but the page didn't show, by the page's address: another would be the same one again. */
+const unshown = new Set<string>();
+const unshownKey = (kind: Kind) => `${kind}|${location.pathname}`;
 
 /** The first visible Add button per kind, named by its own text or the nearest heading before it. */
 function findAdders(): Adder[] {
@@ -129,6 +165,7 @@ function findAdders(): Adder[] {
     const name = headed ? "" : collapse(el.getAttribute("aria-label") ?? "");
     const kind = headed || (RE_ADD.test(name) && kindOf(name));
     if (!kind || out.some((a) => a.kind === kind) || !clickable(el, label) || !pressableByPeople(el, label)) continue;
+    if (unshown.has(unshownKey(kind)) || addsEntry(el)) continue;
     let section: Element | null = parentOf((headed && head) || el);
     while (section && !composedContains(section, el)) section = parentOf(section);
     section ??= document.body;
@@ -138,7 +175,12 @@ function findAdders(): Adder[] {
     if (!headed)
       for (let p = parentOf(section); p && p !== document.body && !others(p) && !p.matches("form"); p = parentOf(p))
         section = p;
-    out.push({ kind, button: el, section, count: entryCount(section) });
+    const timeline = el.closest(TIMELINE);
+    out.push(
+      timeline
+        ? { kind, button: el, section: timeline, count: onTimeline(timeline, kind) }
+        : { kind, button: el, section, count: entryCount(section) },
+    );
   }
   return out;
 }
@@ -213,8 +255,11 @@ export async function expandSections(signal: AbortSignal): Promise<void> {
   });
 }
 
-/** The entry each editor our Add opened is for, by its Save button: `n` where saved ones came before it. */
-const opened = new Map<HTMLElement, { kind: Kind; n?: number }>();
+/** The entry each editor our Add opened is for, by its Save button: its place, `n`, where the form doesn't show it, and
+ * how many were there, `count`. */
+const opened = new Map<HTMLElement, { kind: Kind; n?: number; count: number }>();
+/** Kinds whose Add went away while another's editor was open (Oracle's), to be added once that one is saved. */
+const waiting = new Set<Kind>();
 
 /**
  * The work or education entry a field of such an editor belongs to, when the ones before it are saved and gone from the
@@ -230,17 +275,29 @@ export function editorEntry(field: Element): { kind: EntryKind; n: number } | nu
   return null;
 }
 
-/** Whether a section whose entry was just saved still holds fewer than the profile. */
+/** Whether a section whose entry was just saved, or that waited for one to be, still holds fewer than the profile. */
 export const moreEntries = (want: EntryCounts, saved: Set<Kind>): boolean =>
-  findAdders().some((a) => saved.has(a.kind) && a.count < want[a.kind]);
+  findAdders().some((a) => (saved.has(a.kind) || (saved.size > 0 && waiting.has(a.kind))) && a.count < want[a.kind]);
+
+/**
+ * An Add button of Oracle's timeline, ours alone: the AI review pressed it for a job it missed there, and the entry that
+ * opened, not known as that job's, got the first one again.
+ */
+export const addsToTimeline = (el: Element): boolean => RE_ADD.test(textOf(el)) && !!el.closest(TIMELINE);
 
 /**
  * Clicks Add until each section holds as many entries as the profile; resolves once they are on the page, with the
  * Save buttons of the entry editors those clicks opened (for saveEntries).
  */
 export async function addEntries(want: EntryCounts, signal: AbortSignal): Promise<HTMLElement[]> {
+  waiting.clear();
   if (!Object.values(want).some(Boolean)) return [];
-  let adders = findAdders().filter((a) => a.count < want[a.kind]);
+  const missing = () => findAdders().filter((a) => a.count < want[a.kind]);
+  let adders = missing();
+  if (adders.some((a) => a.section.matches(TIMELINE))) {
+    await timelineDrawn();
+    adders = missing();
+  }
   if (!adders.length) return [];
   const before = new Set(saveButtons());
   // Pages may focus or scroll to the new entry.
@@ -249,7 +306,10 @@ export async function addEntries(want: EntryCounts, signal: AbortSignal): Promis
     // new Save button shows which click it answers.
     for (const kind of adders.map((a) => a.kind)) {
       let adder = adders.find((a) => a.kind === kind);
-      const saved = !!adder?.count && !deepQueryAll(FIELDS, adder.section).length;
+      if (!adder) waiting.add(kind);
+      // On a timeline the first too: one "Work and Education" heading stands over both kinds.
+      const saved =
+        !!adder && (adder.count > 0 || adder.section.matches(TIMELINE)) && !deepQueryAll(FIELDS, adder.section).length;
       for (let have = adder?.count ?? 0; adder && have < want[kind] && !signal.aborted; have++) {
         const { button, section, count } = adder;
         const editors = saveButtons();
@@ -259,7 +319,7 @@ export async function addEntries(want: EntryCounts, signal: AbortSignal): Promis
           3000,
         );
         for (const b of saveButtons())
-          if (!editors.includes(b)) opened.set(b, { kind, ...(saved ? { n: have + 1 } : {}) });
+          if (!editors.includes(b)) opened.set(b, { kind, count, ...(saved ? { n: have + 1 } : {}) });
         // A click that added nothing countable (opened a dialog, unknown markup) is never repeated.
         if (!grew) break;
         // Workday re-renders its sections: Add becomes "Add Another".
@@ -283,8 +343,10 @@ export function filledEditors(ours: (box: Element) => boolean): HTMLElement[] {
       const others = deepQueryAll(save.matches("a") ? `${BUTTONS},a` : BUTTONS, box).filter(
         (b) => b !== save && isVisible(b),
       );
-      if (others.some((b) => isSave(b) || RE_ADD.test(textOf(b)) || isForbiddenClick(b))) return false;
-      if (others.some((b) => /^cancel$/i.test(textOf(b))) && ours(box)) return true;
+      // Oracle's Cancel is as typeless as its save.
+      const cancels = (b: Element) => addsEntry(save) && RE_CANCEL.test(textOf(b));
+      if (others.some((b) => isSave(b) || RE_ADD.test(textOf(b)) || (isForbiddenClick(b) && !cancels(b)))) return false;
+      if (others.some((b) => RE_CANCEL.test(textOf(b))) && ours(box)) return true;
     }
     return false;
   });
@@ -535,11 +597,22 @@ export async function saveEntries(saves: HTMLElement[]): Promise<Set<Kind>> {
         const values = texts.map((i) => collapse((i as HTMLInputElement).value)).filter(Boolean);
         if (values.length) savedRecords.push(values.slice(0, 2));
       }
+      const adds = addsEntry(b);
+      const form = adds && b instanceof HTMLButtonElement ? b.form : null;
+      const hold = (e: Event) => e.preventDefault();
+      form?.addEventListener("submit", hold, true);
       dispatching(() => b.click());
-      // An editor that fails validation stays open, its fields badged for the user.
-      const closed = await waitFor(() => !b.isConnected || !isVisible(b), 2000);
-      const kind = opened.get(b)?.kind;
-      if (closed && kind) saved.add(kind);
+      form?.removeEventListener("submit", hold, true);
+      const gone = () => !b.isConnected || !isVisible(b);
+      // An editor that fails validation stays open, its fields badged for the user. Off while it is being checked (Oracle).
+      const closed =
+        (await waitFor(gone, 2000)) || (adds && b.matches(":disabled") && (await waitFor(gone, 8000))) || false;
+      const entry = opened.get(b);
+      if (closed && entry) {
+        saved.add(entry.kind);
+        const shown = () => findAdders().some((a) => a.kind === entry.kind && a.count > entry.count);
+        if (adds && !(await waitFor(shown, 3000))) unshown.add(unshownKey(entry.kind));
+      }
       // Workable notes a save 200 ms later, over a copy of its state: the next one sooner put back this one's "unsaved
       // changes", and the application was refused.
       await sleep(400);

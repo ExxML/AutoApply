@@ -80,6 +80,7 @@ import {
   kindOf,
   neverSent,
   lockedOut,
+  oracleSent,
   refused,
   securityQuestion,
   looping,
@@ -1957,7 +1958,7 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
     )
       kind = "closed";
     // The page's own address: sender.url stays the one the page loaded with when it moves on by itself (Wide World).
-    if (workdaySent(url, run.steps.at(-1))) kind = "success";
+    if (workdaySent(url, run.steps.at(-1)) || oracleSent(url, !!run.sent)) kind = "success";
     // Not once an application's form was filled: it may have been sent.
     const applying = run.steps.some((s) => s.startsWith("form|") && Number(s.split("|").pop()) > 2);
     if (kind === "unknown" && run.host === "frame" && !applying && errorPage(facts)) kind = "blocked";

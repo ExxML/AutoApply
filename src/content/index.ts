@@ -52,6 +52,7 @@ import { dropUntaken, findDropzones, resumeAndTranscript } from "./fill/file";
 import { wakeSelect } from "./fill/native";
 import {
   addEntries,
+  addsToTimeline,
   clearLeftovers,
   describesEntry,
   editInvalidEntries,
@@ -1603,7 +1604,7 @@ async function reviewPage(groupId: string, ctrl: AbortController): Promise<"none
     }
     for (const ref of r.reveal.slice(0, 5)) {
       const el = snap.refs.get(ref);
-      if (!revealable(el) || revealed.has(el)) continue;
+      if (!revealable(el) || revealed.has(el) || addsToTimeline(el)) continue;
       revealed.add(el);
       dispatching(() => el.click());
       found = true;

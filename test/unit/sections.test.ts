@@ -2,6 +2,7 @@ import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { setBody, stubLayout } from "./dom";
 import {
   addEntries,
+  addsToTimeline,
   clearLeftovers,
   describesEntry,
   editInvalidEntries,
@@ -432,6 +433,125 @@ describe("entry editors with their own Save (SmartRecruiters)", () => {
     // A second fill finds the saved entries and adds no more.
     expect(await addEntries({ ...none, experience: 2 }, new AbortController().signal)).toEqual([]);
     expect(document.querySelectorAll(".title")).toHaveLength(0);
+  });
+});
+
+/**
+ * Oracle's "Work and education" timeline: while an entry is open its buttons and the entries saved are hidden, and its
+ * editor's save reads like the button that opened it, typeless though the whole application is one form.
+ */
+function oracle({ shown = true, valid = true } = {}) {
+  setBody(`<form id="application" method="post"><input aria-label="City"><h3>Work and Education</h3><div class="timeline-container">
+    <div class="actions"><button type="button">Add Experience</button><button type="button">Add Education</button></div>
+    <div class="timeline"></div><div class="editor"></div></div><button type="button">Submit</button></form>`);
+  const [form, actions, timeline, editor] = ["form", ".actions", ".timeline", ".editor"].map((q) =>
+    document.querySelector<HTMLElement>(q)!,
+  );
+  const saved: string[] = [];
+  let sent = 0;
+  form.addEventListener("submit", (e) => (e.defaultPrevented ? 0 : sent++));
+  actions.querySelectorAll("button").forEach((add, i) =>
+    add.addEventListener("click", () => {
+      actions.hidden = timeline.hidden = true;
+      editor.innerHTML = `<div><label>${i ? "School" : "Employer Name"} <input></label></div>
+        <div class="footer"><button class="cancel">Cancel</button><button class="save">${add.textContent}</button></div>`;
+      editor.querySelector(".save")!.addEventListener("click", () => {
+        if (!valid) return;
+        saved.push(add.textContent!);
+        editor.innerHTML = "";
+        actions.hidden = timeline.hidden = false;
+        // Drawn once checked, with an Edit and a Remove only while pointed at.
+        setTimeout(() => {
+          if (shown)
+            timeline.insertAdjacentHTML(
+              "beforeend",
+              `<div class="beautiful-timeline-item beautiful-timeline-item--${i ? "educations" : "experiences"}__${saved.length}"
+                data-profile-item-tile="true" role="group">Entry</div>`,
+            );
+        }, 300);
+      });
+    }),
+  );
+  return { saved, sent: () => sent };
+}
+/** The fill's passes: open what's missing, save it, and again while more is wanted. */
+async function passes(want: EntryCounts) {
+  const places: unknown[] = [];
+  for (let i = 0; i < 10; i++) {
+    const saves = await addEntries(want, new AbortController().signal);
+    places.push(...saves.map(() => editorEntry(document.querySelector("label input")!)?.n));
+    if (!moreEntries(want, await saveEntries(saves))) break;
+  }
+  return places;
+}
+
+describe("an entry's save worded as the button that opened it (Oracle)", () => {
+  it("saves each entry, its kinds in turn, and never sends the application's form", async () => {
+    const { saved, sent } = oracle();
+    const want = { ...none, experience: 2, education: 1 };
+    expect(await passes(want)).toEqual([1, 2, 1]); // which job or degree each is for
+    expect(saved).toEqual(["Add Experience", "Add Experience", "Add Education"]);
+    expect(sent()).toBe(0);
+    // A later pass over the same page adds none, nor may the AI review.
+    await passes(want);
+    expect(saved).toHaveLength(3);
+    const [add, , send] = document.querySelectorAll("button");
+    expect([addsToTimeline(add), addsToTimeline(send)]).toEqual([true, false]);
+  }, 15_000);
+
+  it("saves entries listed as tiles, one at a time", async () => {
+    setBody(`<form><h3>Languages</h3><div class="item"><ul></ul>
+      <div class="add"><button type="button">Add Language</button></div><div class="content"></div></div></form>`);
+    const [tiles, add, content] = ["ul", ".add", ".content"].map((q) => document.querySelector<HTMLElement>(q)!);
+    let n = 0;
+    add.firstElementChild!.addEventListener("click", () => {
+      add.hidden = true;
+      content.innerHTML = `<label>Language <input></label><div class="footer"><button>Cancel</button><button>Add Language</button></div>`;
+      content.querySelectorAll("button")[1].addEventListener("click", () => {
+        tiles.insertAdjacentHTML(
+          "beforeend",
+          `<li>Language ${++n}<button type="button" aria-label="Delete"></button></li>`,
+        );
+        content.innerHTML = "";
+        add.hidden = false;
+      });
+    });
+    await passes({ ...none, languages: 2 });
+    await passes({ ...none, languages: 2 });
+    expect(n).toBe(2);
+  }, 15_000);
+
+  it("waits for a timeline still being drawn before it counts", async () => {
+    const { saved } = oracle();
+    const timeline = document.querySelector(".timeline")!;
+    setTimeout(() => {
+      timeline.innerHTML = `<div class="beautiful-timeline-item beautiful-timeline-item--experiences__1">Entry</div>`;
+    }, 600);
+    await passes({ ...none, experience: 1 });
+    expect(saved).toEqual([]);
+  });
+
+  it("adds no entry twice where the page doesn't show the one saved", async () => {
+    history.replaceState(null, "", "/unshown");
+    const { saved } = oracle({ shown: false });
+    await passes({ ...none, experience: 2 });
+    await passes({ ...none, experience: 2 });
+    expect(saved).toEqual(["Add Experience"]);
+    history.replaceState(null, "", "/");
+  }, 15_000);
+
+  it("leaves an entry the page refuses open, to be saved once it is filled", async () => {
+    const { saved } = oracle({ valid: false });
+    await passes({ ...none, experience: 1 });
+    expect(saved).toEqual([]);
+    const ours = (box: Element) => !!box.querySelector(".editor input, label input");
+    expect(filledEditors(ours).map((b) => b.className)).toEqual(["save"]);
+  });
+
+  it("takes no opener beside a page's own Cancel for one", () => {
+    setBody(`<form><label>City <input value="x"></label><p><button type="button">Cancel</button>
+      <button type="button">Add Experience</button></p></form>`);
+    expect(filledEditors(() => true)).toEqual([]);
   });
 });
 

@@ -139,6 +139,13 @@ function stepKind(f: PageFacts, hidden: boolean, sent: boolean): StepKind {
 }
 
 /**
+ * Oracle opens the candidate's own page once an application is in, whatever that lists: a draft of another job there read
+ * as a form, and the run opened it. `sent`: this run pressed Submit.
+ */
+export const oracleSent = (url: string, sent: boolean) =>
+  sent && /^https:\/\/[^?#]+\/CandidateExperience\/[^?#]+\/my-profile\/?([?#]|$)/i.test(url);
+
+/**
  * Workday sends an application submitted without an account to its job list, the application's id in the address, under
  * a dialog offering to create one: a sign-up, by its fields (Pawtucket). `last`: the run's step before.
  */

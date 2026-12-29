@@ -135,8 +135,10 @@ export const findApply = () =>
   findButton(RE_APPLY, WORKDAY.apply, undefined, menuApply) ?? findButton(RE_APPLY, WORKDAY.apply) ?? looseApply();
 /** The progress bar's own "Review" (Phenom's <li role=button>): on the review page it was pressed in place of Submit. */
 const stepTab = (el: HTMLElement) => /^review$/i.test(labelOf(el)) && !!el.closest("li,[role=tab]");
-export const findNext = () => findButton(RE_NEXT, WORKDAY.next, undefined, stepTab);
 export const findSubmit = () => findButton(RE_SUBMIT, [], undefined, menuApply);
+/** Oracle's "Submit · Review application": the second only asks its chat assistant for advice, and was pressed for good. */
+const advises = (el: HTMLElement) => /^review (my |your |the )?application$/i.test(labelOf(el)) && !!findSubmit();
+export const findNext = () => findButton(RE_NEXT, WORKDAY.next, undefined, (el) => stepTab(el) || advises(el));
 const RE_SEND_APPLICATION =
   /^(submit( (my |your |the )?application)?|send (my )?application|complete (my )?application|submit and finish|confirm (and|&) submit|soumettre( (ma|la|votre) (candidature|demande))?|envoyer (ma|la|votre) (candidature|demande))$/i;
 export const findSend = () => findButton(RE_SEND_APPLICATION);

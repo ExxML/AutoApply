@@ -1258,6 +1258,13 @@ describe("YOLO buttons", () => {
     expect(findNext()).toBeNull();
     setBody(`<button>Review</button>`);
     expect(findNext()?.textContent).toBe("Review");
+    // Beside a Submit it only asks a chat assistant for advice (Oracle); alone, or while Submit is off, it is the way on.
+    setBody(`<button>Submit</button><button>Review application</button>`);
+    expect([findNext(), findSubmit()?.textContent]).toEqual([null, "Submit"]);
+    for (const submit of ["", "<button disabled>Submit</button>"]) {
+      setBody(`${submit}<button>Review application</button>`);
+      expect(findNext()?.textContent).toBe("Review application");
+    }
     // iCIMS' first step, with the login inside the form.
     setBody(`<input type="submit" value="Submit Profile">`);
     expect(findNext()).not.toBeNull();
