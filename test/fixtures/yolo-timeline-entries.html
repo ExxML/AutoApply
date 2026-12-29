@@ -27,7 +27,9 @@
         </div>
         <div id="view"></div>
       </div>
-      <button type="button" id="go">Submit application</button>
+      <button type="button" id="go">Submit</button>
+      <!-- Only asks the site's chat assistant for advice. -->
+      <button type="button">Review application</button>
     </form>
     <script>
       const [view, go, missing] = ["view", "go", "missing"].map((id) => document.getElementById(id));
