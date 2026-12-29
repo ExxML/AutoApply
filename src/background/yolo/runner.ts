@@ -1,7 +1,13 @@
 // One YOLO run at a time: a queued job (or a page read for discovery) loaded in a host and driven by the content
 // script inside it (src/content/yolo), which reports each step and the outcome. The run lives in session storage, so
 // a service-worker restart mid-application loses nothing but in-memory waiters.
-import { CAPTCHA_SELF_CLEAR_MS, CAPTCHA_WAIT_MS, EMAIL_WAIT_MS, topLevelUrl } from "../../shared/constants";
+import {
+  CAPTCHA_SELF_CLEAR_MS,
+  CAPTCHA_WAIT_MS,
+  EMAIL_WAIT_MS,
+  isSocialUrl,
+  topLevelUrl,
+} from "../../shared/constants";
 import type { YoloResult } from "../../shared/messages";
 import { createStorage, session } from "../../shared/storage";
 import type { Guess, QueueItem, SubmissionReview } from "../../shared/yolo";
@@ -255,16 +261,22 @@ let openedListener: ((tab: chrome.tabs.Tab) => void) | null = null;
 
 export function watchTab(run: Run) {
   unwatchTab();
+  // YOLO's group the run's tab is in. A tab opened from a background tab names the one in front of the user as its
+  // opener, but joins the group of the one it came from. The user's own tab may be in a group with their other tabs.
+  let group: number | undefined;
+  const inGroup = (groupId = -1) => void (group = groupId < 0 || ownTab(run) ? undefined : groupId);
   tabListener = (id, info) => {
-    if (id === run.tabId && info.status === "complete") void attach(id);
+    if (id !== run.tabId) return;
+    if (info.groupId !== undefined) inGroup(info.groupId);
+    if (info.status === "complete") void attach(id);
   };
   // A page opening its next step in a new tab: carry on in the run's tab instead.
   openedListener = (tab) => {
     const id = tab.id;
-    if (tab.openerTabId !== run.tabId || id === undefined) return;
+    if (id === undefined || (tab.openerTabId !== run.tabId && (group === undefined || tab.groupId !== group))) return;
     const follow = (url: string | undefined) => {
       void closeTab(id);
-      if (url && run.tabId !== undefined) void chrome.tabs.update(run.tabId, { url });
+      if (url && !isSocialUrl(url) && run.tabId !== undefined) void chrome.tabs.update(run.tabId, { url });
     };
     const url = tab.pendingUrl || tab.url;
     // The browser's own new tab page: the user, in the run's tab (at its CAPTCHA), opened a tab for themselves.
@@ -291,7 +303,10 @@ export function watchTab(run: Run) {
   // The user's own job tab may start in a collapsed group; one collapsed later is index.ts's (keepExpanded).
   void chrome.tabs
     .get(run.tabId)
-    .then((t) => expandGroup(t.groupId))
+    .then((t) => {
+      inGroup(t.groupId);
+      return expandGroup(t.groupId);
+    })
     .catch(() => undefined);
 }
 

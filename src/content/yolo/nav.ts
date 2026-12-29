@@ -1,4 +1,5 @@
 // YOLO's navigation: finding and pressing Apply / Next / Submit, the clicks a normal fill never makes.
+import { isSocialUrl } from "../../shared/constants";
 import { collapse } from "../../shared/normalize";
 import { pointerClick, uploadsSettled } from "../fill/events";
 import { preferSeen, pressableByPeople } from "../scan/traps";
@@ -247,6 +248,7 @@ const RE_NAV_AVOID =
  */
 export function pressable(el: HTMLElement | undefined): el is HTMLElement {
   if (!el?.isConnected || el.closest(HOST_TAG)) return false;
+  if (isSocialUrl(el.closest<HTMLAnchorElement>("a[href]")?.href ?? "")) return false;
   const label = labelOf(el);
   return !RE_NAV_AVOID.test(label) && pressableByPeople(el, label);
 }

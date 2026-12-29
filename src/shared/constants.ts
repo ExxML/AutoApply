@@ -82,6 +82,12 @@ export const ATS_PATH_REQUIREMENTS: Record<string, RegExp> = {
   "adp.com": /recruit/i,
 };
 
+/** A video or social media page, which no application goes through: a posting's footer links to them. Not their own job pages. */
+export const isSocialUrl = (url: string) =>
+  /^https?:\/\/((www|m|mobile)\.)?(youtube\.com|youtu\.be|vimeo\.com|tiktok\.com|instagram\.com|facebook\.com|twitter\.com|x\.com|threads\.(net|com)|pinterest\.com|reddit\.com|spotify\.com|twitch\.tv)(\/(?!jobs|careers)|[?#]|$)/i.test(
+    url,
+  );
+
 /**
  * An address to open as a tab's own page. A desktop iCIMS page wraps its content in a frame of its own, and that
  * frame's address (`in_iframe=1`) opened on its own redirects back to the wrapper: Oscorp's runs looped there. Its mobile

@@ -156,11 +156,12 @@ describe("the navigator and reveal presses skip buttons meant for bots", () => {
       <button id="bots">Automated applicants click here</button>
       <button id="ai">AI agents: apply here</button>
       <div aria-hidden="true"><button id="aria" tabindex="-1">Next</button></div>
-      <button id="google">Sign in with Google</button>`);
+      <button id="google">Sign in with Google</button>
+      <a id="video" href="https://www.youtube.com/watch?v=1">Continue</a>`);
     box(document.getElementById("tiny")!, { width: 1, height: 1 });
     const ok = (id: string) => pressable(document.getElementById(id)!);
     expect(ok("ok")).toBe(true);
-    for (const id of ["tiny", "bots", "ai", "aria", "google"]) expect(ok(id)).toBe(false);
+    for (const id of ["tiny", "bots", "ai", "aria", "google", "video"]) expect(ok(id)).toBe(false);
     expect(revealable(document.getElementById("tiny")!)).toBe(false);
   });
 });

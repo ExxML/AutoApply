@@ -1296,3 +1296,38 @@ test("reads a notice to its end for the acknowledgement it locks (Hammerco)", as
   await queue(sw, `${BASE}yolo-notice-scroll.html`, { reviewFills: false, aiNavigation: false, tabFallback: false });
   await outcome(sw).toBe("submitted");
 });
+
+// Initech's: a real click meant for Submit opened the YouTube link in the footer, in a tab that stayed (2026-12-28).
+for (const [name, mode, front, sent] of [
+  ["on a page that scrolls smoothly", "", true, "true"],
+  ["on a page that moves under the pointer", "moves", true, "false"],
+  ["in a background tab whose button opens the next step in a new tab", "next", false, undefined],
+  ["in a background tab whose button also opens a video", "video", false, "true"],
+] as const)
+  test(`a real click reaches only its button and leaves no stray tab: ${name}`, async ({ sw, context }) => {
+    test.setTimeout(90_000);
+    const opened: string[] = [];
+    const said: string[] = [];
+    await context.route("https://www.youtube.com/**", (r) => r.fulfill({ contentType: "text/html", body: "Video" }));
+    context.on("page", (p) => {
+      opened.push(p.url());
+      p.on("console", (m) => said.push(m.text()));
+    });
+    await seed(sw, { caps: true, settings: { reviewFills: false } });
+    if (front)
+      await sw.evaluate(() =>
+        chrome.tabs.onCreated.addListener((t) => {
+          if (/smooth/.test(t.pendingUrl || t.url || "")) void chrome.tabs.update(t.id!, { active: true });
+        }),
+      );
+    await queue(sw, `${BASE}yolo-smooth-scroll.html${mode && `?${mode}`}`, {
+      realInput: "clicks",
+      aiNavigation: false,
+      reviewFills: false,
+    });
+    await outcome(sw).toBe("submitted");
+    expect(said.find((s) => s.startsWith("sent "))).toBe(sent && `sent ${sent}`);
+    expect(opened.filter((u) => u.includes("no-form"))).toEqual([]);
+    const left = () => sw.evaluate(async () => (await chrome.tabs.query({})).map((t) => t.url));
+    await expect.poll(async () => (await left()).filter((u) => /^http/.test(u ?? ""))).toEqual([]);
+  });

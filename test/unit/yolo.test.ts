@@ -50,7 +50,7 @@ import {
   waitForEmail,
 } from "../../src/background/yolo/gmail";
 import { letterText, LINES_PER_PAGE, textLines, textPdf, wrap } from "../../src/background/yolo/pdf";
-import { ONE_PAGE_WORDS, topLevelUrl } from "../../src/shared/constants";
+import { isSocialUrl, ONE_PAGE_WORDS, topLevelUrl } from "../../src/shared/constants";
 import {
   accountCompany,
   accountKey,
@@ -244,6 +244,24 @@ describe("job keys", () => {
       "https://career-hcm20.ns2cloud.com/careers?company=L3HHCM20",
     );
     expect(restartUrl("https://jobs.lever.co/x/1/apply")).toBe("https://jobs.lever.co/x/1/apply");
+  });
+
+  it("knows a video or social media page from a place to apply", () => {
+    for (const u of [
+      "https://www.youtube.com/watch?v=1",
+      "https://youtu.be/1",
+      "http://x.com",
+      "https://m.facebook.com/a",
+    ])
+      expect(isSocialUrl(u), u).toBe(true);
+    for (const u of [
+      "https://www.twitch.tv/jobs/1",
+      "https://careers.tiktok.com/position/1",
+      "https://www.linkedin.com/jobs/view/1",
+      "https://jobs.lever.co/x/1?source=https://youtube.com/a",
+      "https://netflix.com/",
+    ])
+      expect(isSocialUrl(u), u).toBe(false);
   });
 
   it("opens an iCIMS page's own frame as its mobile view in a tab", () => {

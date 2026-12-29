@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Apply for Data Intern</title>
+    <style>
+      /* Initech's Avature: a page that scrolls smoothly, its checkbox drawn over a 1px one, and under its Submit a
+         footer of links to social media, each in a new tab. */
+      html {
+        scroll-behavior: smooth;
+      }
+      body {
+        margin: 0;
+      }
+      #agree {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+      }
+      #social {
+        display: block;
+        height: 1200px;
+      }
+    </style>
+    <!-- What marks the page as graded by a bot check (scoreCheck). -->
+    <script src="common.js?/recaptcha/"></script>
+  </head>
+  <body>
+    <main>
+      <h1>Apply for Data Intern</h1>
+      <p style="height: 420px">Thank you for your interest in this position.</p>
+      <p><input id="agree" type="checkbox" required /> <label for="agree">I agree to the privacy policy *</label></p>
+      <button id="send" type="button">Submit application</button>
+    </main>
+    <footer>
+      <a id="social" href="http://localhost:5502/jobs/no-form.html" target="_blank" rel="noopener noreferrer">
+        Open our video channel in a new tab
+      </a>
+    </footer>
+    <script>
+      const main = document.querySelector("main");
+      const mode = location.search.slice(1);
+      document.getElementById("send").addEventListener("click", (e) => {
+        // The next step in a new tab, or its video beside the form.
+        if (mode === "next") return void open("yolo-thanks.html", "_blank", "noopener");
+        if (mode === "video") open("https://www.youtube.com/watch?v=1", "_blank", "noopener");
+        main.innerHTML = `<h1>Thank you for applying!</h1><p>We received your application.</p>`;
+        console.log(`sent ${e.isTrusted}`);
+      });
+      // Moves as the pointer comes back for the click, after it was measured: the footer is under it then.
+      let last = 0;
+      addEventListener("mousemove", (e) => {
+        if (mode === "moves" && last && e.target.id === "send" && performance.now() - last > 120)
+          main.style.marginTop = "-300px";
+        last = performance.now();
+      });
+    </script>
+  </body>
+</html>
