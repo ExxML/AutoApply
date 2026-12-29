@@ -8,6 +8,7 @@ import {
   sameKey,
   leftPosting,
   namesPosting,
+  recordKey,
   postingNumber,
   restartUrl,
   strayed,
@@ -2242,4 +2243,21 @@ it("stops an account step whose fields multiply, not a sign-in in several parts"
   const forms = [3, 5, 7, 9, 11].map((n) => `form|/apply|Apply|${n}`);
   expect(looping(forms, forms[4], false)).toBe(false);
   expect(looping([forms[0], forms[0], forms[0]], forms[0], false)).toBe(true);
+});
+
+describe("a posting only the site's own parameter names", () => {
+  const apply = (id: number) => `https://jobs.example.com/en_US/externaljobs/ApplicationMethods?folderId=${id}`;
+  it("is a job of its own (Avature): one's record doesn't skip the next", () => {
+    expect(jobKey(apply(531804))).not.toBe(jobKey(apply(532096)));
+    expect(sameKey(jobKey(apply(531804)), jobKey(`${apply(531804)}&source=LinkedIn&utm_id=12345`))).toBe(true);
+    // Recorded before its number was part of the key.
+    const old = { key: "jobs.example.com/en_us/externaljobs/applicationmethods", url: apply(531804) };
+    expect(recordKey(old)).toBe(jobKey(apply(531804)));
+  });
+  it("keeps the keys of postings their path names, whatever else the address says", () => {
+    expect(jobKey("https://jobs.example.com/job/531804?folderId=99999")).toBe("jobs.example.com/job/531804");
+    expect(jobKey("https://jobs.example.com/careers/intern?siteId=12345&campaignId=99999&step=1000")).toBe(
+      "jobs.example.com/careers/intern",
+    );
+  });
 });

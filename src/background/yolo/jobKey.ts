@@ -14,6 +14,24 @@ const parse = (raw: string) => {
 /** Query parameters that name the posting; every other one (utm_*, ref, source…) is tracking. */
 const ID_PARAMS = ["gh_jid", "jk", "jobid", "job", "id", "req", "requisitionid", "token", "for", "pid"];
 
+/**
+ * On a page whose path names no posting, the parameters that do under a name of the site's own: every job of an Avature
+ * site applies at ".../ApplicationMethods?folderId=531804", and the first one's record had the next seven skipped as
+ * applied to.
+ */
+const RE_ID_NAME =
+  /(id|no|num(ber)?|code|key|job|req(uisition)?|posting|vacancy|opening|position|opportunity|folder)$/i;
+const RE_NOT_JOB_ID =
+  /utm|source|src|campaign|session|track|visit|click|ref|site|org|company|client|portal|lang|locale|board|section|tenant|user|candidate|step|page|form/i;
+const RE_ACCOUNT_PATH = /(^|\/)(log-?in|sign-?(in|on|up)|sso)(\/|$)/i;
+const RE_ID_VALUE = /^([a-z]{0,4}[-_]?\d{3,}([-_]\d+)?|[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})$/i;
+const siteIds = (u: URL) =>
+  [...u.searchParams]
+    .filter(([k, v]) => RE_ID_NAME.test(k) && !RE_NOT_JOB_ID.test(k) && RE_ID_VALUE.test(v))
+    .map(([k, v]) => `${k.toLowerCase()}=${v.toLowerCase()}`)
+    .sort()
+    .join("&");
+
 export function jobKey(raw: string): string {
   const u = parse(raw);
   if (!u) return raw.trim().toLowerCase();
@@ -73,7 +91,9 @@ export function jobKey(raw: string): string {
     .join("/")
     .replace(/\/(apply(\/applymanually)?|application|thanks|confirmation)$/i, "")
     .toLowerCase();
-  const ids = ID_PARAMS.flatMap((k) => (q(k) ? [`${k}=${q(k)}`] : [])).join("&");
+  const ids =
+    ID_PARAMS.flatMap((k) => (q(k) ? [`${k}=${q(k)}`] : [])).join("&") ||
+    (/\d{3,}/.test(path) || RE_ACCOUNT_PATH.test(path) ? "" : siteIds(u));
   return `${host}/${path}${ids ? `?${ids}` : ""}`;
 }
 
@@ -99,7 +119,9 @@ export function sameKey(a: string, b: string): boolean {
 
 /** A record's key; one written before its posting's id was part of the key is read from its address instead. */
 export const recordKey = (a: { key: string; url: string }): string =>
-  /\/(opportunity(detail|apply)|viewrequisition|\d+\.careers)$/.test(a.key) ? jobKey(a.url) : a.key;
+  /\/(opportunity(detail|apply)|viewrequisition|\d+\.careers)$/.test(a.key) || /^[^:/]+\/[^\d?]*$/.test(a.key)
+    ? jobKey(a.url)
+    : a.key;
 
 /**
  * Whether the address names one posting. SuccessFactors' shared application page ("career4.successfactors.com/careers
