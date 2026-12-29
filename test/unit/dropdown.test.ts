@@ -17,7 +17,7 @@ import { fill } from "../../src/content/fill/engine";
 import { realClick } from "../../src/content/fill/events";
 import { uploadsSettled } from "../../src/content/fill/events";
 import { compatibleDoc, documentFits, dropUntaken, fillFile, findDropzones } from "../../src/content/fill/file";
-import { fillText, wakeSelect } from "../../src/content/fill/native";
+import { fillRadio, fillText, wakeSelect } from "../../src/content/fill/native";
 import { dropdownText, readValue } from "../../src/content/fill/verify";
 
 beforeAll(() => {
@@ -2112,5 +2112,71 @@ describe("a dropdown filled from the one before it", () => {
     at("how").addEventListener("change", changed);
     expect(await wakeSelect(at("source"))).toBe(false);
     expect(changed).not.toHaveBeenCalled();
+  });
+});
+
+describe("choices and dates that take only a person's way in", () => {
+  it("presses a radio's label when the page cancels a click on the radio it hides (Bootstrap)", async () => {
+    setBody(`<fieldset><legend>May we text you?</legend>
+      <label class="btn"><input type="radio" name="sms" value="true" required> Yes</label>
+      <label class="btn"><input type="radio" name="sms" value="false" required> No</label></fieldset>`);
+    for (const i of document.querySelectorAll("input"))
+      i.addEventListener("click", (e) => (e.stopPropagation(), e.preventDefault()));
+    for (const l of document.querySelectorAll("label"))
+      l.addEventListener("click", (e) => (e.preventDefault(), (l.querySelector("input")!.checked = true)));
+    const h = scan(newScanState()).handles[0];
+    expect(await fillRadio(h, "No")).toMatchObject({ outcome: "ok" });
+    expect(document.querySelector<HTMLInputElement>("input:checked")!.value).toBe("false");
+  });
+
+  /** A readonly box, its calendar beside it, each arrow named by the month it leads to. */
+  const calendar = (attrs = "required") => {
+    setBody(`<div><label for="d">When can you start?</label><div><input id="d" class="form-input-date" readonly ${attrs}
+      placeholder="December 28, 2026"></div><div role="tooltip" id="cal"></div></div>`);
+    const M = ["January", "February", "March", "April", "May", "June"];
+    let at = -1; // December 2026
+    const name = (i: number) => (i < 0 ? `${["November", "December"][i + 2]} 2026` : `${M[i]} 2027`);
+    const draw = () => {
+      const day = (n: number, other = "") => `<button type="button" class="day ${other}">${n}</button>`;
+      document.querySelector("#cal")!.innerHTML = `<button type="button" aria-label="${name(at - 1)}"></button>
+        <label aria-live="polite">${name(at)}</label><button type="button" aria-label="${name(at + 1)}"></button>
+        ${day(1, "day--not-this-month")}${Array.from({ length: 30 }, (_, i) => day(i + 1)).join("")}`;
+      const [back, on, ...days] = document.querySelectorAll<HTMLElement>("#cal button");
+      back.onclick = () => (at--, draw());
+      on.onclick = () => (at++, draw());
+      for (const d of days)
+        d.onclick = () => {
+          const month = d.className.includes("not-this") ? "WRONG" : name(at).split(" ")[0];
+          document.querySelector<HTMLInputElement>("#d")!.value = `${month} ${d.textContent}, ${name(at).slice(-4)}`;
+        };
+    };
+    draw();
+  };
+  it("picks the day in the calendar of a required date box that takes no typing", async () => {
+    calendar();
+    const [h] = scan(newScanState()).handles;
+    expect(await fillText(h, "2027-05-01")).toMatchObject({ outcome: "ok", shown: "May 1, 2027" });
+  });
+  it("leaves alone a readonly date nothing requires, or that holds one", () => {
+    calendar("");
+    expect(scan(newScanState()).handles).toHaveLength(0);
+    calendar(`required value="May 1, 2027"`);
+    expect(scan(newScanState()).handles).toHaveLength(0);
+  });
+
+  it("types a date the way the page's error asks for it (Cornerstone)", async () => {
+    setBody(
+      `<label for="d">Start Date</label><div><input id="d" type="text" required><span class="p-calendar"></span><div></div></div>`,
+    );
+    const el = document.querySelector("input")!;
+    el.addEventListener("focusout", () => {
+      if (/^\d\d\/\d{4}$/.test(el.value)) return void el.setAttribute("aria-invalid", "false");
+      el.value = "";
+      el.setAttribute("aria-invalid", "true");
+      el.parentElement!.lastElementChild!.innerHTML = `<p role="alert">Please enter a valid date in the format of mm/yyyy.</p>`;
+    });
+    const h = scan(newScanState()).handles[0];
+    expect(await fillText(h, "2026-01")).toMatchObject({ outcome: "ok" });
+    expect(el.value).toBe("01/2026");
   });
 });

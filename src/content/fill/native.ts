@@ -9,6 +9,7 @@ import { isVisible } from "../scan/visibility";
 import { isPlaceholderOption, nativeOptions } from "../scan/widgets";
 import { blur, dispatching, focus, key, realClick, setNativeValue, sleep, typeText, waitFor } from "./events";
 import { realFor, realType } from "../yolo/real";
+import { pickDay } from "./calendar";
 import { isOn, readValue, sameValue } from "./verify";
 
 export interface FillResult {
@@ -80,6 +81,15 @@ function sameDate(a: string, b: string, dayFirst: boolean): boolean {
 const RE_DATE_PH = /^(mm|dd|yyyy|yy)([/.-])(mm|dd|yyyy|yy)(?:\2(mm|dd|yyyy|yy))?$/i;
 const expectsDayFirst = (el: HTMLInputElement) => RE_DATE_PH.exec(el.placeholder.trim())?.[1].toLowerCase() === "dd";
 
+/** The format the page's error beside the box asks for: "Please enter a valid date in the format of mm/yyyy." (Cornerstone). */
+function statedFormat(el: HTMLInputElement): string {
+  for (let p = el.parentElement, i = 0; p && i < 4; p = p.parentElement, i++) {
+    const said = p.querySelector("[role=alert]")?.textContent;
+    if (said) return /\b(?:mm|dd|yyyy)([/.-])(?:mm|dd|yyyy)(?:\1(?:mm|dd|yyyy))?\b/i.exec(said)?.[0] ?? "";
+  }
+  return "";
+}
+
 /** Converts a value to what the input accepts: ISO for type=date/month, else the placeholder's format. */
 export function formatDateFor(el: HTMLInputElement, value: string): string {
   // A bare box beside a calendar icon on a US-English page takes MM/DD/YYYY: Cornerstone's "When will you be able to
@@ -96,7 +106,7 @@ export function formatDateFor(el: HTMLInputElement, value: string): string {
   if (el.type === "month") return `${p.y}-${pad(p.m)}`;
   // react-datepicker (Ashby) reads ISO dates as UTC, a day early west of Greenwich; its default format is MM/DD/YYYY.
   const picker = el.closest(".react-datepicker__input-container") || calendar ? "MM/DD/YYYY" : "";
-  const f = RE_DATE_PH.exec((el.placeholder || "").trim()) ?? RE_DATE_PH.exec(picker);
+  const f = RE_DATE_PH.exec((el.placeholder || "").trim()) ?? RE_DATE_PH.exec(statedFormat(el) || picker);
   if (!f) {
     // A date component's own pattern (UI5's <ui5-date-picker format-pattern="MMM d, y">), or a placeholder showing an
     // example ("e.g. Dec 31, 2025"): the date written the same way.
@@ -232,6 +242,8 @@ async function enterText(h: FieldHandle, raw: string): Promise<FillResult> {
   // A one-line box drops line breaks: a draft's paragraphs ran together there ("enjoy.I've built", Dover).
   let value = el instanceof HTMLInputElement ? formatDateFor(el, raw.replace(/\s*\n\s*/g, " ")) : raw;
   value = fitLength(value, h.desc.maxLength);
+  const day = el instanceof HTMLInputElement && el.readOnly ? parseDate(value, dayFirst) : null;
+  if (day && (await pickDay(el as HTMLInputElement, day))) return ok(el.value);
   const mode = h.desc.kind === "tel" ? "digits" : "text";
   const refusedBefore = refused(el); // a page that marks fields only on submit keeps its old mark meanwhile
   // Forms that take no "+" in an email (Mastercard's "Please enter valid email address"): its mailbox without the tag.
@@ -260,7 +272,7 @@ async function enterText(h: FieldHandle, raw: string): Promise<FillResult> {
   // declaring no format: the ways dates are written, until one is taken.
   const date = parseDate(value, dayFirst);
   if (date && el instanceof HTMLInputElement && !refusedBefore && (refused(el) || (await sleep(50), refused(el)))) {
-    for (const v of dateForms(date)) {
+    for (const v of new Set([formatDateFor(el, raw), ...dateForms(date)])) {
       focus(el);
       setNativeValue(el, v);
       blur(el);
@@ -401,6 +413,14 @@ export async function fillRadio(h: FieldHandle, text: string): Promise<FillResul
   clickChoice(m);
   await sleep(30);
   if (isOn(m)) return ok(text);
+  // Its label, which people click: Bootstrap's buttons cancel a click on the radio they hide, leaving it off
+  // (ClearCompany's Yes / No).
+  const label = m instanceof HTMLInputElement ? labelElementFor(m) : null;
+  if (label) {
+    realClick(label);
+    await sleep(30);
+    if (isOn(m)) return ok(text);
+  }
   // Button groups without ARIA state: a class change is the only signal; with none, assume success.
   const tracksState =
     m instanceof HTMLInputElement || ["aria-pressed", "aria-checked", "aria-selected"].some((a) => m.hasAttribute(a));

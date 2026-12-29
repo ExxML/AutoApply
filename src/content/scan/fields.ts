@@ -94,6 +94,12 @@ export const newScanState = (): ScanState => ({
   relabeled: new WeakMap(),
 });
 
+/** Locked to typing, but the form won't go on without the day picked in its calendar (fill/calendar.ts). */
+const picksDate = (el: HTMLInputElement | HTMLTextAreaElement) =>
+  !el.value &&
+  (el.required || el.getAttribute("aria-required") === "true") &&
+  /\bdate|date\b|date-?picker|calendar|yyyy|\b(19|20)\d\d\b/i.test(`${el.className} ${el.placeholder}`);
+
 /** Adopted controls still on the page and not already one of the scan's own units, as units. */
 function adoptedUnits(state: ScanState, units: Unit[]): Unit[] {
   const claimed = new Set<Element>(units.flatMap((u) => [u.el, ...(u.members ?? [])]));
@@ -305,6 +311,7 @@ function readFields(state: ScanState, root: Element | null): ScanResult {
       !forced &&
       (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) &&
       el.readOnly &&
+      !picksDate(el) &&
       u.kind !== "dropdown" &&
       !/^(radio|checkbox)$/.test(el.type)
     ) {
