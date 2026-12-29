@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Apply for Software Engineer Intern</title>
+  </head>
+  <body>
+    <!-- SmartRecruiters' city box: its suggestions fade in with a CSS animation inside a component, which never plays in
+         a page that isn't drawn, and text that wasn't picked from them is dropped on leaving. -->
+    <h1>Apply for Software Engineer Intern</h1>
+    <form onsubmit="return false;">
+      <p><label for="fn">First name *</label> <input id="fn" required /></p>
+      <x-autocomplete></x-autocomplete>
+      <button type="button" id="go">Submit application</button>
+    </form>
+    <script>
+      const CITIES = ["Vancouver, BC, Canada", "Vancouver, WA, US"];
+      customElements.define(
+        "x-dropdown",
+        class extends HTMLElement {
+          connectedCallback() {
+            this.attachShadow({ mode: "open" }).innerHTML = `<style>
+              @keyframes menu-open { from { opacity: 0; transform: scaleY(0.9); } to { opacity: 1; } }
+              .menu { animation: menu-open 0.2s ease-out; } .menu:not(.open) { display: none; }
+              </style><slot></slot><div class="menu"><slot name="menu"></slot></div>`;
+          }
+          show(on) {
+            this.shadowRoot.querySelector(".menu").classList.toggle("open", on);
+          }
+        },
+      );
+      customElements.define(
+        "x-autocomplete",
+        class extends HTMLElement {
+          connectedCallback() {
+            const root = this.attachShadow({ mode: "open" });
+            root.innerHTML = `<x-dropdown><label for="city">City *</label>
+              <input id="city" required role="combobox" aria-autocomplete="list" aria-controls="menu" aria-expanded="false" />
+              <div id="menu" role="listbox" slot="menu"></div></x-dropdown>`;
+            const [box, menu, drop] = ["#city", "#menu", "x-dropdown"].map((s) => root.querySelector(s));
+            box.addEventListener("input", () => {
+              this.picked = "";
+              setTimeout(() => {
+                const found = CITIES.filter((c) => box.value && c.toLowerCase().includes(box.value.toLowerCase()));
+                menu.innerHTML = found.map((c) => `<div role="option">${c}</div>`).join("");
+                drop.show(!!found.length);
+              }, 100);
+            });
+            menu.addEventListener("click", (e) => {
+              this.picked = box.value = e.target.textContent;
+              drop.show(false);
+            });
+            box.addEventListener("focusout", () => {
+              if (!this.picked) box.value = "";
+            });
+          }
+        },
+      );
+      document.getElementById("go").addEventListener("click", () => {
+        const city = document.querySelector("x-autocomplete").picked;
+        if (!document.getElementById("fn").value || !city) return;
+        localStorage.setItem("city", city);
+        location.href = "yolo-thanks.html";
+      });
+    </script>
+  </body>
+</html>

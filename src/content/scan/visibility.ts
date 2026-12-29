@@ -1,6 +1,7 @@
 // §11.3 visibility rules: where an element is laid out, and whether that leaves anything to see. Its own clips and
 // filters are cut.ts; what it is painted with, paint.ts; what lies over it, cover.ts; what makes a honeypot, traps.ts.
 import { cutAway, matrixOf } from "./cut";
+import { throttled } from "../yolo/frame";
 import { boxParent, parentOf } from "./traverse";
 
 /** How far the window and the scroll boxes around an element have moved it: not the window one held to it. */
@@ -77,11 +78,28 @@ export function isPainted(el: Element): boolean {
 
 /** The opacity at which a thing can no longer be seen. */
 export const FAINT = 0.1;
+/**
+ * An element's opacity; where nothing renders, once its own animation has ended. That never plays in a hidden tab, and a
+ * list fading in there stayed at 0: SmartRecruiters' city and job title suggestions read as hidden from people.
+ */
+function opacityOf(el: Element): number {
+  const now = () => Number(getComputedStyle(el).opacity || 1);
+  const o = now();
+  const running = o <= FAINT && throttled() ? (el.getAnimations?.() ?? []) : [];
+  if (!running.length) return o;
+  for (const a of running)
+    try {
+      a.finish();
+    } catch {
+      // one without an end (a spinner's)
+    }
+  return now();
+}
+
 /** Too transparent to see, by itself or with what holds it. */
 export function faint(el: Element): boolean {
   let opacity = 1;
-  for (let n: Element | null = el; n && opacity > FAINT; n = boxParent(n))
-    opacity *= Number(getComputedStyle(n).opacity || 1);
+  for (let n: Element | null = el; n && opacity > FAINT; n = boxParent(n)) opacity *= opacityOf(n);
   return opacity <= FAINT;
 }
 
