@@ -521,6 +521,16 @@ describe("an entry's save worded as the button that opened it (Oracle)", () => {
     expect(n).toBe(2);
   }, 15_000);
 
+  it("waits for a timeline still being drawn before it counts", async () => {
+    const { saved } = oracle();
+    const timeline = document.querySelector(".timeline")!;
+    setTimeout(() => {
+      timeline.innerHTML = `<div class="beautiful-timeline-item beautiful-timeline-item--experiences__1">Entry</div>`;
+    }, 600);
+    await passes({ ...none, experience: 1 });
+    expect(saved).toEqual([]);
+  });
+
   it("adds no entry twice where the page doesn't show the one saved", async () => {
     history.replaceState(null, "", "/unshown");
     const { saved } = oracle({ shown: false });

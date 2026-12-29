@@ -129,6 +129,19 @@ const TIMELINE = ".timeline-container";
 const onTimeline = (timeline: Element, kind: Kind) =>
   deepQueryAll(`[class*="timeline-item--${kind}"]`, timeline).length;
 
+/** Oracle empties its timeline to draw it again, up to 0.6 s, once each entry is checked: counted then, it had none. */
+async function timelineDrawn() {
+  let last: string | undefined;
+  let since = 0;
+  await waitFor(() => {
+    const now = deepQueryAll(TIMELINE)
+      .map((t) => t.textContent)
+      .join();
+    if (now !== last) [last, since] = [now, Date.now()];
+    return Date.now() - since >= 1000;
+  }, 5000);
+}
+
 /** Kinds whose entry we saved but the page didn't show, by the page's address: another would be the same one again. */
 const unshown = new Set<string>();
 const unshownKey = (kind: Kind) => `${kind}|${location.pathname}`;
@@ -279,7 +292,12 @@ export const addsToTimeline = (el: Element): boolean => RE_ADD.test(textOf(el)) 
 export async function addEntries(want: EntryCounts, signal: AbortSignal): Promise<HTMLElement[]> {
   waiting.clear();
   if (!Object.values(want).some(Boolean)) return [];
-  let adders = findAdders().filter((a) => a.count < want[a.kind]);
+  const missing = () => findAdders().filter((a) => a.count < want[a.kind]);
+  let adders = missing();
+  if (adders.some((a) => a.section.matches(TIMELINE))) {
+    await timelineDrawn();
+    adders = missing();
+  }
   if (!adders.length) return [];
   const before = new Set(saveButtons());
   // Pages may focus or scroll to the new entry.
