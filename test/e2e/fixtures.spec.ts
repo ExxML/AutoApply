@@ -135,8 +135,8 @@ test("iframe: a cross-origin child frame fills itself and the top-frame overlay 
   await expect(frame.locator("#fn")).toHaveValue("Ada");
   await expect(frame.locator("#ph")).toHaveValue("6045551234");
   await expect(frame.locator("#city")).toHaveValue("Vancouver");
+  await waitDone(page); // the résumé goes in last
   expect(await frame.locator("#cv").evaluate((i: HTMLInputElement) => i.files?.[0]?.name)).toBe("ada-resume.pdf");
-  await waitDone(page);
   await expect(page.locator("autoapply-root .panel .status")).toHaveText("Done · 6 filled · 0 AI drafts · 0 need you");
   // A click inside the child frame never reaches the top document; it must still collapse the overlay.
   const panel = page.locator("autoapply-root .panel");
