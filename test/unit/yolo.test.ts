@@ -2173,6 +2173,14 @@ describe("embedded steps", () => {
     expect(workdaySent("https://evil.example/?x=.myworkdayjobs.com/&Job_Application_ID=3b", "form|a")).toBe(false);
   });
 
+  it("knows an Oracle application sent by the candidate's page after its Submit, whatever drafts that lists", async () => {
+    const { oracleSent } = await import("../../src/background/yolo/classify");
+    const site = "https://acme.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1";
+    expect(oracleSent(`${site}/my-profile`, true)).toBe(true);
+    expect(oracleSent(`${site}/my-profile`, false)).toBe(false); // opened without a Submit
+    expect(oracleSent(`${site}/job/9067/apply/section/1`, true)).toBe(false); // Submit refused
+  });
+
   it("reads a page with required questions of its own beside an iframe as a form", async () => {
     const { kindOf } = await import("../../src/background/yolo/classify");
     const facts = {
