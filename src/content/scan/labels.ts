@@ -84,7 +84,16 @@ export function labelElementFor(el: HTMLElement): HTMLLabelElement | null {
 export function controlLabel(el: HTMLElement): string {
   // File pickers can be hidden behind a visible upload button. The accessibility tree omits their explicit name.
   const fileLabel = el instanceof HTMLInputElement && el.type === "file" ? el.getAttribute("aria-label") : null;
-  return ownName(el) || wrapperLabel(el) || collapse(fileLabel ?? "");
+  return ownName(el) || wrapperLabel(el) || hostName(el) || collapse(fileLabel ?? "");
+}
+
+/** What a component's host is labelled by, for the control in its shadow roots (ADP's <wfn-dropdown-list>, two up). */
+function hostName(el: HTMLElement): string {
+  for (let root = el.getRootNode(); root instanceof ShadowRoot; root = root.host.getRootNode()) {
+    const name = byIds(root.host, "aria-labelledby");
+    if (name) return name;
+  }
+  return "";
 }
 
 /**

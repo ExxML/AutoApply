@@ -341,3 +341,14 @@ test("consent: optional decline leaves unmatched opt-ins unticked and flags unse
   await expect(badge(page, "I agree to the Terms of Service")).toHaveAttribute("data-color", "yellow");
   await expect(page.locator("#r2")).not.toBeChecked(); // required consent is never declined
 });
+
+test("ADP's selects: a button in a shadow root whose list opens elsewhere, and Dojo's table", async ({ page, sw }) => {
+  await seed(sw);
+  await page.goto(BASE + "adp-selects.html");
+  await fillPage(page, sw);
+  await waitDone(page);
+  await expect(page.locator("#state")).toHaveAttribute("value", "BC");
+  await expect(page.locator("#shown")).toHaveText("Canada");
+  await expect(badge(page, "Province / Territory")).toHaveCount(1);
+  await expect(badge(page, "Enter text to filter your options")).toHaveCount(0);
+});

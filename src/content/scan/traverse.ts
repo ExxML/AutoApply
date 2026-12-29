@@ -71,7 +71,7 @@ export function collect(root: Element | null = document.body): Collected {
     else if (
       el.tagName === "BUTTON" ||
       el.matches(
-        "[role=button][aria-expanded][aria-controls],[role=button][aria-expanded][aria-haspopup][aria-labelledby]",
+        "[role=button][aria-expanded]:is([aria-controls],[aria-haspopup][aria-labelledby]),[role=button][aria-expanded][part]",
       )
     )
       out.buttons.push(el as HTMLButtonElement);

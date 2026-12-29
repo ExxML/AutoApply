@@ -24,8 +24,10 @@ export function isDropdownTrigger(el: HTMLElement): boolean {
 
 /** A wrapper counts as one dropdown only if it holds at most one real native control. */
 export function wrapsSingleControl(el: HTMLElement): boolean {
+  // Not the boxes a widget draws its arrow and marks with (Dojo's select: two readonly ones, role=presentation).
   return (
-    el.querySelectorAll("input:not([type=hidden]),textarea").length <= 1 && el.querySelectorAll("select").length <= 1
+    el.querySelectorAll("input:not([type=hidden],[role=presentation]),textarea").length <= 1 &&
+    el.querySelectorAll("select").length <= 1
   );
 }
 

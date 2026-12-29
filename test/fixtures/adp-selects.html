@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Personal Information</title>
+    <style>
+      [hidden] {
+        display: none !important;
+      }
+      .trigger-button {
+        width: 300px;
+        height: 30px;
+        border: 1px solid;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- ADP's selects. Workforce Now's: a button in two shadow roots, neither aria-haspopup nor aria-controls, whose
+         list and filter box move to the end of the page while open. Recruiting's (Dojo): a table acting as the list's
+         button, with two readonly boxes for its arrow and mark, opening on mousedown. -->
+    <h1>Personal Information</h1>
+    <form onsubmit="return false;">
+      <p><label for="fn">First Name *</label> <input id="fn" required /></p>
+      <div>
+        <div>
+          <label id="statelabel">Province / Territory<span>*</span></label>
+        </div>
+        <div><wfn-dropdown-list id="state" aria-labelledby="statelabel" required="true"></wfn-dropdown-list></div>
+      </div>
+      <div class="element">
+        <label class="required">Country</label>
+        <table
+          id="country"
+          class="dijitSelect"
+          role="listbox"
+          aria-haspopup="true"
+          aria-expanded="false"
+          tabindex="0"
+          aria-required="true"
+        >
+          <tbody role="presentation">
+            <tr role="presentation">
+              <td role="presentation">
+                <div role="presentation"><span role="option" id="shown">—&nbsp;Please Specify&nbsp;—</span></div>
+                <div><input value="Χ " type="text" tabindex="-1" readonly role="presentation" /></div>
+                <input type="hidden" name="country" value=" " aria-hidden="true" />
+              </td>
+              <td role="presentation"><input value="▼ " type="text" tabindex="-1" readonly role="presentation" /></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <button type="button">Next</button>
+    </form>
+    <script>
+      const PROVINCES = { AB: "Alberta", BC: "British Columbia", ON: "Ontario", YT: "Yukon" };
+      customElements.define(
+        "sdf-select-item",
+        class extends HTMLElement {
+          connectedCallback() {
+            if (!this.shadowRoot)
+              this.attachShadow({ mode: "open" }).innerHTML = `<div id="content"><slot></slot></div>`;
+          }
+        },
+      );
+      customElements.define(
+        "sdf-select-simple",
+        class extends HTMLElement {
+          connectedCallback() {
+            const root = this.attachShadow({ mode: "open" });
+            const items = Object.entries(PROVINCES).map(
+              ([k, v]) => `<sdf-select-item role="option" value="${k}">${k} - ${v}</sdf-select-item>`,
+            );
+            root.innerHTML = `<style>.trigger-button { width: 300px; height: 30px; border: 1px solid; } [hidden] { display: none; }</style>
+              <div part="label-container"><label id="label" part="label"><slot></slot></label></div>
+              <div><div role="button" part="frame" class="trigger-button" tabindex="0" aria-expanded="false" aria-disabled="false"
+                aria-labelledby="label selected-label select-placeholder"><span id="select-placeholder">Select one...</span></div></div>
+              <div id="pane" hidden><input id="select-filter-input" role="combobox" type="text" aria-expanded="true"
+                aria-label="Enter text to filter your options" aria-controls="listbox" placeholder="Filter..." />
+                <div id="listbox" role="listbox"><sdf-select-item role="option" aria-label="" value=""></sdf-select-item>${items.join("")}</div></div>`;
+            const [frame, pane] = [root.querySelector("[part=frame]"), root.querySelector("#pane")];
+            const show = (open) => {
+              frame.setAttribute("aria-expanded", String(open));
+              pane.hidden = !open;
+              (open ? document.body : root).append(pane);
+              if (open) pane.querySelector("input").focus();
+            };
+            frame.addEventListener("click", () => show(pane.hidden));
+            frame.addEventListener("keydown", (e) => e.key === "Escape" && show(false));
+            pane.addEventListener("click", (e) => {
+              const item = e.target.closest("sdf-select-item[value]:not([value=''])");
+              if (!item) return;
+              frame.innerHTML = `<span id="selected-label">${item.textContent}</span>`;
+              this.getRootNode().host.setAttribute("value", item.getAttribute("value"));
+              show(false);
+            });
+          }
+        },
+      );
+      customElements.define(
+        "wfn-dropdown-list",
+        class extends HTMLElement {
+          connectedCallback() {
+            this.attachShadow({ mode: "open" }).innerHTML = "<sdf-select-simple></sdf-select-simple>";
+          }
+        },
+      );
+      const type = document.getElementById("country");
+      type.addEventListener("mousedown", () => {
+        if (type.getAttribute("aria-expanded") === "true") return;
+        type.setAttribute("aria-expanded", "true");
+        const popup = document.createElement("div");
+        popup.className = "dijitPopup";
+        popup.innerHTML = `<table class="dijitMenu" role="listbox"><tbody>${["Brazil", "Canada", "United States"]
+          .map((t) => `<tr class="dijitMenuItem" role="option"><td>${t}</td></tr>`)
+          .join("")}</tbody></table>`;
+        document.body.append(popup);
+        const shut = () => {
+          type.setAttribute("aria-expanded", "false");
+          popup.remove();
+          document.removeEventListener("keydown", onKey);
+        };
+        const onKey = (e) => e.key === "Escape" && shut();
+        document.addEventListener("keydown", onKey);
+        popup.addEventListener("click", (e) => {
+          const t = e.target.closest("tr").textContent;
+          document.getElementById("shown").textContent = t;
+          type.querySelector("[name=country]").value = t.toLowerCase();
+          shut();
+        });
+      });
+    </script>
+  </body>
+</html>

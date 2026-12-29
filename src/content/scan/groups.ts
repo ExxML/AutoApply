@@ -218,10 +218,19 @@ export function buildUnits(c: Collected): Unit[] {
   for (const b of c.buttons) {
     if (taken.has(b) || !b.hasAttribute("aria-expanded") || !isVisible(b)) continue;
     const labelled = /^(true|listbox|menu)$/.test(b.getAttribute("aria-haspopup") ?? "") && labelledFromOutside(b);
-    if (!b.hasAttribute("aria-controls") && !labelled) continue;
+    // A select component's own button, beside the list it keeps in its shadow root (ADP's <sdf-select-simple>).
+    const root = b.getRootNode();
+    const component = root instanceof ShadowRoot && !!root.querySelector("[role=listbox]");
+    if (!b.hasAttribute("aria-controls") && !labelled && !component) continue;
     if (RE_NAV_BUTTON.test(textOf(b)) || !b.parentElement) continue;
     // One keeping its pick in a named hidden input is a form's select (Jane Street: "Select your college").
-    if (!labelled && !isQuestionContainer(b.parentElement, b) && !b.querySelector("input[type=hidden][name]")) continue;
+    if (
+      !labelled &&
+      !component &&
+      !isQuestionContainer(b.parentElement, b) &&
+      !b.querySelector("input[type=hidden][name]")
+    )
+      continue;
     take({ kind: "dropdown", el: b });
   }
 
