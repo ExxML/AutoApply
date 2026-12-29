@@ -11,6 +11,7 @@ import { pressableByPeople } from "../scan/traps";
 import { concealed, FAINT, isVisible } from "../scan/visibility";
 import { throttled } from "../yolo/frame";
 import { dispatching, holdScroll, isForbiddenClick, setNativeValue, sleep, waitFor } from "./events";
+import { unlockAgreements } from "./notices";
 
 type Kind = keyof EntryCounts;
 /** Past jobs; not those at the employer itself ("Work Experience with Precision Drilling"), beside "Previous Employment". */
@@ -163,6 +164,7 @@ function fadedBox(control: Element): Element | null {
  * taken for hidden ones. A page whose first two such boxes stay as they are shows none this way.
  */
 export async function revealOnScroll(signal?: AbortSignal): Promise<void> {
+  await unlockAgreements();
   const typed = deepQueryAll("input:not([type=hidden]),select,textarea").filter((c) => c.getClientRects().length);
   const boxes = new Set(typed.filter((c) => !isVisible(c)).flatMap((c) => fadedBox(c) ?? []));
   if (!boxes.size) return;

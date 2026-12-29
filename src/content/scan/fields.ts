@@ -211,7 +211,7 @@ function ownRegionText(el: Element, unit: Unit, units: Unit[]): string {
   return textOf(cur);
 }
 
-const isDisabled = (el: Element) =>
+export const isDisabled = (el: Element) =>
   // In a disabled fieldset too.
   el.matches(":disabled") || el.getAttribute("aria-disabled") === "true";
 

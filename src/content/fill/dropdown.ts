@@ -272,7 +272,7 @@ export async function closeDropdown(h: FieldHandle, c: HTMLElement | null) {
 // Virtualized lists re-render from scroll events, which fire on the next rendering frame. Hidden tabs render no
 // frames, so there the event is ours, fired at once, and nothing waits on frames. A visible tab can render none for a
 // while too (a just-opened tab on a loaded machine: 3 s): there ours follows if the browser's hasn't come.
-function scrollTo(s: HTMLElement, top: number) {
+export function scrollTo(s: HTMLElement, top: number) {
   const from = s.scrollTop;
   s.scrollTop = top;
   if (throttled()) return void s.dispatchEvent(new Event("scroll"));

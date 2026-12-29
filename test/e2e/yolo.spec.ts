@@ -1289,3 +1289,10 @@ test("picks from a list whose fade-in never plays in the hidden page (SmartRecru
   await page.goto(BASE + "no-form.html");
   expect(await page.evaluate(() => localStorage.getItem("city"))).toBe("Vancouver, BC, Canada");
 });
+
+test("reads a notice to its end for the acknowledgement it locks (Tesla)", async ({ sw }) => {
+  test.setTimeout(90_000);
+  await seed(sw, { caps: true });
+  await queue(sw, `${BASE}yolo-notice-scroll.html`, { reviewFills: false, aiNavigation: false, tabFallback: false });
+  await outcome(sw).toBe("submitted");
+});

@@ -10,6 +10,7 @@ import { isPlaceholderOption, nativeOptions } from "../scan/widgets";
 import { blur, dispatching, focus, key, realClick, setNativeValue, sleep, typeText, waitFor } from "./events";
 import { realFor, realType } from "../yolo/real";
 import { pickDay } from "./calendar";
+import { readNotices } from "./notices";
 import { isOn, readValue, sameValue } from "./verify";
 
 export interface FillResult {
@@ -432,6 +433,11 @@ export async function fillCheckbox(h: FieldHandle, checked: boolean): Promise<Fi
   if (isOn(h.el) !== checked) {
     clickChoice(h.el);
     await sleep(20);
+    // Refused until its notice is read.
+    if (checked && !isOn(h.el) && (await readNotices([h.el])) && !isOn(h.el)) {
+      clickChoice(h.el);
+      await sleep(20);
+    }
   }
   return isOn(h.el) === checked
     ? ok(checked ? "checked" : "unchecked")

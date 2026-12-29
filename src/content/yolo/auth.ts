@@ -13,6 +13,7 @@ import {
 import { isErr, send } from "../../shared/messages";
 import { workdayTenant } from "../../shared/workday";
 import { setNativeValue, sleep, typeText, waitFor } from "../fill/events";
+import { unlockAgreements } from "../fill/notices";
 import { isOn } from "../fill/verify";
 import { collapse } from "../../shared/normalize";
 import { deepQueryAll } from "../scan/traverse";
@@ -137,7 +138,7 @@ function openNotice() {
 async function confirmNotice(findAccept: () => HTMLElement | null) {
   // A press while the dialog still opens can miss (Westinghouse's stayed open): again until it goes.
   for (let k = 0; k < 3; k++) {
-    const accept = await waitFor(findAccept, 3000);
+    const accept = (await waitFor(findAccept, 3000)) ?? ((await unlockAgreements()) ? findAccept() : null);
     if (!accept) break;
     await sleep(300);
     press(accept);
@@ -160,6 +161,7 @@ const acceptIn = (notice: Element) =>
 export async function acceptOpenNotice(): Promise<boolean> {
   const notice = openNotice();
   if (!notice || deepQueryAll("input:not([type=hidden]),select,textarea", notice).length) return false;
+  await unlockAgreements(notice);
   if (!findButton(RE_ACCEPT_BTN, [], notice)) return false;
   await acceptIn(notice);
   return true;
