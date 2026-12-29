@@ -20,7 +20,7 @@ export type QueueSort = (typeof QUEUE_SORTS)[number];
 export const ADDED_PLACEMENTS = ["front", "order", "end"] as const;
 export type AddedPlacement = (typeof ADDED_PLACEMENTS)[number];
 
-/** The most YOLO applies to in one batch, and so the most applications' debug logs worth keeping. */
+/** The highest "Applications per batch" allowed: applications attempted, not counting skipped jobs. */
 export const MAX_BATCH_APPLICATIONS = 500;
 
 /** What YOLO does with a job whose dates only partly fit the user's availability (yolo/term.ts). */
@@ -78,7 +78,7 @@ const base = z.object({
   enabled: b(false),
   /** Minutes between batches: each finds new jobs, then attempts up to `batchSize` of the queue. */
   intervalMin: n(60, 5, 1440),
-  /** Applications attempted per batch, submitted or not. 0 finds jobs without applying (a dry run). */
+  /** Applications attempted per batch, submitted or not; skipped jobs don't count. 0 finds jobs without applying. */
   batchSize: n(5, 0, MAX_BATCH_APPLICATIONS),
   queries: strs(),
   locations: strs(),
