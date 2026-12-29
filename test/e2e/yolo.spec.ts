@@ -660,6 +660,24 @@ test("replaces the work entries a site's résumé parser wrote with the profile'
   expect(text).toContain("Current company = (blank)");
 });
 
+test("saves every job and degree where the save reads like the button that opened the entry (Oracle)", async ({
+  sw,
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await seed(sw, { caps: true, profile: { ...PROFILE, experience: EXPERIENCE } });
+  await queue(sw, `${BASE}yolo-timeline-entries.html`, { reviewFills: false, aiNavigation: false, tabFallback: false });
+  await outcome(sw).toBe("submitted");
+  await page.goto(BASE + "no-form.html");
+  expect(JSON.parse((await page.evaluate(() => localStorage.getItem("entries")))!)).toEqual({
+    experiences: [
+      ["Analytical Engines Ltd", "Software Engineer Intern"],
+      ["Babbage & Co", "Lab Assistant Intern"],
+    ],
+    educations: [["Massachusetts Institute of Technology"]],
+  });
+});
+
 test("refills a site's fixed work slots from the profile and empties the one past it", async ({ sw, page }) => {
   test.setTimeout(120_000);
   await seed(sw, { caps: true, profile: { ...PROFILE, experience: EXPERIENCE } });

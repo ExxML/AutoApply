@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Apply for Software Engineer Intern</title>
+    <style>
+      .work-and-education-timeline__actions-container--disabled {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Oracle Recruiting's "work and education" timeline. The whole application is one form. An open entry hides the Add
+         buttons and the entries saved, and is saved by a button worded as the one that opened it, with no type. It is off
+         while the entry is checked. A saved entry shows its Edit and Remove only while pointed at. -->
+    <h1>Apply for Software Engineer Intern</h1>
+    <form id="application" method="post" action="yolo-thanks.html?posted" novalidate>
+      <p><label for="fn">First name *</label> <input id="fn" required /></p>
+      <h2>Work and Education</h2>
+      <p role="alert" id="missing" hidden>You must add at least one experience and one education.</p>
+      <div class="timeline-container">
+        <div class="work-and-education-timeline__actions-container">
+          <div class="work-and-education-timeline__actions">
+            <button type="button" class="timeline-work-add-button"><span>Add Experience</span></button>
+            <button type="button" class="timeline-education-add-button"><span>Add Education</span></button>
+          </div>
+        </div>
+        <div id="view"></div>
+      </div>
+      <button type="button" id="go">Submit application</button>
+    </form>
+    <script>
+      const [view, go, missing] = ["view", "go", "missing"].map((id) => document.getElementById(id));
+      const actions = document.querySelector(".work-and-education-timeline__actions-container");
+      const FIELDS = {
+        experiences: ["Employer Name *", "Job Title"],
+        educations: ["School *"],
+      };
+      const saved = { experiences: [], educations: [] };
+
+      const show = () => {
+        actions.classList.remove("work-and-education-timeline__actions-container--disabled");
+        view.innerHTML = Object.entries(saved)
+          .flatMap(([type, all]) =>
+            all.map(
+              (entry, i) =>
+                `<div class="beautiful-timeline-item beautiful-timeline-item--${type}__${i}" data-profile-item-tile="true"
+                  role="group" tabindex="0"><span class="beautiful-timeline-item__title">${entry.join(" · ")}</span></div>`,
+            ),
+          )
+          .join("");
+      };
+      const edit = (type, name) => {
+        actions.classList.add("work-and-education-timeline__actions-container--disabled");
+        view.innerHTML = `<div class="standard-apply-flow-timeline-form"><div class="timeline-form-content">
+            ${FIELDS[type].map((l, i) => `<p><label for="f${i}">${l}</label> <input id="f${i}" /></p>`).join("")}</div>
+          <div class="timeline-form-footer"><div class="app-dialog__buttons-bar">
+            <button class="cancel-btn"><span>Cancel</span></button>
+            <button class="save-btn"><span>${name}</span></button></div></div></div>`;
+        const [cancel, save] = view.querySelectorAll("button");
+        cancel.addEventListener("click", show);
+        save.addEventListener("click", () => {
+          const entry = [...view.querySelectorAll("input")].map((i) => i.value.trim());
+          if (!entry[0]) return;
+          save.disabled = true;
+          save.firstChild.textContent = "Saving";
+          setTimeout(() => {
+            saved[type].push(entry);
+            show();
+          }, 2500);
+        });
+      };
+      actions
+        .querySelectorAll("button")
+        .forEach((b, i) => b.addEventListener("click", () => edit(["experiences", "educations"][i], b.textContent)));
+      go.addEventListener("click", () => {
+        // An entry left open is dropped, as Oracle does.
+        show();
+        missing.hidden = !!(saved.experiences.length && saved.educations.length);
+        if (!missing.hidden || !document.getElementById("fn").value) return;
+        localStorage.setItem("entries", JSON.stringify(saved));
+        location.href = "yolo-thanks.html";
+      });
+    </script>
+  </body>
+</html>
