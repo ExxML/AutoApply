@@ -4,7 +4,7 @@ import { ensureContentScript, type Message, type Responses, type YoloResult } fr
 import { EMAIL_WAIT_MS, NO_EMAIL, RE_APPLIED, SENT_UNSAID, SLEPT_MS, STUCK_WAIT_MS } from "../../shared/constants";
 import { resumeProblem } from "../../shared/resumeMode";
 import { collapse } from "../../shared/normalize";
-import { createStorage, session } from "../../shared/storage";
+import { createStorage, isFull, session } from "../../shared/storage";
 import type { AiTask } from "../../shared/settings";
 import type { ApiError, DocumentMeta, JobContext, Settings } from "../../shared/types";
 import {
@@ -676,6 +676,10 @@ async function nextTabJob(apps: Application[]): Promise<QueueItem | undefined> {
     await updateTabJobs((jobs) => jobs.filter((j) => j.tabId !== job.tabId));
   }
 }
+
+/** Only a restart empties what is left once the finished jobs' documents are gone (shared/storage.ts). */
+const STORAGE_FULL = "The browser's storage for AutoApply is full. Restart the browser, then resume";
+const FULL_PAUSE_MS = 24 * 3600_000;
 
 async function pause(until: number, reason: string) {
   await setState({ pausedUntil: until, pauseReason: reason });
@@ -2054,7 +2058,14 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
       if (wait) run.steps.pop();
     }
     const sent = unanswered(run) && new URL(url).pathname === run.sent!.path;
-    await saveRun(run);
+    try {
+      await saveRun(run);
+    } catch (e) {
+      if (!isFull(e)) throw e;
+      // Every later job would fail the same way.
+      await pause(Date.now() + FULL_PAUSE_MS, STORAGE_FULL);
+      return { kind, stop: STORAGE_FULL, blocked: true };
+    }
     return {
       kind,
       ...(sent ? { sent } : {}),

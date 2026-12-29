@@ -1243,3 +1243,23 @@ for (const reviewFills of [false, true]) {
     expect(mock.calls_("review")).toHaveLength(0);
   });
 }
+
+test("applies with the browser's session storage full of earlier jobs' PDFs", async ({ sw }) => {
+  test.setTimeout(60_000);
+  await seed(sw, { caps: true });
+  const free = await sw.evaluate(async () => {
+    const s = chrome.storage.session;
+    const room = async () => s.QUOTA_BYTES - (await s.getBytesInUse(null));
+    for (let i = 0; (await room()) > 3000 && i < 100; i++)
+      await s.set({
+        [`tailordoc:tailor-${i}`]: {
+          meta: { uploadedAt: i },
+          base64: "A".repeat(Math.min(150_000, (await room()) - 1900)),
+        },
+      });
+    return room();
+  });
+  expect(free).toBeLessThan(3000);
+  await queue(sw, `${BASE}yolo-delayed-form.html`, { reviewFills: false, aiNavigation: false });
+  await outcome(sw).toBe("submitted");
+});

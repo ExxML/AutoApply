@@ -455,6 +455,8 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
         url: location.href,
         guesses: deps.guesses(),
       });
+      // Not an unknown page: the background couldn't answer (its storage full), and says why.
+      if (isErr(step)) return result({ status: "failed", reason: step.error.message, guesses: deps.guesses() });
       let kind: StepKind = step.kind;
       if (step.goto) {
         location.href = IN_HOST ? step.goto : topLevelUrl(step.goto);

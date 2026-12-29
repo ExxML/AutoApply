@@ -302,20 +302,62 @@ export interface JobPay {
   at: number;
 }
 
+/** The newest documents always kept: one just made is stored a moment before anything refers to it. */
+const NEWEST_DOCS = 5;
+
+/**
+ * Frees chrome.storage.session, 10 MB for the whole browser session, of the PDFs made for jobs that are done with: a long
+ * YOLO batch filled it, and from then on no run's steps were saved, each ending "Unrecognized page". One a run, a tab
+ * or a parked job still names is kept. Returns whether anything went.
+ */
+async function dropOldDocs(): Promise<boolean> {
+  const all = await chrome.storage.session.get(null);
+  const about = /^(tailordoc|yolodoc|docjob|tailored):/;
+  const inUse = JSON.stringify(Object.entries(all).filter(([k]) => !about.test(k)));
+  const made = (k: string) => (all[k] as { meta?: { uploadedAt?: number } }).meta?.uploadedAt ?? 0;
+  const ids = Object.keys(all)
+    .filter((k) => /^(tailordoc|yolodoc):/.test(k))
+    .sort((a, b) => made(b) - made(a))
+    .slice(NEWEST_DOCS)
+    .map((k) => k.slice(k.indexOf(":") + 1))
+    .filter((id) => !inUse.includes(id));
+  // The result kept for a job (tailored:<digest>) names its document: without it, that job's résumé is made again.
+  const results = Object.keys(all).filter(
+    (k) => k.startsWith("tailored:") && ids.includes((all[k] as { meta?: { id?: string } }).meta?.id ?? ""),
+  );
+  await chrome.storage.session.remove([
+    ...ids.flatMap((id) => [`tailordoc:${id}`, `yolodoc:${id}`, `docjob:${id}`]),
+    ...results,
+  ]);
+  return ids.length > 0;
+}
+
+/** Whether chrome.storage.session refused a write for being full. */
+export const isFull = (e: unknown) => /quota/i.test((e as Error)?.message ?? "");
+
+const setSession = async (items: Record<string, unknown>): Promise<void> => {
+  try {
+    await chrome.storage.session.set(items);
+  } catch (e) {
+    if (!isFull(e) || !(await dropOldDocs())) throw e;
+    await chrome.storage.session.set(items);
+  }
+};
+
 export const session = {
   async getJobContext(tabId: number): Promise<JobContext | null> {
     return ((await chrome.storage.session.get(`jobContext:${tabId}`))[`jobContext:${tabId}`] as JobContext) ?? null;
   },
-  setJobContext: (tabId: number, ctx: JobContext) => chrome.storage.session.set({ [`jobContext:${tabId}`]: ctx }),
+  setJobContext: (tabId: number, ctx: JobContext) => setSession({ [`jobContext:${tabId}`]: ctx }),
   async getJobPay(tabId: number): Promise<JobPay | null> {
     return ((await chrome.storage.session.get(`jobPay:${tabId}`))[`jobPay:${tabId}`] as JobPay) ?? null;
   },
-  setJobPay: (tabId: number, p: JobPay) => chrome.storage.session.set({ [`jobPay:${tabId}`]: p }),
+  setJobPay: (tabId: number, p: JobPay) => setSession({ [`jobPay:${tabId}`]: p }),
   /** YOLO's run state, temporary documents and Gmail access token (yolo/*), cleared with the browser session. */
   async get<T>(key: string): Promise<T | null> {
     return ((await chrome.storage.session.get(key))[key] as T) ?? null;
   },
-  set: (key: string, value: unknown) => chrome.storage.session.set({ [key]: value }),
+  set: (key: string, value: unknown) => setSession({ [key]: value }),
   remove: (key: string) => chrome.storage.session.remove(key),
   /** Removes the per-tab keys of tabs not in `open`. */
   async pruneTabs(open: Set<number | undefined>) {
