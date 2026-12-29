@@ -1373,3 +1373,16 @@ describe("a code asked for by ADP", () => {
     vi.unstubAllGlobals();
   });
 });
+
+it("never takes a step that still asks for agreement as the confirmation its legal text mentions (Cornerstone)", () => {
+  const step = (box: string) =>
+    setBody(`<h2>Applicant's statement</h2><p>I understand that an application submitted with false information is void.</p>
+      ${box}<button type="button">Back</button><button type="button">Next</button>`);
+  step(`<label><input type="checkbox" required> I agree</label>`);
+  expect(kindOf(pageFacts({ fields: 1, requiredFields: 1 }), false, false)).toBe("form");
+  // A confirmation offering more, nothing of it required, is one still.
+  setBody(
+    `<h2>Thank you!</h2><p>Your application has been submitted.</p><input aria-label="Get job alerts"><button>Next</button>`,
+  );
+  expect(classify(1)).toBe("success");
+});

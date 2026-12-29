@@ -64,9 +64,11 @@ export function kindOf(f: PageFacts, hidden: boolean, sent = true): StepKind {
 function stepKind(f: PageFacts, hidden: boolean, sent: boolean): StepKind {
   if (f.captcha) return hidden ? "blocked" : "captcha";
   if (confirmFirst(f)) return "verify";
+  // Nor a step still asking something, with a way on: Cornerstone's last one, an applicant's statement to agree to, has
+  // these words in its legal text, and an application never sent was recorded as submitted.
   if (
     f.fields < 3 &&
-    (sent || !f.submits) &&
+    (sent || (!f.submits && !(f.requiredFields && f.onward))) &&
     !RE_TURNED_DOWN.test(f.alerts) &&
     (RE_APPLIED.test(f.text) || /\/(thanks|thank-you|confirmation|success|submitted)\b/i.test(f.path))
   )
