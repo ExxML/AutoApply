@@ -183,7 +183,9 @@ Read [Before you turn on YOLO Mode](../README.md#before-you-turn-on-yolo-mode) f
 
 ### Finding jobs
 
-On a timer, YOLO Mode checks your sources, adds matching jobs to a queue, and applies to a batch of them. Set the timing, batch size and filters on the **YOLO Mode** page. With **Applications per batch** at 0, it finds jobs without applying.
+On a timer, YOLO Mode checks your sources, adds matching jobs to a queue, and applies to a batch of them. Set the timing, batch size and filters on the **YOLO Mode** page.
+
+**Applications per batch** is the most jobs one batch tries, whether or not they end up submitted. Skipped jobs, applications you resume and job tabs don't count. At 0, YOLO finds jobs without applying.
 
 A job's title must contain every word of at least one search query. **Check matches with AI** then drops poor fits by title, company and location. It doesn't read job descriptions.
 

@@ -66,7 +66,9 @@ export const TAILORED: [number, number, string][] = [
 export const YOLO: YoloStatus = {
   enabled: true,
   searches: 3,
-  appliedBatch: 3,
+  attemptedBatch: 3,
+  submittedBatch: 3,
+  reviewBatch: 0,
   batchSize: 5,
   queued: 24,
   blocked: 0,

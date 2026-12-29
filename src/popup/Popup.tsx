@@ -16,11 +16,12 @@ import type { YoloStatus } from "../shared/yolo";
 /** The YOLO card's text while it's on: what YOLO is doing, the job it's on, then the rest, a line each. */
 export function yoloLines(y: YoloStatus): { status: string; job: string; details: string[] } {
   const line = (...parts: (string | false | undefined)[]) => parts.filter(Boolean).join(" · ");
-  const applied = y.preparedBatch
-    ? `${y.appliedBatch} submitted, ${y.preparedBatch} prepared for review`
-    : y.batchSize
-      ? `${y.appliedBatch} of ${y.batchSize} applied`
-      : "";
+  const attempted = y.batchSize ? `${y.attemptedBatch} of ${y.batchSize} attempted` : "";
+  const results =
+    !!y.attemptedBatch && `${y.submittedBatch} submitted${y.reviewBatch ? `, ${y.reviewBatch} to review` : ""}`;
+  const batch = line(attempted, results);
+  // The batch's next job, unless the one running is outside it (or the batch size was lowered meanwhile).
+  const nth = !y.resumedRun && y.attemptedBatch < y.batchSize && `Applying ${y.attemptedBatch + 1} of ${y.batchSize}`;
   const next =
     !!y.nextCheckAt && `next batch at ${new Date(y.nextCheckAt).toLocaleTimeString([], { timeStyle: "short" })}`;
   const counts = line(
@@ -30,23 +31,23 @@ export function yoloLines(y: YoloStatus): { status: string; job: string; details
   );
   // Of every batch, unlike the line above them. Then a notice that isn't what holds YOLO up.
   const totals = [counts && `Total: ${counts}`, y.paused !== y.pauseReason ? y.paused : ""];
-  const queueOnly = y.queueOnlyBatch && "Queued jobs only this batch";
+  const which = y.queueOnlyBatch ? "batch (queued jobs)" : "batch";
   const text = {
     applying: {
-      status: y.tabRun ? "Applying to a job tab" : line("Applying now", applied),
+      status: y.tabRun ? "Applying to a job tab" : nth ? line(nth, results) : line("Applying now", attempted),
       job: y.running ?? "Starting the next job",
-      details: [line(queueOnly), ...totals],
+      details: [y.queueOnlyBatch ? "Queued jobs only this batch" : "", ...totals],
     },
-    finding: { status: line("Finding jobs", applied), job: "", details: [...totals] },
+    finding: { status: line("Finding jobs", attempted), job: "", details: [...totals] },
     paused: {
       status: line("Paused", next),
       job: "",
-      details: [y.pauseReason, line(applied && `This batch: ${applied}`, queueOnly), ...totals],
+      details: [y.pauseReason, batch && `This ${which}: ${batch}`, ...totals],
     },
     waiting: {
       status: line("Waiting", next),
       job: "",
-      details: [line(applied && `Last batch: ${applied}`, y.queueOnlyBatch && "Queued jobs only"), ...totals],
+      details: [batch && `Last ${which}: ${batch}`, ...totals],
     },
   }[y.phase];
   return { ...text, details: text.details.filter(Boolean) };

@@ -45,7 +45,7 @@ import {
   queuePendingResumes,
 } from "./pendingResumes";
 import { forgetTabsRead, readTabs, tabJobs, tabsRead, tabsReading, updateTabJobs } from "./tabJobs";
-import { completedSince, needsReviewTab, pendingReview, reviewReasons } from "./submissionReview";
+import { needsReviewTab, pendingReview, reviewReasons } from "./submissionReview";
 import {
   dismissReview,
   initReviewTabs,
@@ -169,7 +169,7 @@ const CHECK = "yolo";
 const RESUME = "yolo-resume";
 /** The first of the accounts the queue waits for can be tried again (accounts.ts). */
 const ACCOUNTS = "yolo-accounts";
-/** The `pauseReason` of a batch that used its budget: waiting for the next, not held up. */
+/** The `pauseReason` of a batch that attempted its `batchSize`: waiting for the next, not held up. */
 const BATCH_DONE = "Batch done";
 /** `yolo-online|<what>|<tries>`: a batch step held until the network is back after the computer woke. */
 const ONLINE = "yolo-online";
@@ -190,8 +190,6 @@ let yolo: Yolo = defaultYolo();
 let deps: YoloDeps;
 
 const hostOf = (u: string) => new URL(u).hostname.replace(/^www\./, "");
-const submittedSince = (apps: Application[], since: number) =>
-  apps.filter((a) => a.mode === "yolo" && a.status === "submitted" && a.at >= since).length;
 
 /** A site that refused to work in the hidden frame: its later jobs start in a background tab. */
 async function learnTabHost(url: string) {
@@ -203,6 +201,16 @@ const stateLock = serial();
 /** Serialized: a slow writer (a sign-in check) would otherwise write back the state it read, undoing a newer patch. */
 const setState = (patch: Partial<YoloState>) =>
   stateLock(async () => store.set({ yoloState: { ...(await store.get("yoloState")), ...patch } }));
+
+/** Changes the jobs the batch has attempted: by key, so one run again (its CAPTCHA solved) counts once. */
+const updateBatchJobs = (change: (keys: string[]) => string[]) =>
+  stateLock(async () => {
+    const state = await store.get("yoloState");
+    await store.set({ yoloState: { ...state, batchJobs: change(state.batchJobs) } });
+  });
+const batchFull = async () => (await store.get("yoloState")).batchJobs.length >= yolo.batchSize;
+/** The user forgot these: nothing that names the job stays, only that the batch attempted one. */
+const forgetBatchJobs = (gone: string[]) => updateBatchJobs((keys) => keys.map((k) => (gone.includes(k) ? "" : k)));
 
 function notify(id: string, title: string, message: string) {
   // Cleared first: on Windows, Chromium shows no popup for an id whose earlier toast is still in the notification list.
@@ -226,6 +234,9 @@ const mergeGuesses = (a: Guess[], b: Guess[] = []) => [...a.filter((g) => !b.som
  */
 async function record(a: Application, run?: Run | null) {
   await recordApplication(a);
+  // Submitted or not, it counts toward the batch; a posting skipped was never applied to.
+  if ((run ? ofBatch(run) : run === null) && a.status !== "skipped")
+    await updateBatchJobs((keys) => (keys.includes(a.key) ? keys : [...keys, a.key]));
   // For debugging only: never what stops an outcome being handled.
   if (run !== undefined) await logAttempt(a, run, !!run && (resumed(run) || !!run.reviewKey)).catch(() => undefined);
 }
@@ -356,7 +367,7 @@ let toppingUp = false;
 /** The batch (its `batchAt`) whose last discovery found nothing new: no top-up until the next batch. */
 let dryBatch = 0;
 
-/** Gives a manually started batch a fresh budget and a full interval before the next scheduled discovery. */
+/** Gives a manually started batch a fresh count and a full interval before the next scheduled discovery. */
 async function resetBatch(queueOnlyBatch = false) {
   const batchAt = Date.now();
   await chrome.alarms.create(CHECK, {
@@ -364,11 +375,16 @@ async function resetBatch(queueOnlyBatch = false) {
     periodInMinutes: yolo.intervalMin,
   });
   const state = await store.get("yoloState");
-  await setState({ batchAt, queueOnlyBatch, pauseReason: state.pausedUntil > batchAt ? state.pauseReason : "" });
+  await setState({
+    batchAt,
+    batchJobs: [],
+    queueOnlyBatch,
+    pauseReason: state.pausedUntil > batchAt ? state.pauseReason : "",
+  });
 }
 
 /**
- * One batch: discovery, then applying to up to `batchSize` jobs. A run in the host keeps it busy, so rendered sources
+ * One batch: discovery, then attempting up to `batchSize` jobs. A run in the host keeps it busy, so rendered sources
  * wait for the next batch; a run still going from the last batch counts toward this one. `topUp`: more discovery for
  * the current batch, its queue having run dry.
  */
@@ -389,6 +405,7 @@ function cycle(topUp = false): Promise<void> {
         const state = await store.get("yoloState");
         await setState({
           batchAt: Date.now(),
+          batchJobs: [],
           queueOnlyBatch: false,
           ...(state.pausedUntil > Date.now() ? {} : { pauseReason: "" }),
         });
@@ -478,7 +495,7 @@ async function topUp(): Promise<boolean> {
   // Not when the next batch, which discovers anyway, is due within minutes (or YOLO was just turned on).
   if (!next || next.scheduledTime - Date.now() < 5 * 60e3) return false;
   if (cycling || !yolo.queries.length || state.batchAt === dryBatch || state.pausedUntil > Date.now()) return false;
-  if (completedSince(await store.get("applications"), state.batchAt) >= yolo.batchSize) return false;
+  if (await batchFull()) return false;
   void cycle(true);
   return true;
 }
@@ -585,7 +602,7 @@ async function pump() {
       return;
     }
     const apps = await store.get("applications");
-    // Jobs in the user's tabs: whether YOLO is on or not, ahead of its queue, and past its batch's budget.
+    // Jobs in the user's tabs: whether YOLO is on or not, ahead of its queue, and outside its batch.
     const tabbed = await nextTabJob(apps);
     if (!yolo.enabled && !tabbed) return;
     // The user is asked to clear Indeed's bot check: applying waits for the check to read Indeed.
@@ -611,7 +628,7 @@ async function pump() {
           await chrome.alarms.create(ACCOUNTS, { when: Math.min(...held.map((i) => states[i.account!].until)) });
         return void ((await topUp()) || (await closeFrame().catch(() => undefined)));
       }
-      if (completedSince(apps, state.batchAt) >= yolo.batchSize) {
+      if (await batchFull()) {
         await setState({ pauseReason: BATCH_DONE });
         return void (await closeFrame().catch(() => undefined));
       }
@@ -871,9 +888,11 @@ async function holdUnfixed(run: Run, why: string) {
   if (s?.refused || s?.resetAt) await updateAccount(run.account!, { until: Date.now() + RESET_MS, why, locked: false });
 }
 
+/** One the batch took from the queue: not a job tab, nor one the user resumed. */
+const ofBatch = (run: Run) => run.mode === "apply" && !resumed(run) && !run.reviewKey && run.item.tabId === undefined;
+
 /** One from the queue, which can go back to it and wait. */
-const queuedRun = (run: Run) =>
-  run.mode === "apply" && !resumed(run) && !run.reviewKey && run.item.tabId === undefined && !run.sent;
+const queuedRun = (run: Run) => ofBatch(run) && !run.sent;
 
 /** A final Submit was pressed and no page known since has answered it. */
 const unanswered = (run: Run) => !!run.sent && run.steps.slice(run.sent.step).every((s) => s.startsWith("unknown|"));
@@ -1517,21 +1536,24 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
     ]);
     const held = queue.filter((i) => jobWaits(i, accounts));
     // Between two of a batch's jobs nothing runs for a moment: still applying.
-    const between = yolo.enabled && queue.length > held.length && completedSince(apps, state.batchAt) < yolo.batchSize;
+    const between = yolo.enabled && queue.length > held.length && state.batchJobs.length < yolo.batchSize;
+    const batch = apps.filter((a) => state.batchJobs.includes(a.key));
     return {
       enabled: yolo.enabled,
       searches: yolo.queries.length,
-      appliedBatch: submittedSince(apps, state.batchAt),
+      attemptedBatch: state.batchJobs.length,
+      submittedBatch: batch.filter((a) => a.status === "submitted").length,
+      reviewBatch: batch.filter((a) => a.status === "review").length,
       batchSize: yolo.batchSize,
       queued: queue.length,
       tabJobs: (await tabJobs()).length,
       tabRun: run?.item.tabId !== undefined,
+      resumedRun: run?.mode === "apply" && run.item.tabId === undefined && !ofBatch(run),
       tabsReading: tabsReading(),
       tabsRead: await tabsRead(),
       queueOnlyBatch: state.queueOnlyBatch,
       blocked: apps.filter((a) => a.status === "blocked").length,
       pendingReviews: apps.filter(pendingReview).length,
-      preparedBatch: apps.filter((a) => a.review?.preparedAt && a.review.preparedAt >= state.batchAt).length,
       nextCheckAt: alarm?.scheduledTime ?? null,
       running: run?.mode === "apply" ? `${run.item.company} – ${run.item.title}` : null,
       phase:
@@ -1594,7 +1616,7 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
     if (!yolo.enabled || !yolo.queries.length)
       return { error: { kind: "other", message: "Turn on YOLO with a job search before starting a batch." } };
     await resetBatch();
-    // The new budget takes effect even during discovery. Reuse that work and any application in flight;
+    // The new count takes effect even during discovery. Reuse that work and any application in flight;
     // otherwise discover for the batch just started, without moving its timestamp again.
     void cycle(true);
     return { ok: true };
@@ -1800,6 +1822,7 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
   async YOLO_FORGET({ key }) {
     await releaseReview(key);
     await updateApplications((apps) => apps.filter((a) => a.key !== key));
+    await forgetBatchJobs([key]);
     await deleteSaved([key]);
     void pump();
     return { ok: true };
@@ -1816,7 +1839,9 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
       return apps.filter((a) => a.status !== status);
     });
     for (const a of failed) if (a.review) await releaseReview(a.key);
-    await deleteSaved(failed.map((a) => a.key));
+    const keys = failed.map((a) => a.key);
+    await forgetBatchJobs(keys);
+    await deleteSaved(keys);
     // Unchanged feeds must be read again so forgotten jobs can be rediscovered.
     if (failed.length) await store.set({ feedCache: {} });
     void pump();

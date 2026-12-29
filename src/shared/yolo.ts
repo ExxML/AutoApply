@@ -76,9 +76,9 @@ export function hasReviewRules(r: SubmissionReview): boolean {
 
 const base = z.object({
   enabled: b(false),
-  /** Minutes between batches: each finds new jobs, then applies to up to `batchSize` of the queue. */
+  /** Minutes between batches: each finds new jobs, then attempts up to `batchSize` of the queue. */
   intervalMin: n(60, 5, 1440),
-  /** Submissions per batch. 0 finds jobs without applying (a dry run). */
+  /** Applications attempted per batch, submitted or not. 0 finds jobs without applying (a dry run). */
   batchSize: n(5, 0, MAX_BATCH_APPLICATIONS),
   queries: strs(),
   locations: strs(),
@@ -367,8 +367,10 @@ export type AccountBackup = z.infer<typeof AccountBackupSchema>;
 export const YoloStateSchema = z.object({
   reviewUpdatedAt: z.number().catch(0),
   lastCheckAt: z.number().catch(0),
-  /** When the current batch started: its submissions are the ones since. */
+  /** When the current batch started. */
   batchAt: z.number().catch(0),
+  /** The applications it has attempted, by key ("" once the user forgets one): at most `batchSize`. */
+  batchJobs: strs(),
   /** This batch uses the existing queue, without discovery or automatic top-ups. */
   queueOnlyBatch: b(false),
   pausedUntil: z.number().catch(0),
@@ -393,19 +395,23 @@ export interface YoloStatus {
   enabled: boolean;
   /** Search queries set: YOLO has something to look for. */
   searches: number;
-  appliedBatch: number;
+  /** Of the current batch, or the last one while waiting: attempted, and of those submitted and ready to review. */
+  attemptedBatch: number;
+  submittedBatch: number;
+  reviewBatch: number;
   batchSize: number;
   queued: number;
   /** Job tabs (popup "YOLO apply to job tabs") not started yet, and whether one is being applied to now. */
   tabJobs?: number;
   tabRun?: boolean;
+  /** The application running is one the user resumed: outside the batch, as a job tab is. */
+  resumedRun?: boolean;
   /** The popup's "YOLO apply to job tabs" is reading a window's tabs, and the latest read's outcome. */
   tabsReading?: boolean;
   tabsRead?: TabsRead | null;
   queueOnlyBatch?: boolean;
   blocked: number;
   pendingReviews?: number;
-  preparedBatch?: number;
   nextCheckAt: number | null;
   running: string | null;
   /** What YOLO is doing: a batch in progress ("finding", "applying"), waiting for the next one, or held up. */

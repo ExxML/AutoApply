@@ -547,7 +547,7 @@ describe("selective document imports", () => {
       modelCatalog: { model: { firstSeenAt: 1, apiIndex: 0, lastSeenAt: 8 } },
       modelCapabilities: { model: { thinking: { kind: "none" }, schema: "promptOnly", verifiedAt: 8 } },
       keyState: { key: { successCount: 3, errorCount: 1 } },
-      yoloState: { batchAt: 9, queueOnlyBatch: true },
+      yoloState: { batchAt: 9, batchJobs: ["a", "b"], queueOnlyBatch: true },
     };
     await store.set({ yoloState: { ...(await store.get("yoloState")), gmailConnected: true, pausedUntil: 99 } });
     const plan = await planFor(
@@ -573,6 +573,7 @@ describe("selective document imports", () => {
     }
     expect(await store.get("yoloState")).toMatchObject({
       batchAt: 9,
+      batchJobs: ["a", "b"],
       queueOnlyBatch: true,
       gmailConnected: true,
       pausedUntil: 99,

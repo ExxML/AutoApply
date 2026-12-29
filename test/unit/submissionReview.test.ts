@@ -8,7 +8,6 @@ import {
 } from "../../src/shared/yolo";
 import {
   companyName,
-  completedSince,
   fortuneRank,
   needsReviewTab,
   pendingReview,
@@ -90,15 +89,9 @@ describe("human submission review", () => {
     expect(reviewReasons(r, item, true)).toEqual(["Guessed or screening-policy answers"]);
     expect(needsReviewTab(policy({ sources: ["linkedin"] }), item)).toBe(false);
   });
-  it("spends a batch slot once at preparation, retaining it after submission or dismissal", () => {
+  it("awaits review only until submitted or dismissed", () => {
     const a = ApplicationSchema.parse({ ...item, status: "review", at: 100, review: { preparedAt: 100, reasons: [] } });
     expect(pendingReview(a)).toBe(true);
-    for (const status of ["review", "submitted", "skipped"] as const) {
-      const changed = { ...a, status, at: 300 };
-      expect(completedSince([changed], 50)).toBe(1);
-      expect(completedSince([changed], 200)).toBe(0);
-    }
-    expect(completedSince([{ ...a, review: { preparedAt: 0, reasons: [] }, status: "blocked" }], 50)).toBe(0);
-    expect(completedSince([ApplicationSchema.parse({ ...item, status: "submitted", at: 100 })], 50)).toBe(1);
+    for (const status of ["submitted", "skipped"] as const) expect(pendingReview({ ...a, status })).toBe(false);
   });
 });

@@ -223,7 +223,7 @@ export function Applications() {
         Every application YOLO made, the ones you submitted yourself after a fill, and the ones you added: none of these
         are applied to again.
       </p>
-      <ApplicationSummary applications={apps} batchAt={yoloState?.batchAt ?? 0} />
+      <ApplicationSummary applications={apps} batchJobs={yoloState?.batchJobs ?? []} />
       {pending > 0 && (
         <p class="review-summary">
           {pending} application{pending === 1 ? " is" : "s are"} waiting for your review. Open the filled tab, check

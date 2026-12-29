@@ -74,8 +74,8 @@ export function Data() {
       ...CARRIED,
       ...(withKeys ? ["keyState" as const] : []),
     ]);
-    const { batchAt, queueOnlyBatch } = await store.get("yoloState");
-    local.yoloState = { batchAt, queueOnlyBatch };
+    const { batchAt, batchJobs, queueOnlyBatch } = await store.get("yoloState");
+    local.yoloState = { batchAt, batchJobs, queueOnlyBatch };
     const saved: NonNullable<Export["saved"]> = {};
     if (withSaved)
       for (const key of Object.keys(await store.get("savedIndex"))) {

@@ -256,6 +256,7 @@ export const LABELS: Record<string, string> = {
   "yolo.enabled": "Turn YOLO off after import",
   "yolo.intervalMin": "Run a batch every (minutes)",
   "yolo.batchSize": "Applications per batch",
+  "yoloState.batchJobs": "Jobs attempted",
   "yolo.queries": "Search queries",
   "yolo.locations": "Locations",
   "yolo.skipCompanies": "Skip companies",
@@ -507,12 +508,14 @@ export function buildImportPlan(data: Export, snapshot: ImportSnapshot): ImportP
       else walk(key, current[key], next);
     }
   if (data.local?.yoloState) {
-    const { batchAt, queueOnlyBatch } = LOCAL_SCHEMAS.yoloState.parse(data.local.yoloState);
+    const { batchAt, batchJobs, queueOnlyBatch } = LOCAL_SCHEMAS.yoloState.parse(data.local.yoloState);
     walk(
       "yoloState",
       { batchAt: current.yoloState.batchAt, queueOnlyBatch: current.yoloState.queueOnlyBatch },
       { batchAt, queueOnlyBatch },
     );
+    // One change, not one per job.
+    add("yoloState", ["batchJobs"], current.yoloState.batchJobs, batchJobs);
   }
   if (data.documents) collection("documentsIndex", [], snapshot.documents, data.documents, true);
   if (data.tailorResume !== undefined) {

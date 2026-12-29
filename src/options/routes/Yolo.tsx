@@ -522,7 +522,7 @@ export function Yolo() {
           />
           <NumberInput
             label="Applications per batch"
-            help={`At most ${Math.floor(1440 / y.intervalMin) * y.batchSize} a day on this schedule. 0 finds jobs without applying.`}
+            help={`Number of applications attempted (submitted or not). At most ${Math.floor(1440 / y.intervalMin) * y.batchSize} a day on this schedule.`}
             value={y.batchSize}
             min={0}
             max={MAX_BATCH_APPLICATIONS}

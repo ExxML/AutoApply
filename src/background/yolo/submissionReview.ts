@@ -43,12 +43,3 @@ export const needsReviewTab = (r: SubmissionReview, item: QueueItem) =>
 
 export const pendingReview = (a: Application) =>
   !!a.review && (a.status === "review" || a.status === "blocked" || a.status === "failed");
-
-/** Manual submission/dismissal cannot spend the preparation's batch slot a second time. */
-export function completedSince(apps: Application[], since: number): number {
-  return apps.filter(
-    (a) =>
-      a.mode === "yolo" &&
-      (a.review?.preparedAt ? a.review.preparedAt >= since : a.status === "submitted" && a.at >= since),
-  ).length;
-}

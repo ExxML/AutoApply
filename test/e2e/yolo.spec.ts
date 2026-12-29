@@ -840,7 +840,7 @@ test("force starts a fresh batch from the popup and schedules the next one a ful
   await sw.evaluate(async () => {
     const batchAt = Date.now() - 60_000;
     await chrome.storage.local.set({
-      yoloState: { batchAt },
+      yoloState: { batchAt, batchJobs: ["previous"] },
       applications: [{ key: "previous", url: "https://example.com/previous", status: "submitted", at: batchAt + 1 }],
     });
   });
@@ -854,7 +854,7 @@ test("force starts a fresh batch from the popup and schedules the next one a ful
   await page.goto(`chrome-extension://${id}/src/popup/index.html`);
   const toggle = page.getByRole("switch", { name: "YOLO Mode" });
   await expect(toggle).toBeChecked();
-  await expect(toggle).toContainText("Last batch: 1 of 1 applied");
+  await expect(toggle).toContainText("Last batch: 1 of 1 attempted · 1 submitted");
 
   const before = await sw.evaluate(() => Date.now());
   await page.getByRole("button", { name: "Force start batch" }).click();
@@ -871,7 +871,7 @@ test("force starts a fresh batch from the popup and schedules the next one a ful
   expect(apps.find((a) => a.key === "previous")?.status).toBe("submitted");
   expect(apps.find((a) => a.key !== "previous")).toMatchObject({ status: "submitted", mode: "yolo" });
   await page.reload();
-  await expect(toggle).toContainText("Last batch: 1 of 1 applied");
+  await expect(toggle).toContainText("Last batch: 1 of 1 attempted · 1 submitted");
 
   await toggle.click();
   await expect(toggle).not.toBeChecked();
@@ -963,7 +963,7 @@ for (const enabled of [false, true]) {
     const batchAt = await sw.evaluate(async () => {
       const batchAt = Date.now() - 60_000;
       await chrome.storage.local.set({
-        yoloState: { batchAt },
+        yoloState: { batchAt, batchJobs: ["previous"] },
         applications: [{ key: "previous", url: "https://example.com/previous", status: "submitted", at: batchAt + 1 }],
       });
       return batchAt;

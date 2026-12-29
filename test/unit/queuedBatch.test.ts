@@ -191,6 +191,44 @@ describe("apply queued jobs", () => {
     },
   );
 
+  it("counts every attempt toward the batch, submitted or not, but no skipped or resumed one", async () => {
+    await setup({ enabled: true });
+    const result = async (run: Run, status: "blocked" | "failed" | "skipped") =>
+      coordinator.yoloHandlers.YOLO_RESULT!(
+        { type: "YOLO_RESULT", runId: run.id, result: { status, reason: status } },
+        sender(run),
+      );
+    await request();
+    await result(await running("first"), "skipped");
+    await result(await running("second"), "failed");
+    const third = await running("third");
+    expect(await status()).toMatchObject({ attemptedBatch: 1, submittedBatch: 0, resumedRun: false });
+    await chrome.storage.local.set({ yoloQueue: [job("fourth")] });
+    await result(third, "blocked");
+    await vi.waitFor(async () => expect((await status()).paused).toBe("Batch done"));
+    expect(await status()).toMatchObject({ attemptedBatch: 2, submittedBatch: 0, phase: "waiting", queued: 1 });
+
+    // Resumed and submitted: the same attempt, now submitted.
+    await coordinator.yoloHandlers.YOLO_RESUME!({ type: "YOLO_RESUME", key: "third" }, {});
+    const again = await running("third");
+    expect(await status()).toMatchObject({ attemptedBatch: 2, resumedRun: true });
+    await submitted(again);
+    await vi.waitFor(async () => expect((await status()).submittedBatch).toBe(1));
+    expect((await status()).attemptedBatch).toBe(2);
+
+    // Clearing the list frees no place in the batch, and leaves nothing that names the job.
+    await coordinator.yoloHandlers.YOLO_FORGET_ALL!({ type: "YOLO_FORGET_ALL", status: "failed" }, {});
+    const { yoloState } = await chrome.storage.local.get<{ yoloState: YoloState }>("yoloState");
+    expect(yoloState.batchJobs).toEqual(["", "third"]);
+    expect(await runner.getRun()).toBeNull();
+    expect(await status()).toMatchObject({ attemptedBatch: 2, queued: 1 });
+
+    // The next batch counts from zero.
+    await request();
+    await running("fourth");
+    expect((await status()).attemptedBatch).toBe(0);
+  });
+
   it("reports finding jobs only while a batch's discovery runs, and a Gmail notice doesn't read as paused", async () => {
     await setup({ enabled: true, batchSize: 0 }, { gmailNeedsAuth: true });
     let found = (_: number) => {};
@@ -378,7 +416,7 @@ describe("apply queued jobs", () => {
     });
 
     it("holds an account whose reset came to nothing, and not one whose application failed", async () => {
-      await setup();
+      await setup({ batchSize: 3 });
       await chrome.storage.local.set({ vault: { "example.com|first": vaulted, "example.com|second": vaulted } });
       await request();
       const first = await running("first");

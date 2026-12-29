@@ -8,8 +8,8 @@ const nextDay = (day: number) => {
   return date.getTime();
 };
 
-/** `batchAt`: when the current YOLO batch started (0 if none has). */
-export function ApplicationSummary({ applications, batchAt }: { applications: Application[]; batchAt: number }) {
+/** `batchJobs`: the keys of the applications the current YOLO batch attempted. */
+export function ApplicationSummary({ applications, batchJobs }: { applications: Application[]; batchJobs: string[] }) {
   const [day, setDay] = useState(startOfToday);
   useEffect(() => {
     const refresh = () => setDay(startOfToday());
@@ -35,7 +35,7 @@ export function ApplicationSummary({ applications, batchAt }: { applications: Ap
       today.attempted++;
       today[outcome]++;
     }
-    if (batchAt && app.at >= batchAt) {
+    if (batchJobs.includes(app.key)) {
       batch.attempted++;
       batch[outcome]++;
     }
