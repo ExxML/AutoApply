@@ -288,6 +288,10 @@ export async function handleAuth(
   await sleep(300);
   const b = (kind === "reset" && findButton(RE_RESET_BTN)) || findSignup();
   if (!b) return { fail: "No create-account button" };
+  // The password is in another form than the button's, a login's beside the ways to apply (Avature): it isn't sent, and
+  // no account is made yet. Its Register form, next, was left to sign in with a password the site never got.
+  const login = visiblePasswords()[0]?.closest("form");
+  if (kind === "signup" && login && b.closest("form") && !login.contains(b)) remember(SIGNING_UP, String(Date.now()));
   press(b);
   return { ok: true };
 }

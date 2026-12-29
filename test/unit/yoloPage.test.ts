@@ -1386,3 +1386,25 @@ it("never takes a step that still asks for agreement as the confirmation its leg
   );
   expect(classify(1)).toBe("success");
 });
+
+it("fills the sign-up after a login it only passed by, never signing in with a password no site has (Avature)", async () => {
+  sessionStorage.clear();
+  let made: object | null = null;
+  const sendMessage = async (m: { type: string; create?: boolean }) =>
+    m.type === "YOLO_CREDENTIAL" && m.create
+      ? (made = { email: "ada@example.com", password: "pw", created: true })
+      : made;
+  vi.stubGlobal("chrome", { runtime: { sendMessage } });
+  const login = `<input name="username" aria-label="Email"><input type="password" aria-label="Password"><button type="button">Log in</button>`;
+  setBody(`<h2>Create an account using any of the following options:</h2><form>${login}</form>
+    <form><input type="file" aria-label="Upload file"><button type="button">Continue</button></form>`);
+  expect(await handleAuth("signup", async () => undefined)).toEqual({ ok: true });
+  setBody(`<h1>Register</h1><button type="button">Log in</button><form><input type="password" aria-label="Password">
+    <input type="password" aria-label="Password confirmation"><button type="button">Continue</button></form>`);
+  expect(await signinInstead()).toBeNull();
+  // An account the site did get is signed in to.
+  sessionStorage.clear();
+  expect((await signinInstead())?.textContent).toBe("Log in");
+  sessionStorage.clear();
+  vi.unstubAllGlobals();
+});
