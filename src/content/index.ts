@@ -556,7 +556,7 @@ async function drainChoose() {
 }
 
 // ---------- pipeline (§12) ----------
-/** Follow-ups that slide in stay hidden until their transition ends (Jane Street's student fields, 0.5 s). */
+/** Follow-ups that slide in stay hidden until their transition ends (City Power's student fields, 0.5 s). */
 async function transitionsEnd(maxMs = 800) {
   const running = (document.getAnimations?.() ?? []).filter(
     (a) => a.playState === "running" && Number.isFinite(Number(a.effect?.getComputedTiming().endTime)),
@@ -673,9 +673,9 @@ function skipOrClear(h: FieldHandle, ctrl: AbortController, jobs: Promise<void>[
 
 /**
  * Chrome stops rendering a cross-origin frame that lies wholly outside the viewport, so its dropdowns never open
- * (Riot's Greenhouse form, far below the job description): scroll the frame into view first. Its viewport size, stale
- * meanwhile (150 px for Riot's 6582 px frame), updates some 100 ms after it shows; fills before that still fail.
- * Work the page deferred meanwhile runs then: Lyft's Greenhouse form hydrates only once shown, and our badges or
+ * (Green Lantern Co's Greenhouse form, far below the job description): scroll the frame into view first. Its viewport size, stale
+ * meanwhile (150 px for Green Lantern Co's 6582 px frame), updates some 100 ms after it shows; fills before that still fail.
+ * Work the page deferred meanwhile runs then: Munson's Greenhouse form hydrates only once shown, and our badges or
  * fills during that lose every dropdown its handlers. Wait until the page goes idle.
  */
 async function revealFrame() {
@@ -686,7 +686,7 @@ async function revealFrame() {
       resolve(e.isIntersecting);
     });
     io.observe(root);
-    // An unrendered frame may never report (Brex's Greenhouse form): no answer means not shown.
+    // An unrendered frame may never report (Krustylu's Greenhouse form): no answer means not shown.
     void sleep(300).then(() => resolve(false));
   });
   if (seen) return;
@@ -837,8 +837,8 @@ function handleConsent(h: FieldHandle, d: Decision | undefined, ctrl: AbortContr
   const mode = pref !== null ? (pref === "yes" ? "accept" : pref === "no" ? "decline" : "ask") : settingsMode;
   const accept = mode === "accept";
   // Choice fields: [consenting option, declining option], from the AI or read locally from the options.
-  // The AI may answer "consent" without naming the two options (Ramp's SMS question): read them locally then.
-  // A lone option (Reddit's "I agree" dropdown) can only accept; plain "Yes"/"No" (MongoDB's job alerts) pair too.
+  // The AI may answer "consent" without naming the two options (Grey Meadow Co's SMS question): read them locally then.
+  // A lone option (Waystar's "I agree" dropdown) can only accept; plain "Yes"/"No" (Encom's job alerts) pair too.
   const pair =
     d?.optionIndexes?.length === 2
       ? d.optionIndexes
@@ -859,7 +859,7 @@ function handleConsent(h: FieldHandle, d: Decision | undefined, ctrl: AbortContr
         ? { type: "options", texts: boxes }
         : pick
           ? { type: "options", texts: [pick] }
-          : // Options not read yet (Twitch's 16th dropdown, "considered for future opportunities?"; Eightfold's Yes/No
+          : // Options not read yet (Kord's 16th dropdown, "considered for future opportunities?"; Eightfold's Yes/No
             // combobox "A recruiter may contact me regarding opportunities."): pick by meaning.
             (h.desc.kind === "dropdown" || h.desc.kind === "typeahead") && !options
             ? { type: "intended", answer: accept ? "Yes" : "No" }
@@ -930,7 +930,7 @@ const writesLetter = (h: FieldHandle) =>
 
 /**
  * YOLO: a box holding a résumé, or a cover letter we would write, that this run didn't upload. Eightfold keeps the last
- * application's, tailored to another job (Autodesk). Once a run: iCIMS reloads its page for each upload. Not a box for
+ * application's, tailored to another job (Massive Dynamic). Once a run: iCIMS reloads its page for each upload. Not a box for
  * several files (Workday's): the new one would go in beside it.
  */
 function holdsOldDocument(h: FieldHandle): boolean {
@@ -1027,7 +1027,7 @@ function localFill(h: FieldHandle, env: LocalEnv): boolean {
     // In YOLO a name or place missing a part ("Ada" for a full name) isn't sent either.
     if (h.desc.required && profileFields(d.path).some((p) => config.unset?.includes(p))) needsProfile(h);
     else if (d.value) jobs.push(doFill(h, op, "filled", d.path, ctrl));
-    // An optional box the profile leaves empty (Fivetran's "Address Line 2") needs nothing.
+    // An optional box the profile leaves empty (Mooby's "Address Line 2") needs nothing.
     else if (h.desc.required) setStatus(h, "needs", "Not set in your Profile");
     else skipOrClear(h, ctrl, jobs);
     return true;
@@ -1211,7 +1211,7 @@ async function runPipeline(opts: { rerun?: boolean; depth?: number; round?: numb
     // first and mapped in a second call, so the AI picks from the real options instead of guessing blind.
     if (pending.length && !ctrl.signal.aborted) {
       for (const h of pending) setStatus(h, "working");
-      // Required ones first: SpaceX's 15th, "Citizenship Status", answered blind as "Citizen", got "U.S. citizen".
+      // Required ones first: Delos's 15th, "Citizenship Status", answered blind as "Citizen", got "U.S. citizen".
       const toHarvest = pending
         // A UI5 box lists its options from its arrow, though it reads as a search box: read first like a dropdown's
         // (SuccessFactors' Status answered blind as "Currently Enrolled", "In Progress", "Current": none an option).
@@ -1226,7 +1226,7 @@ async function runPipeline(opts: { rerun?: boolean; depth?: number; round?: numb
       const later = new Set(toHarvest);
       const now = pending.filter((h) => !later.has(h));
       // Mapped 15 at a time, so the first answers don't wait for a long form's last lists. All are read: past a
-      // cap of 15, Riot's last 4 required questions were answered blind.
+      // cap of 15, Green Lantern Co's last 4 required questions were answered blind.
       const harvestThenMap = async () => {
         const maps: Promise<void>[] = [];
         for (let i = 0; i < toHarvest.length; i += 15) {
@@ -1529,7 +1529,7 @@ async function reviewPage(groupId: string, ctrl: AbortController): Promise<"none
       const suggestion = fix.answer ? `Suggested: ${fix.answer}` : undefined;
       if (fix.verdict === "needs_user") {
         // YOLO keeps its answer rather than a blank; a fill shows the user what the review doubts. An upload empties
-        // its box: Bruce Power's transcript went in, and its file name was doubted.
+        // its box: MomCorp's transcript went in, and its file name was doubted.
         if (yolo && (readValue(h) || uploaded.has(h.id))) continue;
         setStatus(h, readValue(h) ? "check" : "needs", why, suggestion);
         continue;
@@ -1560,7 +1560,7 @@ async function reviewPage(groupId: string, ctrl: AbortController): Promise<"none
       // Prose is the essay writer's (its rules against AI-sounding text, the question's limits), not the review's.
       // Screening quantities are fills, never essays (shared/screening.ts).
       const screening = fix.sources.includes(SCREENING_SOURCE);
-      // Nor is a past job's description: the essay writer put a cover letter there (HME's UKG, HiBob).
+      // Nor is a past job's description: the essay writer put a cover letter there (Fourth Coffee's UKG, HiBob).
       if (
         !screening &&
         (h.desc.kind === "textarea" || h.desc.kind === "contenteditable") &&
@@ -1993,7 +1993,7 @@ function unfilledRequired(): FieldHandle[] {
     // Answered No by leaving it unticked: HiBob marks an experience's "Is current" required. Never an agreement.
     const op = applied.get(h.id)?.[0];
     if (h.desc.kind === "checkbox" && !h.consent && op?.type === "checked" && !op.value) return false;
-    // A combobox empties its search box once picked from: Epic Games' phone country shows "+1" beside it.
+    // A combobox empties its search box once picked from: Fontaine' phone country shows "+1" beside it.
     return !(s && h.desc.kind === "typeahead" && shownBeside(h.el));
   });
 }

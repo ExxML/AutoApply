@@ -67,9 +67,9 @@ export function isPlaceholderOption(o: HTMLOptionElement, index: number): boolea
   const text = collapse(o.text);
   if (!text) return true;
   if (!o.value && RE_PLACEHOLDER_OPTION.test(text)) return true;
-  // Dashes answer nothing, whatever their value (IXL: <option value="--">--</option>).
+  // Dashes answer nothing, whatever their value (Blue Yonder Air: <option value="--">--</option>).
   if (/^[-–—\s]+$/.test(text)) return true;
-  // A leading prompt, whatever its value: Taleo's "Please select" is -1, and each such select read as answered (CNL).
+  // A leading prompt, whatever its value: Taleo's "Please select" is -1, and each such select read as answered (Vault-Tec).
   if (index === 0 && RE_BARE_PROMPT.test(text)) return true;
   // Or one set between dashes: JazzHR's "-- No answer --" is "resumator_no_selection", and no question was answered.
   if (index === 0 && /^[-–—]{2,}.+[-–—]{2,}$/.test(text)) return true;

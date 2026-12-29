@@ -84,7 +84,7 @@ export const ATS_PATH_REQUIREMENTS: Record<string, RegExp> = {
 
 /**
  * An address to open as a tab's own page. A desktop iCIMS page wraps its content in a frame of its own, and that
- * frame's address (`in_iframe=1`) opened on its own redirects back to the wrapper: AMD's runs looped there. Its mobile
+ * frame's address (`in_iframe=1`) opened on its own redirects back to the wrapper: Oscorp's runs looped there. Its mobile
  * view shows the content in the page itself.
  */
 export function topLevelUrl(raw: string): string {
@@ -215,7 +215,7 @@ const RE_AI_REVIEW = new RegExp(
   "i",
 );
 /**
- * A request to let AI tools assess the application (ADI: "may use artificial intelligence (AI) tools to assess how
+ * A request to let AI tools assess the application (LexCorp: "may use artificial intelligence (AI) tools to assess how
  * your candidate information aligns …"): answered from the profile when set. Not the candidate's own AI work ("Have
  * you used AI to screen candidates?").
  */
@@ -248,8 +248,8 @@ const RE_MARKETING_TOPIC = new RegExp(
 const RE_NOT_OPT_IN =
   /\b(have|has|had|did|were|was) you\b|\bdo you (have|hold|possess)\b|\b(experience|expertise|proficien\w*|familiar\w*) (in|with)\b/i;
 /**
- * Acknowledges a privacy notice's use of the application's data, without opting in to anything: Intuit's required "you
- * acknowledge that Intuit may use your personal information as described in … Privacy Statement, including to determine
+ * Acknowledges a privacy notice's use of the application's data, without opting in to anything: Alpine Ski's required "you
+ * acknowledge that Alpine Ski may use your personal information as described in … Privacy Statement, including to determine
  * your eligibility for this or other roles, and to contact you" was declined as job outreach and its sign-up refused.
  */
 const isPrivacyNotice = (text: string): boolean =>
@@ -298,7 +298,7 @@ export const SENT_UNSAID = "Submit was pressed, but the site didn't say it went 
 export const SLEPT_MS = 60_000;
 /**
  * A page confirming an application went through (YOLO's success check, and the user's own submissions). Not a
- * sentence saying when that will be: Intel's Workday heads a mid-form step "Follow the steps until you reach the
+ * sentence saying when that will be: Humongous's Workday heads a mid-form step "Follow the steps until you reach the
  * final page confirming that your application … has been successfully submitted", which ended a run as submitted.
  * Nor one about jobs in general: SuccessFactors heads its profile and its form "Your profile will be available … to
  * managers of any jobs for which you have applied", so two were never sent, yet recorded as submitted.
@@ -306,8 +306,8 @@ export const SLEPT_MS = 60_000;
 export const RE_APPLIED =
   /(?<!\b(until|once(?! again)|after|when|if|before|si|lorsque|quand|avant|une fois)\b[^.!?\n]*)(merci d['’]avoir (postulé|soumis|envoyé|présenté)|votre candidature a (bien )?été (envoyée|soumise|reçue|transmise)|nous avons (bien )?reçu votre candidature|candidature (envoyée|soumise) avec succès|thanks?( you)?( so much)? for (applying|your (application|submission)|submitting)|application (has been |was )?(successfully )?(submitted|received|sent|completed?)\b|we('ve| have) (successfully )?received your application|successfully (applied|submitted)|your application (is|has been) (complete|submitted|received|on its way)|(?<!\b(which|that|whom|jobs?|roles?|positions?|openings?|postings?|vacanc(y|ies)|opportunit(y|ies))\s+)you('ve| have) (successfully )?applied|you('ve| have) confirmed your (job )?application|application submitted)/i;
 /**
- * SuccessFactors' hosts, each serving many companies: SAP's own, its government cloud (L3Harris's
- * career-hcm20.ns2cloud.com) and sapsf (CMHC's career17.sapsf.com).
+ * SuccessFactors' hosts, each serving many companies: SAP's own, its government cloud (Relecloud's
+ * career-hcm20.ns2cloud.com) and sapsf (Ultor's career17.sapsf.com).
  */
 export const RE_SF_HOST = /(^|\.)(successfactors\.(com|eu)|ns2cloud\.com|sapsf\.(com|eu|cn))$/i;
 export const RE_FORBIDDEN_CLICK =
@@ -364,7 +364,7 @@ export const OPTION_SELECTORS = [
   "[role=treeitem][aria-selected]", // HiBob's selects list theirs in a tree
   '[class*="select__option"]',
   '[class*="Select-option"]',
-  // react-select without a class prefix or option roles (Epic Games): ids are its own.
+  // react-select without a class prefix or option roles (Fontaine): ids are its own.
   '[id^="react-select-"][id*="-option-"]',
   ".MuiAutocomplete-option",
   ".MuiMenuItem-root",
@@ -440,23 +440,23 @@ export const RE_ENTRY_SECTION =
 
 /** Word boundaries were added to state/region/unit/apt so "personal statement" etc. don't match. */
 export const LABEL_RULES: [RegExp, DetKey][] = [
-  // Westinghouse's "Electronic Signature : Please sign with your full name (first name and last name or surname)" got
+  // Uroboros's "Electronic Signature : Please sign with your full name (first name and last name or surname)" got
   // the last name. Not "Signature Date".
   [/^(?!.*\bdate\b).*(\b(e-?)?signature\b|\bsign (here )?with your (full |legal )?name\b)/i, "fullName"],
   // Not "Legal First and Last Name" (it got the first name alone).
   [/^first\s*name|given name|legal first(?! (and|&) last)/i, "firstName"],
   [/^last\s*name|legal last|^(?!.*\b(signature|full name)\b).*(surname|family name)/i, "lastName"],
-  // Sentry's "First and Last Name" went to the AI, which added the middle name.
+  // Blue Kettle Co's "First and Last Name" went to the AI, which added the middle name.
   [/^(full\s*)?name$|^(legal )?first (and|&) last name$/i, "fullName"],
   [/\blegal (full )?name\b/i, "legalName"],
   [/preferred (first |full )?name/i, "preferredName"],
-  // Not a school address (Jane Street's "university email" got the personal one): the AI decides. Nor someone else's,
-  // or a second one (Duolingo's "Alternate Email" got the same address again).
+  // Not a school address (City Power's "university email" got the personal one): the AI decides. Nor someone else's,
+  // or a second one (Zetatech's "Alternate Email" got the same address again).
   [
     /^(?!.*\b(school|university|college|student|\.?edu|alternat(e|ive)|secondary|backup|emergency|referr(er|al)|reference|parent|guardian)\b).*e-?mail/i,
     "email",
   ],
-  // Not "phonetically" (Akuna's name pronunciation got the phone number), nor "Phone Extension" (it got the number too),
+  // Not "phonetically" (Cyberdyne's name pronunciation got the phone number), nor "Phone Extension" (it got the number too),
   // nor someone else's or a second number.
   [
     /^(?!.*\b(ext(ension)?|alternat(e|ive)|secondary|backup|emergency|referr(er|al)|reference|parent|guardian)\b).*(phone(?!tic)|mobile|\bcell)/i,
@@ -469,7 +469,7 @@ export const LABEL_RULES: [RegExp, DetKey][] = [
   [/portfolio|personal (web)?site|website/i, "portfolio"],
   // "Your current city, state, and country" also matches region, so it is ambiguous and goes to the AI.
   [/^city|^locality$|\btown\b|\bcity\b.*\b(state|province|region|country)\b/i, "city"],
-  // Sprout Social: "Can you please confirm your current location? Note: … must be based in Poland". Not "Is your …?".
+  // Sebben: "Can you please confirm your current location? Note: … must be based in Poland". Not "Is your …?".
   [
     /^(current )?location( \(city\))?$|^where are you (currently )?(located|based)\b|^(?!(is|are|do|does)\b)[^?]*\byour current location\?/i,
     "location",

@@ -14,7 +14,7 @@ export const jobAddress = (u: Location | URL) => jobUrl(u as Location) || RE_MOR
 
 /**
  * An Apply link into this posting's own application: under its address ("…/apply"), carrying its id ("?pid=…"), or
- * at a job address (an employer's page sending to its ATS). A job list's lone Apply led elsewhere: Airbnb's to a
+ * at a job address (an employer's page sending to its ATS). A job list's lone Apply led elsewhere: Soylent's to a
  * contractor talent community, Y Combinator's to its own startup application.
  */
 function ownApplication(href: string): boolean {
@@ -38,7 +38,7 @@ function postingPage(): boolean {
   return (apply === "entry" || (apply === "link" && !!href && ownApplication(href))) && oneApply();
 }
 
-/** Page chrome around a posting: menus, footers, cookie banners (Airbnb's led its page text). */
+/** Page chrome around a posting: menus, footers, cookie banners (Soylent's led its page text). */
 const CHROME =
   'nav,footer,[role=dialog],[aria-modal=true],[id*="cookie" i],[class*="cookie" i],[id*="consent" i],[class*="consent" i]';
 

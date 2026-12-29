@@ -192,7 +192,7 @@ describe("response validation (§10.8.1)", () => {
     expect(out[0].suggestion).toBeUndefined();
   });
 
-  it("gives the Profile's completed work terms (OPG)", () => {
+  it("gives the Profile's completed work terms (Vehement)", () => {
     const profile = emptyProfile();
     profile.coop.workTermNumber = "4th work term";
     profile.coop.workTermsCompleted = "2";
@@ -211,7 +211,7 @@ describe("response validation (§10.8.1)", () => {
     expect(ask({ kind: "number" })?.action).toBe("flag");
   });
 
-  it("searches Workday's Citizenship Status prompt by status and country (Rio Tinto)", () => {
+  it("searches Workday's Citizenship Status prompt by status and country (Allsafe)", () => {
     const profile = emptyProfile();
     const entry = (country: string, status: string) => ({
       country,
@@ -246,7 +246,7 @@ describe("response validation (§10.8.1)", () => {
     expect(ask({ label: "Citizenship" })).toBeUndefined();
   });
 
-  it("never gives the desired pay as the pay already earned (Skyworks)", () => {
+  it("never gives the desired pay as the pay already earned (Ono-Sendai)", () => {
     const labels = [
       "What is your current or most recent salary? Please also list other compensation (i.e. bonus, stock)",
       "Previous compensation",
@@ -522,7 +522,7 @@ describe("mapFields chunking and splitting (§10.7)", () => {
       await ask(["N/A (I do not require work authorization)", "F-1 OPT", "TN", "No Current Work Authorization"]),
     ).toBe("No Current Work Authorization");
     expect(await ask()).toBe("No current work authorization");
-    // Cirrus Logic's: the model picked "F1 or OPT/CPT" for a Canadian with no US visa.
+    // Omni Consumer's: the model picked "F1 or OPT/CPT" for a Canadian with no US visa.
     const visas = [
       "H1B visa",
       "F1 or OPT/CPT",
@@ -550,7 +550,7 @@ describe("mapFields chunking and splitting (§10.7)", () => {
             ],
             profile: emptyProfile(),
             documents: [],
-            job: { company: "Waymo", title: "", jobTitle: "Intern", url: "", location, text: "", capturedAt: 0 },
+            job: { company: "Tricell", title: "", jobTitle: "Intern", url: "", location, text: "", capturedAt: 0 },
           },
         )
       ).decisions[0].intendedAnswer ?? "flag";
@@ -711,8 +711,8 @@ describe("mapFields chunking and splitting (§10.7)", () => {
     expect(await ask(["4 months", "8 months", "12 months"])).toBe("4 months, 8 months, 12 months");
     expect(await ask(["4 months", "Other"])).toBe("flag");
     // Bare lengths, whatever the wording.
-    const kepler = ["4 months", "8 months", "12 months", "16 months"];
-    expect(await ask(kepler, "Please indicate your availability for the internship.")).toBe(kepler.join(", "));
+    const lamna = ["4 months", "8 months", "12 months", "16 months"];
+    expect(await ask(lamna, "Please indicate your availability for the internship.")).toBe(lamna.join(", "));
     expect(await ask(["4 months", "Other"], "Please indicate your availability.")).toBe("flag");
     profile.coop.acceptableTermLengths = ["4 months", "8 months"];
     expect(await ask(["4-month term", "8-month term", "12-month term"])).toBe("4-month term, 8-month term");
@@ -752,7 +752,7 @@ describe("mapFields chunking and splitting (§10.7)", () => {
       },
     );
     expect(named.decisions[0].intendedAnswer).toBe("Jan - Apr 2027 (4 months)");
-    // BMO: only the title names the length.
+    // Prestige Worldwide: only the title names the length.
     const titled = await mapFields(
       { ai: gemini, settings: defaultSettings(), model: "m", fallback: null },
       {
@@ -938,13 +938,13 @@ describe("mapFields chunking and splitting (§10.7)", () => {
     await ask("Vancouver, WA", "Will you require sponsorship?");
     await ask("Lisbon", "Will you require sponsorship?");
     await ask("", "Will you require sponsorship for employment visa status (e.g. H-1B visa status)?");
-    // One question per job country (National Bank): the job's of those named, else the candidate's.
+    // One question per job country (Yoyodyne): the job's of those named, else the candidate's.
     const either =
       "Are you legally authorized to work in Canada if the position is located in Canada OR Are you legally authorized to work in the USA if the position is located in the USA?";
     await ask("", either);
     await ask("San Francisco, CA", either);
     await ask("Lisbon", either);
-    // Nothing says where the job is (Zimmer Biomet's apply page), or one of its places is home: the candidate's own.
+    // Nothing says where the job is (Mishima's apply page), or one of its places is home: the candidate's own.
     // A place the code can't read, or only other countries: the model reads it.
     await ask("", "Are you legally authorized to work in the country in which the job is located?");
     await ask("Remote", "Will you require sponsorship?");
@@ -1047,7 +1047,7 @@ describe("mapFields chunking and splitting (§10.7)", () => {
       "Please describe your right to work in Ireland.",
     ]);
 
-    // The employer's terms, then the question: the terms' "sponsorship" isn't what is asked (Gerdau).
+    // The employer's terms, then the question: the terms' "sponsorship" isn't what is asked (Fabrikam).
     const terms = async (location: string) =>
       (
         await mapFields(
@@ -1055,7 +1055,7 @@ describe("mapFields chunking and splitting (§10.7)", () => {
           {
             fields: [
               yn(
-                "Gerdau will only employ those who are legally eligible to immediately work in the Canada without current or future sponsorship. Do you currently have permanent authorization to work for any employer in the Canada?",
+                "Fabrikam will only employ those who are legally eligible to immediately work in the Canada without current or future sponsorship. Do you currently have permanent authorization to work for any employer in the Canada?",
               ),
               yn("We are unable to sponsor work visas. Do you have authorization to work here?"),
               yn("Do you have authorization to work in this location?"),
@@ -1069,7 +1069,7 @@ describe("mapFields chunking and splitting (§10.7)", () => {
     expect(await terms("Whitby, Ontario, Canada")).toEqual(["Yes", "Yes", "Yes"]);
     expect((await terms("Dublin, Ireland")).slice(1, 3)).toEqual(["No", "No"]);
 
-    // Zimmer Biomet's Phenom apply page names no location: the candidate's own country, not the "/us/en/" site's.
+    // Mishima's Phenom apply page names no location: the candidate's own country, not the "/us/en/" site's.
     const zb = await mapFields(
       { ai: gemini, settings: defaultSettings(), model: "m", fallback: null },
       {
@@ -1077,7 +1077,7 @@ describe("mapFields chunking and splitting (§10.7)", () => {
           yn("Are you legally authorized to work in the country in which the job is located?"),
           yn("Do you currently hold a Visa or Work Permit for the country where this position is located?"),
           yn(
-            "Will you now or in the future require sponsorship from Zimmer Biomet to continue to work in the country in which the job is located?",
+            "Will you now or in the future require sponsorship from Mishima to continue to work in the country in which the job is located?",
           ),
           // The same question in other words.
           yn("Are you legally permitted to work in the country where this job is located?"),
@@ -1099,7 +1099,7 @@ describe("mapFields chunking and splitting (§10.7)", () => {
         },
         documents: [],
         job: {
-          url: "https://careers.zimmerbiomet.com/us/en/apply?jobSeqNo=X",
+          url: "https://careers.mishima.com/us/en/apply?jobSeqNo=X",
           title: "",
           company: "",
           jobTitle: "",
@@ -1292,7 +1292,7 @@ describe("mapFields chunking and splitting (§10.7)", () => {
     const visa =
       "Will you now or at any time in the future require sponsorship for employment visa status (e.g. H1B, OPT)?";
     expect((await ask("San Francisco, CA", visa)).decisions[0]).toMatchObject({ action: "flag", suggestion: "None" });
-    // Fastly: "None" is right when the question is about a visa held now.
+    // Sirocco: "None" is right when the question is about a visa held now.
     const held = "If you are currently on a VISA sponsorship, what type of VISA? (H-1B, J1, F1, OPT, etc.)";
     expect((await ask("San Francisco, CA", held)).decisions[0]).toMatchObject({ action: "fill" });
     profile.workAuthorization.entries = [
@@ -1386,7 +1386,7 @@ describe("mapFields chunking and splitting (§10.7)", () => {
     } as unknown as Gemini;
     const profile = emptyProfile();
     const label =
-      "To support an efficient recruitment process, ADI may use artificial intelligence (AI) tools to assess how your " +
+      "To support an efficient recruitment process, LexCorp may use artificial intelligence (AI) tools to assess how your " +
       "candidate information aligns with the role requirements. These tools do not make decisions about a " +
       "candidate’s status. By selecting “Yes,” you consent to the use of AI tools to evaluate your candidate information.";
     const fields = [
@@ -1708,7 +1708,7 @@ describe("mapFields chunking and splitting (§10.7)", () => {
           ask(["Job board website", "Company blog", "Other website", "Riot Games Website"]),
           ask(["LinkedIn", "Company Website"]),
           ask(["Social (e.g. Twitter, LinkedIn)", "External Job Board", "Employee Referral"]),
-          ask(["Campus", "Career Platform (LinkedIn, Glassdoor, BuiltIn, etc.)", "Flexport Blog", "Other"]),
+          ask(["Campus", "Career Platform (LinkedIn, Glassdoor, BuiltIn, etc.)", "Bubba Gump Blog", "Other"]),
           ask(["Supabase platform / Newsletter", "Supabase Employee Referral", "Other online job boards"]),
           ask(["Linkedin", "Other online job boards"], false),
         ],
@@ -1748,8 +1748,8 @@ describe("mapFields chunking and splitting (§10.7)", () => {
     expect(r.decisions[0].optionIndexes).toBeUndefined();
     // A native select has no hidden levels: the plain category, unflagged.
     expect(r.decisions[1]).toMatchObject({ action: "fill", intendedAnswer: "Job Board" });
-    // "Other" beside its own box says the source itself (CNL); alone, a plain option as before.
-    const cnl = { ...ask("select"), options: ["Career Fair", "Coop Office", "Employee Reference", "Other"] };
+    // "Other" beside its own box says the source itself (Vault-Tec); alone, a plain option as before.
+    const vaulttec = { ...ask("select"), options: ["Career Fair", "Coop Office", "Employee Reference", "Other"] };
     const answers = async (fields: FieldDescriptor[]) =>
       (
         await mapFields(
@@ -1757,15 +1757,15 @@ describe("mapFields chunking and splitting (§10.7)", () => {
           { fields, profile, documents: [], job: null },
         )
       ).decisions.map((d) => d.intendedAnswer ?? d.text ?? d.action);
-    expect(await answers([cnl, field("o", { label: "Other" })])).toEqual(["Other", "LinkedIn"]);
-    expect(await answers([cnl, field("o", { label: "City" })])).toEqual(["Coop Office", "flag"]);
-    // Asked as a question of its own: blank beside a named source, unless it must be answered (Tenstorrent).
+    expect(await answers([vaulttec, field("o", { label: "Other" })])).toEqual(["Other", "LinkedIn"]);
+    expect(await answers([vaulttec, field("o", { label: "City" })])).toEqual(["Coop Office", "flag"]);
+    // Asked as a question of its own: blank beside a named source, unless it must be answered (Roxxon).
     const asked = 'If you selected "Other," please specify how you heard about us';
     const listed = { ...ask("select"), options: ["LinkedIn", "Career Fair", "Other"] };
     expect(await answers([listed, field("o", { label: asked })])).toEqual(["LinkedIn", "skip"]);
     expect(await answers([listed, field("o", { label: asked, required: true })])).toEqual(["LinkedIn", "LinkedIn"]);
-    expect(await answers([cnl, field("o", { label: asked })])).toEqual(["Coop Office", "skip"]);
-    // No plain source at all (BMO): never a membership or an acquaintance the candidate doesn't have.
+    expect(await answers([vaulttec, field("o", { label: asked })])).toEqual(["Coop Office", "skip"]);
+    // No plain source at all (Prestige Worldwide): never a membership or an acquaintance the candidate doesn't have.
     const claims = [
       "Agency: Staffing Firm",
       "Association: Diversity Association",
@@ -1774,11 +1774,14 @@ describe("mapFields chunking and splitting (§10.7)", () => {
       "Networking: Professional Group",
       "Rehire: I am a former employee",
     ];
-    const bmo = await mapFields(
+    const prestigeworldwide = await mapFields(
       { ai: gemini, settings: defaultSettings(), model: "m", fallback: null },
       { fields: [{ ...ask("dropdown"), options: claims }], profile, documents: [], job: null },
     );
-    expect(bmo.decisions[0]).toMatchObject({ action: "fill", intendedAnswer: "Networking: Professional Group" });
+    expect(prestigeworldwide.decisions[0]).toMatchObject({
+      action: "fill",
+      intendedAnswer: "Networking: Professional Group",
+    });
   });
 
   it("answers a yes/no referral question No when the profile names no referrer, in YOLO too", async () => {
@@ -1812,7 +1815,7 @@ describe("mapFields chunking and splitting (§10.7)", () => {
       // A box to leave blank unless referred.
       field("m", {
         label:
-          "Were you referred by a Convverge employee? If yes, please provide their name below. Leave blank if not applicable",
+          "Were you referred by a Hyperion Arms employee? If yes, please provide their name below. Leave blank if not applicable",
       }),
     ];
     const run = async (referrer: string, yolo = false) => {
@@ -2003,7 +2006,7 @@ describe("mapFields chunking and splitting (§10.7)", () => {
     profile.personal.address = { ...profile.personal.address, country: "Canada", region: "British Columbia" };
     profile.preferences.willingToRelocate = "yes";
     const label =
-      "This position is required to work out of a Lyft Office in Toronto, if you do not reside within the country and within commutable proximity to the office, are you open to relocating?";
+      "This position is required to work out of a Munson Office in Toronto, if you do not reside within the country and within commutable proximity to the office, are you open to relocating?";
     const options = [
       "I am willing to relocate before starting employment.",
       "I am not willing to relocate before starting employment.",
@@ -2097,7 +2100,7 @@ describe("mapFields chunking and splitting (§10.7)", () => {
     expect(await ask()).toEqual(["High School Diploma/GED", "flag", "flag", "High School", "flag"]);
     profile.education[0] = { ...profile.education[0], endDate: "2020-05", currentlyEnrolled: "no" };
     expect(await ask()).toEqual(["flag", "flag", "flag", "flag", "flag"]);
-    // A list with "Some College", for a student partway through (GeoSpectrum's BambooHR); not before they start.
+    // A list with "Some College", for a student partway through (Contoso's BambooHR); not before they start.
     const bamboo = ["GED or Equivalent", "High School", "Some College", "College - Bachelor of Science"];
     const some = async () =>
       (
@@ -2237,7 +2240,7 @@ describe("mapFields chunking and splitting (§10.7)", () => {
           { fields: [field("a", { label, kind: "select", options: levels })], profile, documents: [], job: null },
         )
       ).decisions.map((d) => d.intendedAnswer ?? d.action);
-    // AMD's iCIMS got "High School" for a bachelor's student.
+    // Oscorp's iCIMS got "High School" for a bachelor's student.
     expect(await ask("Highest Degree (Completed or Not Completed)")).toEqual(["Bachelor's Degree"]);
     expect(await ask("What is the highest level of education you have completed or are pursuing?")).toEqual([
       "Bachelor's Degree",
@@ -2295,7 +2298,7 @@ describe("mapFields chunking and splitting (§10.7)", () => {
     );
     expect(others.decisions.map((d) => d.action)).toEqual(["flag", "flag"]);
     asked.length = 0;
-    // Asked about graduate programs only: a bachelor's student is not in one (Profluent).
+    // Asked about graduate programs only: a bachelor's student is not in one (Entertainment 720).
     profile.education[0] = { ...profile.education[0], currentlyEnrolled: "yes", degree: "Bachelor of Science" };
     fields.splice(0, 3, {
       ...field("grad", {
@@ -2561,7 +2564,7 @@ describe("mapFields chunking and splitting (§10.7)", () => {
     profile.preferences.relocationNotes = "Only New York";
     profile.preferences.earliestStartDate = "2027-09-01";
     expect(await ask()).toEqual(["flag", "flag", "flag", "flag", "flag"]);
-    // A search box, list unread (Uber's Oracle: only "CAN Toronto (121 Bloor Street East)"): the posting's city.
+    // A search box, list unread (Queen Consol's Oracle: only "CAN Toronto (121 Bloor Street East)"): the posting's city.
     const office = async (location: string) =>
       (
         await mapFields(
@@ -2570,7 +2573,7 @@ describe("mapFields chunking and splitting (§10.7)", () => {
             fields: [field("f", { label: "Preferred Location", kind: "typeahead", section: "Preferred Locations" })],
             profile,
             documents: [],
-            job: { company: "Uber", title: "", jobTitle: "Intern", url: "", location, text: "", capturedAt: 0 },
+            job: { company: "Queen Consol", title: "", jobTitle: "Intern", url: "", location, text: "", capturedAt: 0 },
           },
         )
       ).decisions.map((d) => (d.intendedAnswer ? `${d.intendedAnswer}|${d.searchQuery}` : d.action));
@@ -2593,7 +2596,15 @@ describe("mapFields chunking and splitting (§10.7)", () => {
           ],
           profile,
           documents: [],
-          job: { company: "Uber", title: "", jobTitle: "", url: "", location: "Toronto, ON", text: "", capturedAt: 0 },
+          job: {
+            company: "Queen Consol",
+            title: "",
+            jobTitle: "",
+            url: "",
+            location: "Toronto, ON",
+            text: "",
+            capturedAt: 0,
+          },
         },
       )
     ).decisions.map((d) => d.intendedAnswer ?? d.action);
@@ -2881,7 +2892,7 @@ describe("mapFields chunking and splitting (§10.7)", () => {
           field("g", { label: "To", section: "Previous Employment 2", kind: "text" }),
           field("h", { label: "End Date", section: "Education", kind: "month" }),
           field("i", { label: "Start Date", section: "Employment", kind: "dropdown", options: months }),
-          // Analog Devices' Workday entry "Location" got the home address.
+          // Aperture' Workday entry "Location" got the home address.
           field("j", { label: "Location", section: "Work Experience 2" }),
           field("k", { label: "Location", section: "Work Experience 1" }),
           field("l", { label: "Country", section: "Employment", kind: "dropdown", options: ["Canada", "Mexico"] }),
@@ -3009,7 +3020,7 @@ describe("mapFields chunking and splitting (§10.7)", () => {
       startDate: "2020-01",
       endDate,
     });
-    const label = "Do you currently work at a company or partner that uses or sells Huntress products?";
+    const label = "Do you currently work at a company or partner that uses or sells Trey Research products?";
     const ask = async () =>
       (
         await mapFields(
@@ -3090,7 +3101,7 @@ describe("mapFields chunking and splitting (§10.7)", () => {
     ).toBe("Asian or Asian American");
     expect(await ask(["South Asian", "East Asian", "White"])).toBe("East Asian");
     expect(await ask(["South Asian", "Southeast Asian", "White"])).toBe("flag");
-    // Accenture UK: never "Mixed" for one race, whatever joins the others' words.
+    // Initech: never "Mixed" for one race, whatever joins the others' words.
     const uk = ["Asian/Asian British - Chinese", "Asian/Asian British - Other", "Mixed - White and Asian", "Other"];
     expect(await ask(uk)).toBe("flag");
     expect(await ask(["Asian/Asian British", "White and Asian", "White British"])).toBe("Asian/Asian British");
@@ -3159,7 +3170,7 @@ describe("mapFields chunking and splitting (§10.7)", () => {
       );
       return r.decisions[0].text ?? r.decisions[0].intendedAnswer ?? r.decisions[0].action;
     };
-    // John Deere: the résumé was the only upload box.
+    // Consolidated Messenger: the résumé was the only upload box.
     const deere = field("a", {
       label:
         "Your application is incomplete if you have NOT attached your unofficial transcript. Have you attached the required documents?",
@@ -3172,7 +3183,7 @@ describe("mapFields chunking and splitting (§10.7)", () => {
     expect(await ask(yn, ["Resume", "Transcript"])).toBe("flag");
     expect(await ask(yn, ["Resume", "Additional Documents"])).toBe("flag");
     expect(await ask(yn)).toBe("flag");
-    // OPG: the transcript goes in the page's "Additional Document".
+    // Vehement: the transcript goes in the page's "Additional Document".
     const transcript = { id: "t", kind: "transcript", fileName: "t.pdf" } as DocumentMeta;
     expect(await ask(yn, ["Resume", "Additional Document (transcript)"], [transcript])).toBe("Yes");
   });
@@ -3200,7 +3211,7 @@ describe("mapFields chunking and splitting (§10.7)", () => {
     expect(await ask(states)).toBe("flag");
     const provinces = ["Not Applicable", "British Columbia", "Ontario", "Alberta", "Quebec", "Manitoba"];
     expect(await ask(provinces)).toBe("British Columbia");
-    // UKG's name for its provinces: the model gave the job's (Springwater).
+    // UKG's name for its provinces: the model gave the job's (Benthic).
     expect(await ask(provinces, "County")).toBe("British Columbia");
     expect(await ask(["Simcoe", "Halton", "British Columbia"], "County")).toBe("flag");
     // A home-address region list that loads as you type gets the profile's, not a guess.
@@ -3418,7 +3429,7 @@ describe("mapFields chunking and splitting (§10.7)", () => {
     expect(await ask("Are you available to start between May 3, 2027 and May 10, 2027?")).toBe("flag");
     const offer = "If given a return offer (not guaranteed), what year would you be able to start?";
     const months = ["April", "May", "June", "July", "Other"];
-    const fullTime = "If you were offered full-time employment with Datadog, when would you be able to start?";
+    const fullTime = "If you were offered full-time employment with Jakobs, when would you be able to start?";
     expect(await ask(offer, "text")).toBe("flag");
     profile.preferences.fullTimeStart = "graduation";
     expect(await ask(offer, "text")).toBe("2028");
@@ -3564,7 +3575,7 @@ describe("mapFields chunking and splitting (§10.7)", () => {
     profile.preferences.earliestStartDate = "2027-01-01";
     profile.preferences.availableUntil = "2028-05-01";
     profile.education = [{ ...emptyProfile().education[0], currentlyEnrolled: "yes", expectedGraduation: "2028-04" }];
-    // Celestica's: at least 2 years of study is not a 24-month commitment.
+    // Dharma's: at least 2 years of study is not a 24-month commitment.
     const job = {
       text: "Must have completed at least 2 years of study and be enrolled in a co-op or internship program.",
     } as JobContext;
@@ -3579,16 +3590,14 @@ describe("mapFields chunking and splitting (§10.7)", () => {
       const d = r.decisions[0];
       return d.checked ?? d.intendedAnswer ?? d.text ?? d.action;
     };
-    const celestica =
+    const dharma =
       "The internship start date will be in May 2027 and will end in May 2028. (Ending in Aug 2028 if 16 months) Are you available for work within this timeframe?";
-    expect(await ask(celestica)).toBe("Yes");
-    expect(await ask(celestica, "radio_group")).toBe("Yes");
-    expect(await ask(celestica, "text")).toBe("Yes");
-    expect(await ask(celestica, "checkbox")).toBe(true);
-    expect(await ask(celestica, "select", ["Yes, I am available", "No, I am not available"])).toBe(
-      "Yes, I am available",
-    );
-    expect(await ask(`${celestica.replace("Are you", "I am").replace("?", ".")}`, "checkbox")).toBe(true);
+    expect(await ask(dharma)).toBe("Yes");
+    expect(await ask(dharma, "radio_group")).toBe("Yes");
+    expect(await ask(dharma, "text")).toBe("Yes");
+    expect(await ask(dharma, "checkbox")).toBe(true);
+    expect(await ask(dharma, "select", ["Yes, I am available", "No, I am not available"])).toBe("Yes, I am available");
+    expect(await ask(`${dharma.replace("Are you", "I am").replace("?", ".")}`, "checkbox")).toBe(true);
     // Only the 16-month window, past the available-until month.
     const late =
       "The internship will start in May 2027 and end in August 2028. Are you available for work within this timeframe?";
@@ -3608,7 +3617,7 @@ describe("mapFields chunking and splitting (§10.7)", () => {
     // Options read late, with no job text.
     const [c] = await chooseOptions(
       ctx,
-      [{ fieldId: "w", question: celestica, intendedAnswer: "No", options: ["Yes", "No"], multiple: false }],
+      [{ fieldId: "w", question: dharma, intendedAnswer: "No", options: ["Yes", "No"], multiple: false }],
       profile,
     );
     expect(c.optionIndexes).toEqual([0]);
@@ -3753,10 +3762,10 @@ describe("mapFields chunking and splitting (§10.7)", () => {
       });
       return r.decisions[0].intendedAnswer;
     };
-    const shopify =
-      "Internships at Shopify are a potential pathway to full time, permanent employment. Would you be able to begin " +
-      "working full-time at Shopify immediately following your internship (August 2027) should an offer be available to you?";
-    expect(await ask(shopify)).toBe("No");
+    const gizmonic =
+      "Internships at Gizmonic are a potential pathway to full time, permanent employment. Would you be able to begin " +
+      "working full-time at Gizmonic immediately following your internship (August 2027) should an offer be available to you?";
+    expect(await ask(gizmonic)).toBe("No");
     expect(await ask("Are you able to start full-time immediately after your internship?")).toBe("No");
     expect(await ask("Would you be available to convert to a full-time role upon completion of your co-op?")).toBe(
       "No",
@@ -3785,9 +3794,9 @@ describe("mapFields chunking and splitting (§10.7)", () => {
     expect(await ask("Can you start full-time right after your 4-month internship?")).toBe("No");
     expect(await ask("Are you able to stay on full-time after the internship ends?")).toBe("No");
     // A full-time internship or studies, or a bounded term, is the internship itself (the model's Yes stands).
-    const convverge =
+    const hyperionarms =
       "Are you currently enrolled in a post-secondary program and eligible for a full-time, 12-month co-op beginning January 2027? *";
-    expect(await ask(convverge)).toBe("Yes");
+    expect(await ask(hyperionarms)).toBe("Yes");
     expect(await ask("Are you eligible for a full-time co-op beginning January 2027?")).toBe("Yes");
     expect(await ask("Are you available for a 12-month co-op, full-time, starting January 2027?")).toBe("Yes");
     expect(await ask("Are you a full-time student available for a co-op starting January 2027?")).toBe("Yes");
@@ -3827,7 +3836,7 @@ describe("mapFields chunking and splitting (§10.7)", () => {
       (await mapFields(ctx, { fields: [field("s", { label, kind })], profile, documents: [], job: null })).decisions[0];
     expect((await decide(can, "checkbox")).checked).toBe(false);
     expect((await decide(cannot, "checkbox")).checked).toBe(true);
-    expect((await decide(shopify, "textarea")).text).toBe(
+    expect((await decide(gizmonic, "textarea")).text).toBe(
       "No, I graduate in April 2028 and could start full-time then.",
     );
     expect((await decide("Will you return to school after your internship?", "text")).text).toBe(
@@ -4119,7 +4128,7 @@ describe("mapFields chunking and splitting (§10.7)", () => {
     profile.coop.advisorName = "Grace Hopper";
     const ask = (label: string, section = "", kind: FieldDescriptor["kind"] = "text") =>
       localDecisions({ fields: [field("a", { label, section, kind })], profile, documents: [], job: null }).get("a");
-    // Emerson Collective's two: the advisor was named as one, whom the candidate never chose.
+    // Petrochem's two: the advisor was named as one, whom the candidate never chose.
     const asked = () => [
       ...["Full Name", "Relationship To You", "Email", "Phone (XXX-XXX-XXXX)"].map((l) => ask(l, "Reference 1")),
       ask("Please provide two professional references", "", "textarea"),
@@ -4543,7 +4552,7 @@ describe("pickResume", () => {
       product: `${shared} Employee groups, global retail customers, regional sales, technology solutions, quality, growth.`,
     };
     const pick = (title: string, text: string) => pickResume(four, job(title, text), texts);
-    // Everseen's posting (#7), shortened.
+    // Rapture's posting (#7), shortened.
     expect(
       pick(
         "Senior Operations Manager",

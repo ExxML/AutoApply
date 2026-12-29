@@ -27,7 +27,7 @@ document.addEventListener("autoapply-fill-end", () => {
 });
 
 // A hidden YOLO run's page never asks "Leave site?": the run navigates and closes it itself. Chrome shows the prompt
-// once the page had a click (real input's count), and it held AMD's background tab open, stalling the queue behind it.
+// once the page had a click (real input's count), and it held Oscorp's background tab open, stalling the queue behind it.
 // Ours is the page's first beforeunload listener, so the page's own never run; the driver's (content/yolo/driver.ts)
 // hears it as autoapply-leaving instead.
 let yoloPage = inHost;
@@ -135,7 +135,7 @@ if (/(^|\.)ashbyhq\.com$/.test(location.hostname)) {
     });
   });
 }
-// A page's alert() ("You have Uploaded Resume Successfully." on RBC's) blocks the page until someone presses OK, and
+// A page's alert() ("You have Uploaded Resume Successfully." on Hamlin's) blocks the page until someone presses OK, and
 // the hidden host's would pop up over whatever the user has open. OK is its only answer, so it is skipped, and the
 // driver told what it said (content/yolo/driver.ts).
 patch("alert", (text?: unknown) => {
@@ -149,7 +149,7 @@ if (inHost) swap(true);
 // never call back: a virtualized list (Workday's "How did you hear about us?") keeps two rows in a 1 px box forever.
 // Stand-ins: a timer for frames, and observers that measure when observing starts and after the DOM changes.
 // A YOLO tab loaded again to draw its page (below) gets the idle time and observers too: Phenom draws a posting
-// (Mastercard's) in them, and a hidden tab has neither.
+// (Best For You's) in them, and a hidden tab has neither.
 const frames = inHost ? undefined : framesFromStart();
 if (inHost || frames === "once") {
   window.requestIdleCallback = ((cb: IdleRequestCallback) =>
@@ -179,7 +179,7 @@ if (inHost || frames === "once") {
     checking = true;
     window.setTimeout(() => {
       checking = false;
-      // One call for all of an observer's changes, as the browser's: Qualcomm's step bar looks for the first step in view
+      // One call for all of an observer's changes, as the browser's: Los Pollos's step bar looks for the first step in view
       // among them, and told of each step alone it drew itself again without end, freezing the page.
       const due = new Map<Watch["report"], object[]>();
       for (const w of watches) {
@@ -259,7 +259,7 @@ if (inHost || frames === "once") {
 }
 
 // Greenhouse's embed script reads the page's address from window.top, the extension's page in the host: reading it
-// throws, so a company page embedding a Greenhouse form (MongoDB's) never shows it. Give it the frame's own address,
+// throws, so a company page embedding a Greenhouse form (Encom's) never shows it. Give it the frame's own address,
 // the top it would be in a tab.
 if (inHost) {
   const own = (h: unknown) => {

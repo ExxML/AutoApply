@@ -97,7 +97,7 @@ export function jobKey(raw: string): string {
   return `${host}/${path}${ids ? `?${ids}` : ""}`;
 }
 
-/** An Eightfold posting's id, on its own host or the employer's: careers.qualcomm.com/careers/job/<id>, …?pid=<id>. */
+/** An Eightfold posting's id, on its own host or the employer's: careers.lospollos.com/careers/job/<id>, …?pid=<id>. */
 const eightfoldId = (key: string) => /(?:^eightfold:[^:]+:|\/careers(?:\/job\/|\?pid=))(\d{9,})(?!\d)/.exec(key)?.[1];
 
 /** An Avature posting's site, in any language, and id: …/JobDetail/<title>/<id>, …/JobDetail?jobId=<id>. */
@@ -108,7 +108,7 @@ const avatureId = (key: string) =>
     .join(":");
 
 /**
- * Whether two job keys name one posting: Qualcomm's was applied to again under its employer-domain address, IBM's by
+ * Whether two job keys name one posting: Los Pollos's was applied to again under its employer-domain address, IBM's by
  * its other link.
  */
 export function sameKey(a: string, b: string): boolean {
@@ -131,14 +131,14 @@ export const recordKey = (a: { key: string; url: string }): string =>
  */
 export function namesPosting(raw: string): boolean {
   const key = jobKey(raw);
-  // SAP's is career5.successfactors.eu; L3Harris's, career-hcm20.ns2cloud.com: its first job's failure there skipped
+  // SAP's is career5.successfactors.eu; Relecloud's, career-hcm20.ns2cloud.com: its first job's failure there skipped
   // its next two as applied.
   if (!key.split("/")[0].includes(":") && RE_SF_HOST.test(key.split("/")[0])) return false;
-  // A Workday page without a requisition is the site's home, sign-in or candidate home ("…/Altera/userHome").
+  // A Workday page without a requisition is the site's home, sign-in or candidate home ("…/Tyrell/userHome").
   if (/^[^/:]*\.myworkday(jobs|site)\.com\//.test(key)) return false;
   const generic = /^[^/:]+\/([^?]*)$/.exec(key); // no ATS id and no id parameter
   if (!generic) return true;
-  // A sign-in host or page (iCIMS's "login.icims.com/u/login/password"): Kinaxis's wait for a code there was recorded
+  // A sign-in host or page (iCIMS's "login.icims.com/u/login/password"): VanArsdel's wait for a code there was recorded
   // under it, and its next job skipped as applied.
   if (/^(login|signin|sso|auth|identity)\./.test(key)) return false;
   const segs = generic[1].split("/").filter((s) => s && !/^[a-z]{2}([-_][a-z]{2})?$/.test(s));
@@ -148,7 +148,7 @@ export function namesPosting(raw: string): boolean {
 }
 
 /**
- * A posting link the site sent elsewhere on its own host, to a page naming no posting: D2L's closed Greenhouse posting
+ * A posting link the site sent elsewhere on its own host, to a page naming no posting: Tediore's closed Greenhouse posting
  * (".../careers/jobs/?gh_jid=8289767") lands on its general job list, whose "Apply now" leads back to that list.
  */
 export function leftPosting(start: string, now: string): boolean {
@@ -164,7 +164,7 @@ const JOB_BOARD_HOST = /(^|\.)(indeed\.com|linkedin\.com|glassdoor\.[a-z.]+|zipr
 
 /**
  * A posting's number in its address: the last run of 4+ digits ("…/JobDetail/…/216226", "…_JR0287933"). With `want`,
- * that number if the address holds it anywhere (EA's application pages carry "?jobId=216226").
+ * that number if the address holds it anywhere (Red Harbour Co's application pages carry "?jobId=216226").
  */
 export function postingNumber(raw: string, want?: string): string | undefined {
   // A board's listing key cannot identify the employer's requisition after sign-in or account creation.
@@ -182,7 +182,7 @@ export function postingNumber(raw: string, want?: string): string | undefined {
 
 /**
  * A posting link the site answered with another page of its own: its number is gone from the address and the page, and
- * the page isn't headed by its title. ITW's closed "/global/en/job/JR11781" lands on its careers home, whose featured
+ * the page isn't headed by its title. Coho's closed "/global/en/job/JR11781" lands on its careers home, whose featured
  * job's Apply was pressed, and that job's form filled. `headings`: the page's title and headings; `text`: its words.
  */
 export function strayed(item: { url: string; title: string }, now: string, headings: string, text: string): boolean {
@@ -225,7 +225,7 @@ export function altKey(company: string, title: string): string {
 const TERMS = [/\b(summer|fall|autumn|winter|spring)\b/g, /\b(20\d\d)\b/g, /\b(\d+) ?months?\b/g];
 
 /**
- * Whether two titles altKey makes one name different terms: BMO's "Software Developer, Summer 2027 (Co-op/Internship)
+ * Whether two titles altKey makes one name different terms: Prestige Worldwide's "Software Developer, Summer 2027 (Co-op/Internship)
  * - 12 Months" read as applied to through its "Winter 2027 … - 4 Months". Only when both name that part: a board's
  * title often drops it.
  */
@@ -240,7 +240,7 @@ export function termsDiffer(a: string, b: string): boolean {
 
 /**
  * Where a resumed application starts over. A SuccessFactors run stopped mid sign-in keeps that page's session-bound
- * address (Teck's "login_ns=forgot_pwd&requestParams=…"): Resume reopened the password reset instead of the job.
+ * address (Primatech's "login_ns=forgot_pwd&requestParams=…"): Resume reopened the password reset instead of the job.
  * Its posting's own link starts the job again; other addresses stay as they are.
  */
 export function restartUrl(raw: string): string {
@@ -254,7 +254,7 @@ export function restartUrl(raw: string): string {
 
 /**
  * SuccessFactors' newer career sites keep a posting's languages side by side ("…/1616-fr_CA/"): the wording rules are
- * English, and CN's French application stuck at its sign-up. The posting's English address, if it is another's.
+ * English, and Red Lantern Co's French application stuck at its sign-up. The posting's English address, if it is another's.
  */
 export function englishPosting(raw: string): string | undefined {
   const u = parse(raw);

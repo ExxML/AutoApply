@@ -14,7 +14,7 @@ import { dispatching, holdScroll, isForbiddenClick, setNativeValue, sleep, waitF
 import { unlockAgreements } from "./notices";
 
 type Kind = keyof EntryCounts;
-/** Past jobs; not those at the employer itself ("Work Experience with Precision Drilling"), beside "Previous Employment". */
+/** Past jobs; not those at the employer itself ("Work Experience with Central Perk"), beside "Previous Employment". */
 export const RE_EXPERIENCE =
   /^(?!.*(volunteer|\b(with|at) (?!(previous|past|other|your)\b))).*(experience|employment|work history)/i;
 const KINDS: [Kind, RegExp][] = [
@@ -160,7 +160,7 @@ function fadedBox(control: Element): Element | null {
 
 /**
  * Scrolls to the forms a page fades in only once they are scrolled to, as whoever fills them does, and back
- * (Mariposa Bakery's "revealable" section, 3B Security's Elementor form): clear until then, all their questions were
+ * (Liberty Delight's "revealable" section, Heihachi's Elementor form): clear until then, all their questions were
  * taken for hidden ones. A page whose first two such boxes stay as they are shows none this way.
  */
 export async function revealOnScroll(signal?: AbortSignal): Promise<void> {

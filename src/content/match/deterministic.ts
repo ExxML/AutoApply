@@ -97,14 +97,14 @@ function keyFor(d: FieldDescriptor): DetKey | null {
   if (RE_OTHERS_SECTION.test(d.section ?? "")) return null;
   const tokens = (d.autocomplete ?? "").toLowerCase().split(/\s+/).filter(Boolean);
   const ac = AUTOCOMPLETE_MAP[tokens[tokens.length - 1] ?? ""];
-  // "url" says only that a link goes there: Synopsys's "Github Profile Link" got the LinkedIn one.
+  // "url" says only that a link goes there: Ewing's "Github Profile Link" got the LinkedIn one.
   const links = ac === "url" ? LABEL_RULES.filter(([re, k]) => LINKS.has(k) && re.test(d.label)) : [];
   if (links.length === 1) return links[0][1];
   if (ac === "url" && RE_OTHER_LINK.test(d.label)) return null;
   if (ac && /^(phone|email)/.test(ac) && RE_OTHER_CONTACT.test(d.label)) return null;
   if (ac) return ac === "dateOfBirth" && !/birth/i.test(d.label) ? null : ac;
-  // Someone else's: "Supervisor's Phone Number" got the candidate's (Precision Drilling), and so did the "What's their
-  // name or email address?" Workday asks about who sent you (Magna).
+  // Someone else's: "Supervisor's Phone Number" got the candidate's (Central Perk), and so did the "What's their
+  // name or email address?" Workday asks about who sent you (Bellows).
   if (
     /\b(supervisor|manager|reference|referee|referrer|recruiter|guardian|spouse|emergency contact|their)\b/i.test(
       d.label,
@@ -175,7 +175,7 @@ export function deterministicValue(
   // for a Vancouver job. The AI fills it from the entry.
   if (entry && PLACES.has(key) && RE_ENTRY_SECTION.test(d.section ?? "")) return null;
   // A city/location typeahead lists places ("Nelson, BC, Canada"): the AI mixed up the résumé's city for it.
-  // So does an address's own province list: the AI gave Eaton's "County / State" the job's county ("Halton").
+  // So does an address's own province list: the AI gave Kiroshi's "County / State" the job's county ("Halton").
   const region = d.kind === "typeahead" && RE_REGION_LIST.test(d.label) && !!p.address.region;
   if (typeahead && key !== "city" && key !== "location" && !region) return null;
   if (d.kind === "email" && key !== "email") return null;
@@ -216,7 +216,7 @@ export function deterministicValue(
     streetAddress: () => [a.line1, a.line2].filter(Boolean).join(", "),
     line1: () => a.line1,
     line2: () => a.line2,
-    // LaunchDarkly: "Where is your permanent (City, Country) work location?" got "Nelson".
+    // Nod Publishers: "Where is your permanent (City, Country) work location?" got "Nelson".
     city: () => (/\bcountry\b/i.test(d.label) ? [a.city, a.country].filter(Boolean).join(", ") : a.city),
     region: () => (d.maxLength && d.maxLength <= 3 ? a.regionCode : a.region) || a.region,
     postalCode: () => a.postalCode,

@@ -34,7 +34,7 @@ export const ui5Host = (h: FieldHandle): HTMLElement | null => {
   return host && (host.hasAttribute("show-suggestions") || hasUi5Items(host)) ? host : null;
 };
 
-// Not an icon's <title>: Epic Games' country options read "CanadaCanada+1" with their flag's.
+// Not an icon's <title>: Fontaine' country options read "CanadaCanada+1" with their flag's.
 export const optText = (o: Element) => {
   if (o.matches(UI5_ITEM)) return collapse(o.getAttribute("text") ?? o.textContent ?? "");
   if (!o.querySelector("svg")) return collapse(o.textContent ?? "");
@@ -77,7 +77,7 @@ export function optionElements(c: Element): HTMLElement[] {
   if (!els.length && c.getAttribute("role") === "grid") els = [...c.querySelectorAll<HTMLElement>("[role=gridcell]")];
   // A popup its box owns, said to be a plain list (Paylocity: every address kept its "United States").
   if (!els.length && c.getAttribute("role") === "list") els = [...c.querySelectorAll<HTMLElement>("[role=listitem]")];
-  // Plain list rows in a popup its button controls (Jane Street's li.dropdown-row).
+  // Plain list rows in a popup its button controls (City Power's li.dropdown-row).
   if (!els.length) els = [...c.querySelectorAll<HTMLElement>("li")].filter((o) => !o.querySelector("li"));
   return els.filter((o) => isVisible(o) && isRealOption(o));
 }
@@ -170,7 +170,7 @@ const triggerOf = (h: FieldHandle) =>
 /** What says it is busy now, for `fetching` to leave out. */
 export const busyNow = () => new Set(deepQueryAll(BUSY).filter(isVisible));
 /**
- * Whether a popup opened or searched since shows it is still fetching its list: Accenture's Workday takes 2 s to open
+ * Whether a popup opened or searched since shows it is still fetching its list: Umbrella's Workday takes 2 s to open
  * one, and empties it for half a second at each search. Not another field's spinner in the form (an upload's).
  */
 export const fetching = (h: FieldHandle, before: Set<Element>) => {
@@ -253,7 +253,7 @@ export async function closeDropdown(h: FieldHandle, c: HTMLElement | null) {
   key(box, "Escape");
   await sleep(30);
   // A modal menu (MUI's Popover) hears Escape from inside it, and a click on the invisible backdrop covering the
-  // page, not on the body beneath: left open, the backdrop took the form's Submit (Dover).
+  // page, not on the body beneath: left open, the backdrop took the form's Submit (Amber Meadow Co).
   if (c.isConnected && isVisible(c)) {
     key(c, "Escape");
     await sleep(30);
@@ -513,7 +513,7 @@ async function pickOne(h: FieldHandle, text: string, within?: string): Promise<s
   if (shows(h, text)) return text;
   let c = await openDropdown(h);
   if (!c) return null;
-  // Exactly, else but for a leading "The": Intel's Workday search lists "The University of …".
+  // Exactly, else but for a leading "The": Humongous's Workday search lists "The University of …".
   const bare = (t: string) => normalize(t).replace(/^the /, "");
   const exact = (t: string) => normalize(t) === normalize(text);
   const match = (t: string) => exact(t) || bare(t) === bare(text);
@@ -523,7 +523,7 @@ async function pickOne(h: FieldHandle, text: string, within?: string): Promise<s
   const search = searchBoxOf(h, c);
   if (!el && search) ({ box: c, hit: el } = await searchList(h, c, search, text, find));
   if (!el) {
-    // Once its search found nothing, not to the end of a slow list: Xerox's 472 places, 20 a page, outlasted YOLO's 3 min.
+    // Once its search found nothing, not to the end of a slow list: Neo Umbrella's 472 places, 20 a page, outlasted YOLO's 3 min.
     const all = await collectOptions(c, h.el, match, search ? Date.now() + 2 * PAGE_MAX_MS : Infinity);
     const k = all && [...all.keys()].find(match);
     el = k ? all.get(k) : undefined;
@@ -557,9 +557,9 @@ async function pickOne(h: FieldHandle, text: string, within?: string): Promise<s
   const box = c.isConnected ? c : await waitFor(() => findOptionsContainer(h, pre), 1500);
   const now = box && isVisible(box) ? optionElements(box) : null;
   if (now && (now.length !== listed.length || now.some((o, i) => o !== listed[i]))) {
-    // Unless it was picked for an answer it lists, else its one or "Other" choice: GM's "Internet Job Board / Job
+    // Unless it was picked for an answer it lists, else its one or "Other" choice: Red Summit Co's "Internet Job Board / Job
     // Search" › "Other", for LinkedIn. With neither, a common plain one for how they heard ("Indeed"). A category's
-    // only choice is the category's: Proofpoint's attachment Category "Recruiting" › "Recruiting Documents".
+    // only choice is the category's: Pawtucket's attachment Category "Recruiting" › "Recruiting Documents".
     if (!within && !heard && now.length !== 1) return null;
     const sub =
       (within ? now.find((o) => normalize(optText(o)) === normalize(within)) : undefined) ??

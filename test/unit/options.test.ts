@@ -61,15 +61,15 @@ describe("add an application by its link", () => {
       serve(page(`{"@type":"JobPosting","title":"Intern","hiringOrganization":"Acme","datePosted":"2026-11-01"}`));
       expect((await readPosting("https://x.com/jobs/1")).postedAt).toBe(Date.parse("2026-11-01"));
       // A legal entity the posting never names goes by the brand its ATS address and description share.
-      const themis = `{"@type":"JobPosting","title":"Dev","hiringOrganization":{"name":"Themis Solutions Inc."},"description":"&lt;p&gt;Clio is the leader. Join Clions.&lt;/p&gt;"}`;
-      serve(page(themis));
-      expect((await readPosting("https://clio.wd3.myworkdayjobs.com/en-US/Site/job/Dev_R1")).company).toBe("Clio");
-      expect((await readPosting("https://x.com/jobs/1")).company).toBe("Themis Solutions Inc.");
-      serve(page(themis.replace("Join Clions", "See our jobs")));
-      expect((await readPosting("https://jobs.ashbyhq.com/themis/1")).company).toBe("Themis Solutions Inc.");
-      serve(page(themis.replace("Clio is", "Themis Solutions is Clio,")));
-      expect((await readPosting("https://clio.wd3.myworkdayjobs.com/en-US/Site/job/Dev_R1")).company).toBe(
-        "Themis Solutions Inc.",
+      const midgar = `{"@type":"JobPosting","title":"Dev","hiringOrganization":{"name":"Midgar Solutions Inc."},"description":"&lt;p&gt;Shinra is the leader. Join Shinrans.&lt;/p&gt;"}`;
+      serve(page(midgar));
+      expect((await readPosting("https://shinra.wd3.myworkdayjobs.com/en-US/Site/job/Dev_R1")).company).toBe("Shinra");
+      expect((await readPosting("https://x.com/jobs/1")).company).toBe("Midgar Solutions Inc.");
+      serve(page(midgar.replace("Join Shinrans", "See our jobs")));
+      expect((await readPosting("https://jobs.ashbyhq.com/midgar/1")).company).toBe("Midgar Solutions Inc.");
+      serve(page(midgar.replace("Shinra is", "Midgar Solutions is Shinra,")));
+      expect((await readPosting("https://shinra.wd3.myworkdayjobs.com/en-US/Site/job/Dev_R1")).company).toBe(
+        "Midgar Solutions Inc.",
       );
       serve("<html><title>Careers</title></html>");
       expect(await readPosting("https://x.com/jobs/1")).toEqual({ company: "", title: "" });

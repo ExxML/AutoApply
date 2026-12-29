@@ -15,7 +15,7 @@ test("a background tab marked by its YOLO run gets animation frames from the sta
   const shown = vi.fn();
   window.requestAnimationFrame(shown);
   await vi.waitFor(() => expect(shown).toHaveBeenCalledOnce());
-  // Marked for one load: idle time and what comes into view too. Phenom draws a posting (Mastercard's) in them.
+  // Marked for one load: idle time and what comes into view too. Phenom draws a posting (Best For You's) in them.
   const io = window.IntersectionObserver;
   sessionStorage.setItem("autoapply-frames", "once");
   vi.resetModules();

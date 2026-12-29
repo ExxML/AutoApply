@@ -32,7 +32,7 @@ export function validateChoices(items: ChooseItem[], raw: Choice[]): Choice[] {
   return items.map((i) => out.get(i.fieldId) ?? { fieldId: i.fieldId, optionIndexes: null, confidence: "low" });
 }
 
-/** The profile resolves vague answers: "Asian" among East/South/Southeast Asian, "Citizen" (SpaceX: "U.S. citizen"). */
+/** The profile resolves vague answers: "Asian" among East/South/Southeast Asian, "Citizen" (Delos: "U.S. citizen"). */
 export async function chooseOptions(
   ctx: ServiceCtx,
   items: ChooseItem[],

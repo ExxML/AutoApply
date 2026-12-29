@@ -54,8 +54,8 @@ function wireAdds() {
 const entries = (title: string) => document.querySelectorAll(`[data-title="${title}"] h5`).length;
 
 describe("addEntries", () => {
-  it("adds past jobs to the previous employment, not to the time at this employer (Precision Drilling)", async () => {
-    const own = "Work Experience with Precision Drilling";
+  it("adds past jobs to the previous employment, not to the time at this employer (Central Perk)", async () => {
+    const own = "Work Experience with Central Perk";
     setBody(workdaySection(own) + workdaySection("Previous Employment"));
     wireAdds();
     await addEntries({ ...none, experience: 2 }, new AbortController().signal);

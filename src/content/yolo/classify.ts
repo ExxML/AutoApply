@@ -26,7 +26,7 @@ function isEmbeddedFormUrl(raw: string): boolean {
       host.endsWith(".icims.com") ||
       host === "workable.com" ||
       host.endsWith(".workable.com") ||
-      // Clarius's Comeet posting frames its form at www.comeet.co/jobs/…/apply, beside a frame of share buttons.
+      // Abstergo's Comeet posting frames its form at www.comeet.co/jobs/…/apply, beside a frame of share buttons.
       (/(^|\.)comeet\.com?$/.test(host) && /\/apply\/?$/i.test(u.pathname))
     );
   } catch {
@@ -138,8 +138,8 @@ export function embeddedForm(): string | null {
   const f = deepQueryAll("iframe").find((f) => {
     const r = f.getBoundingClientRect();
     const { src, loading } = f as HTMLIFrameElement;
-    // Where nothing renders, a frame may never grow to its form's height: a lazy one never loads (Lyft's CareerPuck
-    // page keeps its Greenhouse form at 640x150 in the hidden frame), one sized by its own page stays put (Clarius's
+    // Where nothing renders, a frame may never grow to its form's height: a lazy one never loads (Munson's CareerPuck
+    // page keeps its Greenhouse form at 640x150 in the hidden frame), one sized by its own page stays put (Abstergo's
     // Comeet form at 575x100 in a background tab). A lazy one, or one addressed as an application, counts anyway.
     const ungrown = throttled() && (loading === "lazy" || /\/(apply|application|job_app)\/?([?#]|$)/i.test(src));
     return isEmbeddedFormUrl(src) && r.width > 300 && (r.height > 200 || ungrown);

@@ -153,7 +153,7 @@ const snapshot = () =>
   `${location.href}|${pageText().slice(0, 400)}|${deepQueryAll("input,select,textarea").length}|${embeddedForm() ?? ""}`;
 
 /**
- * Still nothing to read: a blank page, or one saying "Loading". Its stirring is no answer: Hydro Ottawa's Workday, blank
+ * Still nothing to read: a blank page, or one saying "Loading". Its stirring is no answer: Woodgrove's Workday, blank
  * between its sign-in and its form, was read as the same unknown page three times in four seconds.
  */
 const loading = () => {
@@ -174,7 +174,7 @@ const confirmations = () =>
 
 /**
  * After a final Submit: the site's answer, not the page's first stir ("Submitting…"). Read as the form again meanwhile,
- * it was filled once more under its confirmation, which Comeet's page (Clarius) left 7 s later, unseen.
+ * it was filled once more under its confirmation, which Comeet's page (Abstergo) left 7 s later, unseen.
  * `said`: the confirming words it had before the press.
  */
 const answered = (submit?: HTMLElement, path = location.pathname, said: string[] = []) =>
@@ -190,7 +190,7 @@ const answered = (submit?: HTMLElement, path = location.pathname, said: string[]
   );
 
 /**
- * The form still shown under Submit was sent: the page says so in words it didn't have before the press (`said`). CC&L's
+ * The form still shown under Submit was sent: the page says so in words it didn't have before the press (`said`). Oceanic's
  * empties its form and shows "Thank you for applying" below it, and a run read the blank form as one more to send.
  */
 const sentInPlace = (submit: HTMLElement, path: string, said: string[]) =>
@@ -232,7 +232,7 @@ let driving = false;
  */
 let leaving = false;
 /**
- * UKG's says "You have already applied" and no more, on its own line; Phenom's (RBC) names the job by its title. Not
+ * UKG's says "You have already applied" and no more, on its own line; Phenom's (Hamlin) names the job by its title. Not
  * "You have already applied to 3 jobs".
  */
 export const RE_ALREADY_APPLIED =
@@ -378,7 +378,7 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
     const said = confirmations();
     if (final) await sending();
     if (!(realFor("clicks") && (await realPress(el)))) press(el);
-    // The site's answer to a Submit: Mastercard's took it, and the run, reading the review page again, ended as stuck.
+    // The site's answer to a Submit: Best For You's took it, and the run, reading the review page again, ended as stuck.
     if (final) {
       await answered(el, path, said);
       if (!sentInPlace(el, path, said)) return "moved";
@@ -403,7 +403,7 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
       if (await outside()) return;
     }
     let refills = 0;
-    /** The step those refusals were on: a single-page application's next one gets its own (Mastercard's third page). */
+    /** The step those refusals were on: a single-page application's next one gets its own (Best For You's third page). */
     let refused = "";
     let pickedWay = false;
     /** The page at a CAPTCHA has been filled for the user. */
@@ -443,7 +443,7 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
         await revealOnScroll();
         stats = deps.fieldStats();
       }
-      // A step's Next can show before its questions load (RBC's Workday): pressed then, required ones came back as
+      // A step's Next can show before its questions load (Hamlin's Workday): pressed then, required ones came back as
       // errors, and optional ones would have been skipped unread. A step with none waits this once.
       if (!stats.fields && findNext()) await waitFor(() => (stats = deps.fieldStats()).fields, 4000);
       // Its language menu alone, before the posting (Cornerstone): read as a form, it was filled and reviewed.
@@ -502,7 +502,7 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
       }
       // Unknown steps in a row: a single-page app re-rendering between known steps (Workday's next section) is waited
       // on afresh each time, not handed to the navigator for the rest of the page load.
-      // Another address is another page: Oracle's form, blank as it loaded after its email step, was read as empty (Ralliant).
+      // Another address is another page: Oracle's form, blank as it loaded after its email step, was read as empty (Madrigal).
       if (kind !== "unknown" || unknownAt !== location.pathname) unknowns = 0;
       unknownAt = location.pathname;
       switch (kind) {
@@ -520,7 +520,7 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
           // Never solved by YOLO: in a tab the run waits for the user, then carries on. Everything else first, so
           // they only have the challenge left to do (BambooHR's and JazzHR's checkbox sits on the form itself); not
           // in the hidden frame, which can't show it to anyone.
-          // Once: filling Scotiabank's sign-up opened its privacy statement over the challenge, again each time.
+          // Once: filling Cyberlife's sign-up opened its privacy statement over the challenge, again each time.
           if (facts.fields && !IN_HOST && !prefilled) {
             prefilled = true;
             await fill();
@@ -600,7 +600,7 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
             if (n) continue;
             return blocked(r.fail);
           }
-          // The site's answer, as after a final Submit: HUB's Workday, read again with its sign-up on the way, had it
+          // The site's answer, as after a final Submit: Red Meadow Co's Workday, read again with its sign-up on the way, had it
           // pressed once more and the run stopped as stuck, signed in all the same.
           const said = alertText();
           await waitFor(
@@ -637,7 +637,7 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
           if (await outside()) return;
           const linked = !!b.closest("a[href]");
           press(b);
-          // An Apply that opens a menu of ways in (Paccar's SuccessFactors: "Apply Now" beside LinkedIn and the like):
+          // An Apply that opens a menu of ways in (Strickland's SuccessFactors: "Apply Now" beside LinkedIn and the like):
           // its own Apply item, the social ones avoided.
           if (b.matches("[aria-haspopup=true],[aria-haspopup=menu],[data-toggle=dropdown],[data-bs-toggle=dropdown]")) {
             // In its own menu: one opening upward sits above the toggle, which the lowest-Apply search would pick again.
@@ -649,7 +649,7 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
               2000,
             );
             if (item) {
-              // Its item can post first ("Please wait…" in Celestica's menu, then off to SuccessFactors' sign-in a few
+              // Its item can post first ("Please wait…" in Dharma's menu, then off to SuccessFactors' sign-in a few
               // seconds later): reading the page meanwhile pressed the menu again until the loop guard stopped it.
               const [href, inputs] = [location.href, deepQueryAll("input,select,textarea").length];
               press(item);
@@ -660,7 +660,7 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
             }
           }
           let moved = await changed(before, 5000);
-          // Pressed before the page's script gave it its address (Phenom's, Mastercard): its link, once there.
+          // Pressed before the page's script gave it its address (Phenom's, Best For You): its link, once there.
           const late = moved || linked ? null : findApply();
           if (late?.closest("a[href]")) press(late);
           moved ||= await changed(before, 15_000);
@@ -687,7 +687,7 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
             guesses: deps.guesses(),
             hasGuessedAnswers: deps.hasGuessedAnswers?.() ?? false,
           }).catch(() => undefined);
-          // The step before was still shown when this fill began, its Next answered late (Mastercard's, 9 s): the new
+          // The step before was still shown when this fill began, its Next answered late (Best For You's, 9 s): the new
           // one is filled first, not sent on blank.
           const gone = inputs.length > 0 && !inputs.some((e) => e.isConnected);
           if (location.href !== from || (gone && headings() !== facts.headings)) continue;
@@ -736,7 +736,7 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
           setGraded(graded);
           if (!next && graded) await dwell(facts.fields);
           // From here, not from the step's start: what the fill changed is no answer to the press, nor are errors the page
-          // showed already (Mastercard's page, 9 s to its next step, was filled and reviewed once more meanwhile).
+          // showed already (Best For You's page, 9 s to its next step, was filled and reviewed once more meanwhile).
           const [pressed, said] = [snapshot(), alertText()];
           const [path, thanks] = [location.pathname, confirmations()];
           alerted = "";
@@ -785,10 +785,10 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
           continue;
         }
         default:
-          // A privacy notice over the page hides everything else on it (Scotiabank's sign-up).
+          // A privacy notice over the page hides everything else on it (Cyberlife's sign-up).
           if ((await dismissAlerts()) || (await acceptOpenNotice())) continue;
           if (RE_ALREADY_APPLIED.test(pageText())) {
-            // Oracle's, for one sent before whose emailed code never came back (Honeywell): that one, not a second.
+            // Oracle's, for one sent before whose emailed code never came back (Proseware): that one, not a second.
             const confirm = findButton(/^confirm$/i);
             if (!confirm) return result({ status: "skipped", reason: "Already applied, the site says" });
             press(confirm);
@@ -805,8 +805,8 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
           // it stops changing. A second unknown step goes to the navigator even if the page keeps changing (a
           // carousel or clock), before the loop guard ends the run (Microsoft's sign-in choice).
           // With AI navigation off, keep main's full wait at every rendering stage.
-          // A posting's Apply can come late too, below the text a change is read from (Mastercard's Phenom page), and so
-          // can a choice of sign-ins (Accenture's Workday, under a long cookie notice).
+          // A posting's Apply can come late too, below the text a change is read from (Best For You's Phenom page), and so
+          // can a choice of sign-ins (Umbrella's Workday, under a long cookie notice).
           if (!hello.aiNavigation || ++unknowns < 2) {
             const applies = () => (!facts.apply && !!findApply()) || !!emailSignIn();
             const moved = () => snapshot() !== before || validationErrors().length > 0 || captchaShown() || applies();
@@ -820,7 +820,7 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
             if (n === "moved") continue;
             return blocked(SENT_UNSAID);
           }
-          // Drawn only in part without those frames, idle time and observers: Mastercard's (Phenom) showed its menu and
+          // Drawn only in part without those frames, idle time and observers: Best For You's (Phenom) showed its menu and
           // no posting. This load alone: its application's Next did nothing with them.
           if (document.hidden && !IN_HOST && framesFromStart("once")) {
             location.reload();

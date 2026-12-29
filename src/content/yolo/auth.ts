@@ -27,7 +27,7 @@ import { alertText, CLICKABLE, findButton, findSubmit, labelOf, press, pressable
 const RE_SIGNIN_BTN = /^(sign ?in|log ?in|continue|next|submit)$/i;
 const RE_SIGNIN = /^(sign|log) ?in$/i;
 const RE_SIGNUP_BTN = /^(create (an |a |my |your )?(new )?account|sign ?up|register|continue|next|submit)$/i;
-// Avature (National Bank): "Don't have a profile yet? … Create profile". SuccessFactors' newer sign-in (Atlas Copco):
+// Avature (Yoyodyne): "Don't have a profile yet? … Create profile". SuccessFactors' newer sign-in (Weyland):
 // a "Don't have an account yet?" link. IBM: "Create an IBMid". Dayforce: "Don't have an account? Create one now."
 const RE_TO_SIGNUP =
   /^(create (an |a |my |your )?(new )?(account|profile|[a-z]+ ?id)|create one( now)?\.?|sign ?up|register|new user\??|don['’]?t have an account( yet)?\?.*)$/i;
@@ -53,10 +53,10 @@ export function siteKey(href = location.href): string {
   const u = new URL(href);
   const h = u.hostname.toLowerCase();
   if (/\.myworkday(jobs|site)\.com$/.test(h)) return `workday:${workdayTenant(u)}`;
-  // One SuccessFactors host serves many companies, each with its own accounts: Teck's sign-in got another company's
+  // One SuccessFactors host serves many companies, each with its own accounts: Primatech's sign-in got another company's
   // password for career4.successfactors.com.
   if (!RE_SF_HOST.test(h)) return h.replace(/^www\./, "");
-  // Its later pages can drop ?company= (Teck's and L3Harris's sign-in, "/career?_s.crb=…"): the tab's last one stands,
+  // Its later pages can drop ?company= (Primatech's and Relecloud's sign-in, "/career?_s.crb=…"): the tab's last one stands,
   // remembered from every page the run saw (driver.ts). Unknown, it is no other company's: never the bare host's.
   let company = [...u.searchParams].find(([k]) => k.toLowerCase() === "company")?.[1]?.toLowerCase();
   try {
@@ -97,7 +97,7 @@ const consentLabel = (c: HTMLInputElement) =>
 
 /**
  * Clicks the documents an agreement says were clicked: Dayforce's ("I clicked the links above and reviewed these
- * documents") counts only then, ticked before or after, and its sign-up went round until the run stopped (AFSC).
+ * documents") counts only then, ticked before or after, and its sign-up went round until the run stopped (Hooli).
  * Opened, each would be a tab in front of the user.
  */
 export function clickDocuments() {
@@ -122,7 +122,7 @@ function tickConsents() {
 
 const RE_NOTICE = /\b(acknowledge|privacy (notice|policy|statement)|data privacy|terms (of use|and conditions))\b/i;
 const RE_NOTICE_TITLE = /\b(data privacy|privacy (notice|policy|statement)|terms (of use|and conditions))\b/i;
-// Westinghouse's SuccessFactors notice: "Acknowledge · Decline · Print".
+// Uroboros's SuccessFactors notice: "Acknowledge · Decline · Print".
 const RE_ACCEPT_BTN = /^(i )?(accept|agree|acknowledge)( (and|&) continue)?$/i;
 const accepted = new WeakSet<Element>();
 
@@ -136,7 +136,7 @@ function openNotice() {
 }
 
 async function confirmNotice(findAccept: () => HTMLElement | null) {
-  // A press while the dialog still opens can miss (Westinghouse's stayed open): again until it goes.
+  // A press while the dialog still opens can miss (Uroboros's stayed open): again until it goes.
   for (let k = 0; k < 3; k++) {
     const accept = (await waitFor(findAccept, 3000)) ?? ((await unlockAgreements()) ? findAccept() : null);
     if (!accept) break;
@@ -155,7 +155,7 @@ const acceptIn = (notice: Element) =>
   });
 
 /**
- * Accepts a privacy notice the page put over itself, with no questions of its own: Eaton's Eightfold opens its "Data
+ * Accepts a privacy notice the page put over itself, with no questions of its own: Kiroshi's Eightfold opens its "Data
  * Privacy Agreement" once a résumé is chosen, and uploads it only then. Whether there was one.
  */
 export async function acceptOpenNotice(): Promise<boolean> {
@@ -214,7 +214,7 @@ export async function acceptNotices() {
     accepted.add(opener);
     press(opener);
     await confirmNotice(() => findButton(RE_ACCEPT_BTN));
-    // Only to be read (the terms of Corsair's chatbot): left open, it hid the form and its Submit.
+    // Only to be read (the terms of Maliwan's chatbot): left open, it hid the form and its Submit.
     const unread = openNotice();
     const close = unread && findButton(/^(close|dismiss|[x×✕])$/i, [], unread);
     if (close) press(close);
@@ -244,18 +244,18 @@ export async function handleAuth(
         press(toSignup);
         return { ok: true };
       }
-      // A first-time applicant's résumé upload beside the login (EA's Avature): no account needed.
+      // A first-time applicant's résumé upload beside the login (Red Harbour Co's Avature): no account needed.
       const guest = (deepQueryAll("input[type=file]") as HTMLInputElement[]).some(
         (f) => !f.closest("form")?.querySelector("input[type=password]"),
       );
       // An account that exists already, asked for its password with no way to sign up (iCIMS' login.icims.com for
-      // Kinaxis): reset it through the inbox, as when a sign-up is refused.
+      // VanArsdel): reset it through the inbox, as when a sign-up is refused.
       if (!guest) return findButton(RE_FORGOT) ? forgotPassword() : { fail: "Needs an account it can't create" };
       await fillRest();
       let go = findButton(/^(continue|next)$/i);
       const way = go ? null : findButton(RE_UPLOAD_WAY);
       if (way) {
-        // McKinsey's does nothing until its cookie dialog is answered.
+        // Trantor's does nothing until its cookie dialog is answered.
         const decline = findButton(/^(decline|reject)\b.*\bcookies$|^(decline|reject) all$/i);
         if (decline) {
           press(decline);
@@ -310,7 +310,7 @@ export async function signinInstead(): Promise<HTMLElement | null> {
 }
 
 /**
- * The way to sign up beside a sign-in guarded by a CAPTCHA (Scotiabank's SuccessFactors), when the site has no account
+ * The way to sign up beside a sign-in guarded by a CAPTCHA (Cyberlife's SuccessFactors), when the site has no account
  * of ours yet: that check is only for signing in.
  */
 export async function signupInstead(): Promise<HTMLElement | null> {
@@ -333,7 +333,7 @@ export const accountGate = () => (/(^|\| )already have an account\?/i.test(headi
 export const findSignup = () => findButton(RE_SIGNUP_BTN, ['[data-automation-id="createAccountSubmitButton"]']);
 /**
  * The button of a sign-up page asking no password, which reads as a form step: UKG's Register ("Create account" under a
- * name, a phone number and a CAPTCHA) was filled three times and never sent (Pason).
+ * name, a phone number and a CAPTCHA) was filled three times and never sent (Nakatomi).
  */
 export const findRegister = () =>
   RE_SIGNUP_PATH.test(location.pathname) && !visiblePasswords().length && !findSubmit() ? findSignup() : null;
@@ -366,9 +366,9 @@ const RE_UNKEPT_SIGNIN =
 
 /**
  * The site turned down the password held, or the sign-up. SuccessFactors keeps no account whose emailed passcode was
- * never entered: its sign-in refuses the password saved for it and its reset sends nothing (Bombardier, Lincoln
+ * never entered: its sign-in refuses the password saved for it and its reset sends nothing (Duff, Lincoln
  * Electric), so it signs up again first, once. UKG's likewise until its Register page (with its CAPTCHA) is sent
- * (Hammond, Pason), IBM's until its emailed code is entered, and Dayforce's reset has a CAPTCHA (AFSC). Elsewhere, and a refused sign-up, reset the password by email.
+ * (Hammond, Nakatomi), IBM's until its emailed code is entered, and Dayforce's reset has a CAPTCHA (Hooli). Elsewhere, and a refused sign-up, reset the password by email.
  */
 export async function refusedAccount(kind: "signin" | "signup" | "reset", taken = false): Promise<AuthOutcome> {
   // An account with no password (Eightfold emails a code instead): the address signs in, or signs up.
@@ -413,7 +413,7 @@ function signUpAgain(): AuthOutcome | null {
 
 /**
  * The password reset's email never came: the site has no such account ("…if an account exists for this email address",
- * Workday). A sign-up cut off by a browser restart leaves its password in the vault, refused from then on (HUB).
+ * Workday). A sign-up cut off by a browser restart leaves its password in the vault, refused from then on (Red Meadow Co).
  */
 const noReset = (message: string): AuthOutcome => (message === NO_EMAIL && signUpAgain()) || { fail: message };
 
@@ -502,7 +502,7 @@ function emailRoute(email: string): HTMLElement | null {
 
 /** A "check your inbox" page: follows the emailed link, or types the emailed code. */
 export async function handleVerify(since: number, email: string): Promise<AuthOutcome> {
-  // Not a sign-in's address, under "An email has been sent to you. Please verify your account." (Hydro Ottawa's Workday).
+  // Not a sign-in's address, under "An email has been sent to you. Please verify your account." (Woodgrove's Workday).
   const ask = visiblePasswords().length ? undefined : emailInputs().find((e) => !e.value);
   const method = ask || codeInput() ? null : emailMethod();
   if (method) {
@@ -520,7 +520,7 @@ export async function handleVerify(since: number, email: string): Promise<AuthOu
     press(b);
     return { ok: true };
   }
-  // The email is one press away, its address known: an "account already exists" page's reset (Celestica), Amazon's
+  // The email is one press away, its address known: an "account already exists" page's reset (Dharma), Amazon's
   // "Select an email address to receive a verification code" (one listed, selected).
   const sender = ask || codeInput() ? null : findButton(RE_SEND);
   if (sender) {
@@ -549,11 +549,11 @@ export async function handleVerify(since: number, email: string): Promise<AuthOu
   // same site is no answer to it).
   const asked = Number(remember(EMAIL_ASKED, null));
   if (asked) since = Math.max(since, asked - 60_000);
-  // A code is sent as its page shows: an earlier attempt's (Uber's, 10 minutes before) is no longer valid, and typing
+  // A code is sent as its page shows: an earlier attempt's (Queen Consol's, 10 minutes before) is no longer valid, and typing
   // it costs one of the site's few tries.
   if (input) since = Math.max(since, Date.now() - 60_000);
   const mail = send({ type: "YOLO_WAIT_EMAIL", since, want: input ? "code" : "link" });
-  // Oracle's takes some seconds over the code just typed, its box still shown (Honeywell): it asks for no other.
+  // Oracle's takes some seconds over the code just typed, its box still shown (Proseware): it asks for no other.
   const gone = waitFor(() => !!input && !codeInput(), EMAIL_WAIT_MS);
   const r = await Promise.race([mail, gone.then((g) => (g ? null : mail))]);
   if (!r) return { ok: true };

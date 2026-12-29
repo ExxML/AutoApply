@@ -114,7 +114,7 @@ function dataMonths(label: string, profile: Profile): number {
 
 /**
  * Schooling done, not time to work: "completed at least 2 years of study", "2 years of university". Read as a
- * 24-month availability minimum, Celestica's internship window got "No".
+ * 24-month availability minimum, Dharma's internship window got "No".
  */
 const RE_STUDY_LENGTH = new RegExp(
   String.raw`\b(?:completed|finished)\b[^.!?;\n]{0,30}?\b${NUM}\s*[- ]?${UNIT}(?:\s+(?:of|in)\s+\S+)?|\b${NUM}\s*[- ]?${UNIT}\s+(?:of|in)\s+(?:(?:your|their|an?|the)\s+)?(?:[a-z-]+\s+)?(?:stud(?:y|ies)|school\w*|universit\w*|college|post-?secondary|education|degrees?|undergrad\w*|coursework|academic\w*)\b`,

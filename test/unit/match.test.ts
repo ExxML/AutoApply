@@ -19,7 +19,7 @@ beforeAll(stubLayout);
 
 describe("localMatch (§13.3)", () => {
   it("matches a language its option qualifies, and a proficiency level the scale doesn't word", () => {
-    // SuccessFactors (Teck): "Mandarin" is listed as "Chinese (Mandarin)"; Level runs Basic … Fluent, no "Native".
+    // SuccessFactors (Primatech): "Mandarin" is listed as "Chinese (Mandarin)"; Level runs Basic … Fluent, no "Native".
     expect(localMatch("Mandarin", ["Chinese (Cantonese)", "Chinese (Mandarin)", "English"])).toBe(1);
     expect(localMatch("Mandarin", ["Chinese (Mandarin)", "Mandarin (Simplified)"])).toBe(0);
     const level = ["Basic", "Lower Intermediate", "Intermediate", "Advanced", "Fluent"];
@@ -60,7 +60,7 @@ describe("localMatch (§13.3)", () => {
     expect(localMatch("No", ["Norway", "Sweden"])).toBeNull();
     expect(localMatch("No", ["None", "Not sure"])).toBeNull();
   });
-  it("matches an option worded with a leading 'The' (Intel's Workday schools)", () => {
+  it("matches an option worded with a leading 'The' (Humongous's Workday schools)", () => {
     const schools = ["The Massachusetts Institute of Technology", "Massachusetts Northern Institute of Technology"];
     expect(localMatch("Massachusetts Institute of Technology", schools)).toBe(0);
     expect(localMatch("The Massachusetts Institute of Technology", ["Massachusetts Institute of Technology"])).toBe(0);
@@ -174,7 +174,7 @@ describe("deterministic matching (§13.2)", () => {
     const links = { linkedin: "https://linkedin.com/in/ada", github: "https://github.com/ada", other: [] };
     const q = { ...p, links: { ...p.links, ...links, portfolio: "", website: "" } };
     const url = (label: string) => deterministicValue(f(label, { autocomplete: "url" }), q)?.value;
-    // Synopsys's got the LinkedIn address.
+    // Ewing's got the LinkedIn address.
     expect(url("Github Profile Link")).toBe("https://github.com/ada");
     expect(url("LinkedIn")).toBe("https://linkedin.com/in/ada");
     expect(url("Link")).toBe("https://linkedin.com/in/ada");
@@ -210,7 +210,7 @@ describe("deterministic matching (§13.2)", () => {
     expect(tel({ placeholder: "+47 40 61 23 45" })).toBe("+1 6045551234"); // Teamtailor
     expect(tel({ currentValue: "+31" })).toBe("+1 6045551234"); // Recruitee seeds the dial code
   });
-  it("signs a signature box with the full name, not the surname it mentions (Westinghouse)", () => {
+  it("signs a signature box with the full name, not the surname it mentions (Uroboros)", () => {
     const sig = "Electronic Signature : Please sign with your full name (first name and last name or surname)";
     expect(deterministicValue(f(sig), p)?.value).toBe("Ada Lovelace");
     expect(deterministicValue(f("Surname"), p)?.value).toBe("Lovelace");
@@ -243,16 +243,16 @@ describe("deterministic matching (§13.2)", () => {
     expect(deterministicValue(f("Legal Last Name"), p)?.value).toBe("Lovelace");
     expect(deterministicValue(f("Email address", { kind: "email" }), p)?.value).toBe("ada@example.com");
     expect(deterministicValue(f("university email", { kind: "email" }), p)).toBeNull();
-    // Duolingo: an "Alternate Email" got the same address again; nor is a contact's email or phone the applicant's.
+    // Zetatech: an "Alternate Email" got the same address again; nor is a contact's email or phone the applicant's.
     for (const label of ["Alternate Email", "Secondary phone number", "Emergency contact phone", "Referrer's email"])
       expect(deterministicValue(f(label), p)).toBeNull();
-    expect(deterministicValue(f("ESignature"), p)?.value).toBe("Ada Lovelace"); // Xerox: got a made-up password
-    // Nor are those under a heading about someone else (Emerson Collective's two references).
+    expect(deterministicValue(f("ESignature"), p)?.value).toBe("Ada Lovelace"); // Neo Umbrella: got a made-up password
+    // Nor are those under a heading about someone else (Petrochem's two references).
     for (const section of ["Internship | Reference 1", "References", "Emergency Contact"])
       for (const label of ["Full Name", "Email", "Phone (XXX-XXX-XXXX)"])
         expect(deterministicValue(f(label, { section, autocomplete: "email" }), p), section + label).toBeNull();
     expect(deterministicValue(f("Email", { section: "Reference number: 12345" }), p)?.value).toBe("ada@example.com");
-    // Nor when the box's autocomplete says "tel" (UKG); an optional home line isn't the mobile's (Intuit).
+    // Nor when the box's autocomplete says "tel" (UKG); an optional home line isn't the mobile's (Alpine Ski).
     const tel = (label: string, extra = {}) => f(label, { kind: "tel", autocomplete: "tel", ...extra });
     const mobile = { ...p, phone: { ...p.phone, type: "mobile" as const } };
     expect(deterministicValue(tel("Primary telephone"), mobile)).not.toBeNull();
@@ -295,7 +295,7 @@ describe("deterministic matching (§13.2)", () => {
     expect(deterministicValue(f("Which province do you want to work in?", { kind: "typeahead" }), q)).toBeNull();
     expect(deterministicValue(f("Office location", { kind: "typeahead" }), q)).toBeNull();
     expect(deterministicValue(f("School", { kind: "typeahead" }), q)).toBeNull();
-    // A job's own location (Analog Devices' Workday "Work Experience 1") is not the home address.
+    // A job's own location (Aperture' Workday "Work Experience 1") is not the home address.
     expect(deterministicValue(f("Location", { section: "Work Experience 1" }), q)).toBeNull();
     expect(deterministicValue(f("City", { section: "Education", autocomplete: "address-level2" }), q)).toBeNull();
   });
@@ -413,7 +413,7 @@ describe("fill formatting (§14.2, §14.3)", () => {
     expect(formatDateFor(inner, "January 2026")).toBe("Jan 1, 2026");
   });
   it("tries the ways dates are written until a field that declares no format takes one", async () => {
-    // Teck's SuccessFactors date picker: "January 2026" shown but marked invalid, "Jan 1, 2026" taken.
+    // Primatech's SuccessFactors date picker: "January 2026" shown but marked invalid, "Jan 1, 2026" taken.
     document.body.innerHTML = `<label for="sd">Start Date</label><input id="sd" type="text">`;
     const el = document.getElementById("sd") as HTMLInputElement;
     el.addEventListener("change", () =>

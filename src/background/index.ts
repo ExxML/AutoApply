@@ -397,7 +397,7 @@ const handlers: Handlers = {
     if (passive && isExcluded(hostOf(sender.tab?.url ?? sender.url))) return { ok: true };
     const tab = await runTab(sender);
     const job = await yoloJob(sender);
-    // The page's own title stays in `title`: the list's leaves out what BMO's names ("… (Co-op/Internship) - 4 Months").
+    // The page's own title stays in `title`: the list's leaves out what Prestige Worldwide's names ("… (Co-op/Internship) - 4 Months").
     if (job)
       ctx = {
         ...ctx,
@@ -406,12 +406,12 @@ const handlers: Handlers = {
         title: ctx.jobTitle || ctx.title,
       };
     // The listing and the page naming different countries: one is wrong, so work authorization isn't decided from
-    // either alone. Astera's Greenhouse page showed its San Jose HQ for a Vancouver role ("Vancouver, BC" listed),
+    // either alone. Sirius Cybernetics's Greenhouse page showed its San Jose HQ for a Vancouver role ("Vancouver, BC" listed),
     // and the US entry's "needs sponsorship" went in.
     const listed = job?.location ? jobCountry(job.location) : undefined;
     if (listed && ctx.location && jobCountry(ctx.location) && jobCountry(ctx.location) !== listed)
       ctx = { ...ctx, location: `${ctx.location}; ${job!.location}` };
-    // A run's pages are all one job: Paccar's career site ("portalcareer") names no location, the posting did
+    // A run's pages are all one job: Strickland's career site ("portalcareer") names no location, the posting did
     // ("Kirkland, WA, US"), and "authorized to work in the country where position is based?" got the home country's Yes.
     if (!ctx.location && tab?.id !== undefined && (await yoloOverrides(sender))) {
       const prev = await getJobContext(tab.id, job);

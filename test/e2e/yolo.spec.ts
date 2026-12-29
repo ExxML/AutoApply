@@ -299,7 +299,7 @@ test("types the emailed code a form's Submit asks for in a dialog, and sends the
 test("resets a refused password by its emailed link once, then signs in for every job", async ({ sw, page }) => {
   test.setTimeout(200_000);
   await inbox(sw, `<a href="http://localhost:5501/jobs/yolo-account.html?reset">Reset password</a>`);
-  // Workday's words for a password that works no more (Thomson Reuters).
+  // Workday's words for a password that works no more (Alchemax).
   const said = "You need to reset your password due to an administrator request. Click Forgot Password to continue.";
   await accountJobs(sw, page, 3, { said });
   await sw.evaluate(async () => {
@@ -1290,7 +1290,7 @@ test("picks from a list whose fade-in never plays in the hidden page (SmartRecru
   expect(await page.evaluate(() => localStorage.getItem("city"))).toBe("Vancouver, BC, Canada");
 });
 
-test("reads a notice to its end for the acknowledgement it locks (Tesla)", async ({ sw }) => {
+test("reads a notice to its end for the acknowledgement it locks (Hammerco)", async ({ sw }) => {
   test.setTimeout(90_000);
   await seed(sw, { caps: true });
   await queue(sw, `${BASE}yolo-notice-scroll.html`, { reviewFills: false, aiNavigation: false, tabFallback: false });

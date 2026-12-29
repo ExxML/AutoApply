@@ -276,7 +276,7 @@ function activeDeep(): Element | null {
  */
 export async function typeText(el: HTMLInputElement | HTMLTextAreaElement, text: string, delayMs = 15) {
   const follow = activeDeep() === el;
-  // Boxes already showing are other fields, never a popup's search box opened by these keys: Eightfold's John Deere
+  // Boxes already showing are other fields, never a popup's search box opened by these keys: Eightfold's Consolidated Messenger
   // form moved focus on to the next field mid-word ("Not a protected veteran" → "…Yes protected veteran" there).
   const shown = follow
     ? new Set([...document.querySelectorAll("input,textarea")].filter((i) => i !== el && i.getClientRects().length))

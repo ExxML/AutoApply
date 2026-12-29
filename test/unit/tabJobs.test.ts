@@ -324,7 +324,7 @@ describe("tabJob", () => {
       ),
     ).toBeNull();
     expect(
-      at("https://www.capitalone.com/credit-cards/venture/", `<h1>Venture</h1><a href="/apply/venture">Apply Now</a>`),
+      at("https://www.slaterock.com/credit-cards/venture/", `<h1>Venture</h1><a href="/apply/venture">Apply Now</a>`),
     ).toBeNull();
     expect(at("https://acme.com/contact", `<form><input type="file"></form>`)).toBeNull();
     // A list's or careers page's text read as a description (Greenhouse's board, Workday's careers page).

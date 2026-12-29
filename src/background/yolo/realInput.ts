@@ -57,7 +57,7 @@ function release(tabId: number, s: Session) {
 }
 
 /**
- * A hand's path: eased in and out along a slight arc, a point every 8–20 ms. Not awaited one by one: Mastercard's page
+ * A hand's path: eased in and out along a slight arc, a point every 8–20 ms. Not awaited one by one: Best For You's page
  * took 0.6 s over each, 70 s a press. Chrome joins the ones a page is too slow for; a click still waits its turn.
  */
 async function moveTo(tabId: number, s: Session, x: number, y: number) {

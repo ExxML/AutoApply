@@ -101,11 +101,11 @@ describe("Profile consent precedence", () => {
     expect(boxes(["Phone calls", "In-person meetings"], "yes")).toMatchObject({ action: "flag" });
   });
 
-  it("takes the with or without half of a two-way choice (Accenture)", () => {
+  it("takes the with or without half of a two-way choice (Umbrella)", () => {
     const f = field({
       kind: "dropdown",
       label:
-        "Accenture may use artificial intelligence to create a match score to assess your profile. You can choose to opt out of this artificial intelligence screening process.",
+        "Umbrella may use artificial intelligence to create a match score to assess your profile. You can choose to opt out of this artificial intelligence screening process.",
       options: [
         "I understand and I´m ready to continue with my application involving artificial intelligence",
         "I understand and I´m ready to continue without my application involving artificial intelligence",

@@ -240,14 +240,14 @@ async function enterText(h: FieldHandle, raw: string): Promise<FillResult> {
   if (h.sections) return fillDateSections(h, raw);
   const el = h.el as HTMLInputElement | HTMLTextAreaElement;
   const dayFirst = el instanceof HTMLInputElement && expectsDayFirst(el);
-  // A one-line box drops line breaks: a draft's paragraphs ran together there ("enjoy.I've built", Dover).
+  // A one-line box drops line breaks: a draft's paragraphs ran together there ("enjoy.I've built", Amber Meadow Co).
   let value = el instanceof HTMLInputElement ? formatDateFor(el, raw.replace(/\s*\n\s*/g, " ")) : raw;
   value = fitLength(value, h.desc.maxLength);
   const day = el instanceof HTMLInputElement && el.readOnly ? parseDate(value, dayFirst) : null;
   if (day && (await pickDay(el as HTMLInputElement, day))) return ok(el.value);
   const mode = h.desc.kind === "tel" ? "digits" : "text";
   const refusedBefore = refused(el); // a page that marks fields only on submit keeps its old mark meanwhile
-  // Forms that take no "+" in an email (Mastercard's "Please enter valid email address"): its mailbox without the tag.
+  // Forms that take no "+" in an email (Best For You's "Please enter valid email address"): its mailbox without the tag.
   const untagged = value.replace(/^([^\s@+]+)\+[^\s@]+(@[^\s@]+)$/, "$1$2");
   if (refusedBefore && el.value === value) value = untagged;
   focus(el);
@@ -269,7 +269,7 @@ async function enterText(h: FieldHandle, raw: string): Promise<FillResult> {
     setNativeValue(el, value);
     blur(el);
   }
-  // A date the field shows but refuses (Teck's date picker marked "January 2026" invalid, wanting "Jan 1, 2026"),
+  // A date the field shows but refuses (Primatech's date picker marked "January 2026" invalid, wanting "Jan 1, 2026"),
   // declaring no format: the ways dates are written, until one is taken.
   const date = parseDate(value, dayFirst);
   if (date && el instanceof HTMLInputElement && !refusedBefore && (refused(el) || (await sleep(50), refused(el)))) {
@@ -293,7 +293,7 @@ async function enterText(h: FieldHandle, raw: string): Promise<FillResult> {
   await sleep(0);
   if (sameValue(value, el.value, h.desc.kind === "tel" ? "digits" : "alnum")) return ok(el.value);
   // A date widget that misreads a month's name takes it in numbers (SmartRecruiters: "January 2026" → "08/2027").
-  // Or a year picker, which keeps nothing but the year (Mastercard's education "From").
+  // Or a year picker, which keeps nothing but the year (Best For You's education "From").
   if (date && (!el.value || parseDate(el.value, dayFirst))) {
     const { d, m, y } = date;
     const numeric = d ? (dayFirst ? `${pad(d)}/${pad(m)}/${y}` : `${pad(m)}/${pad(d)}/${y}`) : `${pad(m)}/${y}`;
@@ -357,7 +357,7 @@ const choices = (sel: HTMLSelectElement) => nativeOptions(sel, Infinity)?.els.le
 
 /**
  * Whether a dropdown the page fills from the one before it has its choices, choosing that one again when they don't
- * come: Trane's Phenom form missed the first choice of "How did you hear about us?", made while it still loaded, and
+ * come: Parallax's Phenom form missed the first choice of "How did you hear about us?", made while it still loaded, and
  * its required "Source" stayed empty.
  */
 export async function wakeSelect(sel: HTMLSelectElement): Promise<boolean> {

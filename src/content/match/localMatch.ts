@@ -45,7 +45,7 @@ const proficiency = (s: string) => {
 };
 
 /**
- * A level the options don't word: the highest they offer at or below it. "Native" on Teck's Basic … Fluent scale is
+ * A level the options don't word: the highest they offer at or below it. "Native" on Primatech's Basic … Fluent scale is
  * Fluent. Only on a scale (two or more levels listed); an answer no level names matches nothing.
  */
 function proficiencyMatch(answer: string, options: string[]): number | null {
@@ -87,7 +87,7 @@ export function localMatch(answer: string, options: string[]): number | null {
   if (!a) return null;
   const exact = options.map((o, i) => (normalize(o) === a ? i : -1)).filter((i) => i >= 0);
   if (exact.length) return exact.length === 1 ? exact[0] : null;
-  // Worded with a leading "The": Intel's Workday lists "The University of …" (beside lookalikes), and the AI's
+  // Worded with a leading "The": Humongous's Workday lists "The University of …" (beside lookalikes), and the AI's
   // pick, seconds later, never took.
   const bare = (s: string) => normalize(s).replace(/^the /, "");
   const t = unique(options, bare, bare(answer));
@@ -102,7 +102,7 @@ export function localMatch(answer: string, options: string[]): number | null {
   // Never a country or region: "No" is Norway's ISO code.
   if (a === "yes" || a === "no") {
     const yn = unique(options, (o) => normalize(o).split(" ")[0], a);
-    // A list offering only an assent ("I Understand", Skyworks' SuccessFactors acknowledgement): Yes is it.
+    // A list offering only an assent ("I Understand", Ono-Sendai' SuccessFactors acknowledgement): Yes is it.
     if (yn !== null || a === "no" || new Set(options.map(normalize)).size !== 1) return yn;
     return RE_ASSENT.test(normalize(options[0])) ? 0 : null;
   }

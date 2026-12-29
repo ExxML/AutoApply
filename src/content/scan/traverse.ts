@@ -67,7 +67,7 @@ export function collect(root: Element | null = document.body): Collected {
     out.order.set(el, i++);
     const candidate = el.matches(CANDIDATE_SELECTOR);
     if (candidate) out.candidates.push(el as HTMLElement);
-    // A div acting as a list's button too (Jane Street's college picker; HiBob's selects, controlling nothing yet).
+    // A div acting as a list's button too (City Power's college picker; HiBob's selects, controlling nothing yet).
     else if (
       el.tagName === "BUTTON" ||
       el.matches(

@@ -829,7 +829,7 @@ async function finish(run: Run, r: YoloResult, fromPage = false) {
   if (r.status === "hostBlocked" && run.host === "frame" && yolo.tabFallback) {
     // However it was found out: HiBob's pages, never rendered there, cost each job a minute before its tab.
     await learnTabHost(applyUrl(run.item.url));
-    // From the embedded form itself: Lyft's CareerPuck page, which framed its Greenhouse form, renders nothing in a
+    // From the embedded form itself: Munson's CareerPuck page, which framed its Greenhouse form, renders nothing in a
     // background tab.
     await start(
       run.embedUrl ? { ...run.item, url: run.embedUrl } : run.item,
@@ -917,7 +917,7 @@ async function outcome(run: Run, r: YoloResult): Promise<Application> {
   const previousKey = run.reviewKey ?? run.resumeKey;
   const apps = await store.get("applications");
   const previous = previousKey ? apps.find((a) => a.key === previousKey) : undefined;
-  // One continued by the user keeps its entry, whatever address it goes on to: Ontario Energy Board's stayed Blocked
+  // One continued by the user keeps its entry, whatever address it goes on to: Monarch Labs's stayed Blocked
   // beside its result.
   const kept = previous ?? (resumed(run) ? apps.find((a) => a.key === item.key) : undefined);
   return {
@@ -1483,7 +1483,7 @@ export async function coverLetterPdf(
 }
 
 /**
- * Emailed codes already typed, of any run: IBM's sign-in code came seconds after its enrollment's, and Honeywell's tab
+ * Emailed codes already typed, of any run: IBM's sign-in code came seconds after its enrollment's, and Proseware's tab
  * asked for a new one after the hidden frame's. The earlier email was read again, its code refused.
  */
 const USED_CODES = "yoloUsedCodes";
@@ -1921,7 +1921,7 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
     emailWait++;
     // Without the tab retry, a bot check in the frame is the user's, like anywhere else.
     let kind = kindOf(facts, run.host === "frame" && yolo.tabFallback, !!run.sent);
-    // The posting's own link redirected to the site's general job list (D2L's) or its careers home (ITW's): the posting is
+    // The posting's own link redirected to the site's general job list (Tediore's) or its careers home (Coho's): the posting is
     // gone.
     if (
       !run.steps.length &&
@@ -1931,7 +1931,7 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
         strayed(run.item, url, `${facts.title} ${facts.headings}`, facts.text))
     )
       kind = "closed";
-    // The page's own address: sender.url stays the one the page loaded with when it moves on by itself (Jonas Software).
+    // The page's own address: sender.url stays the one the page loaded with when it moves on by itself (Wide World).
     if (workdaySent(url, run.steps.at(-1))) kind = "success";
     // Not once an application's form was filled: it may have been sent.
     const applying = run.steps.some((s) => s.startsWith("form|") && Number(s.split("|").pop()) > 2);
@@ -1968,7 +1968,7 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
         ? applyUrl(run.item.url)
         : undefined;
     if (returning) run.returned = run.steps.length;
-    // A link led to the posting in another language, which applyUrl couldn't tell from it (a job list's, to Deloitte's).
+    // A link led to the posting in another language, which applyUrl couldn't tell from it (a job list's, to Torgue's).
     const english = kind === "job" && !run.steps.some((s) => s.startsWith("job|")) ? englishPosting(url) : undefined;
     const goto = returning ?? english;
     const sig = signature(kind, facts);
@@ -1992,7 +1992,7 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
     ) {
       if (
         applied(
-          // Never the run's own record: a resumed Blocked job (Teck, from Indeed) matched itself.
+          // Never the run's own record: a resumed Blocked job (Primatech, from Indeed) matched itself.
           (await store.get("applications")).filter(
             (a) =>
               a.key !== (run.reviewKey ?? run.resumeKey) &&
@@ -2010,7 +2010,7 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
         stop = "Already applied through another link";
       else run.atsUrl = url;
     }
-    // Steps before a return to the posting were another pass: L3Harris's posting, seen twice on the way to a password
+    // Steps before a return to the posting were another pass: Relecloud's posting, seen twice on the way to a password
     // reset, read as a loop when the run came back to it.
     // So were those before a sign-up was turned down for its address, once: its sign-in is where the reset is (Dayforce).
     if (kind === "signup" && taken(facts)) run.taken ??= run.steps.length;
@@ -2020,7 +2020,7 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
     // them.
     const tab =
       !!stop?.startsWith("Stuck") && run.host === "frame" && yolo.tabFallback && !applying && signingIn(kind, facts);
-    // Oracle's email step after a few codes (Honeywell): each press of its Continue is one more attempt.
+    // Oracle's email step after a few codes (Proseware): each press of its Continue is one more attempt.
     if (!facts.fields && /\btoo many attempts\b/i.test(facts.headings)) stop = "Too many attempts: try again later";
     // Back on the posting after a filled form's Submit, with no word of it (IBM's, applied to before): its Apply pressed
     // again would fill and send the application twice.
@@ -2175,7 +2175,7 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
     if (state?.refused) await updateAccount(key, { refused: false });
     if (run.resets?.includes(key)) run.resetsMade = [...new Set([...(run.resetsMade ?? []), key])];
     // The same step read again (a slow page after its Submit) keeps the password it made: a second one, saved while
-    // the first was on its way to the site, left the vault and L3Harris's password reset apart.
+    // the first was on its way to the site, left the vault and Relecloud's password reset apart.
     const made = run.madeAccounts?.includes(key) ? await getAccount(key).catch(() => null) : null;
     if (made) {
       await saveRun(run);

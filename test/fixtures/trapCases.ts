@@ -212,7 +212,7 @@ export const reals: Record<string, string> = {
   "text-shadow text": w("color:transparent;text-shadow:0 0 0 #333"),
   "file hidden button visible": `<div><label for="x1">Resume</label><button type="button">Attach</button><input id="x1" type="file" name="x" style="display:none"></div>`,
   "file hidden no label": `<div><p>Resume/CV</p><button type="button">Upload file</button><input type="file" name="x" hidden></div>`,
-  "file in closed menu dialog": `<button type="button">Add Resume</button><div role="dialog" style="display:none"><ul><li>Dropbox</li><li><label>File <input type="file" name="x"></label></li><li>Type or Paste Resume</li></ul></div>`,
+  "file in closed menu dialog": `<button type="button">Add Resume</button><div role="dialog" style="display:none"><ul><li>Militech</li><li><label>File <input type="file" name="x"></label></li><li>Type or Paste Resume</li></ul></div>`,
   "carousel next step req": `<div style="width:600px;overflow:hidden"><div style="display:flex;width:1200px"><div style="width:600px">Welcome</div><div style="width:600px">${E("required")}</div></div></div><button type="button">Next</button>`,
   "select2 like": `<div><label for="x1">${auth}</label><select id="x1" name="x" style="position:absolute;width:1px;height:1px;clip:rect(0 0 0 0);overflow:hidden"><option value="">Select</option><option>Yes</option><option>No</option></select><span class="select2" role="combobox" tabindex="0" style="display:inline-block;width:200px;height:28px;border:1px solid #888">Select</span></div>`,
   "floating label": `<div style="position:relative;height:40px"><input id="x1" name="x" type="email" style="position:absolute;inset:0"><label for="x1" style="position:absolute;left:8px;top:-8px;background:#fff">Email</label></div>`,

@@ -106,7 +106,7 @@ export const RETRY = Number.MAX_SAFE_INTEGER;
 
 /**
  * Whether a queued job may run: one not applied to, or a requeued copy (put back on purpose) unless its application
- * was submitted since it was queued. GeoSpectrum's copy, requeued while its run waited at a CAPTCHA, refilled the
+ * was submitted since it was queued. Contoso's copy, requeued while its run waited at a CAPTCHA, refilled the
  * form hours after that run's resume had submitted it.
  */
 export function runnable(apps: Application[], i: QueueItem, reapplyManual: boolean): boolean {

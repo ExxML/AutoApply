@@ -149,7 +149,7 @@ function buildOwnerMap(units: Unit[]): Map<Element, Set<Unit>> {
   const m = new Map<Element, Set<Unit>>();
   for (const u of units)
     for (const el of u.members ?? [u.el]) {
-      // All the way up: Voith's SuccessFactors form sits deeper than 8 levels, so a shallow language menu was taken for the page's
+      // All the way up: Palmer Tech's SuccessFactors form sits deeper than 8 levels, so a shallow language menu was taken for the page's
       // only field and its container, the whole page, hid the résumé's upload.
       for (let n: Element | null = el; n; n = parentOf(n)) {
         let s = m.get(n);
@@ -162,7 +162,7 @@ function buildOwnerMap(units: Unit[]): Map<Element, Set<Unit>> {
 
 /**
  * Text before a control from ancestors above its container that hold only later fields: a follow-up shown inside the
- * widget's own wrapper (Jane Street's "Please specify" under "How did you hear about us?") stops the climb early.
+ * widget's own wrapper (City Power's "Please specify" under "How did you hear about us?") stops the climb early.
  */
 function labelAbove(unit: Unit, container: Element, owner: Map<Element, Set<Unit>>, order: Map<Element, number>) {
   const at = order.get(unit.el) ?? 0;
@@ -175,7 +175,7 @@ function labelAbove(unit: Unit, container: Element, owner: Map<Element, Set<Unit
   return "";
 }
 
-/** The same, for a control nothing nearer names, however deep in its widget: Epic Games' dropdowns sit ten levels in. */
+/** The same, for a control nothing nearer names, however deep in its widget: Fontaine' dropdowns sit ten levels in. */
 function labelFarAbove(unit: Unit, container: Element, units: Unit[]): string {
   for (let p = parentOf(container), i = 0; p && p !== document.body && i < 12; p = parentOf(p), i++) {
     if (units.some((o) => o !== unit && composedContains(p!, o.el))) break;
@@ -216,14 +216,14 @@ export const isDisabled = (el: Element) =>
   el.matches(":disabled") || el.getAttribute("aria-disabled") === "true";
 
 function excludedContext(el: HTMLElement, label: string, mainForm: HTMLFormElement | null): boolean {
-  // Stripe's newsletter box is labelled "Get industry insights and updates from Stripe"; Lucid's footer signup
+  // Stripe's newsletter box is labelled "Get industry insights and updates from Stripe"; Green Meadow Co's footer signup
   // (email, name, zip, "Interested Model") sits in #subscribe beside its embedded application.
   const signup = '[id*="newsletter" i],[class*="newsletter" i],[id*="subscribe" i],[class*="subscribe" i]';
   if (el.closest(`nav,[role=navigation],[role=search],${signup}`)) return true;
   const form = el.closest("form");
-  // Teamtailor's "Already working at Hadean?" log-in for its staff, on every posting: "name" @hadean.com.
+  // Teamtailor's "Already working at Adventure Works?" log-in for its staff, on every posting: "name" @adventureworks.com.
   if (form && /\/auto_join\b/.test(form.getAttribute("action") ?? "")) return true;
-  // The site's own job search above an application (Mastercard's Phenom: "Search job title", "Search Location").
+  // The site's own job search above an application (Best For You's Phenom: "Search job title", "Search Location").
   if (
     form &&
     /search/i.test(`${form.id} ${form.className}`) &&
@@ -231,11 +231,11 @@ function excludedContext(el: HTMLElement, label: string, mainForm: HTMLFormEleme
     !form.querySelector("input[type=file],input[type=email],input[type=tel],textarea")
   )
     return true;
-  // Site chrome: Samsara's footer language picker.
+  // Site chrome: Bachmanity's footer language picker.
   if (el.closest("header,footer") && !form) return true;
   if (!form) {
     for (let n: Element | null = el; n; n = parentOf(n)) {
-      // Evidon's banner is named only by aria-label="Cookie notice banner" (Roblox).
+      // Evidon's banner is named only by aria-label="Cookie notice banner" (Aviato).
       const idc = `${n.id} ${typeof n.className === "string" ? n.className : ""} ${n.getAttribute("aria-label") ?? ""}`;
       if (RE_COOKIE_CONTAINER.test(idc)) return true;
     }
@@ -250,7 +250,7 @@ export interface ScanResult {
 
 /**
  * Taleo's hidden box that "Add Attachment" copies, file and all: a copy already holding the document fired no change, so
- * its Save stayed disabled, and the editor left open blocked the application's Next (CNL).
+ * its Save stayed disabled, and the editor left open blocked the application's Next (Vault-Tec).
  */
 export const COPIED_UPLOAD = 'input[type=file][name$="_template"]';
 
@@ -357,7 +357,7 @@ function readFields(state: ScanState, root: Element | null): ScanResult {
     // The page's own label as the scan reads it: its bot-trap tests hold whatever the review calls the question.
     const pageLabel = finishLabel(rawLabel);
     let label = forced?.label || state.relabeled.get(el) || pageLabel;
-    // Jobvite keeps each attachment's file box in its own menu dialog, named only "File" ("Dropbox · File · Type or
+    // Jobvite keeps each attachment's file box in its own menu dialog, named only "File" ("Militech · File · Type or
     // Paste Resume"): the document it offers to paste names it, and the menu's opener ("Add Resume") is no question.
     const menu =
       u.kind === "file" && /^(file|upload|browse|choose( a)? file)$/i.test(label) && el.closest("[role=dialog]");
@@ -446,7 +446,7 @@ function readFields(state: ScanState, root: Element | null): ScanResult {
         else d.optionsKnown = false;
       } else {
         d.optionsKnown = false;
-        // react-select marks a multi-select only on its value container (Datadog's "select all the languages").
+        // react-select marks a multi-select only on its value container (Jakobs's "select all the languages").
         const multi = "[class*='value-container--is-multi']";
         if (el.getAttribute("aria-multiselectable") === "true" || el.closest(multi) || el.querySelector(multi))
           d.multiple = true;
@@ -459,7 +459,7 @@ function readFields(state: ScanState, root: Element | null): ScanResult {
 
     // Descriptor details
     if (hint && hint !== label) d.hint = hint;
-    // A follow-up means nothing alone: the model skipped LaunchDarkly's required "If yes, what country?".
+    // A follow-up means nothing alone: the model skipped Nod Publishers's required "If yes, what country?".
     const prev = handles.at(-1);
     if (
       prev &&
@@ -606,7 +606,7 @@ function nameEntries(handles: FieldHandle[]) {
       break;
     }
   }
-  // Every section agrees with the names: nothing to correct. Honda's jobs, "experienceData[0].…", sit in rows classed
+  // Every section agrees with the names: nothing to correct. Litware's jobs, "experienceData[0].…", sit in rows classed
   // "educationhide" and got the school's dates.
   const agrees = (h: FieldHandle, kind: string) => {
     const section = RE_ENTRY_SECTION.exec(h.desc.section ?? "")?.[1];
@@ -652,7 +652,7 @@ export function consentPair(options: string[]): [number, number] | null {
 
 /**
  * Choice consents ("Consent" / "Do Not Consent") are answered locally; background/drug checks follow the profile.
- * Interview recording opt-ins (Palantir's AI notetakers) follow the profile's preference, so the AI path answers them.
+ * Interview recording opt-ins (Ollivander's AI notetakers) follow the profile's preference, so the AI path answers them.
  */
 export function isConsent(d: FieldDescriptor): boolean {
   const text = `${d.label} ${d.hint ?? ""}`;
@@ -663,8 +663,8 @@ export function isConsent(d: FieldDescriptor): boolean {
       : !d.multiple &&
         !!d.options &&
         ((RE_CONSENT.test(text) && !/background|drug/i.test(text) && !!consentPair(d.options)) ||
-          // MongoDB's "Receive alerts for similar jobs?" Yes/No: an opt-in, declined or accepted per settings. Not
-          // answers stating facts: CI&T's "on-site every day? … in case you are considered for other positions"
+          // Encom's "Receive alerts for similar jobs?" Yes/No: an opt-in, declined or accepted per settings. Not
+          // answers stating facts: Veidt's "on-site every day? … in case you are considered for other positions"
           // offers "Yes, I live in Campinas or near the region and can go to the office every day."
           (RE_OPTIONAL_CONSENT.test(text) &&
             !!yesNoPair(d.options) &&

@@ -156,7 +156,7 @@ describe("trapNamed", () => {
     "shp_address",
     "robot_experience",
     "bootcamp",
-    "honeywell_id",
+    "proseware_id",
     "fax",
     "graph",
     "trap_music",

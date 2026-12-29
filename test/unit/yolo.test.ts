@@ -130,7 +130,7 @@ describe("job keys", () => {
     // One host for many companies, whose requisition numbers can match.
     const shared = (company: string) => jobKey(`https://wd3.myworkdaysite.com/recruiting/${company}/x/job/y/z_R72456`);
     expect(shared("volarisgroup")).toBe("workday:volarisgroup:r72456");
-    expect(shared("magna")).toBe("workday:magna:r72456");
+    expect(shared("bellows")).toBe("workday:bellows:r72456");
   });
 
   it("keeps hyphenated requisitions and Eightfold pid links apart", () => {
@@ -139,12 +139,12 @@ describe("job keys", () => {
     expect(wd("JR-0110807")).toBe("workday:workday:jr-0110807");
     expect(wd("JR-0110807-1")).toBe("workday:workday:jr-0110807");
     expect(wd("JR-0110900")).not.toBe(wd("JR-0110807"));
-    const ef = (id: string) => jobKey(`https://qualcomm.eightfold.ai/careers?pid=${id}&domain=qualcomm.com`);
-    expect(ef("446721229661")).toBe("eightfold:qualcomm.eightfold.ai:446721229661");
-    expect(ef("446721229661")).toBe(jobKey("https://qualcomm.eightfold.ai/careers/job/446721229661"));
+    const ef = (id: string) => jobKey(`https://lospollos.eightfold.ai/careers?pid=${id}&domain=lospollos.com`);
+    expect(ef("446721229661")).toBe("eightfold:lospollos.eightfold.ai:446721229661");
+    expect(ef("446721229661")).toBe(jobKey("https://lospollos.eightfold.ai/careers/job/446721229661"));
     // The employer's own domain shows the same posting, three ways.
     const own = ["/job/446721229661", "/apply?pid=446721229661", "?pid=446721229661"].map((p) =>
-      jobKey(`https://careers.qualcomm.com/careers${p}`),
+      jobKey(`https://careers.lospollos.com/careers${p}`),
     );
     expect(own.every((k) => sameKey(k, ef("446721229661")) && sameKey(k, own[0]))).toBe(true);
     expect(sameKey(own[0], ef("446721229662"))).toBe(false);
@@ -164,7 +164,7 @@ describe("job keys", () => {
   });
 
   it("keys custom-domain pid links apart and knows SuccessFactors' shared page names no posting", () => {
-    const qc = (id: string) => jobKey(`https://careers.qualcomm.com/careers/apply?pid=${id}&domain=qualcomm.com`);
+    const qc = (id: string) => jobKey(`https://careers.lospollos.com/careers/apply?pid=${id}&domain=lospollos.com`);
     expect(qc("446721229661")).not.toBe(qc("446721156615"));
     expect(jobKey("https://career4.successfactors.com/careers?career_job_req_id=4242&company=x")).toBe(
       "sf:career4.successfactors.com:4242",
@@ -172,7 +172,7 @@ describe("job keys", () => {
     expect(namesPosting("https://career4.successfactors.com/careers?company=acuitybrands")).toBe(false);
     expect(namesPosting("https://career-hcm20.ns2cloud.com/careers?company=L3HHCM20")).toBe(false);
     expect(namesPosting("https://career17.sapsf.com/careers?company=cmhcschl")).toBe(false);
-    // IGM's: a posting's own link on SAP's other hosts was refused as "Not a link to one job posting".
+    // Lucerne's: a posting's own link on SAP's other hosts was refused as "Not a link to one job posting".
     expect(
       jobKey("https://career17.sapsf.com/career?career_ns=job_listing&company=investorsgP&career_job_req_id=14438"),
     ).toBe("sf:career17.sapsf.com:14438");
@@ -185,40 +185,42 @@ describe("job keys", () => {
     expect(namesPosting("https://www.ibm.com/account/reg/us-en/signup?formid=urx-53364")).toBe(false);
     expect(namesPosting("https://careers.example.com/jobs/login-systems-engineer-intern")).toBe(true);
     expect(namesPosting("https://career5.successfactors.eu/careers?company=SAP")).toBe(false);
-    expect(namesPosting("https://careers.zimmerbiomet.com/us/en")).toBe(false);
-    expect(namesPosting("https://altera.wd1.myworkdayjobs.com/en-US/Altera/userHome")).toBe(false);
-    expect(namesPosting("https://altera.wd1.myworkdayjobs.com/en-US/Altera/job/San-Jose/Intern_JR1/apply")).toBe(true);
-    // A closed posting's link landing on the site's job list (D2L), not a posting page or another site's.
-    const d2l = "https://www.d2l.com/careers/jobs/?job_id=8289767&gh_jid=8289767";
-    expect(leftPosting(d2l, "https://www.d2l.com/careers/jobs/")).toBe(true);
-    expect(leftPosting(d2l, d2l)).toBe(false);
-    expect(leftPosting(d2l, "https://job-boards.greenhouse.io/d2l/jobs/8289767")).toBe(false);
-    expect(leftPosting("https://www.d2l.com/careers/", "https://www.d2l.com/careers/jobs/")).toBe(false);
-    // ITW's closed posting landing on its careers home, whose featured job got the application.
-    const itw = { url: "https://careers.itw.com/global/en/job/JR11781", title: "Software Development Intern" };
+    expect(namesPosting("https://careers.mishima.com/us/en")).toBe(false);
+    expect(namesPosting("https://tyrell.wd1.myworkdayjobs.com/en-US/Tyrell/userHome")).toBe(false);
+    expect(namesPosting("https://tyrell.wd1.myworkdayjobs.com/en-US/Tyrell/job/San-Jose/Intern_JR1/apply")).toBe(true);
+    // A closed posting's link landing on the site's job list (Tediore), not a posting page or another site's.
+    const tediore = "https://www.tediore.com/careers/jobs/?job_id=8289767&gh_jid=8289767";
+    expect(leftPosting(tediore, "https://www.tediore.com/careers/jobs/")).toBe(true);
+    expect(leftPosting(tediore, tediore)).toBe(false);
+    expect(leftPosting(tediore, "https://job-boards.greenhouse.io/tediore/jobs/8289767")).toBe(false);
+    expect(leftPosting("https://www.tediore.com/careers/", "https://www.tediore.com/careers/jobs/")).toBe(false);
+    // Coho's closed posting landing on its careers home, whose featured job got the application.
+    const coho = { url: "https://careers.coho.com/global/en/job/JR11781", title: "Software Development Intern" };
     const home = [
-      "https://careers.itw.com/us/en",
-      "Working at ITW | Ignite your full potential",
+      "https://careers.coho.com/us/en",
+      "Working at Coho | Ignite your full potential",
       "Featured jobs",
     ] as const;
-    expect(strayed(itw, ...home)).toBe(true);
-    expect(strayed(itw, home[0], "Software Development Intern | ITW", "")).toBe(false);
-    expect(strayed(itw, home[0], home[1], "Requisition JR11781")).toBe(false);
-    expect(strayed(itw, "https://careers.itw.com/us/en/job/JR11781/x", home[1], "")).toBe(false);
-    expect(strayed(itw, "https://itw.wd5.myworkdayjobs.com/External", home[1], "")).toBe(false);
-    expect(strayed({ ...itw, title: "" }, ...home)).toBe(false);
-    // A posting's number, and whether a page still carries it (EA's careers home after a password reset doesn't).
+    expect(strayed(coho, ...home)).toBe(true);
+    expect(strayed(coho, home[0], "Software Development Intern | Coho", "")).toBe(false);
+    expect(strayed(coho, home[0], home[1], "Requisition JR11781")).toBe(false);
+    expect(strayed(coho, "https://careers.coho.com/us/en/job/JR11781/x", home[1], "")).toBe(false);
+    expect(strayed(coho, "https://coho.wd5.myworkdayjobs.com/External", home[1], "")).toBe(false);
+    expect(strayed({ ...coho, title: "" }, ...home)).toBe(false);
+    // A posting's number, and whether a page still carries it (Red Harbour Co's careers home after a password reset doesn't).
     const ea = "https://jobs.ea.com/en_US/careers/JobDetail/Software-Engineer-Intern-Summer-2027-8-months-UFC/216226";
     expect(postingNumber(ea)).toBe("216226");
     expect(postingNumber("https://jobs.ea.com/en_US/careers/ApplicationEEO?jobId=216226", "216226")).toBe("216226");
     expect(postingNumber("https://jobs.ea.com/en_US/careers", "216226")).toBeUndefined();
-    expect(postingNumber("https://intel.wd1.myworkdayjobs.com/external/job/Toronto/Intern_JR0287933")).toBe("0287933");
+    expect(postingNumber("https://humongous.wd1.myworkdayjobs.com/external/job/Toronto/Intern_JR0287933")).toBe(
+      "0287933",
+    );
     expect(postingNumber("https://jobs.lever.co/acme/backend-intern")).toBeUndefined();
     expect(postingNumber("https://careers.example.com/jobs/%-requisition-1616")).toBe("1616");
     expect(namesPosting("https://dfid.dayforcehcm.com/globalidentity/account/login?returnUrl=x")).toBe(false);
-    expect(namesPosting("https://careers.zimmerbiomet.com/us/en/job/13309/software-intern")).toBe(true);
+    expect(namesPosting("https://careers.mishima.com/us/en/job/13309/software-intern")).toBe(true);
     expect(namesPosting("https://jobs.bce.ca/bell/job/Montreal-Intern/1433151100")).toBe(true);
-    expect(namesPosting("https://www.d2l.com/careers/jobs/?job_id=8289767")).toBe(true);
+    expect(namesPosting("https://www.tediore.com/careers/jobs/?job_id=8289767")).toBe(true);
   });
 
   it("does not use job board listing IDs as employer requisition numbers", () => {
@@ -235,9 +237,9 @@ describe("job keys", () => {
   it("resumes a SuccessFactors application from its posting, not the page it stopped on", () => {
     expect(
       restartUrl(
-        "https://career4.successfactors.com/career?company=Teck&site=&lang=en_US&requestParams=x&login_ns=forgot_pwd&career_ns=job%5fapplication&career_job_req_id=54593&jobPipeline=Indeed",
+        "https://career4.successfactors.com/career?company=Primatech&site=&lang=en_US&requestParams=x&login_ns=forgot_pwd&career_ns=job%5fapplication&career_job_req_id=54593&jobPipeline=Indeed",
       ),
-    ).toBe("https://career4.successfactors.com/career?career_ns=job_listing&company=Teck&career_job_req_id=54593");
+    ).toBe("https://career4.successfactors.com/career?career_ns=job_listing&company=Primatech&career_job_req_id=54593");
     expect(restartUrl("https://career-hcm20.ns2cloud.com/careers?company=L3HHCM20")).toBe(
       "https://career-hcm20.ns2cloud.com/careers?company=L3HHCM20",
     );
@@ -245,15 +247,15 @@ describe("job keys", () => {
   });
 
   it("opens an iCIMS page's own frame as its mobile view in a tab", () => {
-    const u = new URL(topLevelUrl("https://campuscanada-amd.icims.com/jobs/90305/login?_gl=x&in_iframe=1"));
+    const u = new URL(topLevelUrl("https://campuscanada-oscorp.icims.com/jobs/90305/login?_gl=x&in_iframe=1"));
     expect(u.pathname).toBe("/jobs/90305/login");
     expect([
       u.searchParams.get("in_iframe"),
       u.searchParams.get("mobile"),
       u.searchParams.get("needsRedirect"),
     ]).toEqual([null, "true", "false"]);
-    expect(topLevelUrl("https://careers.amd.com/jobs/90305?icims=1")).toBe(
-      "https://careers.amd.com/jobs/90305?icims=1",
+    expect(topLevelUrl("https://careers.oscorp.com/jobs/90305?icims=1")).toBe(
+      "https://careers.oscorp.com/jobs/90305?icims=1",
     );
     expect(topLevelUrl("https://job-boards.greenhouse.io/x/jobs/1")).toBe("https://job-boards.greenhouse.io/x/jobs/1");
   });
@@ -278,7 +280,7 @@ describe("job keys", () => {
     expect(form("92f5be8c-8fa3-40b7-9034-f2a70c5d102a")).toBe("sr:92f5be8c-8fa3-40b7-9034-f2a70c5d102a");
     expect(form("92f5be8c-8fa3-40b7-9034-f2a70c5d102a")).not.toBe(form("84a6b101-f480-412f-88ba-6a73ba1787bd"));
     expect(jobKey("https://jobs.smartrecruiters.com/SAP/744000163521549-sap-ixp-intern")).toBe("sr:744000163521549");
-    expect(jobKey("https://ca.linkedin.com/jobs/view/software-engineer-intern-at-lyft-4466425159?position=1")).toBe(
+    expect(jobKey("https://ca.linkedin.com/jobs/view/software-engineer-intern-at-munson-4466425159?position=1")).toBe(
       "linkedin:4466425159",
     );
     expect(jobKey("https://www.glassdoor.ca/job-listing/x-JV_IC2.htm?jl=1010271659983&cs=1")).toBe(
@@ -312,11 +314,11 @@ describe("job keys", () => {
   });
 
   it("starts applications on the form page where the URL allows", () => {
-    // CN's posting in French: its English one.
+    // Red Lantern Co's posting in French: its English one.
     expect(applyUrl("https://careers.cn.ca/job/Montreal-Intern-H3B-2M9/1616-fr_CA/")).toBe(
       "https://careers.cn.ca/job/Montreal-Intern-H3B-2M9/1616-en_US/",
     );
-    const english = "https://jobs.voith.com/job/Intern-ON/79551-en_GB/";
+    const english = "https://jobs.palmertech.com/job/Intern-ON/79551-en_GB/";
     expect(applyUrl(english)).toBe(english);
     expect(applyUrl("https://jobs.lever.co/co/abc-123")).toBe("https://jobs.lever.co/co/abc-123/apply");
     // ADP's short link opens a sign-in for employees.
@@ -338,11 +340,11 @@ describe("job keys", () => {
   });
 
   it("keys company and title as boards and the employer word them", () => {
-    expect(altKey("Lyft, Inc.", "Software Engineering Internship (Summer 2027)")).toBe(
-      altKey("lyft", "Software Engineer Intern"),
+    expect(altKey("Munson, Inc.", "Software Engineering Internship (Summer 2027)")).toBe(
+      altKey("munson", "Software Engineer Intern"),
     );
-    expect(altKey("Ciena", "Software Developer Co-op - Winter 2027")).toBe(
-      altKey("Ciena", "Software Developer Intern"),
+    expect(altKey("Buy n Large", "Software Developer Co-op - Winter 2027")).toBe(
+      altKey("Buy n Large", "Software Developer Intern"),
     );
     expect(altKey("Acme", "Software Engineer Intern")).not.toBe(altKey("Acme", "Hardware Engineer Intern"));
   });
@@ -352,7 +354,7 @@ describe("sources", () => {
   it("reads a SimplifyJobs listings.json, skipping closed and hidden postings", () => {
     const body = JSON.stringify([
       {
-        company_name: "Lyft",
+        company_name: "Munson",
         title: "SWE Intern",
         url: "https://a/1",
         locations: ["Toronto, ON"],
@@ -373,7 +375,7 @@ describe("sources", () => {
     expect(parseFeed(body, "SimplifyJobs/x")).toEqual([
       {
         url: "https://a/1",
-        company: "Lyft",
+        company: "Munson",
         title: "SWE Intern",
         location: "Toronto, ON",
         postedAt: 1792968258000,
@@ -415,14 +417,14 @@ describe("sources", () => {
       <h3 class="base-search-card__title">
             Software Engineer Intern, Machine Learning &amp; AI
           </h3>
-      <h4 class="base-search-card__subtitle"><a class="hidden-nested-link" href="https://www.linkedin.com/company/lyft">Lyft</a></h4>
+      <h4 class="base-search-card__subtitle"><a class="hidden-nested-link" href="https://www.linkedin.com/company/munson">Munson</a></h4>
       <span class="job-search-card__location">Toronto, Ontario, Canada</span>
       <time class="job-search-card__listdate" datetime="2026-10-25">1 day ago</time></div></li>`;
     expect(parseLinkedIn(html)).toEqual([
       {
         url: "https://www.linkedin.com/jobs/view/4466425159",
         title: "Software Engineer Intern, Machine Learning & AI",
-        company: "Lyft",
+        company: "Munson",
         location: "Toronto, Ontario, Canada",
         postedAt: Date.parse("2026-10-25"),
         source: "linkedin",
@@ -536,7 +538,7 @@ describe("sources", () => {
       {
         jobkey: "abc123",
         displayTitle: "Software Developer Intern",
-        company: "Shopify",
+        company: "Gizmonic",
         formattedLocation: "Toronto, ON",
         pubDate: Date.UTC(2026, 10, 3),
         indeedApplyEnabled: false,
@@ -557,7 +559,7 @@ describe("sources", () => {
         remoteLocation: true,
         pubDate: 1762000000,
       },
-      { jobkey: "abc123", displayTitle: "Software Developer Intern", company: "Shopify" },
+      { jobkey: "abc123", displayTitle: "Software Developer Intern", company: "Gizmonic" },
       { jobkey: "bbb222", displayTitle: "Old", company: "Gone", expired: true },
       { displayTitle: "No key" },
     ];
@@ -568,7 +570,7 @@ window.mosaic.providerData["mosaic-provider-other"]={"a":"}"};</script></body></
       {
         url: "https://ca.indeed.com/viewjob?jk=abc123",
         title: "Software Developer Intern",
-        company: "Shopify",
+        company: "Gizmonic",
         location: "Toronto, ON",
         postedAt: Date.UTC(2026, 10, 3),
         source: "indeed",
@@ -612,7 +614,7 @@ window.mosaic.providerData["mosaic-provider-other"]={"a":"}"};</script></body></
   });
 
   it("reads Jobright's recommendations as employer postings, never a LinkedIn or Jobright link", () => {
-    const job = (jobResult: object, companyName = "Vena Solutions") => ({
+    const job = (jobResult: object, companyName = "Ferris Air") => ({
       jobResult: {
         jobTitle: "Software Developer Co-op",
         jobLocation: "Toronto, ON",
@@ -632,22 +634,16 @@ window.mosaic.providerData["mosaic-provider-other"]={"a":"}"};</script></body></
       job({ applyLink: undefined }),
     ]);
     expect(out.map((l) => [l.company, l.title, l.location, l.url, l.source])).toEqual([
+      ["Ferris Air", "Software Developer Co-op", "Toronto, ON", "https://vena.pinpointhq.com/postings/1", "jobright"],
       [
-        "Vena Solutions",
-        "Software Developer Co-op",
-        "Toronto, ON",
-        "https://vena.pinpointhq.com/postings/1",
-        "jobright",
-      ],
-      [
-        "Vena Solutions",
+        "Ferris Air",
         "Software Developer Co-op",
         "Remote - Canada",
         "https://vena.pinpointhq.com/postings/1",
         "jobright",
       ],
       [
-        "Vena Solutions",
+        "Ferris Air",
         "Software Developer Co-op",
         "Ottawa, ON; Remote, Canada",
         "https://vena.pinpointhq.com/postings/1",
@@ -673,12 +669,12 @@ describe("employer boards", () => {
       host: "cadence.wd1.myworkdayjobs.com",
     });
     // A host every company shares: the path names the company.
-    expect(boardOf("https://wd3.myworkdaysite.com/en-US/recruiting/magna/Magna")).toEqual({
+    expect(boardOf("https://wd3.myworkdaysite.com/en-US/recruiting/bellows/Bellows")).toEqual({
       ats: "workday",
-      slug: "magna",
-      site: "Magna",
+      slug: "bellows",
+      site: "Bellows",
       host: "wd3.myworkdaysite.com",
-      base: "recruiting/magna/",
+      base: "recruiting/bellows/",
     });
     expect(boardOf("https://job-boards.greenhouse.io/amperesand")).toEqual({ ats: "greenhouse", slug: "amperesand" });
     expect(boardOf("https://jobs.lever.co/upscale-ai")).toEqual({ ats: "lever", slug: "upscale-ai" });
@@ -733,14 +729,14 @@ describe("employer boards", () => {
         { href: "/job/Kirkland-Data-Intern-WA/1450518033/", text: "Apply now" },
         { href: "/about-us", text: "About us" },
       ],
-      "paccar",
-      "https://jobs.paccar.com/search?q=intern",
+      "strickland",
+      "https://jobs.strickland.com/search?q=intern",
     );
     expect(out).toEqual([
       {
-        url: "https://jobs.paccar.com/job/Kirkland-Data-Intern-WA/1450518033/",
+        url: "https://jobs.strickland.com/job/Kirkland-Data-Intern-WA/1450518033/",
         title: "Data Intern",
-        company: "paccar",
+        company: "strickland",
         location: "Kirkland, WA",
         source: "careers",
       },
@@ -748,15 +744,15 @@ describe("employer boards", () => {
     // Recruitee's posting links carry no number.
     const recruitee = jobLinks(
       [
-        { href: "https://huaweicanada.recruitee.com/o/intern-engineer-ai", text: "Intern Engineer - AI" },
-        { href: "https://huaweicanada.recruitee.com/o/intern-engineer-ai", text: "Apply" },
-        { href: "https://huaweicanada.recruitee.com/?jobs[search]=intern", text: "Search jobs" },
+        { href: "https://examplecanada.recruitee.com/o/intern-engineer-ai", text: "Intern Engineer - AI" },
+        { href: "https://examplecanada.recruitee.com/o/intern-engineer-ai", text: "Apply" },
+        { href: "https://examplecanada.recruitee.com/?jobs[search]=intern", text: "Search jobs" },
       ],
-      "huaweicanada",
-      "https://huaweicanada.recruitee.com/",
+      "examplecanada",
+      "https://examplecanada.recruitee.com/",
     );
     expect(recruitee.map((l) => [l.url, l.title])).toEqual([
-      ["https://huaweicanada.recruitee.com/o/intern-engineer-ai", "Intern Engineer - AI"],
+      ["https://examplecanada.recruitee.com/o/intern-engineer-ai", "Intern Engineer - AI"],
     ]);
   });
 
@@ -764,12 +760,12 @@ describe("employer boards", () => {
     const calls: string[] = [];
     const f = async (url: string) => {
       calls.push(url);
-      if (url === "https://boards-api.greenhouse.io/v1/boards/lyft/jobs")
+      if (url === "https://boards-api.greenhouse.io/v1/boards/munson/jobs")
         return new Response(
           JSON.stringify({
             jobs: [
               {
-                absolute_url: "https://lyft.com/jobs/1?gh_jid=1",
+                absolute_url: "https://munson.com/jobs/1?gh_jid=1",
                 title: "Software Engineer Intern",
                 location: { name: "Toronto" },
               },
@@ -781,13 +777,13 @@ describe("employer boards", () => {
     const known: Record<string, string> = {};
     const l: Listing = {
       url: "https://www.linkedin.com/jobs/view/1",
-      company: "Lyft",
+      company: "Munson",
       title: "Software Engineer Intern - Summer 2027",
       location: "Toronto",
       source: "linkedin",
     };
-    expect(await findOnEmployerBoard(f, l, known, new Map())).toBe("https://lyft.com/jobs/1?gh_jid=1");
-    expect(known).toEqual({ lyft: "greenhouse:lyft" });
+    expect(await findOnEmployerBoard(f, l, known, new Map())).toBe("https://munson.com/jobs/1?gh_jid=1");
+    expect(known).toEqual({ munson: "greenhouse:munson" });
     calls.length = 0;
     expect(await findOnEmployerBoard(f, { ...l, company: "Nobody Corp" }, known, new Map())).toBeNull();
     expect(known["nobody corp"]).toBe("");
@@ -887,16 +883,23 @@ describe("filters", () => {
     expect(applied([a("manual", "submitted")], "k", "", true)).toBe(false);
     expect(applied([a("added", "submitted")], "k", "", true)).toBe(true); // added by hand: never re-applied
     expect(applied([a("yolo", "submitted")], "other", "", false)).toBe(false);
-    // Same title for another term (BMO's Winter 4-month vs Summer 12-month co-op) isn't the job; a board's
+    // Same title for another term (Prestige Worldwide's Winter 4-month vs Summer 12-month co-op) isn't the job; a board's
     // term-less title still is.
     const winter = "Software Developer, Winter 2027 (Co-op/Internship) - 4 Months";
     const summer = "Software Developer, Summer 2027 (Co-op/Internship) - 12 Months";
-    expect(altKey("BMO", winter)).toBe(altKey("BMO", summer));
-    const w = { ...a("yolo", "skipped"), key: "workday:bmo:r1", alt: altKey("BMO", winter), title: winter };
-    expect(applied([w], "workday:bmo:r2", w.alt, false, summer)).toBe(false);
-    expect(applied([w], "workday:bmo:r2", w.alt, false, "Software Developer Co-op")).toBe(true);
-    expect(applied([w], "workday:bmo:r2", w.alt, false, "Software Developer, Fall/Winter 2027 Co-op")).toBe(true);
-    expect(applied([w], "workday:bmo:r2", w.alt, false)).toBe(true);
+    expect(altKey("Prestige Worldwide", winter)).toBe(altKey("Prestige Worldwide", summer));
+    const w = {
+      ...a("yolo", "skipped"),
+      key: "workday:prestigeworldwide:r1",
+      alt: altKey("Prestige Worldwide", winter),
+      title: winter,
+    };
+    expect(applied([w], "workday:prestigeworldwide:r2", w.alt, false, summer)).toBe(false);
+    expect(applied([w], "workday:prestigeworldwide:r2", w.alt, false, "Software Developer Co-op")).toBe(true);
+    expect(
+      applied([w], "workday:prestigeworldwide:r2", w.alt, false, "Software Developer, Fall/Winter 2027 Co-op"),
+    ).toBe(true);
+    expect(applied([w], "workday:prestigeworldwide:r2", w.alt, false)).toBe(true);
   });
 });
 
@@ -914,10 +917,10 @@ describe("verification emails", () => {
       "https://acme.wd5.myworkdayjobs.com/en-US/careers/activate/abc",
     );
     expect(extract(html, "link", [siteOf("jobs.other.com")])).toBeNull();
-    // Every company's Workday is one site; the tenant tells them apart (Intel's reset followed SOTI's emailed link).
-    const intel = siteOfUrl("https://intel.wd1.myworkdayjobs.com/en-US/External/job/x/apply");
+    // Every company's Workday is one site; the tenant tells them apart (Humongous's reset followed Maas's emailed link).
+    const humongous = siteOfUrl("https://humongous.wd1.myworkdayjobs.com/en-US/External/job/x/apply");
     expect(
-      extract(`<a href="https://soti.wd3.myworkdayjobs.com/SOTI/passwordreset/abc">Reset</a>`, "link", [intel]),
+      extract(`<a href="https://maas.wd3.myworkdayjobs.com/Maas/passwordreset/abc">Reset</a>`, "link", [humongous]),
     ).toBeNull();
     expect(siteOfUrl("https://wd5.myworkday.com/acme/verify?t=1")).toBe(
       siteOfUrl("https://acme.wd5.myworkdayjobs.com/x"),
@@ -942,7 +945,7 @@ describe("verification emails", () => {
 
   it("reads codes from Gmail's unread-mail feed for the right account", () => {
     const xml = `<feed><title>Gmail - Inbox for ada.lovelace@gmail.com</title>
-      <entry><title>Security code for your application to HeyGen</title><summary>Copy and paste this code into the security code field on your application: x7Kq9mPa This code expires</summary><issued>2026-10-26T06:00:00Z</issued></entry>
+      <entry><title>Security code for your application to Wingtip</title><summary>Copy and paste this code into the security code field on your application: x7Kq9mPa This code expires</summary><issued>2026-10-26T06:00:00Z</issued></entry>
       <entry><title>Old</title><summary>Your code is 111111</summary><issued>2026-10-20T06:00:00Z</issued></entry></feed>`;
     const since = Date.parse("2026-10-26T05:55:00Z");
     const texts = feedTexts(xml, "ada.lovelace+jobs@gmail.com", since)!;
@@ -977,7 +980,7 @@ describe("verification emails", () => {
     vi.unstubAllGlobals();
   });
 
-  it("reads mail to the address without its +tag only from the site or the employer (Autodesk's Eightfold)", async () => {
+  it("reads mail to the address without its +tag only from the site or the employer (Massive Dynamic's Eightfold)", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "Date"] });
     let inbox: { to: string; from: string; code: string }[] = [];
     vi.stubGlobal("fetch", async (url: string) => {
@@ -1075,12 +1078,14 @@ describe("cover letter PDF", () => {
 describe("vault", () => {
   it("names a user-added account as the sign-in page will", () => {
     expect(accountSite("https://acme.wd5.myworkdayjobs.com/en-US/careers/login")).toBe("workday:acme");
-    // Magna's sign-in got the password made for another company on the host they share.
-    expect(accountSite("https://wd3.myworkdaysite.com/recruiting/magna/Magna/job/x/y_R1/apply")).toBe("workday:magna");
+    // Bellows's sign-in got the password made for another company on the host they share.
+    expect(accountSite("https://wd3.myworkdaysite.com/recruiting/bellows/Bellows/job/x/y_R1/apply")).toBe(
+      "workday:bellows",
+    );
     expect(accountSite("https://www.careers.example.com/signin")).toBe("careers.example.com");
     expect(accountSite("https://career17.sapsf.com/careers?company=cmhcschl")).toBe("sf:career17.sapsf.com:cmhcschl");
-    expect(accountSite("https://career4.successfactors.com/career?company=Teck&x=1")).toBe(
-      "sf:career4.successfactors.com:teck",
+    expect(accountSite("https://career4.successfactors.com/career?company=Primatech&x=1")).toBe(
+      "sf:career4.successfactors.com:primatech",
     );
     // No company: it would be no company's account, so it isn't saved.
     expect(accountSite("https://career4.successfactors.com/career")).toBeNull();
@@ -1094,14 +1099,18 @@ describe("vault", () => {
     expect(accountKey("jobs.dayforcehcm.com", "Other Co")).toBe("dayforcehcm.com|other");
     // Dayforce's own account is one for every employer.
     expect(accountKey("dfid.dayforcehcm.com", "Acme, Inc.")).toBe("dfid.dayforcehcm.com");
-    expect(accountKey("login.icims.com", "Kinaxis")).toBe(accountKey("careers-kinaxis.icims.com", "Kinaxis Inc."));
+    expect(accountKey("login.icims.com", "VanArsdel")).toBe(
+      accountKey("careers-vanarsdel.icims.com", "VanArsdel Inc."),
+    );
     expect(accountKey("jobs.example.co.uk", "Acme")).toBe("example.co.uk|acme");
     // The address names the company already.
-    expect(accountKey("workday:intel", "Intel Corporation")).toBe("workday:intel");
-    expect(accountKey("sf:career4.successfactors.com:teck", "Teck Resources")).toBe(
-      "sf:career4.successfactors.com:teck",
+    expect(accountKey("workday:humongous", "Humongous Corporation")).toBe("workday:humongous");
+    expect(accountKey("sf:career4.successfactors.com:primatech", "Primatech Resources")).toBe(
+      "sf:career4.successfactors.com:primatech",
     );
-    expect(accountKey("sf:career4.successfactors.com:", "Teck Resources")).toBe("successfactors.com|teck resources");
+    expect(accountKey("sf:career4.successfactors.com:", "Primatech Resources")).toBe(
+      "successfactors.com|primatech resources",
+    );
     // No company known: the page's key, as before.
     expect(accountKey("signin-ca.ultipro.ca", "")).toBe("signin-ca.ultipro.ca");
     expect(accountKey("sf:career4.successfactors.com:", "")).toBe("sf:career4.successfactors.com:");
@@ -1218,9 +1227,9 @@ describe("discovery", () => {
     const now = Date.UTC(2026, 9, 26);
     const rows = [
       {
-        company_name: "Lyft",
+        company_name: "Munson",
         title: "Software Engineer Intern",
-        url: "https://jobs.lever.co/lyft/a1",
+        url: "https://jobs.lever.co/munson/a1",
         locations: ["Toronto, ON"],
         date_posted: now / 1000,
         active: true,
@@ -1264,7 +1273,7 @@ describe("discovery", () => {
     const { yoloQueue } = (await chrome.storage.local.get("yoloQueue")) as {
       yoloQueue: { key: string; url: string }[];
     };
-    expect(yoloQueue.map((i) => [i.key, i.url])).toEqual([["lever:a1", "https://jobs.lever.co/lyft/a1"]]);
+    expect(yoloQueue.map((i) => [i.key, i.url])).toEqual([["lever:a1", "https://jobs.lever.co/munson/a1"]]);
     expect(await discover({ yolo: y, fetch: f, now })).toBe(0);
     expect(seenHeaders[1]).toEqual({ "if-none-match": '"v1"' });
   });
@@ -1429,9 +1438,9 @@ describe("discovery", () => {
 
   it("queues one application for a job's copies across requisitions and sources", async () => {
     const rows = ["J000704364", "J000704365"].map((id) => ({
-      company_name: "Aptiv",
+      company_name: "Dunder Mifflin",
       title: "Cloud Software Engineer Intern",
-      url: `https://aptiv.wd5.myworkdayjobs.com/aptiv_careers/job/CAN-Kanata/Engineering-Intern_${id}`,
+      url: `https://dundermifflin.wd5.myworkdayjobs.com/dundermifflin_careers/job/CAN-Kanata/Engineering-Intern_${id}`,
       locations: ["Kanata, Ottawa, ON, Canada"],
       active: true,
     }));
@@ -1439,7 +1448,7 @@ describe("discovery", () => {
       glassdoorResults([
         {
           id: 1,
-          company: "Aptiv",
+          company: "Dunder Mifflin",
           title: "Cloud Software Engineering Intern",
           location: "Ottawa",
           host: "fr.glassdoor.ca",
@@ -1872,7 +1881,7 @@ describe("source check", () => {
     const later = globalThis.setTimeout;
     vi.spyOn(globalThis, "setTimeout").mockImplementation(((fn: () => void) => later(fn, 0)) as typeof setTimeout);
     onTestFinished(() => void vi.restoreAllMocks());
-    const rows = [row("Lyft", "Software Engineer Intern", "a1"), row("Acme", "Mechanical Intern", "b2")];
+    const rows = [row("Munson", "Software Engineer Intern", "a1"), row("Acme", "Mechanical Intern", "b2")];
     const f = async (url: string, init?: RequestInit) => {
       if (url === feed)
         return (init?.headers as Record<string, string>)?.["if-none-match"]
@@ -1986,7 +1995,7 @@ describe("queue order", () => {
     // Stopped mid-way (needs, failed, or no record yet): it runs.
     expect(runnable([app("blocked", 200)], item, false)).toBe(true);
     expect(runnable([], item, false)).toBe(true);
-    // Submitted meanwhile, under its key or another copy's (GeoSpectrum): applying again would apply twice.
+    // Submitted meanwhile, under its key or another copy's (Contoso): applying again would apply twice.
     expect(runnable([app("submitted", 200)], item, false)).toBe(false);
     expect(runnable([app("submitted", 200, "other")], item, false)).toBe(false);
     // The user's own submission before it was queued, re-applying allowed: it runs.
@@ -2154,13 +2163,13 @@ describe("embedded steps", () => {
     expect(signingIn("form", page("/jobs/authoring-tools-engineer/apply", 2))).toBe(false);
   });
 
-  it("knows a Workday application sent without an account by the address after its Submit (Proofpoint)", async () => {
+  it("knows a Workday application sent without an account by the address after its Submit (Pawtucket)", async () => {
     const { workdaySent } = await import("../../src/background/yolo/classify");
-    const sent = "https://proofpoint.wd5.myworkdayjobs.com/en-US/proofpointcareers?Job_Application_ID=3b9b7a89";
+    const sent = "https://pawtucket.wd5.myworkdayjobs.com/en-US/proofpointcareers?Job_Application_ID=3b9b7a89";
     expect(workdaySent(sent, "form|/x/apply/applyManually||3")).toBe(true);
     expect(workdaySent(sent, "signin|/login||2")).toBe(false);
     expect(workdaySent(sent)).toBe(false);
-    expect(workdaySent("https://proofpoint.wd5.myworkdayjobs.com/en-US/proofpointcareers", "form|a")).toBe(false);
+    expect(workdaySent("https://pawtucket.wd5.myworkdayjobs.com/en-US/proofpointcareers", "form|a")).toBe(false);
     expect(workdaySent("https://evil.example/?x=.myworkdayjobs.com/&Job_Application_ID=3b", "form|a")).toBe(false);
   });
 
@@ -2188,11 +2197,11 @@ describe("embedded steps", () => {
     expect(kindOf({ ...facts, requiredFields: 0, fields: 0 }, false)).toBe("embedded");
   });
 
-  it('reads a create-account address headed "Sign in" as a sign-up (TikTok)', async () => {
+  it('reads a create-account address headed "Sign in" as a sign-up (Cross Tech)', async () => {
     const { kindOf, refused } = await import("../../src/background/yolo/classify");
     const page = {
       text: "Sign in Email Password Create",
-      title: "TikTok Careers",
+      title: "Cross Tech Careers",
       path: "/create-account",
       headings: "Sign in",
       alerts: "",
@@ -2210,17 +2219,17 @@ describe("embedded steps", () => {
     };
     expect(kindOf(page, false)).toBe("signup");
     expect(kindOf({ ...page, path: "/login" }, false)).toBe("signin");
-    // Workday's, for a password that must be reset first (Thomson Reuters): not pressed again.
+    // Workday's, for a password that must be reset first (Alchemax): not pressed again.
     const alerts =
       "You need to reset your password due to an administrator request. Click Forgot Password to continue.";
     expect(refused({ ...page, passwords: 1, alerts })).toBe(true);
     expect(refused({ ...page, passwords: 2, alerts })).toBe(false);
     expect(refused({ ...page, passwords: 1, alerts: "" })).toBe(false);
-    // Two password boxes under SuccessFactors' "Password Reset" set a new password, not a new account (L3Harris).
+    // Two password boxes under SuccessFactors' "Password Reset" set a new password, not a new account (Relecloud).
     const reset = { ...page, path: "/career", passwords: 2, fields: 2 };
     expect(kindOf({ ...reset, headings: "Career Opportunities: Password Reset" }, false)).toBe("reset");
     expect(kindOf({ ...reset, headings: "Career Opportunities: Create an Account" }, false)).toBe("signup");
-    // SuccessFactors' sign-up then asks for an emailed passcode in a password box, under the same heading (Bombardier):
+    // SuccessFactors' sign-up then asks for an emailed passcode in a password box, under the same heading (Duff):
     // typing the account password there was refused, and the run went to "Forgot password".
     const passcode = {
       ...page,

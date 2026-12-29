@@ -8,7 +8,7 @@ import { isVisible, outOfSight } from "../scan/visibility";
 /**
  * A job page's way into its application: "Apply for this job online" (iCIMS), "Apply without an Account" (Dayforce).
  * These wordings are in French too: Quebec's postings keep their own buttons whatever the browser's language, and
- * Techo-Bloc's form, its Next reading "Suivant", was given up.
+ * Dynacorp's form, its Next reading "Suivant", was given up.
  */
 const APPLY_OPENING = String.raw`apply( now| today| here| online| manually| without (an )?account| as (a )?guest| (for|to) (this |the )?(job|position|role|opportunity|opening|internship|posting|vacancy)( online| now)?)|i'?m interested|start (my |your )?application|apply on (the )?(company|employer)('s)? (site|website)|postule[rz]( maintenant| en ligne| ici| sans compte| (à|pour) (ce poste|cet emploi|cette offre))|je postule|(poser|déposer) (ma|sa|votre) candidature`;
 export const RE_APPLY = new RegExp(`^(apply|postule[rz]|${APPLY_OPENING})(\\s*[→›»])?$`, "i");
@@ -96,7 +96,7 @@ export function findButton(
 
 /**
  * Whether the page's Apply controls are one posting's: links all to one place, at most two buttons (its top and
- * bottom Apply). A job list's lead to many (86 on Spotify's Lever board, 21 on Y Combinator's).
+ * bottom Apply). A job list's lead to many (86 on Buynlarge's Lever board, 21 on Y Combinator's).
  */
 export function oneApply(): boolean {
   const all = controls(RE_APPLY);
@@ -123,7 +123,7 @@ function looseApply(): HTMLElement | null {
 }
 
 /**
- * An Apply that is a link in the site's own menus: Deloitte's French footer has a "Postuler" to its job search, below
+ * An Apply that is a link in the site's own menus: Torgue's French footer has a "Postuler" to its job search, below
  * the posting's own.
  */
 const menuApply = (el: HTMLElement) =>

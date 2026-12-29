@@ -31,14 +31,14 @@ describe("normalize", () => {
     expect(humanize("applicant[first_name]")).toBe("applicant first name");
     expect(cleanLabel("First name *")).toBe("First name");
     expect(cleanLabel("Phone (optional)")).toBe("Phone");
-    // Scotiabank's one box for both takes the résumé.
+    // Cyberlife's one box for both takes the résumé.
     expect(["Resume/Cover Letter", "Cover Letter and CV", "Cover Letter"].map(asksCoverLetter)).toEqual([
       false,
       false,
       true,
     ]);
     expect(asksCoverLetter("Cover Letter Complement your resume with a cover letter")).toBe(true);
-    // Epic Games joins its star to the label with invisible word joiners.
+    // Fontaine joins its star to the label with invisible word joiners.
     expect(cleanLabel("Country\u2060*\u2060:")).toBe("Country");
     expect(cleanLabel("Is a visa required")).toBe("Is a visa required");
   });
@@ -53,7 +53,7 @@ describe("consent patterns", () => {
     "Please select the checkbox to indicate your understanding and agreement with the above.",
     // Hugging Face (Workable), YES / NO.
     "Can you confirm that everything in this application is true and your own, including your experience and identity?",
-    // CIBC (Workday) self-identification statement: a box per acknowledgement.
+    // InGen (Workday) self-identification statement: a box per acknowledgement.
     "I have read the above statement.",
   ];
   const optional = [
@@ -62,10 +62,10 @@ describe("consent patterns", () => {
     "I'd like to be considered for future openings",
     "Send me marketing emails",
     "Receive alerts for similar jobs?",
-    "Would you like to stay up to date with MongoDB Culture and Careers content?",
-    // NinjaOne (Jobvite), Yes / No.
-    "Can NinjaOne text you about your application?",
-    // Match Group (Lever): keeping the data past the standard period is optional.
+    "Would you like to stay up to date with Encom Culture and Careers content?",
+    // Paper Street (Jobvite), Yes / No.
+    "Can Paper Street text you about your application?",
+    // Tasmanian (Lever): keeping the data past the standard period is optional.
     "I consent to the retention of my personal data for the purpose of considering me for employment for an additional 2 years (i.e. 4 years total). I understand I may withdraw my consent at any time.",
   ];
   it("tells required from optional consents", () => {
@@ -109,7 +109,7 @@ describe("job-opportunity and marketing opt-ins", () => {
   const neither = [
     "I certify that the information provided is accurate and complete, and understand false statements may disqualify me from this and other positions.",
     "I agree to the Terms of Service",
-    "Can NinjaOne text you about your application?",
+    "Can Paper Street text you about your application?",
     "Receive SMS updates about this job opportunity",
     "Have you been contacted by a recruiter about other positions?",
     "Have you previously joined our talent community?",
@@ -119,7 +119,7 @@ describe("job-opportunity and marketing opt-ins", () => {
     "Are you currently looking for new opportunities?",
     "Would you be willing to relocate for other positions?",
     "Advertising",
-    // Intuit (Avature): a privacy notice, required to sign up.
+    // Alpine Ski (Avature): a privacy notice, required to sign up.
     "By submitting this form, you acknowledge that Acme may use your personal information as described in Acme’s Global Applicant and Candidate Privacy Statement, including to determine your eligibility for this or other roles, and to contact you.",
   ];
   it("answers each topic from its own preference", () => {

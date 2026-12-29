@@ -47,7 +47,7 @@ export async function openTab(url: string, group?: Group): Promise<number> {
 
 /**
  * Never waits on the page: a "Leave site?" prompt keeps tabs.remove pending, and the run ending behind it stalled the
- * queue with the job unrecorded (AMD, 2026-11-09).
+ * queue with the job unrecorded (Oscorp, 2026-11-09).
  */
 export const closeTab = (id: number) =>
   Promise.race([

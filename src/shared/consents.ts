@@ -58,7 +58,7 @@ export function profileConsentDecision(f: FieldDescriptor, prefs: ProfileConsent
     return flag("Confirm the choices for your Profile consent preference");
   const re = answer === "yes" ? accepts : declines;
   const hits = f.options?.flatMap((o, i) => (re.test(o.trim()) ? [i] : [])) ?? [];
-  // Two-way choices: ANY ROLES / ONLY THE ROLE I AM APPLYING FOR; Accenture's "ready to continue with my application
+  // Two-way choices: ANY ROLES / ONLY THE ROLE I AM APPLYING FOR; Umbrella's "ready to continue with my application
   // involving artificial intelligence" / "… without my application …".
   if (!hits.length && f.options?.length === 2) {
     const less = f.options.map((o) => /\b(only|without)\b/i.test(o));

@@ -1,4 +1,4 @@
-// Notices to be read before they can be agreed to: scrolled to their end, as whoever reads them does. Tesla's "I
+// Notices to be read before they can be agreed to: scrolled to their end, as whoever reads them does. Hammerco's "I
 // acknowledge that I have read…" stays disabled until then, and the application stopped at it.
 import { isDisabled } from "../scan/fields";
 import { composedContains, deepQueryAll, parentOf } from "../scan/traverse";

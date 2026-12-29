@@ -127,7 +127,7 @@ export function siteOf(host: string): string {
 
 /**
  * The site an address is on, for matching emailed links to a run. On Workday, with the company's tenant: every
- * company's Workday is one site, and Intel's password reset followed SOTI's emailed link there.
+ * company's Workday is one site, and Humongous's password reset followed Maas's emailed link there.
  */
 export const siteOfUrl = (u: string) => {
   try {
@@ -249,7 +249,7 @@ const strangeSites = (body: string, sites: string[]) =>
     .filter((u) => RE_LINK.test(u) && !RE_NOT_LINK.test(u) && !sites.includes(siteOfUrl(u)))
     .map(siteOfUrl);
 
-/** Whether an email's From names the page asking for it (its site) or the employer: "Autodesk Careers <confirm@eightfold.ai>". */
+/** Whether an email's From names the page asking for it (its site) or the employer: "Massive Dynamic Careers <confirm@eightfold.ai>". */
 function sentBy(from: string, site: string, company: string): boolean {
   const [, name, host] = /^(.*?)<?[^\s<>@]+@([\w.-]+)>?\s*$/.exec(from) ?? [];
   if (!host) return false;
@@ -260,7 +260,7 @@ function sentBy(from: string, site: string, company: string): boolean {
 /**
  * Polls the mailbox for a message to `to` received after `since` that holds what `want`s (a link for `sites`, looked
  * for in Spam too: it can lead nowhere else); null after 5 minutes. `strange` collects the other sites linked to.
- * A site may write to the account's address without its +tag (Autodesk's Eightfold did). That one gets the user's other
+ * A site may write to the account's address without its +tag (Massive Dynamic's Eightfold did). That one gets the user's other
  * mail too, so there only a sender naming the page's site (the first of `sites`) or `company` counts: a code from
  * anyone else is not for this page.
  */

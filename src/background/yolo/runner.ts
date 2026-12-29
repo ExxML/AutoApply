@@ -222,7 +222,7 @@ export function overdue(run: Run, now = Date.now(), limitMs = RUN_MS): YoloResul
       ? EMAIL_WAIT_MS
       : 0;
   if (now - run.stepAt > wait + STEP_MS) {
-    // The hidden frame went quiet before any form (Qualcomm's apply page never loaded there; a tab's did): nothing
+    // The hidden frame went quiet before any form (Los Pollos's apply page never loaded there; a tab's did): nothing
     // was filled or sent yet, so a tab retry can't apply twice.
     if (run.host === "frame" && !run.steps.some((s) => s.startsWith("form|")))
       return { status: "hostBlocked", reason: "The page stopped responding" };

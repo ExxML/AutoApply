@@ -25,9 +25,9 @@ const RE_VERIFY_FAILED =
   /\b(not|n't|unable to|failed to) (be |been )?(verified|confirmed|activated)|expired|invalid|no longer valid|already (been )?used|went wrong/i;
 // SuccessFactors heads its page "Career Opportunities: Password Reset".
 const RE_RESET = /(reset|new|change|create) (your )?password|password (reset|change)/i;
-// Not "Already registered?", over a login (Synopsys's Avature).
+// Not "Already registered?", over a login (Ewing's Avature).
 const RE_SIGNUP = /create (an |your )?account|sign ?up|(?<!\balready )register|new (user|candidate)/i;
-/** "Report suspicious activity here" in a careers site's fraud banner (AMD) is not a flag on us. */
+/** "Report suspicious activity here" in a careers site's fraud banner (Oscorp) is not a flag on us. */
 const RE_FLAGGED =
   /flagged as (possible )?spam|(detected|due to|because of) (some )?(unusual or )?suspicious activity|recaptcha (verification )?failed/i;
 /** The site turned down our sign-up or sign-in: the address has an account whose password we don't hold. */
@@ -39,7 +39,7 @@ const RE_REFUSED =
  */
 const RE_TAKEN =
   /already (exists|registered|in use|have an account)|email (address )?is (already )?(taken|registered)|existing (record|account|profile) with (that|this) e-?mail|try (again )?(with|using) (a different|another) e-?mail|user ?name cannot be used to create/i;
-/** A "forgot password" form shown in place, under no heading of its own (EA's Avature: "Reset Password … Continue"). */
+/** A "forgot password" form shown in place, under no heading of its own (Red Harbour Co's Avature: "Reset Password … Continue"). */
 const RE_RESET_ASK = /\b(e-?mail|send) you an? (link|code|e-?mail)\b[^.]{0,40}\breset (your )?password/i;
 
 const RE_NEWCOMER = /\b(first time|new) here\?|\bdon['’]?t (have an account|recogni[sz]e this e-?mail)\b/i;
@@ -53,7 +53,7 @@ const RE_ACCOUNT_EXISTS = /\balready an account with\b[^]{0,200}\bpassword reset
  * the frame is a cross-site one (the site's own cookies set by script are dropped, and Cloudflare's checks can't run)
  * in a document with no window or screen. Its bot checks are "blocked", for the tab retry. So is a step the run would
  * send while an invisible score check grades it: the frame's low score can file the application as spam unseen.
- * `sent`: the run pressed a Submit. Before that, a page still offering one confirms nothing, whatever it says: Accenture's
+ * `sent`: the run pressed a Submit. Before that, a page still offering one confirms nothing, whatever it says: Umbrella's
  * review step, all the application's own words, was recorded as submitted.
  */
 export function kindOf(f: PageFacts, hidden: boolean, sent = true): StepKind {
@@ -98,14 +98,14 @@ function stepKind(f: PageFacts, hidden: boolean, sent: boolean): StepKind {
   )
     return "verify";
   if (f.passwords >= 2) return RE_RESET.test(f.headings) ? "reset" : "signup";
-  // TikTok's /create-account is headed "Sign in" like its login: the address says which it is.
+  // Cross Tech's /create-account is headed "Sign in" like its login: the address says which it is.
   if (f.passwords === 1)
     return (RE_SIGNUP.test(f.headings) && !/sign ?in|log ?in/i.test(f.headings)) || RE_SIGNUP_PATH.test(f.path)
       ? "signup"
       : "signin";
   // An email-first sign-in (Eightfold's "Email · Continue · First time here? Create an account"): no password yet.
   // Its address box and a heading that is only "Sign in": Workday's step "Create Account/Sign In" heads its sign-up too,
-  // which reads as no fields while it renders. Named after the employer ("Starbucks Career Center Login") when the
+  // which reads as no fields while it renders. Named after the employer ("Biffco Career Center Login") when the
   // page offers newcomers an account: filled as a form, it said "We don't recognize this email" until the run gave up.
   if (
     !f.passwords &&
@@ -140,7 +140,7 @@ function stepKind(f: PageFacts, hidden: boolean, sent: boolean): StepKind {
 
 /**
  * Workday sends an application submitted without an account to its job list, the application's id in the address, under
- * a dialog offering to create one: a sign-up, by its fields (Proofpoint). `last`: the run's step before.
+ * a dialog offering to create one: a sign-up, by its fields (Pawtucket). `last`: the run's step before.
  */
 export const workdaySent = (url: string, last = "") =>
   last.startsWith("form|") &&
@@ -148,7 +148,7 @@ export const workdaySent = (url: string, last = "") =>
 
 /**
  * Whether a run can't have sent anything: no step held a form, nor followed an Apply. Its "submitted" is an earlier
- * application's: Pason's posting, "You have already applied", was recorded as sent again.
+ * application's: Nakatomi's posting, "You have already applied", was recorded as sent again.
  */
 export const neverSent = (steps: string[]) =>
   !!steps.length &&
@@ -162,7 +162,7 @@ const RE_LOGIN_WRONG =
 
 /**
  * A sign-in whose password works no more until it is reset. Workday: "You need to reset your password due to an
- * administrator request. Click Forgot Password to continue." Thomson Reuters' had it pressed again and gave up.
+ * administrator request. Click Forgot Password to continue." Alchemax' had it pressed again and gave up.
  */
 const RE_MUST_RESET =
   /\b(need|have|required|must) (to )?(reset|change) your password\b|\bpassword (has |is )?(expired|must be (reset|changed))\b/i;
@@ -178,7 +178,7 @@ export const refused = (f: PageFacts, last = "") =>
   (f.passwords === 1 && last.startsWith("signin|") && RE_LOGIN_WRONG.test(f.text));
 
 /**
- * Only an error to read: OPG's SuccessFactors ("An error occurred while processing your request") in the hidden frame,
+ * Only an error to read: Vehement's SuccessFactors ("An error occurred while processing your request") in the hidden frame,
  * which keeps no cookies the page needs. A tab opens it. Not one asking to be loaded again (Workday's), which is.
  */
 export const errorPage = (f: PageFacts) =>
@@ -228,7 +228,7 @@ export const signingIn = (kind: StepKind, f: PageFacts) =>
 export const signature = (kind: StepKind, f: PageFacts) => `${kind}|${f.path}|${f.headings}|${f.fields}`;
 
 /**
- * The same step for the third time, or an account step for the fifth whatever its fields: ByteDance's "Create account"
+ * The same step for the third time, or an account step for the fifth whatever its fields: Planet Express's "Create account"
  * adds one more form beside its sign-in at each press, which went on until the time limit.
  */
 export function looping(steps: string[], sig: string, account: boolean): boolean {

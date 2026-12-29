@@ -54,7 +54,7 @@ const esc = (s: string) => (typeof CSS !== "undefined" && CSS.escape ? CSS.escap
 /** `outside`: only elements outside `el`, not its own value (select2's combobox names its selection's container). */
 /**
  * What a date box holds, given as its name: Workday's "current value is MM/YYYY", react-datepicker's "Date picker
- * opened. No date currently selected." (Mastercard). Its question is elsewhere.
+ * opened. No date currently selected." (Best For You). Its question is elsewhere.
  */
 const RE_VALUE_NAME = /^(current value is|date picker (opened|closed))\b/i;
 
@@ -114,7 +114,7 @@ function wrapperLabel(el: HTMLElement): string {
 
 /**
  * An upload's question in a <label> naming no control, in the nearest group holding this file box alone: Phenom's
- * (Mastercard) "Please upload your college/university transcript.*" was read as "Or", between Dropbox and Select file.
+ * (Best For You) "Please upload your college/university transcript.*" was read as "Or", between Militech and Select file.
  */
 export function uploadLabel(el: HTMLElement): string {
   for (let p = el.parentElement; p && p.tagName !== "FORM"; p = p.parentElement) {
@@ -222,7 +222,7 @@ export function precedingText(container: Element, control: Element, skip: Elemen
     if (!p || p.closest("option,[role=option],select,textarea,script,style,[hidden]")) continue;
     if (skip.some((s) => s.contains(n))) continue;
     const t = n.textContent?.trim();
-    // The box's own prompt asks nothing: Epic Games' questions above their dropdowns all read "Select".
+    // The box's own prompt asks nothing: Fontaine' questions above their dropdowns all read "Select".
     if (!t || RE_BARE_PROMPT.test(t)) continue;
     if (planted(p)) {
       hidden.push(t);
@@ -274,7 +274,7 @@ export function finishLabel(s: string): string {
   return clip(cleanLabel(s), 300);
 }
 
-// Long enough for the facts a description lists last (Waymo's export-control countries end near 400 characters).
+// Long enough for the facts a description lists last (Tricell's export-control countries end near 400 characters).
 const HINT_MAX = 600;
 
 export function hintFor(el: HTMLElement, container: Element): string {
@@ -290,7 +290,7 @@ export function hintFor(el: HTMLElement, container: Element): string {
     (n) => RE_HELPER_CLASS.test(typeof n.className === "string" ? n.className : "") && !el.contains(n),
   );
   const after = (n: Element) => !!(el.compareDocumentPosition(n) & Node.DOCUMENT_POSITION_FOLLOWING);
-  // Text after the control first; else a description between its label and it (Waymo's "described below").
+  // Text after the control first; else a description between its label and it (Tricell's "described below").
   const label = labelElementFor(el);
   const between = (n: Element) =>
     !after(n) &&

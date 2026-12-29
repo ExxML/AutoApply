@@ -368,7 +368,7 @@ describe("screening security and safeguards", () => {
   );
 
   it("keeps a policy-sourced term length the mapper chose, rather than flagging it as made up", () => {
-    // Live 2026-11-08 (Lever, Analytic Partners): "6 months" for a candidate open to any length was flagged "Not in
+    // Live 2026-11-08 (Lever, Black Mesa): "6 months" for a candidate open to any length was flagged "Not in
     // your profile", then re-asked as a guess; the review's same correction was dropped.
     const duration = field("What duration of an internship are you interested in?", {
       kind: "radio_group",

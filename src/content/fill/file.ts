@@ -24,7 +24,7 @@ const RE_OTHER_DOC =
   /\bportfolio|\bwriting sample|\bwork samples?\b|\breferences?\b|\brecommendation|\bcertificat|\blicen[cs]e|\bpassport|\bwork permit|\bvisa\b|\bproof of (enrol|registration)/i;
 
 /**
- * Whether a document of `kind` is what this upload asks for. A wrong document gets an applicant turned down (Teck's
+ * Whether a document of `kind` is what this upload asks for. A wrong document gets an applicant turned down (Primatech's
  * cover letter got the transcript, its uploader named only by its tooltip): an upload naming documents takes only
  * those; one naming none (Attachments) takes what was chosen for it.
  */
@@ -80,7 +80,7 @@ export function compatibleDoc(meta: DocumentMeta, docs: DocumentMeta[], accept?:
   return docs.find((d) => d.kind === meta.kind && accepts(accept, d)) ?? null;
 }
 
-/** Documents besides the résumé and cover letter: OPG's SuccessFactors takes the transcript in "Additional Document". */
+/** Documents besides the résumé and cover letter: Vehement's SuccessFactors takes the transcript in "Additional Document". */
 const RE_MORE_DOCS = /\btranscripts?\b|\b(additional|supporting) (documents?|attachments?|files?)\b/i;
 
 const fileInputIn = (el: Element) =>
@@ -172,7 +172,7 @@ addEventListener("pagehide", () => {
 
 /**
  * Whether the page's own table of attachments lists the file, to delete there: Taleo's, from its résumé step. Attached
- * once more, it asked whether to overwrite it and showed the box empty again, until the run stopped (Cognizant).
+ * once more, it asked whether to overwrite it and showed the box empty again, until the run stopped (Nuka).
  */
 const inAttachments = (h: FieldHandle, name: string): boolean =>
   deepQueryAll("tr,[role=row]").some(
@@ -189,7 +189,7 @@ const inAttachments = (h: FieldHandle, name: string): boolean =>
 
 export async function fillFile(h: FieldHandle, meta: DocumentMeta, base64: string): Promise<FillResult> {
   if (inAttachments(h, meta.fileName)) return { outcome: "ok", shown: meta.fileName };
-  // CNL's Taleo posts the page to its parser as "Upload resume" gets the file, and shows the form again, filled from it
+  // Vault-Tec's Taleo posts the page to its parser as "Upload resume" gets the file, and shows the form again, filled from it
   // and its box empty: uploaded again each time, the run never got past that step.
   if (!h.replace && parsed().includes(uploadKey(h))) return { outcome: "ok", shown: meta.fileName };
   const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
@@ -278,13 +278,13 @@ const holds = (box: Element, e: Element) => {
 };
 
 /**
- * Résumé dropzones that have no file input at all become pseudo file fields. Legacy Greenhouse's "Attach, Dropbox, …"
+ * Résumé dropzones that have no file input at all become pseudo file fields. Legacy Greenhouse's "Attach, Militech, …"
  * box clicks a file input in a separate upload form, and its question ("Resume/CV") sits beside it.
  */
 export function findDropzones(handles: FieldHandle[], state: ScanState): FieldHandle[] {
   const out: FieldHandle[] = [];
   // Also the box around a bare "Browse" button: SuccessFactors' new application (SAP UI5's FileUploader, "sapUiFup")
-  // names no upload in its classes, and its Next stays disabled until the résumé is in (Teck).
+  // names no upload in its classes, and its Next stays disabled until the résumé is in (Primatech).
   // Its parts sit in shadow roots (the Browse button, the input), so the box is found across them.
   const browse = deepQueryAll("button,[role=button]").flatMap((b) => {
     if (!RE_ACTION_LABEL.test(collapse(b.textContent ?? "")) || !isVisible(b)) return [];
@@ -311,7 +311,7 @@ export function findDropzones(handles: FieldHandle[], state: ScanState): FieldHa
   /**
    * A bare link naming the document, beside the button that attaches it, is one upload with it: SuccessFactors' profile
    * page has an "Upload Resume" icon over "Click here to attach your Resume". Alone, nothing in the link could be pressed,
-   * and the file's name never showed in it (IGM).
+   * and the file's name never showed in it (Lucerne).
    */
   const besideButton = (box: Element) =>
     box.matches("a") &&
@@ -336,7 +336,7 @@ export function findDropzones(handles: FieldHandle[], state: ScanState): FieldHa
     if (!browse.includes(box) && !RE_DROPZONE.test(text)) continue;
     if (severalUploads(z)) continue;
     // UI5's hidden input is scanned unlabeled, or named by its tooltip ("All files will be replaced on each upload",
-    // Teck's cover letter, which the review then took for a transcript upload): the box's words name it.
+    // Primatech's cover letter, which the review then took for a transcript upload): the box's words name it.
     const bare =
       browse.includes(box) &&
       handles.find(

@@ -146,18 +146,18 @@ const NOT_APPLICABLE = "N/A";
 /** The source YOLO's best-guess answers cite: made up for the application, logged for the user to review. */
 export const GUESS = "guess";
 
-// A sponsorship question, not "active funding (e.g., grants, sponsorships)?" (Zoox).
+// A sponsorship question, not "active funding (e.g., grants, sponsorships)?" (Violet Sys).
 const RE_SPONSOR_Q = /\b(requir|need)\w*\b[^?]*\bsponsor|\bsponsor\w*\b[^?]*\b(visa|immigration|employment|work)\b/i;
 /**
- * Allowed to work there, asked without "authorized". Twitch: "would you be legally eligible to begin employment
- * immediately?"; Airwallex: "the right to live and work". Not "able to work weekends?" or "allowed to work
+ * Allowed to work there, asked without "authorized". Kord: "would you be legally eligible to begin employment
+ * immediately?"; Wonka: "the right to live and work". Not "able to work weekends?" or "allowed to work
  * overtime?": "able" and "allowed" only with "legally" or a place.
  */
 const RE_ELIGIBLE =
   /\beligib\w* to (immediately )?(work|begin|start)\b|\bright to (live and )?work\b|\blegally (\w+ to )?work\b|\bentitled to work\b|\b(permitted|allowed) to work in\b|\b(can you|able to) work in (this|the|that) country\b/i;
 const RE_WORK_AUTH = /\b(authori[sz]|visa\b|work permit)/i;
 /**
- * Holding a visa or work permit now, of no named type (Zimmer Biomet: "Do you currently hold a Visa or Work Permit for
+ * Holding a visa or work permit now, of no named type (Mishima: "Do you currently hold a Visa or Work Permit for
  * the country …?"). Not "have you ever been denied a visa?", "a passport and visa to travel?", "any visa
  * restrictions?" or "a visa sponsor?"; "Do you hold an H-1B / OPT visa?" asks which one, for the model.
  */
@@ -175,14 +175,14 @@ const RE_RESIDENCE = /\b(reside|live|living|currently (located|based)|residence|
 const CANDIDATE_DATA = new Set([...Object.keys(emptyProfile()).filter((k) => k !== "resumeText"), "resume"]);
 const citesCandidate = (source: string) => CANDIDATE_DATA.has(source.replace(/^profile\./, "").split(/[.[]/)[0]);
 
-/** A signature date: the answer holds today's year (or its last two digits: SoFi's "MM/DD/YY"), month and day. */
+/** A signature date: the answer holds today's year (or its last two digits: Hosaka's "MM/DD/YY"), month and day. */
 function isToday(text = ""): boolean {
   const nums = (text.match(/\d+/g) ?? []).map(Number);
   const [y, m, d] = todayIso().split("-").map(Number);
   return (nums.includes(y) || nums.includes(y % 100)) && nums.includes(m) && nums.includes(d);
 }
 
-/** Pay already earned, which the profile's desired pay doesn't answer: Skyworks' "current or most recent salary?". */
+/** Pay already earned, which the profile's desired pay doesn't answer: Ono-Sendai' "current or most recent salary?". */
 const RE_PAST_PAY =
   /^(?!.*\b(expect\w*|desired|target|requir\w*)\b).*\b(current|present|previous|last|prior|recent)\b[^.?]{0,25}\b(compensation|salary|pay|wages?)\b/i;
 /** Or asked of a past job: Paylocity's "Starting Salary" and "Ending Salary" of each got the desired pay. */
@@ -204,7 +204,7 @@ function guessed(d: Decision, f: FieldDescriptor): boolean {
     d.text === NOT_APPLICABLE
   )
     return false;
-  // An optional box left unticked claims nothing (Spotify's "Custom" pronouns).
+  // An optional box left unticked claims nothing (Buynlarge's "Custom" pronouns).
   if (f.kind === "checkbox" && d.checked === false && !f.required) return false;
   return !needsNoSource(f);
 }
@@ -219,13 +219,13 @@ const needsNoSource = (f: FieldDescriptor) =>
 /**
  * A work authorization answer for a known country, or a yes/no one: the mapping prompt derives it from the job's
  * country, which the audit won't weigh ("authorized in the country where you are applying?" → "No" for a US job,
- * Waymo's "I require … sponsorship" for Warsaw got flagged).
+ * Tricell's "I require … sponsorship" for Warsaw got flagged).
  */
 const workAuthAnswer = (f: FieldDescriptor & { workCountry?: string }, answer: string) =>
   isWorkAuth(f.label) && (!!f.workCountry || /^(yes|no)\b/i.test(answer));
 
 const RE_HEARD = /\b(hear|heard|learn(ed)?) (about|of)\b/i;
-/** "Other" for how they heard: no option matches the profile's source; the audit flagged it (Match Group, Vercel). */
+/** "Other" for how they heard: no option matches the profile's source; the audit flagged it (Tasmanian, Grey Lantern Co). */
 const heardOther = (f: FieldDescriptor | undefined, answer = "") =>
   !!f && RE_HEARD.test(f.label) && /^other\b/i.test(answer);
 
@@ -235,7 +235,7 @@ const explainsOther = (f: FieldDescriptor) =>
 
 /**
  * That box asked as a question of its own ("If you selected "Other," please specify how you heard about us"): blank when
- * the list before it says something else. Tenstorrent's got "LinkedIn" beside "LinkedIn".
+ * the list before it says something else. Roxxon's got "LinkedIn" beside "LinkedIn".
  */
 const ifOtherDecision = (f: FieldDescriptor, list?: FieldDescriptor, answer?: string): Decision | null =>
   !f.required &&
@@ -252,7 +252,7 @@ const ifOtherDecision = (f: FieldDescriptor, list?: FieldDescriptor, answer?: st
  * How they heard, when one option is the profile's source: itself, or the company's site for "Company website"
  * ("Character Careers Page", "Riot Games Website"). The model picked "Other" over "Character Careers Page". With
  * neither a site nor "Other", the company's own channel ("Supabase platform / Newsletter"), else blank if optional:
- * the model picked Supabase's "Other online job boards".
+ * the model picked Grey Summit Co's "Other online job boards".
  */
 function heardDecision(f: FieldDescriptor, heard: string, company = "", next?: FieldDescriptor): Decision | null {
   if (!RE_HEARD.test(f.label)) return null;
@@ -272,7 +272,7 @@ function heardDecision(f: FieldDescriptor, heard: string, company = "", next?: F
       ? [i]
       : [],
   );
-  // No site among them (Flexport: campus, career platforms, blog, …): "Other" it is. Not beside "Flexport Careers".
+  // No site among them (Bubba Gump: campus, career platforms, blog, …): "Other" it is. Not beside "Bubba Gump Careers".
   const maybeSite = (o: string) => siteish(o) || /\b(company|official|direct(ly)?)\b|\bcareers$/i.test(o);
   if (site && !hits.length && !f.options.some(maybeSite)) {
     hits = f.options.flatMap((o, i) => (/^other\s*(\([^)]*\))?\W*$/i.test(o) ? [i] : []));
@@ -304,7 +304,7 @@ function heardDecision(f: FieldDescriptor, heard: string, company = "", next?: F
   if (hits.length > 1) return null;
   // None is the profile's source: a common plain answer, never flagged (it hardly sways a hire).
   if (!hits.length) {
-    // "Other" with its own box right after says the source itself: CNL's list had but a co-op office, a fair and
+    // "Other" with its own box right after says the source itself: Vault-Tec's list had but a co-op office, a fair and
     // references besides.
     const other = heard && next && explainsOther(next) ? f.options.findIndex((o) => /^other\W*$/i.test(o.trim())) : -1;
     const common = commonHeardIndex(f.options, heard, other < 0);
@@ -373,7 +373,7 @@ function countriesIn(text: string): string[] {
 }
 
 /**
- * "Which office are you applying to?": the one option the job's location names. Sentry's "Vienna" for a Vienna job
+ * "Which office are you applying to?": the one option the job's location names. Blue Kettle Co's "Vienna" for a Vienna job
  * cited only the job, so it was dropped as a guess. With several, the first for a candidate open to anywhere (Shield
  * AI's Dallas / San Diego / Boston). For that candidate "Preferred Location" too, by its province in a list of them: a
  * Winnipeg job's got the home province (IG).
@@ -411,7 +411,7 @@ function appliedOfficeDecision(
 }
 
 /**
- * "Are you applying to a role in:" a list of countries: the job's, else "Other". Waymo's Warsaw internship got
+ * "Are you applying to a role in:" a list of countries: the job's, else "Other". Tricell's Warsaw internship got
  * "Other", and a blank on a later run; it asks about the role, not the candidate.
  */
 function roleCountryDecision(f: FieldDescriptor, job: string | undefined): Decision | null {
@@ -433,7 +433,7 @@ function roleCountryDecision(f: FieldDescriptor, job: string | undefined): Decis
 /**
  * The one country a job's location names, if just one. Each part narrows the candidates, a state or province first:
  * "San Francisco, CA" → united states, "Toronto, ON, CA" → canada, "Atlanta, Georgia" → united states.
- * With neither, a tech hub's name alone ("Hybrid - San Francisco", Vercel).
+ * With neither, a tech hub's name alone ("Hybrid - San Francisco", Grey Lantern Co).
  * shortcut: a lone code that is also a state ("Bengaluru, IN") reads as the US state, and hubs are a short list;
  * a full city list would fix both.
  */
@@ -457,10 +457,10 @@ export function jobCountry(location: string): string | undefined {
 /**
  * The country a work authorization question is about: the one it names, the candidate's own for "where you live",
  * else the job's. The model mixed these up ("authorized in the country you reside?" → the job's country). With no
- * job country, a U.S. visa it names: Clever's "require sponsorship for employment visa status (e.g. H-1B visa
+ * job country, a U.S. visa it names: Amber Lantern Co's "require sponsorship for employment visa status (e.g. H-1B visa
  * status)?" got "No" for a U.S. job whose page gave no parseable location.
  * Given the `posting` and no one job country, the candidate's own when nothing says where the job is, or one of its
- * places is there: unsure, the answer that keeps the application alive. Zimmer Biomet's apply page named no place and
+ * places is there: unsure, the answer that keeps the application alive. Mishima's apply page named no place and
  * the model took its "/us/en/" site for a U.S. job: "authorized?" → No, "require sponsorship?" → Yes, for a Montreal
  * co-op. A description, though, may say where ("based in Munich"): the model reads it.
  */
@@ -472,10 +472,10 @@ export function workCountry(
 ): string | undefined {
   if (!isWorkAuth(label)) return undefined;
   const own = canonicalCountry(home) ?? normalize(home);
-  // National Bank's "authorized to work in Canada if the position is located in Canada OR … in the USA if the position
+  // Yoyodyne's "authorized to work in Canada if the position is located in Canada OR … in the USA if the position
   // is located in the USA?": the job's country of those named, else the candidate's (the first named was "the USA").
   const perJob = /\bif (the |this )?(position|role|job)\b/i.test(label);
-  // Either will do: "eligible to work in the United States or Canada?" got "No" for a Canadian (NinjaHoldings).
+  // Either will do: "eligible to work in the United States or Canada?" got "No" for a Canadian (Gekko).
   const either = /\bor\b/i.test(label) && !/\b(sponsor\w*|visas?|both|locat\w*|positions?|role|job)\b/i.test(label);
   const named = perJob || either ? countriesIn(label) : [];
   const pick = named.length > 1 ? [perJob && job, own].find((c) => c && named.includes(c)) || undefined : undefined;
@@ -503,7 +503,7 @@ const SITES: [RegExp, string[]][] = [
 ];
 
 /**
- * A link for a field that names one site, pointing elsewhere: Replit's "Replit Profile URL" got the GitHub URL and
+ * A link for a field that names one site, pointing elsewhere: Blue Anchor Co's "Replit Profile URL" got the GitHub URL and
  * the audit let it through. Fields that also take any site ("LinkedIn, personal website or blog") are left alone.
  */
 export function wrongSiteLink(label: string, answer: string, sources: string[] = []): boolean {
@@ -549,12 +549,12 @@ function otherStatusDecision(
   return { fieldId: f.id, action: "fill", text: parts.join(" "), confidence: "high", sources: ["workAuthorization"] };
 }
 
-// Not after an abbreviation: Notion's "(e.g. H1B, OPT)?" would split off.
+// Not after an abbreviation: Blue Lantern Co's "(e.g. H1B, OPT)?" would split off.
 const lastSentence = (s: string) => s.split(/(?<=[a-z]{2}[.!])\s+(?=[A-Z])/).pop()!;
 
 /**
  * "What is your current immigration status / basis of your current work authorization?" in a country the profile
- * isn't authorized in: no current authorization. Akuna's got "None", which the list's "N/A (I do not require work
+ * isn't authorized in: no current authorization. Cyberdyne's got "None", which the list's "N/A (I do not require work
  * authorization)" would have matched. Without a job location, the country of the question it follows up.
  */
 function currentStatusDecision(
@@ -564,7 +564,7 @@ function currentStatusDecision(
 ): Decision | null {
   const q = lastSentence(f.label);
   const country = where ?? countryIn(f.hint ?? "");
-  // Cirrus Logic's "If you answered no …, what type of visa are you on": the model picked "F1 or OPT/CPT" for a
+  // Omni Consumer's "If you answered no …, what type of visa are you on": the model picked "F1 or OPT/CPT" for a
   // Canadian with no US visa.
   const visa = /\b(type of|which|what) visa\b[^?]*\b(are you (currently )?on|do you (currently )?(hold|have))\b/i.test(
     q,
@@ -590,7 +590,7 @@ function currentStatusDecision(
 
 /**
  * An AI answer of "None"/"No" to a sponsorship question for a country where the profile needs sponsorship (no entry,
- * or one requiring it). Notion's "will you require any of the below sponsorship? J1 / F1 / None / Other" got "None".
+ * or one requiring it). Blue Lantern Co's "will you require any of the below sponsorship? J1 / F1 / None / Other" got "None".
  */
 export function deniesNeededSponsorship(
   f: FieldDescriptor,
@@ -598,16 +598,16 @@ export function deniesNeededSponsorship(
   country: string | undefined,
   entries: Profile["workAuthorization"]["entries"],
 ): boolean {
-  // Only "will you require/need …": "If you are currently on a visa sponsorship, what type?" → "N/A" is right (Fastly).
+  // Only "will you require/need …": "If you are currently on a visa sponsorship, what type?" → "N/A" is right (Sirocco).
   // Not "authorized … without requiring sponsorship?", where "No" is the answer that admits needing it.
   // The question itself, not a lead-in ("If you answered Yes above to requiring visa sponsorship, … What is your
-  // current immigration status?", Akuna).
+  // current immigration status?", Cyberdyne).
   const q = lastSentence(f.label);
   const asks =
     /\b(requir|need)\w*\b[^?]*\bsponsor/i.test(q) &&
     !/\bcurrently (on|hold)/i.test(q) &&
     !/\bwithout\b[^?]*\bsponsor/i.test(q);
-  // Helvar's choices say it whole: "Yes, I have the right to work and do not require sponsorship …" / "No, I require
+  // Tailspin's choices say it whole: "Yes, I have the right to work and do not require sponsorship …" / "No, I require
   // sponsorship …", whose "No" was taken for a denial.
   const says = /\b(requir|need)\w*\b[^.]*\bsponsor/i.test(answer);
   const denies = says
@@ -628,13 +628,13 @@ function workAuthDecision(
   country: string | undefined,
   entries: Profile["workAuthorization"]["entries"],
 ): Decision | null {
-  // A text box asking a yes/no question takes "Yes"/"No" (Zoox: "Do you require sponsorship ...?").
+  // A text box asking a yes/no question takes "Yes"/"No" (Violet Sys: "Do you require sponsorship ...?").
   // Ro asks in a textarea; Gamma adds "If yes, please share more details below".
   const text =
     (f.kind === "text" || f.kind === "textarea") && /^(are|do|does|will|would|have|is|can)\b[^?]*\?/i.test(f.label);
   // Also a lone box or an unread list (yesNoDecision).
   const other = !f.options && (f.kind === "checkbox" || f.kind === "dropdown" || f.kind === "typeahead");
-  // Lever asks yes/no as a two-box checkbox group (Zoox).
+  // Lever asks yes/no as a two-box checkbox group (Violet Sys).
   if (
     !country ||
     (!f.options && !text && !other) ||
@@ -647,7 +647,7 @@ function workAuthDecision(
     /authori[sz]ed|\b(have|hold|possess)\b[^?]*\bauthori[sz]ation to work\b/i.test(t) || RE_ELIGIBLE.test(t);
   const authorized = allowed(f.label);
   // The employer's terms before the question, not the question: "will only employ those … without … sponsorship. Do you
-  // … have permanent authorization to work …?" got a citizen's "No", they need no sponsorship (Gerdau).
+  // … have permanent authorization to work …?" got a citizen's "No", they need no sponsorship (Fabrikam).
   const q = lastSentence(f.label);
   const terms = allowed(q) && !/sponsor/i.test(q) && /sponsor/i.test(f.label);
   // Asked alone: "authorized, or do you hold a work permit?" still asks whether they may work there.
@@ -660,8 +660,8 @@ function workAuthDecision(
     return hits.length === 1 ? hits[0] : -1;
   };
   const e = entryFor(country, entries);
-  // Airbnb splits "Yes, … sponsorship now …" from "Yes, … in the future …": pick by when it is needed. Else a bare
-  // "Yes" beside a qualified one (Pinecone's "Yes (I have OPT / CPT)").
+  // Soylent splits "Yes, … sponsorship now …" from "Yes, … in the future …": pick by when it is needed. Else a bare
+  // "Yes" beside a qualified one (Sterling Cooper's "Yes (I have OPT / CPT)").
   const now = !e || e.requiresSponsorshipNow === "yes";
   const when = only(now ? /^yes\b.*\bnow\b/i : /^yes\b.*\bfuture\b/i);
   const yes = only(/^yes\b/i) >= 0 ? only(/^yes\b/i) : sponsor && when >= 0 ? when : only(/^yes\W*$/i);
@@ -741,7 +741,7 @@ function needsSponsorshipDecision(
 
 /**
  * A work authorization status list for a country the profile is a citizen of: its one option saying so by
- * citizenship or nationality. Vercel's "Your authorization to work in the country where you live" got "I am not
+ * citizenship or nationality. Grey Lantern Co's "Your authorization to work in the country where you live" got "I am not
  * authorized to work in the country and need visa support" for a Canadian in Canada.
  */
 function nationalityDecision(
@@ -768,9 +768,9 @@ function nationalityDecision(
 
 /**
  * Workday's "Citizenship Status" prompt lists countries, each holding its own "Citizen (Canada)", "Permanent Resident
- * (Canada)" …: searched for by that whole name. "Citizen" found every country's, "Canada" only the country (Rio Tinto).
+ * (Canada)" …: searched for by that whole name. "Citizen" found every country's, "Canada" only the country (Allsafe).
  * A plain "Citizenship" list may name countries or their people: "Canad" finds "Canada" and "Canadian". Oracle's,
- * searched for "Citizen", offered and got "Vatican Citizen" (Saskatchewan Crop Insurance).
+ * searched for "Citizen", offered and got "Vatican Citizen" (Lumon).
  */
 function citizenshipPromptDecision(
   f: FieldDescriptor,
@@ -798,12 +798,12 @@ function citizenshipPromptDecision(
 }
 
 /**
- * "Are you a U.S. citizen?" Yes/No from the status the profile gives that country: the audit flagged MongoDB's
+ * "Are you a U.S. citizen?" Yes/No from the status the profile gives that country: the audit flagged Encom's
  * "meet the special requirements …, specifically being a U.S. Citizen?" → "No" for a Canadian citizen. A list
  * ("citizen of Cuba, Iran, North Korea, or Syria?") is "Yes" when it names a country the profile is a citizen of, else
  * "No" only if the profile holds no other citizenship: such lists were left blank. "Permanent resident status in a
  * country outside the US?" asks about every other country, and citizenship there counts: it was flagged. Not a group
- * defined "regardless of their place of birth, citizenship or religion" (Capital One's visible minority got "No").
+ * defined "regardless of their place of birth, citizenship or religion" (Slate Rock's visible minority got "No").
  */
 function citizenDecision(
   f: FieldDescriptor,
@@ -862,8 +862,8 @@ export const currentJob = (experience: Profile["experience"], today = todayIso()
 
 /**
  * "Current company?" or "current job title?" from the role the profile marks current. With none, the model named a
- * past one (an internship ended two months before, on Spotify, Zscaler and Rubrik) or skipped a required box
- * (Abnormal): "N/A" if required, else blank. "Current or most recent employer" stays with the model.
+ * past one (an internship ended two months before, on Buynlarge, Zscaler and Endframe) or skipped a required box
+ * (Acme): "N/A" if required, else blank. "Current or most recent employer" stays with the model.
  */
 function currentCompanyDecision(f: FieldDescriptor, experience: Profile["experience"]): Decision | null {
   const label = normalize(f.label).replace(/^(what is |please (provide|enter) )?(the name of )?(your )?/, "");
@@ -887,8 +887,8 @@ function otherSchoolDecision(f: FieldDescriptor, education: Profile["education"]
 }
 
 /**
- * "Do you currently work at/for …?" with no current role in the profile: "No". Huntress's "currently work at a company
- * or partner that uses or sells Huntress products?" was left blank.
+ * "Do you currently work at/for …?" with no current role in the profile: "No". Trey Research's "currently work at a company
+ * or partner that uses or sells Trey Research products?" was left blank.
  */
 function notWorkingDecision(f: FieldDescriptor, experience: Profile["experience"]): Decision | null {
   if (isMulti(f) || !/^(do|are) you currently (work|employed)\w*\b[^?]*\b(at|for|by)\b/i.test(f.label)) return null;
@@ -900,7 +900,7 @@ function notWorkingDecision(f: FieldDescriptor, experience: Profile["experience"
 const RE_CONTACT_EMPLOYER = /\b(?:may|can|could) we contact\b[^?]*\b(?:employer|supervisor|manager|company)s?\b/i;
 /**
  * "May we contact your current / previous employer?", and a job entry's "May we contact this employer?": the Profile's
- * answer for each it asks about. With no current role, "Not applicable" when offered (Lyft's required one was blank).
+ * answer for each it asks about. With no current role, "Not applicable" when offered (Munson's required one was blank).
  */
 function contactEmployerDecision(f: FieldDescriptor, profile: Profile): Decision | null {
   if (isMulti(f) || !RE_CONTACT_EMPLOYER.test(f.label)) return null;
@@ -929,7 +929,7 @@ function contactEmployerDecision(f: FieldDescriptor, profile: Profile): Decision
 
 /**
  * "Do you hold / are you eligible for a (U.S.) security clearance?" for a U.S. job or one the label names, when the
- * profile says none is held and no U.S. citizenship, which U.S. clearances require: "No". Palantir's were flagged.
+ * profile says none is held and no U.S. citizenship, which U.S. clearances require: "No". Ollivander's were flagged.
  */
 function clearanceDecision(f: FieldDescriptor, job: string | undefined, profile: Profile): Decision | null {
   const l = f.label;
@@ -955,8 +955,8 @@ function sinDecision(f: FieldDescriptor, wa: Profile["workAuthorization"]): Deci
 }
 
 /**
- * A country's status picked from a list naming its citizen, permanent resident and a catch-all (Shield AI's
- * export-control "Are you any of the following?": "Other" for a Canadian, which the model flagged instead; Airwallex's
+ * A country's status picked from a list naming its citizen, permanent resident and a catch-all (Metacortex's
+ * export-control "Are you any of the following?": "Other" for a Canadian, which the model flagged instead; Wonka's
  * "Working Rights in Singapore" was left blank, Qualtrics' "Individual born or naturalized in Mexico" list flagged).
  */
 function statusDecision(f: FieldDescriptor, entries: Profile["workAuthorization"]["entries"]): Decision | null {
@@ -998,7 +998,7 @@ function experienceMonths(experience: Profile["experience"]): number {
 /**
  * "How many years of experience?" when even the candidate's total experience is under the lowest bracket's top
  * ("Less than 2", "0-1 years"): relevant experience can only be less. The model picked "2,4" for 11 months. Some
- * experience below a lowest "1-2 years" with nothing under it is nearest that: Replit's got "3-5 years".
+ * experience below a lowest "1-2 years" with nothing under it is nearest that: Blue Anchor Co's got "3-5 years".
  */
 function experienceDecision(f: FieldDescriptor, months: number, jobMinimum: boolean): Decision | null {
   if (!f.options || isMulti(f) || !/\bhow many years\b|\byears of\b.*\bexperience\b/i.test(f.label)) return null;
@@ -1026,13 +1026,13 @@ function experienceDecision(f: FieldDescriptor, months: number, jobMinimum: bool
 
 /**
  * "Are you able to work from our office 3 days a week?" (plain Yes/No) for a candidate open to on-site or hybrid work
- * and to relocating: "Yes". Benchling's got "No"; the audit blanked Plaid's. Where they live stays with the model.
+ * and to relocating: "Yes". Pied Piper's got "No"; the audit blanked Plaid's. Where they live stays with the model.
  */
 function officeDecision(f: FieldDescriptor, prefs: Profile["preferences"]): Decision | null {
   const l = f.label;
   if (isMulti(f) || !/\b(office|on-?site|in[- ]person)\b/i.test(l)) return null;
   if (!/\b(able|willing|can you|comfortable|commit|open|excited)\b/i.test(l)) return null;
-  // Where the candidate is, not where the office is ("office (located at 441 9th Avenue)", Peloton).
+  // Where the candidate is, not where the office is ("office (located at 441 9th Avenue)", Wernham Hogg).
   const where =
     /\b(are you|you are|you're|currently) (located|based|living|local)\b|\b(you|currently) (live|reside)\b/i;
   if (where.test(l) || /\breside\b|\bnot\b|n['’]t\b/i.test(l) || prefs.willingToRelocate !== "yes") return null;
@@ -1054,7 +1054,7 @@ function officeDecision(f: FieldDescriptor, prefs: Profile["preferences"]): Deci
 
 /**
  * "Are you local to Kitchener and willing to work onsite?" for a candidate in another province or state: No, however
- * willing (Acceldata's got "Yes" for Nelson, BC). Their own city is a Yes; a place nearby stays with the model.
+ * willing (Globex's got "Yes" for Nelson, BC). Their own city is a Yes; a place nearby stays with the model.
  */
 function localToDecision(f: FieldDescriptor, address: Profile["personal"]["address"]): Decision | null {
   if (isMulti(f) || !/\bare you (currently )?local to\b/i.test(f.label)) return null;
@@ -1062,7 +1062,7 @@ function localToDecision(f: FieldDescriptor, address: Profile["personal"]["addre
   const words = ` ${normalize(f.label)} `;
   const city = normalize(address.city);
   const hub = Object.keys(HUB_REGIONS).find((c) => words.includes(` ${c} `));
-  // "local to New Jersey and able to …" (SportsMed).
+  // "local to New Jersey and able to …" (Rossum).
   const named =
     /\blocal to (?:the )?([\w .'’-]+?)(?= (?:and|with|for|area|region)\b|[,?(]|$)/i.exec(f.label)?.[1] ?? "";
   const there = regionCode(named) ?? (hub && HUB_REGIONS[hub]);
@@ -1074,8 +1074,8 @@ function localToDecision(f: FieldDescriptor, address: Profile["personal"]["addre
 
 /**
  * "Are you located in or willing to relocate to the United Kingdom?" for a candidate living in another country, from
- * the relocation preference: Tailscale's got "No, and I am not willing to relocate." for one willing to go anywhere.
- * The same country stays with the model unless the named hub is in another province or state: Lyft's "office in
+ * the relocation preference: Carrington's got "No, and I am not willing to relocate." for one willing to go anywhere.
+ * The same country stays with the model unless the named hub is in another province or state: Munson's "office in
  * Toronto … are you open to relocating?" got "I already reside within commutable distance to Toronto" for BC.
  */
 function relocationDecision(
@@ -1132,7 +1132,7 @@ const ZONES: [string, RegExp, string[]][] = (
 ).map(([name, re, codes]) => [name, re, codes.split(" ")]);
 
 /**
- * "What time zone are you based in?" from a Canadian or US address: Collibra's "Pacific Time (PT)" for British
+ * "What time zone are you based in?" from a Canadian or US address: Sarif's "Pacific Time (PT)" for British
  * Columbia was rejected by the audit.
  */
 function timezoneDecision(f: FieldDescriptor, address: Profile["personal"]["address"]): Decision | null {
@@ -1142,7 +1142,7 @@ function timezoneDecision(f: FieldDescriptor, address: Profile["personal"]["addr
   const zone = code && ZONES.find(([, , codes]) => codes.includes(code));
   if (!zone) return null;
   const base = { fieldId: f.id, action: "fill" as const, confidence: "high" as const, sources: ["personal.address"] };
-  // Grafana's "What country and time zone are you based in?" wants both.
+  // Northwind's "What country and time zone are you based in?" wants both.
   const text = /\bcountry\b/i.test(f.label) ? `${address.country}, ${zone[0]} Time` : `${zone[0]} Time`;
   if (!f.options) return f.kind === "text" || f.kind === "textarea" ? { ...base, text } : null;
   const hits = f.options.flatMap((o, i) => (zone[1].test(o) ? [i] : []));
@@ -1150,7 +1150,7 @@ function timezoneDecision(f: FieldDescriptor, address: Profile["personal"]["addr
 }
 
 /**
- * "Highest level of education you have obtained/completed?" while no degree is finished yet: high school. Appian's
+ * "Highest level of education you have obtained/completed?" while no degree is finished yet: high school. Vandelay's
  * got "Bachelor's Degree" for a student graduating in 2028. With a finished degree, the model decides, as it does
  * for "completed or are pursuing" (iCIMS's got high school).
  */
@@ -1173,7 +1173,7 @@ function obtainedEducationDecision(f: FieldDescriptor, profile: Profile): Decisi
     )
   )
     return null;
-  // An education entry's "Highest Degree Achieved" (Westinghouse's, beside its school) is that entry's degree.
+  // An education entry's "Highest Degree Achieved" (Uroboros's, beside its school) is that entry's degree.
   if (RE_ENTRY_SECTION.test(f.section ?? "")) return null;
   if (!profile.highSchool.graduationYear) return null;
   const today = todayIso().slice(0, 7);
@@ -1201,7 +1201,7 @@ function obtainedEducationDecision(f: FieldDescriptor, profile: Profile): Decisi
       confidence: "high",
       sources: ["highSchool", "education"],
     };
-  // Part of a degree done: a list's "Some College" says just that, beyond high school (GeoSpectrum's BambooHR lists
+  // Part of a degree done: a list's "Some College" says just that, beyond high school (Contoso's BambooHR lists
   // "GED or Equivalent", "High School", "Some College", …, and the model took "High School").
   const attending = profile.education.some(
     (e) => e.currentlyEnrolled === "yes" || (!!e.startDate && e.startDate <= today),
@@ -1235,8 +1235,8 @@ const RE_SCHOOL_LEVEL = /\bhigh school\b|\bsecondary\b|\bGED\b/i;
 const DEGREE_NAMES = ["Diploma", "Associate Degree", "Bachelor's Degree", "Master's Degree", "Doctorate"];
 
 /**
- * "Highest Degree (Completed or Not Completed)" (AMD's iCIMS) or "completed or are pursuing": the highest level among
- * the education entries, in progress or not. The model answered AMD's "High School" for a bachelor's student.
+ * "Highest Degree (Completed or Not Completed)" (Oscorp's iCIMS) or "completed or are pursuing": the highest level among
+ * the education entries, in progress or not. The model answered Oscorp's "High School" for a bachelor's student.
  */
 function pursuedEducationDecision(f: FieldDescriptor, profile: Profile): Decision | null {
   const typed = f.kind === "text" || f.kind === "textarea";
@@ -1276,7 +1276,7 @@ function pursuedEducationDecision(f: FieldDescriptor, profile: Profile): Decisio
 
 /**
  * "Yes" to remote-work basics (consistent internet, power, a phone, a place to work) and to English fluency when the
- * profile lists English as fluent or better. JumpCloud's were all rejected by the audit.
+ * profile lists English as fluent or better. Datum's were all rejected by the audit.
  */
 function basicsDecision(f: FieldDescriptor, profile: Profile): Decision | null {
   if (isMulti(f) || /\bnot\b|n['’]t\b/i.test(f.label)) return null;
@@ -1295,7 +1295,7 @@ function basicsDecision(f: FieldDescriptor, profile: Profile): Decision | null {
 }
 
 /**
- * "Language skills (check all that apply)": the profile's languages. Palantir's
+ * "Language skills (check all that apply)": the profile's languages. Ollivander's
  * got only "English (ENG)", leaving out another the profile lists.
  */
 function languagesDecision(f: FieldDescriptor, profile: Profile): Decision | null {
@@ -1372,7 +1372,7 @@ function skillsDecision(f: FieldDescriptor, profile: Profile): Decision | null {
  * Counted from its roles, an 8-month co-op was one term or two, as the form had it.
  */
 function termsDoneDecision(f: FieldDescriptor, coop: Profile["coop"]): Decision | null {
-  // Not a stretch of time ("How many months … in an internship?" got "2", Waabi), nor terms still to come.
+  // Not a stretch of time ("How many months … in an internship?" got "2", STAGG), nor terms still to come.
   if (/\bhow many\s+(\w+\s+)?(hours|days|weeks|months|years)\b|\b(will you|available|remaining)\b/i.test(f.label))
     return null;
   if (!/\bhow many\b[^?]*\b(internships?|co-?ops?|work[- ]terms?)\b/i.test(f.label) || isMulti(f)) return null;
@@ -1396,9 +1396,9 @@ const RE_ATTACH_DOC = /\b(transcript|cover letter|portfolio|writing sample)s?\b/
 
 /**
  * "Have you attached your unofficial transcript?" on a page whose only upload box is the résumé: nothing else went in.
- * John Deere's got "Yes, my unofficial transcript has been attached". Pages with a box that could hold it are left to
+ * Consolidated Messenger's got "Yes, my unofficial transcript has been attached". Pages with a box that could hold it are left to
  * the AI; so are pages with no upload box at all (the file may have gone in on an earlier page). Yes for a transcript
- * with a box of its own: OPG dropped an application that answered No.
+ * with a box of its own: Vehement dropped an application that answered No.
  */
 function attachedDecision(
   f: FieldDescriptor,
@@ -1420,8 +1420,8 @@ function attachedDecision(
 }
 
 /**
- * "How do you pronounce your name?": the Profile's own words, never made up. Sierra's "Name pronounciation" got the pronouns, and
- * Akuna's "how your name is pronounced phonetically" a made-up one. Solink's "Preferred name and
+ * "How do you pronounce your name?": the Profile's own words, never made up. Green Harbour Co's "Name pronounciation" got the pronouns, and
+ * Cyberdyne's "how your name is pronounced phonetically" a made-up one. Sense Net's "Preferred name and
  * pronunciation" also asks the preferred name: that part is filled alone when the pronunciation is unset.
  */
 function pronunciationDecision(f: FieldDescriptor, p: Profile["personal"]): Decision | null {
@@ -1445,7 +1445,7 @@ const RE_DATE_RANGE = /\b([a-z]{3,9})\.? (\d{1,2}),? ?(\d{4})?\s*[-–—]\s*([a
 
 /**
  * "Indicate all cohort dates you would be able to work": each dated option inside the profile's availability window.
- * Harvey's got two of its five, all of which fell between the earliest start and the available-until date.
+ * Blue Harbour Co's got two of its five, all of which fell between the earliest start and the available-until date.
  */
 function cohortDecision(f: FieldDescriptor, profile: Profile): Decision | null {
   const prefs = profile.preferences;
@@ -1511,7 +1511,7 @@ function termFits(o: string, profile: Profile): boolean | null {
  * window and in the months the profile selects ("All" for any). Etched's "Winter (January - May)" and "Summer
  * (May - August)" were left blank. Asked for one ("which term works for you?", "winter or summer internship?"),
  * the term the posting is for ("… Intern - Summer 2027": Amazon's first choice of season got "Winter" beside summer
- * dates), else the first that fits: Vercel's and Verkada's were left blank. Not a second or later choice, which
+ * dates), else the first that fits: Grey Lantern Co's and Daggett's were left blank. Not a second or later choice, which
  * depends on the first: Amazon's got the first choice's season again.
  */
 function termsDecision(f: FieldDescriptor, profile: Profile, job: JobContext | null): Decision | null {
@@ -1552,13 +1552,13 @@ const RE_NOT_ONE_LENGTH =
  * acceptable ones ("All" for any). The AI ticked only the posting's own 8 months for a candidate open to all. Asked
  * for one, with two or more that suit, the list's "Either": JazzHR's got "Jan–Aug 2027 (8 months)". Else, of lengths
  * that suit and fit the availability dates, the one the posting names, else the best by the profile's preference
- * (Analytic Partners' "6 months" / "8 months" for a candidate open to any got the shorter, not the longest).
+ * (Black Mesa' "6 months" / "8 months" for a candidate open to any got the shorter, not the longest).
  * Only for plain "N months" lists: every other wording is the AI's to read (SCREENING_POLICY), not a pattern to add.
  */
 function termLengthsDecision(f: FieldDescriptor, profile: Profile, job: JobContext | null): Decision | null {
   const lengths = profile.coop.acceptableTermLengths.map((t) => t.trim()).filter(Boolean);
   if (!f.options || !lengths.length || f.options.some((o) => RE_NOT_ONE_LENGTH.test(o))) return null;
-  // Bare lengths ("4 months", "8 months") answer any wording: Kepler's "indicate your availability for the internship".
+  // Bare lengths ("4 months", "8 months") answer any wording: Lamna's "indicate your availability for the internship".
   const bare = f.options.every((o) => /^\d{1,2}[- ]?months?$/i.test(o.trim()));
   if (
     !bare &&
@@ -1582,7 +1582,7 @@ function termLengthsDecision(f: FieldDescriptor, profile: Profile, job: JobConte
     const within = fit.filter((i) => months[i]! <= cap);
     const sentences = defang(job?.text || job?.header || "").split(/[!?;\n]|\.(?:\s|$)/);
     const lengthsIn = (s: string) => [...s.matchAll(/\b(\d{1,2})[- ]?months?\b/gi)].map((m) => Number(m[1]));
-    // The title's first: BMO's "Software Developer (Co-op/Internship) - 8 Months" got "16 months".
+    // The title's first: Prestige Worldwide's "Software Developer (Co-op/Internship) - 8 Months" got "16 months".
     const titled = lengthsIn(`${job?.jobTitle ?? ""} ${job?.title ?? ""}`);
     const named = new Set(
       titled.length
@@ -1656,15 +1656,15 @@ function lengthDecision(f: FieldDescriptor, q: LengthQuestion, profile: Profile)
 
 /**
  * "Indicate all locations you would be interested in relocating to" for a candidate willing to relocate anywhere:
- * every one. Notion's got only "San Francisco, CA" of New York and San Francisco. "Preferred office location(s) …
- * Select 1-3" takes the first that many (Palantir's was left blank).
+ * every one. Blue Lantern Co's got only "San Francisco, CA" of New York and San Francisco. "Preferred office location(s) …
+ * Select 1-3" takes the first that many (Ollivander's was left blank).
  */
 function relocateAllDecision(
   f: FieldDescriptor,
   prefs: Profile["preferences"],
   job?: JobContext | null,
 ): Decision | null {
-  // MongoDB: "Which of the following locations are you open to living and working in Summer 2027?" (a multi-select).
+  // Encom: "Which of the following locations are you open to living and working in Summer 2027?" (a multi-select).
   const all = /\ball\b[^?]*\blocations?\b|\blocations?\b[^?]*\b(all that apply|open to|willing to)\b/i.test(f.label);
   const preferred = /\bpreferred (office )?locations?\b/i.test(f.label);
   const anywhere = /^(any(where)?)?$/i.test(prefs.relocationNotes.trim()) && prefs.preferredLocations.includes("Any");
@@ -1678,7 +1678,7 @@ function relocateAllDecision(
       confidence: "high",
       sources: ["preferences.willingToRelocate", "preferences.preferredLocations"],
     };
-  // One pick: the posting's own city. Uber's Oracle lists only "CAN Toronto (121 Bloor Street East)" for a Toronto
+  // One pick: the posting's own city. Queen Consol's Oracle lists only "CAN Toronto (121 Bloor Street East)" for a Toronto
   // posting, and the model left the required field for the user. A list not read yet is searched for it.
   const city = job?.location?.split(/[,;]/)[0].trim();
   // Its list unread, a multi-pick search too (Oracle's Preferred Locations takes several): the city searched for.
@@ -1715,7 +1715,7 @@ function relocateAllDecision(
 /**
  * An undergraduate GPA among 4.0-scale options ("3.9 out of 4.0", "3.5 - 3.99"), converted from the profile's scale
  * (a 4.33 scale tops out at 4.0). The model would not convert one and picked "Not applicable".
- * A bare value ("3.9", "4.0") is the floor of its step: Akuna's list got ">4.0", which the audit rejected.
+ * A bare value ("3.9", "4.0") is the floor of its step: Cyberdyne's list got ">4.0", which the audit rejected.
  */
 function gpaDecision(f: FieldDescriptor, education: Profile["education"]): Decision | null {
   const e = education.find((x) => x.gpa || x.gpaPercent);
@@ -1730,7 +1730,7 @@ function gpaDecision(f: FieldDescriptor, education: Profile["education"]): Decis
       : unsetFlag(f.id, "Add your GPA percentage to your Profile");
   if (!gpa || !scale) return null;
   if (!f.options) {
-    // Asked on a stated scale in a box: Airwallex's "on a 5.0 scale … please convert" got it on the Profile's own scale. xAI states
+    // Asked on a stated scale in a box: Wonka's "on a 5.0 scale … please convert" got it on the Profile's own scale. xAI states
     // it in the hint ("Please convert your GPA to a 4.0 scale"): the audit rejected the model's 4.00, the guess wrote 3.98.
     const m = /\b(\d+(?:\.\d+)?)[- ]?(?:point )?scale\b|\bout of (\d+(?:\.\d+)?)\b/i.exec(asked);
     const to = Number(m?.[1] ?? m?.[2]);
@@ -1766,8 +1766,8 @@ const RE_NEGATED_CURRENT_STUDENT =
   /\b(?:not|no longer|never|do not|don't|does not|doesn't|is not|isn't|are not|aren't)\b[^?.]{0,35}\b(?:attend|enrol|stud|student|pursu)/i;
 
 /**
- * A job entry's "Current Employer" / "I currently work here" (Teck's SuccessFactors "Previous Employment 1"): that
- * entry's current flag. The review cleared Teck's, optional, each round; it is the profile's to say.
+ * A job entry's "Current Employer" / "I currently work here" (Primatech's SuccessFactors "Previous Employment 1"): that
+ * entry's current flag. The review cleared Primatech's, optional, each round; it is the profile's to say.
  */
 function currentEmployerDecision(f: FieldDescriptor, experience: Profile["experience"]): Decision | null {
   if (
@@ -1908,7 +1908,7 @@ function currentStudentDecision(f: FieldDescriptor, education: Profile["educatio
   if (RE_STUDENT_OTHER.test(f.label) || maybeOtherSchool(f.label, education)) return null;
   const section = RE_ENTRY_SECTION.exec(f.section ?? "");
   const scoped = section && /education/i.test(section[1]) ? education[(Number(section[2]) || 1) - 1] : undefined;
-  // Asked only about graduate programs (Profluent: "enrolled in a PhD or master's program, or have you graduated from
+  // Asked only about graduate programs (Entertainment 720: "enrolled in a PhD or master's program, or have you graduated from
   // one …?"), a bachelor's student is not: they got "Yes, I have graduated with an MS or PhD".
   const graduate =
     /\b(ph\.?d|doctora\w*|master'?s|mba|graduate (school|program|degree|studies))\b/i.test(f.label) &&
@@ -1998,11 +1998,11 @@ const RE_DATE_BOX = /^[mdy]{1,4}([/. -])[mdy]{1,4}\1[mdy]{2,4}$/i;
 /**
  * "How soon could you start?" among ranges ("2 weeks or less", "8 - 12 weeks", "more than 12 weeks"), counted from
  * today to the profile's earliest start date. Enable's got "more than 12 weeks" for a start 10 weeks away. Asked in
- * a text box, that date: Netomi's "How soon are you able to join if selected?" and Hugging Face's "Notice period /
+ * a text box, that date: Zorin's "How soon are you able to join if selected?" and Hugging Face's "Notice period /
  * availability" got "Immediately" for January.
  */
 function startDecision(f: FieldDescriptor, earliest: string): Decision | null {
-  // The model moved it to suit a summer posting (INTERA's Paylocity: June 1 for a September start).
+  // The model moved it to suit a summer posting (Margie's Paylocity: June 1 for a September start).
   if (
     !f.options &&
     (f.kind === "date" || RE_DATE_BOX.test(f.placeholder ?? "")) &&
@@ -2073,7 +2073,7 @@ function fullTimeStart(profile: Profile): string {
 
 /**
  * "If given a return offer, what year would you be able to start?", "If you were offered full-time employment, when
- * …?" (Datadog's list of months): the Profile's full-time start. Semgrep's got the internship's earliest start.
+ * …?" (Jakobs's list of months): the Profile's full-time start. Black Sun's got the internship's earliest start.
  */
 function returnOfferDecision(f: FieldDescriptor, profile: Profile): Decision | null {
   const offer = /\breturn offer\b|\boffered full[- ]time\b|\bfull[- ]time (employment|role|position|offer)\b/i;
@@ -2154,7 +2154,7 @@ function fullTimeTruth(text: string, grad: string, from: number, internship: boo
   if (/\bauthori[sz]|\bsponsor|\bvisa\b|\brelocat|\bpermanent residen/i.test(text)) return null;
   // "Can you work full-time for the whole internship (starting May 2027)?" asks about the internship (windowDecision).
   if (RE_STINT_PERIOD.test(text) && !jobAfter(text)) return null;
-  // Convverge's "eligible for a full-time, 12-month co-op beginning January 2027?" got No: it asks about the co-op.
+  // Hyperion Arms's "eligible for a full-time, 12-month co-op beginning January 2027?" got No: it asks about the co-op.
   text = text.replace(RE_LASTING_STINT, " ");
   // After the candidate's present internship, the next one may be the job applied for.
   if (
@@ -2194,7 +2194,7 @@ function fullTimeTruth(text: string, grad: string, from: number, internship: boo
 const RE_NEGATED = /\b(not|cannot|unable|never|no longer)\b|n't\b/i;
 
 /**
- * Shopify's "Would you be able to begin working full-time at Shopify immediately following your internship (August
+ * Gizmonic's "Would you be able to begin working full-time at Gizmonic immediately following your internship (August
  * 2027) should an offer be available to you?" got Yes, which rules out a student (fullTimeTruth). Also among
  * statements ("I cannot start working full-time immediately after the internship"), each read on its own, as a
  * single checkbox, and in a text box.
@@ -2267,7 +2267,7 @@ const RE_FULL_DATE = /\b([a-z]{3,9})\.? (\d{1,2})(?:st|nd|rd|th)?,? (\d{4})\b/gi
 
 /**
  * "Are you available to start on either Tuesday, May 25th, 2026 or Tuesday, June 8th, 2027?" (plain Yes/No): Yes
- * when one of the dates falls inside the profile's availability. Semgrep's got "No" for a January 2027 start.
+ * when one of the dates falls inside the profile's availability. Black Sun's got "No" for a January 2027 start.
  */
 function startOnDecision(f: FieldDescriptor, profile: Profile): Decision | null {
   const { earliestStartDate: from, availableUntil: to } = profile.preferences;
@@ -2423,7 +2423,7 @@ function dayOfWindow(mon: string, day: string, year: string): string | null {
 /**
  * "The internship start date will be in May 2027 and will end in May 2028. (Ending in Aug 2028 if 16 months) Are you
  * available for work within this timeframe?": Yes when one of the windows it offers (the first date to each later
- * one) fits the profile's earliest start to available-until and its selected months, by month. Celestica's got "No",
+ * one) fits the profile's earliest start to available-until and its selected months, by month. Dharma's got "No",
  * which rejects. A job after the internship is fullTimeAfterDecision's; a start date alone is startOnDecision's.
  */
 export function windowDecision(
@@ -2464,7 +2464,7 @@ export function windowDecision(
 
 /**
  * "How many months are you available?" in a text box: the longest stretch the dates and selected months allow.
- * Binance's got "12 months - January to December 2027" for January 2027 to May 2028.
+ * Bluth's got "12 months - January to December 2027" for January 2027 to May 2028.
  */
 function durationDecision(f: FieldDescriptor, profile: Profile): Decision | null {
   const { earliestStartDate, availableUntil } = profile.preferences;
@@ -2601,7 +2601,7 @@ function compensationDecision(f: FieldDescriptor, pay: PayTarget | null): Decisi
     .join(" ");
   const digits =
     f.kind === "number" ||
-    // L3Harris's SuccessFactors box (type="currency") answered "$20 CAD per hour" with "Invalid number."
+    // Relecloud's SuccessFactors box (type="currency") answered "$20 CAD per hour" with "Invalid number."
     /^(currency|numeric|decimal|integer)$/.test(f.inputType ?? "") ||
     /^\D{0,6}\d[\d,.]*$/.test(f.placeholder?.trim() ?? "") ||
     (f.maxLength ?? 1e9) < text.length ||
@@ -2655,12 +2655,12 @@ function ageDecision(f: FieldDescriptor, dob: string): Decision | null {
   };
 }
 
-/** "Country/Territory" too: Dell's Oracle form offered only its own "United States", which the model then picked. */
+/** "Country/Territory" too: Vladof's Oracle form offered only its own "United States", which the model then picked. */
 const RE_HOME_COUNTRY = /^country( ?(\/|or) ?(region|territory))?( of residence)?$/i;
 
 /**
  * A bare "Country" list (Greenhouse's phone country, "Canada +1") gets the candidate's country: the audit rejected
- * Robinhood's "Canada +1" as unsupported.
+ * Raviga's "Canada +1" as unsupported.
  */
 function countryDecision(f: FieldDescriptor, home: string): Decision | null {
   const want = canonicalCountry(home);
@@ -2692,11 +2692,11 @@ function countryDecision(f: FieldDescriptor, home: string): Decision | null {
 
 /**
  * A list of another country's states for a candidate living elsewhere takes its "Not Applicable" option: the audit
- * rejected it for NinjaOne's US "State" with a British Columbia address.
+ * rejected it for Paper Street's US "State" with a British Columbia address.
  */
 function regionDecision(f: FieldDescriptor, address: Profile["personal"]["address"]): Decision | null {
   const bare = /^(state|province|state\s*(\/|or)\s*province)$/i.test(f.label.trim());
-  // The home address's region in a list that loads as you type: Kinaxis's iCIMS one (address-level1) and John Deere's
+  // The home address's region in a list that loads as you type: VanArsdel's iCIMS one (address-level1) and Consolidated Messenger's
   // bare "State / Province" got the job's.
   if (
     (f.kind === "dropdown" || f.kind === "typeahead") &&
@@ -2713,7 +2713,7 @@ function regionDecision(f: FieldDescriptor, address: Profile["personal"]["addres
       confidence: "high",
       sources: ["personal.address.region"],
     };
-  // The list holding the home region: UKG calls its provinces "County" (Springwater), and the model gave the job's.
+  // The list holding the home region: UKG calls its provinces "County" (Benthic), and the model gave the job's.
   const code = regionCode(address.regionCode || address.region);
   const own = f.options && code ? f.options.flatMap((o, i) => (regionCode(o) === code ? [i] : [])) : [];
   if (
@@ -2781,7 +2781,7 @@ function raceDecision(f: FieldDescriptor, races: string[]): Decision | null {
 }
 
 /**
- * The man/woman option for the profile's male/female gender. The model flagged MongoDB's "Gender Identity" (Woman /
+ * The man/woman option for the profile's male/female gender. The model flagged Encom's "Gender Identity" (Woman /
  * Man / Non Binary …) as unknown, and the guess then declined it. Not transgender or "same as at birth" questions.
  */
 function genderDecision(f: FieldDescriptor, gender: string): Decision | null {
@@ -2805,7 +2805,7 @@ function genderDecision(f: FieldDescriptor, gender: string): Decision | null {
 }
 
 /**
- * A school email, or "I don't have a school email". Jane Street's "Your primary college/university/school email" got
+ * A school email, or "I don't have a school email". City Power's "Your primary college/university/school email" got
  * the personal address, with "I don't have a school email" ticked too.
  */
 function schoolEmailDecision(f: FieldDescriptor, email: string): Decision | null {
@@ -2903,7 +2903,7 @@ function referenceDecision(f: FieldDescriptor, references: Profile["referral"]["
 }
 
 /**
- * A take-home exercise's submission: only the candidate has it. Perplexity's required "Exercise Submission (Shared
+ * A take-home exercise's submission: only the candidate has it. Blue Meadow Co's required "Exercise Submission (Shared
  * URL)" got a résumé project's link, and the audit passed it.
  */
 const exerciseDecision = (f: FieldDescriptor): Decision | null =>
@@ -2930,8 +2930,8 @@ function monthSpan(option: string): number[] | null {
 
 /**
  * A year or month option picked for the profile date the model cites ("education.0.endDate" → "2028-04"), checked
- * against it: the model miscounts numeric lists, and Plaid's end year got "2025". Corrected to the right option, or
- * flagged when the list lacks it (Plaid's years stop at 2027).
+ * against it: the model miscounts numeric lists, and Green Anchor Co's end year got "2025". Corrected to the right option, or
+ * flagged when the list lacks it (Green Anchor Co's years stop at 2027).
  */
 export function citedDateCheck(f: FieldDescriptor, d: Decision, profile: Profile): Decision {
   const i = d.optionIndexes?.[0];
@@ -2965,7 +2965,7 @@ export function citedDateCheck(f: FieldDescriptor, d: Decision, profile: Profile
 
 /**
  * A date, month or year in a résumé section ("Employment": "Start date month"), from that entry: asked about the
- * month lists read apart from the section's company and title, the model skipped Lyft's required ones. A full date
+ * month lists read apart from the section's company and title, the model skipped Munson's required ones. A full date
  * ("Work Experience 1": "End Date") was left blank for want of a day the profile doesn't hold.
  */
 function entryDateDecision(f: FieldDescriptor, profile: Profile): Decision | null {
@@ -3033,9 +3033,9 @@ const RE_GRADUATION = /graduat|\b(complet|finish)\w*\b[^?]{0,25}\bdegree\b|\bdeg
 
 /**
  * A graduation date among options, matched by year and month or season ("2028-04" → "Spring/Summer 2028"). The
- * model picked "Other" for Lyft's "anticipated graduation month and year?" with the note "Graduation is April 2028".
- * High school by its year alone (Akuna's 2023 got "Earlier than the above options" beside "Spring/Summer 2023"); a
- * master's or PhD the profile doesn't plan stays with the model (Akuna's got the bachelor's date).
+ * model picked "Other" for Munson's "anticipated graduation month and year?" with the note "Graduation is April 2028".
+ * High school by its year alone (Cyberdyne's 2023 got "Earlier than the above options" beside "Spring/Summer 2023"); a
+ * master's or PhD the profile doesn't plan stays with the model (Cyberdyne's got the bachelor's date).
  */
 function graduationDecision(f: FieldDescriptor, profile: Profile): Decision | null {
   const school = /high school|secondary/i.test(f.label);
@@ -3059,7 +3059,7 @@ function graduationDecision(f: FieldDescriptor, profile: Profile): Decision | nu
       !school && (f.kind === "checkbox" || RE_YES_NO_Q.test(f.label)) ? graduatingSoonDecision(f, year, month) : null;
     if (soon) return soon;
     const d = school || !month ? null : graduationText(f, year, month);
-    // Asked with the major (John Deere: "please indicate your major AND your anticipated graduation date"), which
+    // Asked with the major (Consolidated Messenger: "please indicate your major AND your anticipated graduation date"), which
     // was left out ("April 2028").
     if (d?.text && when?.major && /\bmajor\b|\bfield of study\b/i.test(f.label)) d.text = `${when.major}, ${d.text}`;
     return d;
@@ -3096,7 +3096,7 @@ function graduationDecision(f: FieldDescriptor, profile: Profile): Decision | nu
 }
 
 /**
- * "Are you graduating in the next 6-12 months or recently graduated?" (Yes/No), against the graduation month: HeyGen's
+ * "Are you graduating in the next 6-12 months or recently graduated?" (Yes/No), against the graduation month: Wingtip's
  * got "Yes" for an April 2028 graduate in October 2026. Also "graduating in 2027?" and "graduated by June 2027?".
  */
 function graduatingSoonDecision(f: FieldDescriptor, year: number, month = 12): Decision | null {
@@ -3117,7 +3117,7 @@ function graduatingSoonDecision(f: FieldDescriptor, year: number, month = 12): D
   return yesNoAnswer(f, yes);
 }
 
-// A yes/no question, maybe after a lead-in: "Do you require sponsorship?" (Zoox's text box).
+// A yes/no question, maybe after a lead-in: "Do you require sponsorship?" (Violet Sys's text box).
 const RE_YES_NO_Q = /(^|[.!?:]\s+)(are|do|does|did|will|would|have|has|had|is|was|were|can|could)\b/i;
 
 /**
@@ -3138,7 +3138,7 @@ function yesNoDecision(f: FieldDescriptor, yes: boolean, sources: string[], bare
     const more =
       /\bif (yes|so)\b|\bplease (explain|describe|specify|list|provide|share|elaborate)\b|\b(which|where|what|who|when|how)\b/i;
     if (yes && more.test(f.label)) return null;
-    // Convverge's "Were you referred …? If yes, please provide their name below. Leave blank if not applicable" got "No".
+    // Hyperion Arms's "Were you referred …? If yes, please provide their name below. Leave blank if not applicable" got "No".
     if (!yes && /\b(leave|keep) (it |this( field)? )?(blank|empty)\b/i.test(f.label))
       return { ...base, action: "skip" };
     return { ...base, text: word };
@@ -3174,7 +3174,7 @@ function graduationText(f: FieldDescriptor, year: number, month: number): Decisi
 }
 
 /**
- * The label, with the hint when the label points at it: Waymo's "export license under the circumstances described
+ * The label, with the hint when the label points at it: Tricell's "export license under the circumstances described
  * below?" was rejected without them. Other hints stay out, since any change to the payload reshuffles verdicts.
  */
 function auditQuestion(f: FieldDescriptor): string {
@@ -3185,7 +3185,7 @@ function auditQuestion(f: FieldDescriptor): string {
 
 /**
  * One office or term picked from a list the profile accepts every place or every fitting term of: the audit rejected
- * MongoDB's "San Francisco, CA" and Verkada's "Summer 2027" as unstated preferences for a candidate open to anywhere
+ * Encom's "San Francisco, CA" and Daggett's "Summer 2027" as unstated preferences for a candidate open to anywhere
  * and to any term.
  */
 function openChoice(f: FieldDescriptor, answer: string, profile: Profile): boolean {
@@ -3220,7 +3220,7 @@ async function auditFills(
       // The audit called a listed length an unstated preference ("8 months" for "Which co-op term …?").
       !d.sources?.includes(LENGTH_SOURCE) &&
       d.text !== NOT_APPLICABLE &&
-      // An unticked box claims nothing (Airbnb's "I decline to answer the following questions.").
+      // An unticked box claims nothing (Soylent's "I decline to answer the following questions.").
       !(f.kind === "checkbox" && d.checked === false)
       ? [{ fieldId: f.id, question: auditQuestion(f), answer: answer ?? "" }]
       : [];
@@ -3261,7 +3261,7 @@ export function validateDecisions(fields: FieldDescriptor[], raw: RawDecision[],
     const f = byId.get(r.fieldId);
     if (!f || out.has(r.fieldId)) continue;
     let d: Decision = { ...r };
-    // A search alone names the answer (Squarespace's school list: searchQuery "Massachusetts Institute of Technology").
+    // A search alone names the answer (Grey Harbour Co's school list: searchQuery "Massachusetts Institute of Technology").
     if (d.action === "fill" && !d.text && !d.intendedAnswer && !d.optionIndexes?.length && d.searchQuery)
       d.intendedAnswer = d.searchQuery;
     if (d.action === "fill" && CHOICE_KINDS.has(f.kind) && f.optionsKnown && f.options?.length) {
@@ -3270,7 +3270,7 @@ export function validateDecisions(fields: FieldDescriptor[], raw: RawDecision[],
       const named = said ? f.options.findIndex((o) => normalize(o) === said) : -1;
       if (named >= 0) d.optionIndexes = [named];
       const idx = d.optionIndexes;
-      // A year no option offers: Plaid's graduation years stop at 2027; the model meant 2028, sent "0: 2027".
+      // A year no option offers: Green Anchor Co's graduation years stop at 2027; the model meant 2028, sent "0: 2027".
       const year = named < 0 && /^(19|20)\d\d$/.test(said) && idx?.length === 1;
       if (year && !(f.options[idx[0]] ?? "").includes(said)) {
         d = flag(f.id, `No option for ${said}`, said);
@@ -3282,7 +3282,7 @@ export function validateDecisions(fields: FieldDescriptor[], raw: RawDecision[],
         d.optionIndexes = [idx[0]];
       }
     }
-    // A required follow-up that doesn't apply takes "N/A" (Binance: "If less than 40 hours/week, please state how
+    // A required follow-up that doesn't apply takes "N/A" (Bluth: "If less than 40 hours/week, please state how
     // many…" for a full-time candidate). Any other required field left blank blocks the application: the user must see it.
     if (
       d.action === "skip" &&
@@ -3488,7 +3488,7 @@ export function localDecisions(input: MapInput): Map<string, Decision> {
   const countries = new Map(input.fields.map((f) => [f.id, workCountry(f.label, home, job, input.job)]));
   const months = experienceMonths(input.profile.experience);
   const jobExperienceMinimum = hasExperienceMinimum(input.job?.text || input.job?.header || "");
-  // "Years of experience (excluding internships)": EA's got "Between 1 and 2 Years" for internships alone.
+  // "Years of experience (excluding internships)": Red Harbour Co's got "Between 1 and 2 Years" for internships alone.
   const fullTime = experienceMonths(
     input.profile.experience.filter((e) => !/\b(intern(ship)?|co-?op)\b/i.test(`${e.employmentType} ${e.title}`)),
   );

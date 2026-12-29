@@ -458,7 +458,7 @@ describe("a posting a link led to in another language", () => {
     return coordinator.yoloHandlers.YOLO_STEP!(msg, { ...sender(run), url });
   };
 
-  it("is opened in English, once (Deloitte's, behind a job list's own link)", async () => {
+  it("is opened in English, once (Torgue's, behind a job list's own link)", async () => {
     await setup({ enabled: true });
     await request();
     await running("first");

@@ -50,7 +50,7 @@ beforeAll(stubLayout);
 describe("French postings", () => {
   const page = (...labels: string[]) =>
     setBody(`<main>${labels.map((l) => `<button type="button">${l}</button>`).join("")}</main>`);
-  it("finds the way on, the final Submit and the way in by their French names (Techo-Bloc)", () => {
+  it("finds the way on, the final Submit and the way in by their French names (Dynacorp)", () => {
     page("Postuler via Indeed", "Précédent", "Enregistrer le brouillon", "Suivant");
     expect(findNext()?.textContent).toBe("Suivant");
     page("Retour", "Soumettre ma candidature");
@@ -62,7 +62,7 @@ describe("French postings", () => {
     expect(findNext() ?? findSubmit() ?? findApply()).toBeFalsy();
   });
 
-  it("takes the posting's own Apply over one in the site's menus (Deloitte's footer)", () => {
+  it("takes the posting's own Apply over one in the site's menus (Torgue's footer)", () => {
     const menu = `<footer><nav><a href="/search/?locale=fr_CA">Postuler</a></nav></footer>`;
     setBody(`<main><button type="button">Postuler maintenant</button></main>${menu}`);
     expect(findApply()?.textContent).toBe("Postuler maintenant");
@@ -111,13 +111,13 @@ describe("YOLO page kinds", () => {
     expect(classify(1)).toBe("signup");
     setBody(`<h2>Create Account</h2><input type="email"><input type="password">`);
     expect(classify(1)).toBe("signup");
-    // Synopsys's Avature: a login, its own name in a legend, beside the way to register.
+    // Ewing's Avature: a login, its own name in a legend, beside the way to register.
     setBody(`<h2>Application Process</h2><h3>Already registered?</h3><fieldset><legend>Login</legend><input name="username">
       <input type="password"><button>Log in</button></fieldset><h3>First time applicant</h3><a href="/r">Create profile</a>`);
     expect(classify(1)).toBe("signin");
     setBody(`<h2>Reset your password</h2><input type="password"><input type="password">`);
     expect(classify(0)).toBe("reset");
-    // One headed by the employer's name, before and after it looks the address up (Starbucks).
+    // One headed by the employer's name, before and after it looks the address up (Biffco).
     for (const said of ["", "<p role=alert>We don't recognize this email. <a href=#>Create a new account</a></p>"]) {
       setBody(
         `<h1>Acme Career Center Login</h1><input type="email">${said}<button>Continue</button><p>First time here?</p><button>Sign Up</button>`,
@@ -141,7 +141,7 @@ describe("YOLO page kinds", () => {
     expect(classify(1)).not.toBe("signin");
   });
 
-  it("knows a page that is only an error (OPG's SuccessFactors in the hidden frame)", () => {
+  it("knows a page that is only an error (Vehement's SuccessFactors in the hidden frame)", () => {
     const facts = () => pageFacts({ fields: 0, requiredFields: 0 });
     setBody(`<h1>SuccessFactors</h1><p>An error occurred while processing your request. Please go back.</p>`);
     expect(errorPage(facts())).toBe(true);
@@ -152,19 +152,19 @@ describe("YOLO page kinds", () => {
   });
 
   it("knows confirmation, closed and bot-wall pages", () => {
-    // Ashby's, worded by the employer (Nuclear Promise X).
+    // Ashby's, worded by the employer (Kwik-E).
     setBody(`<h2>Application Success</h2><p>Thank you for your submission to NPX. We can't wait to review it!</p>`);
     expect(classify(0)).toBe("success");
     setBody(`<h1>Thank you for applying!</h1><p>We'll be in touch.</p>`);
     expect(classify(0)).toBe("success");
-    // Oracle's, for one sent before (Honeywell): its Continue went on to the site's job search.
+    // Oracle's, for one sent before (Proseware): its Continue went on to the site's job search.
     setBody(`<h1>Thank you for confirming your job application.</h1><p>You have confirmed your job application.</p>
       <button>Continue</button>`);
     expect(classify(0)).toBe("success");
     // A form that merely mentions it is not done.
     setBody(`<p>Once your application has been submitted, we'll review it.</p><input><input><input>`);
     expect(classify(3)).toBe("form");
-    // Nor a step saying when it will be, with few fields (Intel's Workday, step 4 of 5).
+    // Nor a step saying when it will be, with few fields (Humongous's Workday, step 4 of 5).
     const step = "Follow the steps until you reach the final page confirming that your application or profile has been";
     setBody(`<h2>Voluntary Disclosures</h2><h3>${step} successfully submitted.</h3>
       <input type="checkbox"><button>Save and Continue</button>`);
@@ -192,7 +192,7 @@ describe("YOLO page kinds", () => {
       setBody(`<p>${line}</p>`);
       expect(classify(0)).toBe("success");
     }
-    // Nor a review step repeating the application's own words, its Submit not pressed yet (Accenture's Workday).
+    // Nor a review step repeating the application's own words, its Submit not pressed yet (Umbrella's Workday).
     const review = `<h2>Review</h2><p>Thank you for applying. Your application has been received by our tools.</p>`;
     setBody(`${review}<button>Back</button><button>Submit</button>`);
     expect(kindOf(pageFacts({ fields: 0, requiredFields: 0 }), false, false)).toBe("form");
@@ -214,9 +214,9 @@ describe("YOLO page kinds", () => {
     // Amazon's A to Z.
     setBody(`<h1>Sorry, the job you're looking for is not available</h1><p>Find other opportunities.</p>`);
     expect(classify(0)).toBe("closed");
-    setBody(`<h2>Thanks for your interest in Cisco. We are not accepting new applications for this role.</h2>`);
+    setBody(`<h2>Thanks for your interest in Rekall. We are not accepting new applications for this role.</h2>`);
     expect(classify(0)).toBe("closed");
-    // UKG's (Meridian), and a posting closed only to some.
+    // UKG's (Red Kettle Co), and a posting closed only to some.
     setBody(`<p>This opportunity is currently not available.</p>`);
     expect(classify(0)).toBe("closed");
     setBody(`<h1>Engineer</h1><p>This role is not available to residents of Quebec.</p>`);
@@ -236,7 +236,7 @@ describe("YOLO page kinds", () => {
     expect(classify(0, true)).toBe("blocked");
     setBody(`<p>We detected suspicious activity. Please try again.</p>`);
     expect(classify(0)).toBe("flagged");
-    // AMD's fraud banner on every careers page.
+    // Oscorp's fraud banner on every careers page.
     setBody(`<p>Fraud Alert: Learn how to protect yourself and report suspicious activity here.</p>`);
     expect(classify(0)).toBe("unknown");
   });
@@ -256,7 +256,7 @@ describe("YOLO page kinds", () => {
     expect(classify(0)).toBe("verify");
     setBody(`<h2>Forgot your password?</h2><input type="email"><button>Submit</button>`);
     expect(classify(1)).toBe("verify");
-    // EA's Avature opens its reset form in place, under the login's heading, beside a résumé upload.
+    // Red Harbour Co's Avature opens its reset form in place, under the login's heading, beside a résumé upload.
     setBody(`<h2>Log into your EA Careers account</h2><div>Reset Password</div><p>Enter the email address associated with
       your account, then click Continue. We'll email you a link to reset your password</p><input type="email"><button>Continue</button>
       <h2>First time applicant</h2><input type="file"><button>Upload</button>`);
@@ -307,13 +307,13 @@ describe("YOLO page kinds", () => {
     // Indeed's card, live: the title link sits in an h2 inside the card's text.
     const card = (title: string) => (
       setBody(
-        `<div class="card"><div><h2><a href="/rc/clk?jk=1">${title}</a></h2><div>Ciena</div><div>Quebec City, QC</div></div><div>$25.00 an hour · Internship</div></div>`,
+        `<div class="card"><div><h2><a href="/rc/clk?jk=1">${title}</a></h2><div>Buy n Large</div><div>Quebec City, QC</div></div><div>$25.00 an hour · Internship</div></div>`,
       ),
       cardText(document.querySelector("a")!)
     );
-    expect(card("Stagiaire en développement logiciel - Software developer Intern/Co-op")).toContain("Ciena");
+    expect(card("Stagiaire en développement logiciel - Software developer Intern/Co-op")).toContain("Buy n Large");
     expect(card("Software Developer Intern, Some Long Team Name Here (Winter 2027)")).toContain("Quebec City");
-    expect(card("Software Intern")).toContain("Ciena");
+    expect(card("Software Intern")).toContain("Buy n Large");
   });
 
   it("reads a fade-in job card the hidden host never painted, but not a hidden one", () => {
@@ -524,7 +524,7 @@ describe("YOLO page kinds", () => {
     hidden.mockRestore();
   });
 
-  it("does not take an application's boxes for an emailed code's (Eaton's Eightfold)", () => {
+  it("does not take an application's boxes for an emailed code's (Kiroshi's Eightfold)", () => {
     // It marks its boxes one-time-code to keep the browser from filling them.
     setBody(`<h1>Application Form</h1>
       <label>Verify your Email <input id="Contact_Information_VerifyEmail" autocomplete="email"></label>
@@ -638,7 +638,7 @@ describe("security questions", () => {
 });
 
 describe("YOLO buttons", () => {
-  it("sends a sign-up page with no password box, only at a sign-up address (Pason's UKG)", () => {
+  it("sends a sign-up page with no password box, only at a sign-up address (Nakatomi's UKG)", () => {
     const page = `<button>Sign in</button><input type="text"><button type="submit">Create account</button>`;
     setBody(page);
     vi.stubGlobal("location", { pathname: "/PAS5000PASON/AuthCode/Register" });
@@ -678,7 +678,7 @@ describe("YOLO buttons", () => {
   });
 
   it("accepts a privacy notice the page puts over itself, never one asking questions or for cookies", async () => {
-    // Eaton's Eightfold, once a résumé is chosen.
+    // Kiroshi's Eightfold, once a résumé is chosen.
     const dialog = (title: string, body = "") => `<input id="name"><div role="dialog" aria-label="${title}">
       <p>Please confirm you agree to the Data Privacy Policy</p>${body}<button>Cancel</button><button id="ok">I Agree</button></div>`;
     const agree = vi.fn(() => document.querySelector('[role="dialog"]')!.remove());
@@ -787,7 +787,7 @@ describe("YOLO buttons", () => {
 
   it("starts as a first-time applicant beside a login it has no account for", async () => {
     vi.stubGlobal("chrome", { runtime: { sendMessage: async () => null } });
-    // EA's Avature: a login, and a résumé upload for first-time applicants.
+    // Red Harbour Co's Avature: a login, and a résumé upload for first-time applicants.
     setBody(`<form><input name="username"><input type="password"><button>Log in</button></form>
       <form><input type="file" name="resumeFile"><button type="button">Continue</button></form>`);
     let filled = 0;
@@ -795,7 +795,7 @@ describe("YOLO buttons", () => {
     document.querySelectorAll("button")[1].addEventListener("click", () => (pressed = true));
     expect(await handleAuth("signin", async () => void filled++)).toEqual({ ok: true });
     expect([filled, pressed]).toEqual([1, true]);
-    // McKinsey's shows its Continue once its cookies are declined and a way to give the résumé is picked.
+    // Trantor's shows its Continue once its cookies are declined and a way to give the résumé is picked.
     setBody(`<form><input name="username"><input type="password"><button>Log in</button></form>
       <a role="button" tabindex="0" href="#">From Device</a><a role="button" tabindex="0" href="#">Without Resume</a>
       <form id="f"><input type="file" name="resumeFile"></form>
@@ -813,7 +813,7 @@ describe("YOLO buttons", () => {
     expect(sent).toBe(true);
     setBody(`<form><input name="username"><input type="password"><button>Log in</button></form>`);
     expect(await handleAuth("signin", async () => undefined)).toEqual({ fail: "Needs an account it can't create" });
-    // National Bank's Avature: "Don't have a profile yet? … Create profile".
+    // Yoyodyne's Avature: "Don't have a profile yet? … Create profile".
     setBody(`<form><input name="username"><input type="password"><button>Log in</button></form>
       <p>Don't have a profile yet? Create your profile here.</p><a href="#">Create profile</a>`);
     let toSignup = false;
@@ -843,7 +843,7 @@ describe("YOLO buttons", () => {
     sessionStorage.clear();
   });
 
-  it("signs up past a sign-in's CAPTCHA with no account there (Scotiabank's SuccessFactors)", async () => {
+  it("signs up past a sign-in's CAPTCHA with no account there (Cyberlife's SuccessFactors)", async () => {
     const page = `<h2>Career Opportunities: Sign In</h2><input type="text" name="username"><input type="password">
       <button>Sign In</button><a href="#new">Create an account</a>`;
     let stored: object | null = null;
@@ -860,7 +860,7 @@ describe("YOLO buttons", () => {
   });
 
   it("signs up again once when SuccessFactors refuses the password held, then resets it", async () => {
-    // Bombardier: an account saved before its emailed passcode was entered never existed; the reset sent nothing.
+    // Duff: an account saved before its emailed passcode was entered never existed; the reset sent nothing.
     sessionStorage.clear();
     const sent: { type: string; create?: boolean; event?: string }[] = [];
     // The worker's record of the account (background/yolo/accounts.ts).
@@ -876,7 +876,7 @@ describe("YOLO buttons", () => {
         },
       },
     });
-    vi.stubGlobal("location", { href: "https://career5.successfactors.eu/career?company=Bombardier" });
+    vi.stubGlobal("location", { href: "https://career5.successfactors.eu/career?company=Duff" });
     const signin = () => {
       setBody(`<h2>Career Opportunities: Sign In</h2><input type="email"><input type="password"><button>Sign In</button>
         <a href="#">Forgot your password?</a><p>Not a registered user yet?</p><a href="#">Create an account</a>`);
@@ -898,7 +898,7 @@ describe("YOLO buttons", () => {
     pressed = signin();
     expect(await refusedAccount("signin")).toEqual({ ok: true });
     expect(pressed).toEqual(["Forgot your password?"]);
-    // UKG's too (Hammond): its account waits on the Register page's CAPTCHA.
+    // UKG's too (Red Anchor Co): its account waits on the Register page's CAPTCHA.
     sessionStorage.clear();
     vi.stubGlobal("location", { href: "https://signin-ca.ultipro.ca/u/login?state=x" });
     setBody(`<h1>Welcome, come on in!</h1><input id="username"><input type="password"><button>Sign in</button>
@@ -907,7 +907,7 @@ describe("YOLO buttons", () => {
     for (const a of document.querySelectorAll("a")) a.addEventListener("click", () => pressed.push(a.textContent!));
     expect(await refusedAccount("signin")).toEqual({ ok: true });
     expect(pressed).toEqual(["Sign up"]);
-    // Dayforce's: a sign-up it turned down left its password behind, and its reset has a CAPTCHA (AFSC).
+    // Dayforce's: a sign-up it turned down left its password behind, and its reset has a CAPTCHA (Hooli).
     sessionStorage.clear();
     vi.stubGlobal("location", { href: "https://dfid.dayforcehcm.com/globalidentity/account/login" });
     setBody(`<h1>Sign In</h1><input type="email"><input type="password"><button>Sign In</button>
@@ -925,7 +925,7 @@ describe("YOLO buttons", () => {
     expect(await refusedAccount("signup", true)).toEqual({ ok: true });
     expect(pressed).toEqual(["Sign In"]);
     expect(sent.at(-1)).toMatchObject({ type: "YOLO_ACCOUNT", event: "taken" });
-    // Taleo's, whose only way back says so (Cognizant).
+    // Taleo's, whose only way back says so (Nuka).
     setBody(`<h1>New User Registration</h1><div role="alert">The action cannot be completed. This user name cannot be used to create a new candidate record.</div>
       <a href="#">Forgot your user name?</a><a href="#">Back to login page</a>
       <input type="text"><input type="password"><input type="password"><button>Register</button>`);
@@ -990,7 +990,7 @@ describe("YOLO buttons", () => {
     sessionStorage.clear();
   });
 
-  it("signs in with the address alone where the site emails a code, not a password (Qualcomm's Eightfold)", async () => {
+  it("signs in with the address alone where the site emails a code, not a password (Los Pollos's Eightfold)", async () => {
     sessionStorage.clear();
     setBody(`<h1>Sign Up</h1><div role="alert">An account already exists with this email.</div><input type="email">
       <button>Continue</button><button>Sign In</button>`);
@@ -1000,7 +1000,7 @@ describe("YOLO buttons", () => {
     expect(pressed).toBe("Sign In");
   });
 
-  it("signs in from a sign-up when the site's password is held (Precision Drilling's SuccessFactors)", async () => {
+  it("signs in from a sign-up when the site's password is held (Central Perk's SuccessFactors)", async () => {
     sessionStorage.clear();
     const account = { email: "me@x.com", password: "Aa1!aaaaaaaaaaaaaa", created: false };
     vi.stubGlobal("chrome", { runtime: { sendMessage: async () => account } });
@@ -1072,7 +1072,7 @@ describe("YOLO buttons", () => {
     expect(pressed).toEqual(["Reset Password"]);
     expect(document.querySelector("input")!.value).toBe("me@x.com");
     expect(sent).toEqual([]);
-    // Taleo's (Cognizant).
+    // Taleo's (Nuka).
     sessionStorage.clear();
     setBody(`<h1>Forgot Your Password?</h1><label for="u-userName">User Name</label><input id="u-userName">
       <label for="u-email">Email Address</label><input id="u-email"><input type="button" value="OK"><input type="button" value="Cancel">`);
@@ -1105,7 +1105,7 @@ describe("YOLO buttons", () => {
     vi.unstubAllGlobals();
   });
 
-  it("follows the emailed link when a sign-in says to verify the new account (Hydro Ottawa)", async () => {
+  it("follows the emailed link when a sign-in says to verify the new account (Woodgrove)", async () => {
     vi.stubGlobal("chrome", { runtime: { sendMessage: async () => ({ link: `${location.origin}/#verify-link` }) } });
     sessionStorage.clear();
     setBody(`<p role="alert">An email has been sent to you. Please verify your account.</p>
@@ -1117,7 +1117,7 @@ describe("YOLO buttons", () => {
     vi.unstubAllGlobals();
   });
 
-  it("asks for the reset email an 'account already exists' page offers, then follows its link (Celestica)", async () => {
+  it("asks for the reset email an 'account already exists' page offers, then follows its link (Dharma)", async () => {
     const sent: string[] = [];
     vi.stubGlobal("chrome", {
       runtime: {
@@ -1166,7 +1166,7 @@ describe("YOLO buttons", () => {
     sessionStorage.clear();
   });
 
-  it("tells a dialog asking for an emailed code from a notice over the form (Autodesk's Eightfold)", () => {
+  it("tells a dialog asking for an emailed code from a notice over the form (Massive Dynamic's Eightfold)", () => {
     const form = `<h1>Application Form</h1><div role="alert">Verify your identity to review and update your profile.</div>
       <label>First name <input></label><label>Last name <input></label><label>Email <input type="email" value="me@x.com"></label>
       <button>Submit application</button>`;
@@ -1185,7 +1185,7 @@ describe("YOLO buttons", () => {
     expect(classify(3)).toBe("form");
   });
 
-  it("stops waiting for a code once the page took the last one (Honeywell's Oracle)", async () => {
+  it("stops waiting for a code once the page took the last one (Proseware's Oracle)", async () => {
     vi.stubGlobal("chrome", { runtime: { sendMessage: () => new Promise(() => undefined) } });
     setBody(`<h2>Confirm Your Identity</h2><input autocomplete="one-time-code"><button>Verify</button>`);
     const done = handleVerify(0, "me@x.com");
@@ -1194,7 +1194,7 @@ describe("YOLO buttons", () => {
     vi.unstubAllGlobals();
   });
 
-  it("signs up again, once, when the password reset's email never comes (HUB's Workday)", async () => {
+  it("signs up again, once, when the password reset's email never comes (Red Meadow Co's Workday)", async () => {
     vi.stubGlobal("chrome", {
       runtime: { sendMessage: async () => ({ error: { kind: "other", message: "No verification email arrived" } }) },
     });
@@ -1233,7 +1233,7 @@ describe("YOLO buttons", () => {
     const t = Date.now();
     expect(await handleVerify(t - 15 * 60_000, "me@x.com")).toEqual({ ok: true });
     expect([...document.querySelectorAll("input")].map((i) => i.value).join(",")).toBe("4,8,2,9,1,3");
-    // Only a code sent as the page showed: an earlier attempt's is spent (Uber's, 10 minutes before).
+    // Only a code sent as the page showed: an earlier attempt's is spent (Queen Consol's, 10 minutes before).
     expect(asked[0]).toBeGreaterThanOrEqual(t - 61_000);
     // One box takes the whole code.
     setBody(
@@ -1253,7 +1253,7 @@ describe("YOLO buttons", () => {
     expect(findNext()?.textContent).toBe("Continue");
     setBody(`<button>Next →</button>`);
     expect(findNext()?.textContent).toBe("Next →");
-    // The progress bar's step, not a way on (Mastercard's review page).
+    // The progress bar's step, not a way on (Best For You's review page).
     setBody(`<ul><li role="button"><a><span>Review</span></a></li></ul><button>Submit</button>`);
     expect(findNext()).toBeNull();
     setBody(`<button>Review</button>`);
@@ -1319,8 +1319,8 @@ describe("YOLO buttons", () => {
   });
 
   it("keys SuccessFactors accounts per company, which its later pages may leave out of the address", () => {
-    expect(siteKey("https://career4.successfactors.com/career?company=Teck&career_job_req_id=54593")).toBe(
-      "sf:career4.successfactors.com:teck",
+    expect(siteKey("https://career4.successfactors.com/career?company=Primatech&career_job_req_id=54593")).toBe(
+      "sf:career4.successfactors.com:primatech",
     );
     expect(siteKey("https://career4.successfactors.com/career?company=acuitybrands")).toBe(
       "sf:career4.successfactors.com:acuitybrands",
@@ -1332,7 +1332,7 @@ describe("YOLO buttons", () => {
     sessionStorage.clear();
     expect(siteKey("https://career4.successfactors.com/career?_s.crb=x")).toBe("sf:career4.successfactors.com:");
     expect(siteKey("https://jobs.lever.co/x/1?company=y")).toBe("jobs.lever.co");
-    expect(siteKey("https://wd3.myworkdaysite.com/en-US/recruiting/magna/Magna/login")).toBe("workday:magna");
+    expect(siteKey("https://wd3.myworkdaysite.com/en-US/recruiting/bellows/Bellows/login")).toBe("workday:bellows");
   });
 });
 

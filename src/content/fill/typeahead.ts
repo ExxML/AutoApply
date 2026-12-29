@@ -26,7 +26,7 @@ import { dateForms, parseDate, type FillResult } from "./native";
 import { dropdownText, sameValue, shadowTags } from "./verify";
 import { isVisible } from "../scan/visibility";
 
-/** The pick a combobox shows beside its emptied search box: react-select's single value (Epic Games). */
+/** The pick a combobox shows beside its emptied search box: react-select's single value (Fontaine). */
 export function shownBeside(input: HTMLElement): string {
   // Up to the question's label; not a screen-reader copy (select2 3.x keeps one beside its keyboard proxy).
   const question = (p: Element) =>
@@ -87,7 +87,7 @@ export async function fillTypeahead(
 ): Promise<FillResult> {
   const input = (h.searchInput ?? h.el) as HTMLInputElement;
   // Not one the page refuses as it stands: text no pick put there (SuccessFactors' "State/Province is required" beside
-  // CN's "British Columbia").
+  // Red Lantern Co's "British Columbia").
   const refused = input.getAttribute("aria-invalid") === "true";
   if (!refused && normalize(input.value) && normalize(input.value) === normalize(intended))
     return { outcome: "ok", shown: input.value };
@@ -145,7 +145,7 @@ export async function fillTypeahead(
     typed = next;
     c = await suggest();
   }
-  // A country-only picker finds nothing for the city (Airwallex's Ashby "Location" lists "Canada", not "Nelson").
+  // A country-only picker finds nothing for the city (Wonka's Ashby "Location" lists "Canada", not "Nelson").
   const places = intended.split(",").map((p) => p.trim());
   const country = places.length > 1 ? places[places.length - 1] : "";
   // Not a field asking the city: Oracle's City, slow to list "Nelson" in the hidden frame, listed "Canada Creek, NS".

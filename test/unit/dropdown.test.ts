@@ -523,7 +523,7 @@ describe("remote dropdowns (Select2 AJAX)", () => {
     expect(await fillDropdown(h, ["Computer Science"])).toEqual({ outcome: "ok", shown: "Computer Science" });
   });
 
-  it("picks each of several skills by itself in a Workday prompt that adds what it's typed (BiblioCommons)", async () => {
+  it("picks each of several skills by itself in a Workday prompt that adds what it's typed (Gringotts)", async () => {
     setBody(`<div><label for="sk">Type to Add Skills</label><div data-automation-id="multiSelectContainer" tabindex="-1">
         <div data-automation-id="multiselectInputContainer"><input id="sk" placeholder="Search" enterkeyhint="search"></div></div></div>`);
     const h = scan(newScanState()).handles.find((x) => x.desc.label === "Type to Add Skills")!;
@@ -559,7 +559,7 @@ describe("remote dropdowns (Select2 AJAX)", () => {
     expect(picks.sort()).toEqual(listed);
   });
 
-  it("picks a Workday prompt's school worded with a leading 'The' (Intel)", async () => {
+  it("picks a Workday prompt's school worded with a leading 'The' (Humongous)", async () => {
     setBody(`<div><label for="sch">School or University</label><div data-automation-id="multiSelectContainer" tabindex="-1">
         <div data-automation-id="multiselectInputContainer"><input id="sch" placeholder="Search" enterkeyhint="search"></div></div></div>`);
     const h = scan(newScanState()).handles.find((x) => x.desc.label === "School or University")!;
@@ -630,7 +630,7 @@ describe("remote dropdowns (Select2 AJAX)", () => {
     expect(chosen).toEqual([]);
   });
 
-  it("picks the job-board category of a flat how-they-heard list for a job board (Sun Life's Workday)", async () => {
+  it("picks the job-board category of a flat how-they-heard list for a job board (Clampett's Workday)", async () => {
     setBody(`<div><label>How Did You Hear About Us?</label>
       <div role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-controls="menu">Select One</div></div>
       <ul id="menu" role="listbox" hidden><li role="option">Direct Contact</li><li role="option">Job Board</li>
@@ -681,7 +681,7 @@ describe("remote dropdowns (Select2 AJAX)", () => {
     expect(picked).toBe("");
   });
 
-  it("takes the only choice a picked category lists (an attachment's Category on Proofpoint's Workday)", async () => {
+  it("takes the only choice a picked category lists (an attachment's Category on Pawtucket's Workday)", async () => {
     const { h, ul } = select2(`<li role="option">Recruiting</li>`);
     ul.addEventListener("click", (e) => {
       const t = (e.target as Element).textContent!;
@@ -702,7 +702,7 @@ describe("remote dropdowns (Select2 AJAX)", () => {
           ul.innerHTML = `<li role="option">Career Fair</li><li role="option">Indeed</li><li role="option">Monster</li>`;
         else h.el.textContent = t;
       });
-      // The shown text is the widget's to check (fillDropdown's last step), as for GM's "Other": only the pick here.
+      // The shown text is the widget's to check (fillDropdown's last step), as for Red Summit Co's "Other": only the pick here.
       const r = await fillDropdown(h, [category], within);
       return [r.outcome === "failed", h.el.textContent];
     };
@@ -785,7 +785,7 @@ describe("native selects too long to scan", () => {
     expect((h.el as HTMLSelectElement).value).toBe("Massachusetts Institute of Technology - MIT");
   });
 
-  it("offers options holding the answer's words apart (Trane's fields of study)", async () => {
+  it("offers options holding the answer's words apart (Parallax's fields of study)", async () => {
     const list = Array.from({ length: 330 }, (_, i) => `<option>Subject ${i}</option>`).join("");
     setBody(`<label>Field of Study <select><option value="">Please Select</option>${list}
       <option>Computer Engineering</option><option>Computer and Information Science</option></select></label>`);
@@ -796,7 +796,7 @@ describe("native selects too long to scan", () => {
     expect(offered).toEqual([["Computer and Information Science"]]);
   });
 
-  it('a school the list lacks is its "Other" (Honda)', async () => {
+  it('a school the list lacks is its "Other" (Litware)', async () => {
     const list = Array.from({ length: 330 }, (_, i) => `<option>College ${i}</option>`).join("");
     const pick = async (label: string) => {
       setBody(`<label>${label} <select><option value="">Please Select</option>${list}
@@ -821,7 +821,7 @@ const deps = () => ({
 });
 
 describe("fill engine", () => {
-  it("takes a location list's catch-all when the place isn't on it (Signifyd)", async () => {
+  it("takes a location list's catch-all when the place isn't on it (Tessier)", async () => {
     setBody(`<label id="ql">Where are you currently located within the United Kingdom?</label>
       <div role="combobox" aria-labelledby="ql" aria-controls="lb" aria-expanded="false" tabindex="0">Select...</div>
       <div role="listbox" id="lb">${["England", "Scotland", "Wales", "Other"].map((o) => `<div role="option">${o}</div>`).join("")}</div>`);
@@ -986,7 +986,7 @@ describe("multi-pick boxes given their whole answer (select2 chips)", () => {
   });
 });
 
-describe("a list slow to load (Accenture's Workday)", () => {
+describe("a list slow to load (Umbrella's Workday)", () => {
   /** A prompt whose popup says it is busy for `ms` at each opening and search, its list gone meanwhile. */
   function prompt(ms: number, opened = false) {
     setBody(`<form><div><label for="i">Field of Study</label><div role="combobox" aria-haspopup="listbox" id="w">
@@ -1062,7 +1062,7 @@ describe("text fills", () => {
     expect(seen).toBe("+1 236-555-0100");
   });
 
-  it("keeps a draft's paragraphs apart in a one-line box, and as they are in a textarea (Dover)", async () => {
+  it("keeps a draft's paragraphs apart in a one-line box, and as they are in a textarea (Amber Meadow Co)", async () => {
     setBody(`<label>Why us? <input></label><label>Why you? <textarea></textarea></label>`);
     const [one, area] = scan(newScanState()).handles;
     await fillText(one, "I enjoy it.\n\nI've built two.");
@@ -1185,7 +1185,7 @@ describe("dates split into Month / Day / Year boxes (Workday)", () => {
   });
 });
 
-describe("a year picker (react-datepicker, Mastercard)", () => {
+describe("a year picker (react-datepicker, Best For You)", () => {
   it("is asked by its own label and given only the year", async () => {
     setBody(`<span role="alert" id="r">Date picker opened. No date currently selected.</span><label for="y">From</label>
       <input id="y" aria-labelledby="r">`);
@@ -1201,7 +1201,7 @@ describe("a year picker (react-datepicker, Mastercard)", () => {
 });
 
 describe("an email address with a tag", () => {
-  it("is typed without it where the page takes no plus sign (Mastercard)", async () => {
+  it("is typed without it where the page takes no plus sign (Best For You)", async () => {
     setBody(`<label for="e">Email address</label><input id="e" type="email">`);
     const input = document.querySelector("input")!;
     const [h] = scan(newScanState()).handles;
@@ -1305,7 +1305,7 @@ describe("clicks", () => {
   });
 });
 
-describe("listbox kept inside the widget (Carvana)", () => {
+describe("listbox kept inside the widget (Spacely)", () => {
   it("reads a closed list as no value", () => {
     setBody(`<div data-testid="Select"><button type="button" aria-haspopup="listbox"><div>Select answer</div>
       <span id="sel"></span></button><div role="listbox" style="display:none"><div role="option">Yes</div>
@@ -1395,7 +1395,7 @@ describe("typeahead verification", () => {
     expect(r).toMatchObject({ outcome: "failed" });
   });
 
-  it("reads the pick shown beside an emptied search box (react-select without classes, Epic Games)", async () => {
+  it("reads the pick shown beside an emptied search box (react-select without classes, Fontaine)", async () => {
     setBody(`<div><label for="c">Country</label><div><div><div class="css-1-placeholder">Select</div><div>
       <input id="c" aria-autocomplete="list"></div></div><div id="menu"></div></div></div>`);
     const input = document.querySelector("input")!;
@@ -1599,7 +1599,7 @@ describe("file uploads", () => {
     expect(pressed).toEqual(["Upload"]);
   });
 
-  it("attaches through the button beside a bare document link, which opens a dialog (IGM's SuccessFactors)", async () => {
+  it("attaches through the button beside a bare document link, which opens a dialog (Lucerne's SuccessFactors)", async () => {
     const row = (id: string, name: string, required: boolean) =>
       `<div id="${id}"><a class="link attachment_lg" aria-required="${required}" href="javascript:void(0);" aria-label="Upload ${name}"><span>Upload ${name}</span></a>
         <div><span>Your ${name} is not on file.</span><div><a class="link" role="button" tabindex="0">Click here to attach your ${name}</a></div></div></div>`;
@@ -1641,7 +1641,7 @@ describe("file uploads", () => {
     expect(events).toEqual([]);
   });
 
-  it("uploads again a file its hidden input kept but the page never took (Johnson Electric's Workday)", async () => {
+  it("uploads again a file its hidden input kept but the page never took (Graphic Design Inst's Workday)", async () => {
     setBody(`<div data-automation-id="formField-resume"><label for="u">Resume</label>
       <div id="box">Drop files here<input id="u" type="file" style="display:none"></div></div>`);
     const h = scan(newScanState()).handles.find((x) => x.desc.kind === "file")!;
@@ -1690,7 +1690,7 @@ describe("file uploads", () => {
     expect(await fillFile(h, meta, btoa("%PDF"))).toMatchObject({ outcome: "ok" });
   });
 
-  it("finds a résumé and a cover letter upload side by side, whatever shallow field the page also has (Voith)", () => {
+  it("finds a résumé and a cover letter upload side by side, whatever shallow field the page also has (Palmer Tech)", () => {
     // SuccessFactors' quick apply: a language menu near the top, the form itself nested far deeper.
     const up = (doc: string, name: string) => `<div class="attachmentField"><label>${doc}</label>
       <div class="attachmentBtn"><strong> Uploading...</strong>${name} <span role="button" aria-label="${doc} ${name}"></span></div></div>`;
@@ -1704,12 +1704,12 @@ describe("file uploads", () => {
     const { handles } = scan(st);
     expect(handles.find((h) => h.desc.label === "Language")!.container.id).not.toBe("page");
     const zones = findDropzones(handles, st);
-    // OPG's "Additional Document" too, where the transcript goes.
+    // Vehement's "Additional Document" too, where the transcript goes.
     const docs = ["Resume/CV", "Cover Letter", "Additional Document"];
     expect(zones.map((z) => docs.filter((d) => z.desc.label.includes(d)))).toEqual(docs.map((d) => [d]));
   });
 
-  it("set a dropzone's input kept on <body> without opening the file picker (Dropzone.js, Disney)", async () => {
+  it("set a dropzone's input kept on <body> without opening the file picker (Dropzone.js, Arasaka)", async () => {
     setBody(`<div class="upload-area"><button type="button">Upload Resume</button><span>PDF or DOCX</span></div>`);
     const input = Object.assign(document.createElement("input"), { type: "file" });
     document.body.append(input);
@@ -1739,7 +1739,7 @@ describe("file uploads", () => {
     expect(await fillFile(h, meta, btoa("%PDF"))).toMatchObject({ outcome: "ok" });
   });
 
-  it("puts the transcript after the résumé in one upload for both (Capital One's Workday)", async () => {
+  it("puts the transcript after the résumé in one upload for both (Slate Rock's Workday)", async () => {
     setBody(`<div role="group" aria-labelledby="t"><h4 id="t">Resume / Transcript</h4><div class="up"><label for="f">Upload a file (5MB max)</label>
       <input id="f" type="file" multiple required><ul></ul></div></div>`);
     const input = document.querySelector("input")!;
@@ -1769,7 +1769,7 @@ describe("file uploads", () => {
       setBody(html);
       return scan(newScanState()).handles.find((h) => h.desc.kind === "file")!;
     };
-    // Teck's cover letter got the transcript; a résumé box must never get a cover letter, nor the reverse.
+    // Primatech's cover letter got the transcript; a résumé box must never get a cover letter, nor the reverse.
     const cover = upload(`<div><h4>Cover Letter</h4><p>Complement your resume with a cover letter.</p>
       <label for="c">All files will be replaced on each upload</label><input id="c" type="file"></div>`);
     expect(["cover_letter", "resume", "transcript"].map((k) => documentFits(cover, k as "resume"))).toEqual([
@@ -1841,7 +1841,7 @@ describe("file uploads", () => {
   });
 
   it("names a UI5 uploader's shadow input, labelled only by its tooltip, from the box around it", () => {
-    // Teck's Job-Specific step: "All files will be replaced on each upload" is the input's title; the box says what
+    // Primatech's Job-Specific step: "All files will be replaced on each upload" is the input's title; the box says what
     // it takes. Read as the tooltip, the review asked for a transcript in the cover letter's uploader.
     setBody(`<div class="block"><h4>Cover Letter</h4>
       <p>Complement your resume with a cover letter that describes your interest for the job.</p>
@@ -1868,7 +1868,7 @@ describe("file uploads", () => {
     expect(h.desc.label).toMatch(/^Cover Letter Complement your resume/);
   });
 
-  it("attaches a résumé through a bare Browse button whose input is hidden (SuccessFactors' UI5 uploader, Teck)", async () => {
+  it("attaches a résumé through a bare Browse button whose input is hidden (SuccessFactors' UI5 uploader, Primatech)", async () => {
     setBody(`<div class="sapMVBox"><h3>Resume</h3>
       <p>Automatically prefill your application by uploading your resume. Supported format: .pdf, .doc, .docx</p>
       <div class="sapUiFup"><form style="display:none"><input type="file" tabindex="-1"></form>
@@ -1929,7 +1929,7 @@ describe("place typeaheads", () => {
     expect(lat.value).toBe("49.1");
   });
 
-  it("search by the country when the picker lists only countries (Airwallex)", async () => {
+  it("search by the country when the picker lists only countries (Wonka)", async () => {
     setBody(`<div><label for="o">Location</label><input id="o" role="combobox"><div id="res"></div></div>`);
     const input = document.querySelector("input")!;
     const res = document.getElementById("res")!;
@@ -1957,7 +1957,7 @@ describe("typeText", () => {
     expect([prev.value, cur.value]).toEqual(["", "Asian"]);
     cur.value = "";
     cur.focus();
-    // Or on to the next field (Eightfold's John Deere form).
+    // Or on to the next field (Eightfold's Consolidated Messenger form).
     cur.addEventListener("input", () => next.focus(), { once: true });
     await typeText(cur, "Not a veteran", 0);
     expect([cur.value, next.value]).toEqual(["Not a veteran", ""]);
@@ -2032,7 +2032,7 @@ describe("ARIA menu selects", () => {
     expect(b.textContent).toContain("British Columbia");
   });
 
-  it("scans one its label names through the hidden select, and reads its menu before mapping (GeoSpectrum)", async () => {
+  it("scans one its label names through the hidden select, and reads its menu before mapping (Contoso)", async () => {
     const { harvestOptions } = await import("../../src/content/fill/dropdown");
     setBody(`<div><label for="educationLevelId">Highest Education Obtained<span aria-hidden="true"> *</span></label></div>
       <div data-fabric-component="Select"><div><div><button type="button" aria-haspopup="true" aria-expanded="false"
@@ -2092,7 +2092,7 @@ describe("a dropdown filled from the one before it", () => {
     <select id="source" required><option value="">Please Select</option></select>`;
   const at = (id: string) => document.getElementById(id) as HTMLSelectElement;
 
-  it("gets its choices by choosing the one before it again (Trane)", async () => {
+  it("gets its choices by choosing the one before it again (Parallax)", async () => {
     setBody(form);
     at("how").value = "b";
     // Bound late, as the page did, and only to a change of value.

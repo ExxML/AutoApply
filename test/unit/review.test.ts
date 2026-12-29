@@ -342,7 +342,7 @@ describe("reviewForm", () => {
     ]);
     const countries = () =>
       (calls.at(-1)!.spec.payload as { fields: { workCountry?: string }[] }).fields.map((f) => f.workCountry);
-    // No location (Zimmer Biomet's apply page): the candidate's own, not a guess from the site.
+    // No location (Mishima's apply page): the candidate's own, not a guess from the site.
     await reviewForm(ctx, i);
     expect(countries()).toEqual(["canada", undefined]);
     i.job = { url: "", title: "", company: "", jobTitle: "", text: "", location: "Dublin, Ireland", capturedAt: 0 };

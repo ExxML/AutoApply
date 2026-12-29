@@ -96,7 +96,7 @@ export function labelShown(m: HTMLElement): boolean {
 }
 
 /**
- * A transparent trigger laid over the box showing the pick (Greenhouse's web-ui selects, Duolingo's board): only the
+ * A transparent trigger laid over the box showing the pick (Greenhouse's web-ui selects, Zetatech's board): only the
  * button itself is opacity 0. Not a 1px proxy input.
  */
 function triggerVisible(el: HTMLElement): boolean {
@@ -167,7 +167,7 @@ function labelledFromOutside(b: HTMLElement): boolean {
   )
     return true;
   if (b.id && labelElementFor(b)) return true;
-  // Or names the native <select> it stands in for, hidden beside it (GeoSpectrum's BambooHR: "Province", "Highest
+  // Or names the native <select> it stands in for, hidden beside it (Contoso's BambooHR: "Province", "Highest
   // Education Obtained" went unscanned and unfilled).
   const select = proxiedSelect(b);
   return !!select && !!labelElementFor(select);
@@ -223,7 +223,7 @@ export function buildUnits(c: Collected): Unit[] {
     const component = root instanceof ShadowRoot && !!root.querySelector("[role=listbox]");
     if (!b.hasAttribute("aria-controls") && !labelled && !component) continue;
     if (RE_NAV_BUTTON.test(textOf(b)) || !b.parentElement) continue;
-    // One keeping its pick in a named hidden input is a form's select (Jane Street: "Select your college").
+    // One keeping its pick in a named hidden input is a form's select (City Power: "Select your college").
     if (
       !labelled &&
       !component &&
@@ -265,7 +265,7 @@ export function buildUnits(c: Collected): Unit[] {
     (e): e is HTMLInputElement => e instanceof HTMLInputElement && e.type === "checkbox" && !taken.has(e),
   );
   // Split by question too: Ashby names boxes after their option, so each survey question's "I prefer not to answer"
-  // shares one name (Sierra).
+  // shares one name (Green Harbour Co).
   const named = groupBy(
     boxes.filter((b) => b.name),
     (b) => b.name,
@@ -282,7 +282,7 @@ export function buildUnits(c: Collected): Unit[] {
   const rest = boxes.filter((b) => !taken.has(b));
   for (const g of groupBy(rest, (b) => b.closest("fieldset,[role=group]") ?? b)) {
     const sameName = new Set(g.map((b) => b.name)).size === 1;
-    // Ashby names each box of one question after its own option ("LinkedIn", "Glassdoor"; Harvey's "Open to Anything ").
+    // Ashby names each box of one question after its own option ("LinkedIn", "Glassdoor"; Blue Harbour Co's "Open to Anything ").
     const namedByOption = g.every((b) => b.name && collapse(b.name) === collapse(memberText(b)));
     if (g.length >= 2 && !repeated(g) && (sameName || namedByOption) && g[0].closest("fieldset,[role=group]")) {
       if (g.some(choiceVisible))

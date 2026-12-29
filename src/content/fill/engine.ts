@@ -111,7 +111,7 @@ function textsFor(op: FillOp, options: string[]): string[] | null {
 
 /**
  * A native select too long to send to the AI (Lever: 3,300 schools): match its options locally, else let the AI
- * choose among the few that contain the search query. A school on neither (Honda's list is of US ones) is its "Other".
+ * choose among the few that contain the search query. A school on neither (Litware's list is of US ones) is its "Other".
  */
 async function longSelectTexts(h: FieldHandle, op: FillOp, deps: EngineDeps): Promise<string[] | null> {
   const options = nativeOptions(h.el as HTMLSelectElement, Infinity)?.texts ?? [];
@@ -120,7 +120,7 @@ async function longSelectTexts(h: FieldHandle, op: FillOp, deps: EngineDeps): Pr
   const q = normalize((op.type === "intended" && op.query) || answerOf(op));
   const found = q ? options.filter((o) => normalize(o).includes(q)) : [];
   const school = /\b(school|college|university|institution)\b/i.test(h.desc.label);
-  // Else its words apart: Trane lists "Computer Science" as "Computer and Information Science". Not a school's, whose
+  // Else its words apart: Parallax lists "Computer Science" as "Computer and Information Science". Not a school's, whose
   // extra word is another school ("Northern").
   const words = q.split(" ").filter((w) => !/^(of|and|the|in|for|at)$/.test(w));
   if (!found.length && !school && words.length > 1)
@@ -144,7 +144,7 @@ async function dispatch(h: FieldHandle, op: FillOp, deps: EngineDeps): Promise<F
 
 /**
  * The review's several picks, joined with " | ", in a list known only by searching it (Workday's Skills): each by
- * itself, those not listed left out. Typed whole, BiblioCommons' took "JavaScript | TypeScript | …" as one new skill.
+ * itself, those not listed left out. Typed whole, Gringotts' took "JavaScript | TypeScript | …" as one new skill.
  * Null when none is listed: an option's own text can hold a "|".
  */
 async function pickSeveral(h: FieldHandle, answer: string): Promise<FillResult | null> {
@@ -254,7 +254,7 @@ async function dispatchKind(h: FieldHandle, op: FillOp, deps: EngineDeps): Promi
         const found = await fillDropdown(h, [answerOf(op)]);
         if (found.outcome === "ok") return found;
       }
-      // A flat list naming only the category (Sun Life's "Job Board" for LinkedIn): the AI chooser won't make the leap.
+      // A flat list naming only the category (Clampett's "Job Board" for LinkedIn): the AI chooser won't make the leap.
       if (!texts && !h.searchInput && RE_HEARD_Q.test(h.desc.label) && RE_JOB_BOARD.test(answerOf(op))) {
         const boards = options.filter((o) => /\bjob ?(boards?|sites?)\b/i.test(o));
         if (boards.length === 1) texts = boards;
@@ -266,7 +266,7 @@ async function dispatchKind(h: FieldHandle, op: FillOp, deps: EngineDeps): Promi
         const idx = await deps.choose(h, answerOf(op), options);
         texts = idx?.length ? idx.map((i) => options[i]) : null;
       }
-      // Where they live, on a list without the place: its one catch-all (Signifyd's UK regions: "Other"; Found
+      // Where they live, on a list without the place: its one catch-all (Tessier's UK regions: "Other"; Found
       // Energy's US states: "Not a current US resident"). The chooser found nothing for "Nelson, British Columbia".
       if (!texts && /\b(locat\w*|resid\w*|live|based)\b/i.test(h.desc.label)) {
         const elsewhere = options.filter((o) =>

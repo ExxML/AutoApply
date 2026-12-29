@@ -9,7 +9,7 @@ import { isVisible as isRendered } from "./scan/visibility";
 /** A posting fetched rather than shown (YOLO skipped its page) is not rendered: all of it counts as shown. */
 const isVisible = (el: Element) => el.ownerDocument !== document || isRendered(el);
 
-// MongoDB: "What we are looking for in you (qualifications)".
+// Encom: "What we are looking for in you (qualifications)".
 const RE_DESC =
   /responsibilit|qualification|requirement|about (the|this) (role|job|position)|what you('|’)ll do|what we('|’)re looking for|what we are looking for|who you are/gi;
 
@@ -58,7 +58,7 @@ function htmlToText(html: string): string {
   const { body } = doc;
   if (body) dropUnseen(body, styleText(doc));
   const text = body ? spacedText(body) : "";
-  // Brex's JSON-LD escapes its HTML twice ("&lt;div class=&quot;…"): one pass leaves markup behind.
+  // Krustylu's JSON-LD escapes its HTML twice ("&lt;div class=&quot;…"): one pass leaves markup behind.
   return /<\/?[a-z][^>]*>/i.test(text) && text !== html ? htmlToText(text) : collapse(text);
 }
 
@@ -134,7 +134,7 @@ const RE_LEGAL_SUFFIX =
 
 /**
  * The JSON-LD's hiring organization, or the brand the posting goes by when that's a legal entity it never names:
- * Clio's Workday lists "Themis Solutions Inc." while its description says "Clio" throughout. The brand comes from an
+ * Shinra's Workday lists "Themis Solutions Inc." while its description says "Shinra" throughout. The brand comes from an
  * ATS address (Workday's tenant, Greenhouse's board), spelled as the description spells it.
  */
 function ldCompany(ld: JobPosting | null, loc?: Where): string {
@@ -278,8 +278,8 @@ function locationText(doc: Document): string {
 
 /**
  * A place among the few short texts right under the title, ending in a country or region, or a tech hub: company
- * pages that embed the application ("New York, NY, United States" on Ripple, "Ontario, Canada" on Fivetran, "Sydney,
- * Australia" on Riot). The title may be an h2 (Datadog) and hold the place in a nested heading (MongoDB's "New York
+ * pages that embed the application ("New York, NY, United States" on Ripple, "Ontario, Canada" on Mooby, "Sydney,
+ * Australia" on Green Lantern Co). The title may be an h2 (Jakobs) and hold the place in a nested heading (Encom's "New York
  * City").
  */
 function underTitle(doc: Document): string {
@@ -320,7 +320,7 @@ export function extractJobContext(doc: Document = document, loc: Location = loca
 
 /**
  * The posting a Phenom apply page ("/us/en/apply?jobSeqNo=…") is for: the page names only the job's title, so
- * Zimmer Biomet's Montreal co-op went to the model as a U.S. job (the "/us/en/" site).
+ * Mishima's Montreal co-op went to the model as a U.S. job (the "/us/en/" site).
  */
 export function phenomPostingUrl(loc: Location): string | null {
   const seq = new URLSearchParams(loc.search).get("jobSeqNo");
@@ -416,7 +416,7 @@ const SKIP_TEXT = "script,style,noscript,template,form,label,fieldset,select,tex
  * The text of the posting shown: the smallest element holding every short description heading ("Responsibilities",
  * "Qualifications"), so a job board's other cards and an application form's example answers stay out. Up to two
  * levels above it without a form control: Greenhouse keeps the pay ranges beside the description, not in it.
- * `sure`: two kinds of heading; one ("Qualifications" on Faire) may be a stray word on a page without a posting.
+ * `sure`: two kinds of heading; one ("Qualifications" on Blue Summit Co) may be a stray word on a page without a posting.
  * shortcut: one stray heading elsewhere (a footer's "Requirements") widens it to the page; scoring blocks would fix it.
  */
 function postingText(doc: Document): { text: string; sure: boolean } {
