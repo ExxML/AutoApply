@@ -1408,3 +1408,26 @@ it("fills the sign-up after a login it only passed by, never signing in with a p
   sessionStorage.clear();
   vi.unstubAllGlobals();
 });
+
+it("signs in with the account's login on a page that also offers ways to sign up (Avature)", async () => {
+  sessionStorage.clear();
+  const account = { email: "ada@example.com", password: "pw", created: false, refused: false };
+  vi.stubGlobal("chrome", { runtime: { sendMessage: async () => account } });
+  setBody(`<h2>Create an account using any of the following options:</h2><form>
+    <input name="username" aria-label="Email"><input type="password" aria-label="Password"><button>Log in</button></form>
+    <form><input type="file" aria-label="Upload file"><button type="button">Continue</button></form>`);
+  let sent: string[] = [];
+  document.querySelector("button")!.addEventListener("click", (e) => {
+    e.preventDefault();
+    sent = [...document.querySelector("form")!.querySelectorAll("input")].map((i) => i.value);
+  });
+  expect(await handleAuth("signup", async () => undefined)).toEqual({ ok: true });
+  expect(sent).toEqual(["ada@example.com", "pw"]);
+  // A password the site refused is never sent again.
+  sent = [];
+  Object.assign(account, { refused: true, exists: true });
+  await handleAuth("signup", async () => undefined);
+  expect(sent).toEqual([]);
+  sessionStorage.clear();
+  vi.unstubAllGlobals();
+});

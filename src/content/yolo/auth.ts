@@ -277,6 +277,19 @@ export async function handleAuth(
   }
   const toSignin = kind === "signup" ? await signinInstead() : null;
   if (toSignin) {
+    // The sign-in itself, beside the ways to sign up (Avature), not a link to it: pressed with its boxes empty, it went
+    // nowhere.
+    const [box, more] = visiblePasswords();
+    if (
+      stored &&
+      box &&
+      !more &&
+      toSignin.matches("[type=submit],button:not([type])") &&
+      box.form?.contains(toSignin)
+    ) {
+      if (stored.refused) return forgotPassword();
+      await fillCredentials(stored.email, stored.password);
+    }
     press(toSignin);
     return { ok: true };
   }
