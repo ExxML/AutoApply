@@ -2180,3 +2180,82 @@ describe("choices and dates that take only a person's way in", () => {
     expect(el.value).toBe("01/2026");
   });
 });
+
+describe("react-select with several picks (ADP)", () => {
+  /** ADP's: its class names carry no "select__", its picks show as chips beside the box, and its list leaves them out. */
+  function office(options: string[], several = true) {
+    setBody(`<form><label for="q">Which Microsoft Office applications are you proficient in? (Select all that apply.)*</label>
+      <div class="css-b62m3t-container"><div class="MDFSelectBox__control">
+      <div class="MDFSelectBox__value-container${several ? " MDFSelectBox__value-container--is-multi" : ""}">
+      <div class="MDFSelectBox__input-container"><input id="q" class="MDFSelectBox__input" type="text" role="combobox"
+        aria-autocomplete="list" aria-haspopup="true" aria-expanded="false" required></div></div></div></div></form>`);
+    const box = document.querySelector<HTMLInputElement>("#q")!;
+    const picked: string[] = [];
+    const close = () => {
+      document.querySelector("#q-list")?.remove();
+      box.setAttribute("aria-expanded", "false");
+    };
+    const draw = () => {
+      close();
+      const left = options.filter((o) => !picked.includes(o) && o.toLowerCase().includes(box.value.toLowerCase()));
+      const rows = left.map((o) => `<div role="option">${o}</div>`).join("") || "<div>No options</div>";
+      const list = `<div id="q-list" role="listbox" class="MDFSelectBox__menu-list" aria-multiselectable="${several}">${rows}</div>`;
+      document.querySelector(".css-b62m3t-container")!.insertAdjacentHTML("beforeend", list);
+      box.setAttribute("aria-expanded", "true");
+      box.setAttribute("aria-controls", "q-list");
+      for (const o of document.querySelectorAll("#q-list [role=option]"))
+        o.addEventListener("click", () => {
+          picked.push(o.textContent!);
+          const chip = `<div class="MDFSelectBox__multi-value"><div class="MDFSelectBox__multi-value__label">${o.textContent}</div></div>`;
+          document.querySelector(".MDFSelectBox__input-container")!.insertAdjacentHTML("beforebegin", chip);
+          box.value = "";
+          close();
+        });
+    };
+    box.addEventListener("input", draw);
+    box.addEventListener("mousedown", draw);
+    box.addEventListener("blur", () => {
+      box.value = "";
+      close();
+    });
+    return picked;
+  }
+  const deps = {
+    signal: new AbortController().signal,
+    documents: [],
+    getDocument: async () => null,
+    harvested: new Map(),
+    checkedByUs: new Set<Element>(),
+    choose: async (_h: FieldHandle, a: string, o: string[]) => {
+      const i = o.findIndex((x) => a.includes(x));
+      return i < 0 ? null : [i];
+    },
+  } as unknown as Parameters<typeof fill>[2];
+  const apps = ["Microsoft Word", "Microsoft Excel", "Microsoft PowerPoint", "Microsoft Outlook"];
+
+  it("picks each one by itself, and leaves those picked already", async () => {
+    const picked = office(apps);
+    const [h] = scan(newScanState()).handles;
+    const r = await fill(h, { type: "intended", answer: "Microsoft Excel, Microsoft Word" }, deps);
+    expect(r).toMatchObject({ outcome: "ok" });
+    expect([...picked].sort()).toEqual(["Microsoft Excel", "Microsoft Word"]);
+    const all = { type: "intended", answer: "Microsoft Excel | Microsoft Word | Microsoft PowerPoint" } as const;
+    expect(await fill(h, all, deps)).toMatchObject({ outcome: "ok" });
+    expect(await fill(h, all, deps)).toMatchObject({ outcome: "ok" });
+    expect([...picked].sort()).toEqual(["Microsoft Excel", "Microsoft PowerPoint", "Microsoft Word"]);
+  });
+
+  it("keeps an option whole when its own text holds a comma", async () => {
+    const picked = office(["Vancouver, BC", "Victoria, BC"]);
+    const [h] = scan(newScanState()).handles;
+    expect(await fill(h, { type: "intended", answer: "Vancouver, BC" }, deps)).toMatchObject({ outcome: "ok" });
+    expect(picked).toEqual(["Vancouver, BC"]);
+  });
+
+  it("takes one pick where the box takes one", async () => {
+    const picked = office(["Vancouver, BC", "Victoria, BC"], false);
+    const [h] = scan(newScanState()).handles;
+    await fill(h, { type: "intended", answer: "Vancouver, BC" }, deps);
+    expect(picked).toEqual(["Vancouver, BC"]);
+  });
+});

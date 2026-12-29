@@ -156,6 +156,36 @@ async function pickSeveral(h: FieldHandle, answer: string): Promise<FillResult |
   return shown.length ? { outcome: "ok", shown: shown.join(", ") } : null;
 }
 
+/** react-select's box of several picks, marked only on its value container. */
+const SEVERAL = "[class*='value-container--is-multi']";
+
+/**
+ * Several answers in a suggestion box that takes them one by one, beside the picks it shows and no longer lists. Typed
+ * whole, ADP's "Select all that apply" took the first of them, and each review of the rest found it "not among its
+ * options". Null when the box takes one, or an option's own text holds the comma.
+ */
+async function typeSeveral(
+  h: FieldHandle,
+  answer: string,
+  pick: (answer: string, options: string[]) => Promise<number | null>,
+): Promise<FillResult | null> {
+  const box = h.el.closest(SEVERAL);
+  const parts = [...new Set(answer.split(/ \| |[,;] /).map((p) => p.trim()))].filter(Boolean);
+  if (!box || parts.length < 2) return null;
+  const has = (p: string) =>
+    [...box.querySelectorAll("[class*='multi-value__label']")].some(
+      (c) => normalize(c.textContent ?? "") === normalize(p),
+    );
+  if (!answer.includes(" | ") && !parts.some(has)) {
+    const whole = await fillTypeahead(h, answer, answer, async (o) => localMatch(answer, o));
+    if (has(answer)) return whole;
+  }
+  const shown: string[] = [];
+  for (const p of parts)
+    if (has(p) || (await fillTypeahead(h, p, p, (o) => pick(p, o))).outcome === "ok") shown.push(p);
+  return shown.length ? { outcome: "ok", shown: shown.join(", ") } : null;
+}
+
 async function dispatchKind(h: FieldHandle, op: FillOp, deps: EngineDeps): Promise<FillResult> {
   const kind = h.desc.kind;
   if (op.type === "clear") return clearValue(h);
@@ -252,10 +282,10 @@ async function dispatchKind(h: FieldHandle, op: FillOp, deps: EngineDeps): Promi
     case "typeahead": {
       const answer = answerOf(op);
       const query = op.type === "intended" ? op.query || answer : answer;
-      const r = await fillTypeahead(h, query, answer, async (o) => {
-        const local = localMatch(answer, o);
-        return local ?? (await deps.choose(h, answer, o))?.[0] ?? null;
-      });
+      const pick = async (a: string, o: string[]) => localMatch(a, o) ?? (await deps.choose(h, a, o))?.[0] ?? null;
+      const several = await typeSeveral(h, answer, pick);
+      if (several) return several;
+      const r = await fillTypeahead(h, query, answer, (o) => pick(answer, o));
       // How they heard, with no option for it ("Company website" on 1Password's list, which lists only as you type).
       if (r.outcome === "flag" && RE_HEARD_Q.test(h.desc.label) && normalize(answer) !== "other")
         return fillTypeahead(h, "Other", "Other", async (o) => localMatch("Other", o));
