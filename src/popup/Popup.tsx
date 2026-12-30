@@ -474,7 +474,7 @@ export function Popup() {
           <p id="queued-batch-help" class="help">
             {!yolo.batchSize
               ? "Set Applications per batch above 0 in Settings → YOLO mode."
-              : "Apply queued: one batch from the queue. Turns YOLO on, resets the timer."}
+              : "Apply queued: one batch from the queue. Resets the timer. If YOLO is off, it turns on only for this batch."}
           </p>
           {batchError && (
             <p class="err" role="alert">

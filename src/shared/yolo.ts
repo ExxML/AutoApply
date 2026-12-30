@@ -404,6 +404,8 @@ export const YoloStateSchema = z.object({
   batchJobs: strs(),
   /** This batch uses the existing queue, without discovery or automatic top-ups. */
   queueOnlyBatch: b(false),
+  /** Apply queued jobs turned YOLO on just for this batch: off again once it's done, and no other batch until then. */
+  offAfterBatch: b(false),
   pausedUntil: z.number().catch(0),
   pauseReason: z.string().catch(""),
   gmailNeedsAuth: b(false),

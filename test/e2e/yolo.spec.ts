@@ -1017,18 +1017,26 @@ for (const enabled of [false, true]) {
     const apply = page.getByRole("button", { name: "Apply queued jobs" });
     await expect(apply).toBeEnabled();
     await apply.click();
-    await expect(page.getByRole("switch", { name: "YOLO Mode" })).toBeChecked();
+    const toggle = page.getByRole("switch", { name: "YOLO Mode" });
+    await expect(toggle).toBeChecked();
     await expect
       .poll(async () => (await storage<Application[]>(sw, "applications")).length, { timeout: 90_000 })
       .toBe(2);
     const state = await storage<{ batchAt: number; queueOnlyBatch: boolean }>(sw, "yoloState");
     expect(state).toMatchObject({ queueOnlyBatch: true });
     expect(state.batchAt).toBeGreaterThan(batchAt);
-    expect(await sw.evaluate(() => chrome.alarms.get("yolo"))).toMatchObject({
-      scheduledTime: state.batchAt + 120 * 60_000,
-      periodInMinutes: 120,
-    });
-    await expect(apply).toBeDisabled();
+    const alarm = () => sw.evaluate(() => chrome.alarms.get("yolo"));
+    if (enabled) {
+      await expect(toggle).toBeChecked();
+      expect(await alarm()).toMatchObject({ scheduledTime: state.batchAt + 120 * 60_000, periodInMinutes: 120 });
+    } else {
+      // On only for the batch.
+      await expect(toggle).not.toBeChecked();
+      await expect.poll(alarm).toBeUndefined();
+    }
+    // An empty queue: disabled while YOLO is on, and gone once it's off.
+    if (enabled) await expect(apply).toBeDisabled();
+    else await expect(apply).toHaveCount(0);
     expect(requests).toBe(0);
     expect(await storage(sw, "applications")).toEqual(
       expect.arrayContaining([expect.objectContaining({ key: "previous", status: "submitted" })]),

@@ -392,7 +392,7 @@ let toppingUp = false;
 let dryBatch = 0;
 
 /** Gives a manually started batch a fresh count and a full interval before the next scheduled discovery. */
-async function resetBatch(queueOnlyBatch = false) {
+async function resetBatch(queueOnlyBatch = false, offAfterBatch = false) {
   const batchAt = Date.now();
   await chrome.alarms.create(CHECK, {
     when: batchAt + yolo.intervalMin * 60_000,
@@ -403,6 +403,7 @@ async function resetBatch(queueOnlyBatch = false) {
     batchAt,
     batchJobs: [],
     queueOnlyBatch,
+    offAfterBatch,
     pauseReason: state.pausedUntil > batchAt ? state.pauseReason : "",
   });
 }
@@ -427,6 +428,8 @@ function cycle(topUp = false): Promise<void> {
       if (!yolo.enabled || !yolo.queries.length) return;
       if (!topUp) {
         const state = await store.get("yoloState");
+        // The queued jobs' batch isn't done: it goes on (a restart may have stopped it) instead of a new one starting.
+        if (state.offAfterBatch) return void pump();
         await setState({
           batchAt: Date.now(),
           batchJobs: [],
@@ -609,6 +612,12 @@ async function pump() {
     if (await getRun()) return;
     const state = await store.get("yoloState");
     if (state.pausedUntil > Date.now()) return;
+    // Before the review limit, which the batch's last job may have reached.
+    if (yolo.enabled && state.offAfterBatch && ((await batchFull()) || !(await store.get("yoloQueue")).length)) {
+      yolo = { ...yolo, enabled: false };
+      // Its change listener clears the timer, then pumps for what runs with YOLO off.
+      return void (await store.set({ yolo }));
+    }
     // The user finished a resumed run's step and pressed Continue YOLO: first, they're waiting on it.
     const go = await takeContinued();
     if (go) return void (await adoptRun(go));
@@ -709,7 +718,8 @@ async function pump() {
         return rest.filter((i) => i.key !== first?.key);
       });
     }
-    if (!item) return;
+    // Nothing left was worth attempting: the batch is done.
+    if (!item) return void (pumpAgain ||= state.offAfterBatch);
     if (!tabbed && RE_BOARD_KEY.test(item.key)) {
       // Out of the queue already: put back if the browser closes meanwhile (recoverLost).
       await store.set({ yoloInFlight: item });
@@ -1626,7 +1636,7 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
       queueOnlyBatch: state.queueOnlyBatch,
       blocked: apps.filter((a) => a.status === "blocked").length,
       pendingReviews: apps.filter(pendingReview).length,
-      nextCheckAt: alarm?.scheduledTime ?? null,
+      nextCheckAt: state.offAfterBatch ? null : (alarm?.scheduledTime ?? null),
       running: run?.mode === "apply" ? `${run.item.company} – ${run.item.title}` : null,
       phase:
         run?.mode === "apply"
@@ -1670,7 +1680,7 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
   async YOLO_SET({ enabled }) {
     const blocked = enabled ? await resumeBlocker() : "";
     if (blocked) return { error: { kind: "other", message: blocked } };
-    if (enabled) await setState({ queueOnlyBatch: false });
+    if (enabled) await setState({ queueOnlyBatch: false, offAfterBatch: false });
     yolo = { ...yolo, enabled };
     await store.set({ yolo });
     // The new alarm's first firing, 30 s on, starts the first batch.
@@ -1703,7 +1713,8 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
       return { error: { kind: "other", message: "No queued jobs to apply to." } };
     const blocked = await resumeBlocker();
     if (blocked) return { error: { kind: "other", message: blocked } };
-    await resetBatch(true);
+    // Clicked again during such a batch, YOLO is on only because of the first click.
+    await resetBatch(true, !yolo.enabled || (await store.get("yoloState")).offAfterBatch);
     if (!yolo.enabled) {
       yolo = { ...yolo, enabled: true };
       await store.set({ yolo });

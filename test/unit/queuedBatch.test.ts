@@ -212,9 +212,10 @@ describe("apply queued jobs", () => {
       });
       await submitted(first);
       await submitted(await running("second"));
-      await vi.waitFor(async () => expect((await status()).paused).toBe("Batch done"));
-      // Done, not held up: a job is still queued.
-      expect((await status()).phase).toBe("waiting");
+      // Done: YOLO is as it was before the click, with a job still queued.
+      if (enabled) await vi.waitFor(async () => expect((await status()).paused).toBe("Batch done"));
+      await vi.waitFor(async () => expect(!!(await chrome.alarms.get("yolo"))).toBe(enabled));
+      expect(await status()).toMatchObject({ enabled, phase: "waiting" });
       expect(await runner.getRun()).toBeNull();
       expect((await chrome.storage.local.get("yoloQueue")).yoloQueue).toEqual([job("third")]);
       expect(discovery.discover).not.toHaveBeenCalled();
@@ -312,15 +313,88 @@ describe("apply queued jobs", () => {
     expect(discovery.discover).not.toHaveBeenCalled();
   });
 
-  it.each(["scheduled", "forced"])("returns to normal discovery for the next %s batch", async (next) => {
+  const fire = async (name: string) =>
+    vi.mocked(chrome.alarms.onAlarm.addListener).mock.calls[0][0]({
+      ...(await chrome.alarms.get(name))!,
+      scheduledTime: Date.now(),
+    });
+
+  it("held up in a batch that turned YOLO on, starts no other batch, then does what's left and turns off", async () => {
     await setup();
+    await request();
+    await submitted(await running("first"));
+    const second = await running("second");
+    await coordinator.yoloHandlers.YOLO_RESULT!(
+      {
+        type: "YOLO_RESULT",
+        runId: second.id,
+        result: { status: "failed", reason: "limit", retryAt: Date.now() + 60_000 },
+      },
+      sender(second),
+    );
+    await vi.waitFor(async () => expect((await status()).paused).toBe("AI usage limit reached"));
+    const { batchAt } = (await chrome.storage.local.get<{ yoloState: YoloState }>("yoloState")).yoloState;
+    // The schedule comes round meanwhile.
+    await fire("yolo");
+    await new Promise((r) => setTimeout(r, 50));
+    expect(await status()).toMatchObject({ enabled: true, phase: "paused", attemptedBatch: 1, nextCheckAt: null });
+    expect((await chrome.storage.local.get("yoloState")).yoloState).toMatchObject({ batchAt, queueOnlyBatch: true });
+    await fire("yolo-resume");
+    await submitted(await running("second"));
+    await vi.waitFor(async () => expect((await status()).enabled).toBe(false));
+    expect(await status()).toMatchObject({ attemptedBatch: 2, queued: 1 });
+    expect(await runner.getRun()).toBeNull();
+    expect(discovery.discover).not.toHaveBeenCalled();
+  });
+
+  it("turns YOLO off when the batch's last job reaches the review limit, or none left is worth attempting", async () => {
+    await setup({ submissionReview: { ...defaultYolo().submissionReview, mode: "all", maxPending: 1 } });
+    const pending = ApplicationSchema.parse({ key: "r", url: "https://x/r", status: "review", review: {}, at: 1 });
+    const done = ApplicationSchema.parse({
+      key: "first",
+      url: "https://example.com/first",
+      status: "submitted",
+      at: 1,
+    });
+    await chrome.storage.local.set({ applications: [pending], yoloQueue: [job("first")] });
+    await request();
+    await vi.waitFor(async () => expect((await status()).paused).toMatch(/^Review limit reached/));
+    expect((await status()).enabled).toBe(true);
+    // The batch's places are used up: the limit no longer holds anything.
+    const { yoloState } = await chrome.storage.local.get<{ yoloState: YoloState }>("yoloState");
+    await chrome.storage.local.set({ yoloState: { ...yoloState, batchJobs: ["r", "x"] } });
+    await fire("yolo");
+    await vi.waitFor(async () => expect((await status()).enabled).toBe(false));
+
+    await chrome.storage.local.set({ applications: [done] });
+    await request();
+    await vi.waitFor(async () => expect(await status()).toMatchObject({ enabled: false, queued: 0 }));
+    expect(await runner.getRun()).toBeNull();
+  });
+
+  it("clicked again during its batch, still turns YOLO off after; turned on by the user since, leaves it on", async () => {
+    await setup({ batchSize: 1, boards: [], jobright: [] });
+    await request();
+    const first = await running("first");
+    await request();
+    await submitted(first);
+    await vi.waitFor(async () => expect((await status()).enabled).toBe(false));
+    await request();
+    const second = await running("second");
+    await coordinator.yoloHandlers.YOLO_SET!({ type: "YOLO_SET", enabled: true }, {});
+    await submitted(second);
+    await vi.waitFor(async () => expect((await status()).paused).toBe("Batch done"));
+    expect((await status()).enabled).toBe(true);
+  });
+
+  it.each(["scheduled", "forced"])("returns to normal discovery for the next %s batch", async (next) => {
+    await setup({ enabled: true });
     await request();
     await running("first");
     if (next === "forced") {
       await coordinator.yoloHandlers.YOLO_FORCE_BATCH!({ type: "YOLO_FORCE_BATCH" }, {});
     } else {
-      const alarm = (await chrome.alarms.get("yolo"))!;
-      vi.mocked(chrome.alarms.onAlarm.addListener).mock.calls[0][0]({ ...alarm, scheduledTime: Date.now() });
+      await fire("yolo");
     }
     await vi.waitFor(() => expect(discovery.discover).toHaveBeenCalledTimes(1));
     expect((await status()).queueOnlyBatch).toBe(false);
@@ -373,7 +447,7 @@ describe("apply queued jobs", () => {
 
     it("puts a job back to wait for a locked account, and goes on with the others", async () => {
       const until = Date.now() + 60_000;
-      await setup();
+      await setup({ enabled: true });
       await chrome.storage.local.set({
         vault: { "example.com|first": vaulted },
         accountState: { "example.com|first": { resetAt: 0, until, why: "locked", locked: true } },

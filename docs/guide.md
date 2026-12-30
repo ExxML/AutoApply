@@ -227,6 +227,8 @@ For a career site, enter the page that lists the jobs, not the homepage. If its 
 | **Apply queued jobs**      | Starts a batch from the queue without looking for new jobs                      |
 | **YOLO apply to job tabs** | Applies to every job posting open in this window. Works even with YOLO Mode off |
 
+If YOLO Mode is off, **Apply queued jobs** turns it on for that batch, then off again. If the batch is held up, such as by an AI usage limit, YOLO Mode stays on until the batch can finish.
+
 **YOLO apply to job tabs submits applications too.** It ignores your search filters and batch size, but follows your review rules and skips jobs you already applied to.
 
 ### Where it works
