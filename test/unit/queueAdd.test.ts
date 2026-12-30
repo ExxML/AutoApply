@@ -63,6 +63,15 @@ describe("queue jobs by hand", () => {
     expect(board.postedAt).toBe(board.addedAt);
   });
 
+  it("marks a queued maybe the user adds too as wanted", async () => {
+    const queued = (id: string, maybe?: string) =>
+      QueueItemSchema.parse({ key: `lever:${id}`, url: `https://jobs.lever.co/acme/${id}`, maybe });
+    await chrome.storage.local.set({ yoloQueue: [queued("1", "Title"), queued("2", "Title"), queued("3")] });
+    const r = await add(["1", "3"].map((id) => ({ url: `https://jobs.lever.co/acme/${id}`, company: "Acme", title: "Intern" }))); // prettier-ignore
+    expect(r).toMatchObject({ added: 0, skipped: [{ reason: "Already queued" }, { reason: "Already queued" }] });
+    expect((await queue()).map((i) => i.wanted)).toEqual([true, undefined, undefined]);
+  });
+
   it("puts them first, last, or by the apply order, earliest queued first", () => {
     const items = [
       { source: "linkedin", postedAt: 30, addedAt: 1 },

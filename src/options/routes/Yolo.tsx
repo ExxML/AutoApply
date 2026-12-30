@@ -412,6 +412,18 @@ const PARTIAL_HELP: Record<YoloConfig["partialAvailability"], string> = {
   skip: "You must be free for the whole job. Can miss jobs whose dates are negotiable.",
 };
 
+const UNCLEAR_NAMES: [YoloConfig["unclearTitles"], string][] = [
+  ["apply", "Apply unless clearly different"],
+  ["only", "Apply only if clearly a match"],
+  ["skip", "Skip"],
+];
+const UNCLEAR_HELP: Record<YoloConfig["unclearTitles"], string> = {
+  apply:
+    "For titles like “Engineering Intern”. YOLO reads the posting and skips only clearly different jobs. You miss the fewest jobs, but some you apply to won’t fit.",
+  only: "For titles like “Engineering Intern”. YOLO reads the posting and applies only if it clearly fits your searches. Fewer wrong applications, but you can miss a job whose posting is vague.",
+  skip: "For titles like “Engineering Intern”. YOLO never applies to these, and doesn’t check job titles with AI. Fewest wrong applications, but you miss every fitting job with an unclear title.",
+};
+
 /** Whether the job's dates are checked against the Profile's, and how strictly. */
 function AvailabilityFilter(props: { y: YoloConfig; set: (p: Partial<YoloConfig>) => void }) {
   const { y, set } = props;
@@ -540,7 +552,7 @@ export function Yolo() {
         <h2>Jobs to find</h2>
         <p class="help above">
           YOLO queues a job when its title matches a search query and no filter below rules it out. Missing or unclear
-          details never rule a job out.
+          details don’t rule a job out, unless you choose so for unclear titles.
         </p>
         <div class="form">
           <TagInput
@@ -595,7 +607,13 @@ export function Yolo() {
             </li>
             <li>
               <strong>Unclear titles</strong>, like “Engineering Intern”, are applied to last. YOLO reads the posting
-              first, and skips the job if it’s clearly another kind of work.
+              first, and “Jobs with unclear titles” decides how sure it must be. If the posting can’t be read or the AI
+              doesn’t answer, YOLO applies.
+            </li>
+            <li>
+              <strong>Changing “Jobs with unclear titles”:</strong> “Skip” moves such jobs from the queue to Jobs left
+              out. If you change it back, the next source check queues those it still finds. Jobs skipped by “Apply only
+              if clearly a match” are checked again.
             </li>
             <li>
               <strong>Skip titles with:</strong> capitals don’t matter, and punctuation separates words. “lead” skips
@@ -624,6 +642,13 @@ export function Yolo() {
               help="Finds jobs whose titles say your search in other words, or in another language. It only adds jobs, never removes them."
               checked={y.aiRelevanceCheck}
               onChange={(aiRelevanceCheck) => set({ aiRelevanceCheck })}
+            />
+            <SelectInput
+              label="Jobs with unclear titles"
+              help={UNCLEAR_HELP[y.unclearTitles]}
+              value={y.unclearTitles}
+              options={UNCLEAR_NAMES}
+              onChange={(v) => set({ unclearTitles: v as YoloConfig["unclearTitles"] })}
             />
             <Toggle
               label="Skip jobs I’m not eligible for"

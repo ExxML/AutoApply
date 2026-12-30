@@ -14,7 +14,7 @@ import {
   type Yolo,
 } from "../../shared/yolo";
 import { boardOf, careerSite, findOnEmployerBoard, type Fetcher } from "./careers";
-import { checkedFor } from "./eligible";
+import { checkedNow } from "./eligible";
 import { judge, type Judged } from "./filter";
 import { altKey, jobKey, maybeSame, Postings, recordKey, sameKey, samePosting, type Posting } from "./jobKey";
 import { loadPlaces } from "./places";
@@ -69,6 +69,8 @@ const LINKEDIN_COOLDOWN_MS = 30_000;
 const LINKEDIN_ROUNDS = 8;
 /** Jobright recommendation pages of 20 (~240 kB each) read per cycle; the feed held 160 jobs (live, 2026-11-03). */
 const JOBRIGHT_PAGES = 15;
+/** Why a maybe is left out when the user skips them. */
+export const UNCLEAR = "Unclear title (you chose to skip these)";
 const NO_OWN = "No posting on the employer's own site";
 
 export interface DiscoverDeps {
@@ -110,13 +112,13 @@ export function applied(apps: Application[], p: Posting, reapplyManual: boolean)
 
 /**
  * The applications but those skipped for dates the user is free for by now, or for a requirement checked against
- * another Profile or other searches (`asked`: today's, from `checkedFor`): YOLO may apply to them after all.
+ * another Profile, other searches or settings (`asked`: today's, from `checkedNow`): YOLO may apply to them after all.
  */
-export const standing = (apps: Application[], free: Free | null, asked: string) =>
+export const standing = (apps: Application[], free: Free | null, asked: string[]) =>
   apps.filter(
     (a) =>
       a.status !== "skipped" ||
-      !((a.term && (!free || verdict(a.term, free) !== "out")) || (a.unfit && a.unfit !== asked)),
+      !((a.term && (!free || verdict(a.term, free) !== "out")) || (a.unfit && !asked.includes(a.unfit))),
   );
 
 /** A requeued job's `postedAt`: it runs next, whatever the order. */
@@ -221,16 +223,17 @@ export async function discover(d: DiscoverDeps): Promise<number> {
   const { yolo: y } = d;
   const now = d.now ?? Date.now();
   const [s, running] = await Promise.all([
-    store.getMany(["applications", "yoloQueue", "employerBoards", "profile", "yoloTitles"]),
+    store.getMany(["applications", "yoloQueue", "employerBoards", "profile", "yoloTitles", "yoloLeftOut"]),
     getRun(),
   ]);
   const free = whenFree(s.profile, y);
-  const apps = standing(s.applications, free, checkedFor(s.profile, y));
+  const apps = standing(s.applications, free, checkedNow(s.profile, y));
   const sift = (l: Listing): Judged => {
     const j = judge(l, y, now);
     if (j.fit === "no") return j;
     const outside = titleOutside(l.title, l.location, free);
-    return outside ? { fit: "no", reason: outside.reason } : j;
+    if (outside) return { fit: "no", reason: outside.reason };
+    return j.fit === "maybe" && y.unclearTitles === "skip" ? { fit: "no", reason: UNCLEAR } : j;
   };
   const found: Listing[] = [];
   const t = await startSourceCheck(y, !!d.topUp, now);
@@ -593,7 +596,8 @@ export async function discover(d: DiscoverDeps): Promise<number> {
     if (taken(l, p)) continue;
     t.count(l, "fresh");
     const judged = sift(l);
-    if (judged.title && d.titles) untitled.push({ l, p });
+    // The AI only finds more unclear titles.
+    if (judged.title && d.titles && y.unclearTitles !== "skip") untitled.push({ l, p });
     else await consider(l, p, judged);
   }
   // Each title once, until the searches change: the AI's answer isn't always the same, so a new one isn't sought.
@@ -627,6 +631,9 @@ export async function discover(d: DiscoverDeps): Promise<number> {
     );
   }
 
+  // Left out by the user's change of `unclearTitles` during this check (index.ts), which found them still queued.
+  const had = new Set(s.yoloLeftOut.map((l) => l.key));
+  for (const l of await store.get("yoloLeftOut")) if (!had.has(l.key) && !left.has(l.key)) left.set(l.key, l);
   await store.set({
     employerBoards: s.employerBoards,
     yoloTitles: { searches, means: Object.fromEntries([...means].slice(-MAX_TITLES)) },

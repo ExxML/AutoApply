@@ -118,8 +118,15 @@ const level = (p: Candidate) => Math.max(-1, ...p.education.map((e) => LEVELS.in
 const graduations = (p: Candidate) =>
   p.education.map((e) => e.expectedGraduation || e.endDate).filter((d) => /^\d{4}-\d\d/.test(d));
 
-/** What an answer depends on: a job skipped for a requirement is checked again once this changes. */
-export const checkedFor = (p: Candidate, y: Pick<Yolo, "skipIneligible" | "queries">): string =>
+/**
+ * What an answer depends on: a job skipped for a requirement is checked again once this changes. `strict`: it was
+ * skipped while only clear matches were applied to, so on that setting too.
+ */
+export const checkedFor = (
+  p: Candidate,
+  y: Pick<Yolo, "skipIneligible" | "queries" | "unclearTitles">,
+  strict = false,
+): string =>
   JSON.stringify([
     y.queries,
     y.skipIneligible && [
@@ -128,7 +135,13 @@ export const checkedFor = (p: Candidate, y: Pick<Yolo, "skipIneligible" | "queri
       p.workAuthorization.noOtherCitizenship,
       p.education.map((e) => [e.degreeLevel, e.expectedGraduation || e.endDate]),
     ],
+    ...(strict ? [y.unclearTitles] : []),
   ]);
+/** Both kinds, as things are now: a job skipped against anything else is checked again. */
+export const checkedNow = (...of: Parameters<typeof checkedFor>): string[] => [
+  checkedFor(of[0], of[1]),
+  checkedFor(of[0], of[1], true),
+];
 
 /** Whether the Profile says the candidate isn't a citizen of any of these; false when it doesn't say. */
 function notCitizen(p: Candidate, countries: string[], residents: boolean): boolean {
@@ -215,6 +228,13 @@ const WHY: Record<Kind, string> = {
   graduation: "Your graduation date is outside what it asks",
 };
 const plain = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim(); // prettier-ignore
+
+export const NOT_CLEARLY = "Its title is unclear, and its posting doesn't clearly match your searches";
+/** Less isn't a posting: a page still loading, or a title alone. */
+const READABLE = 200;
+/** Whether a posting that could be read isn't surely for what the user searches; false when the AI didn't say. */
+export const doubtful = (q: Question, v: Verdict, text: string): boolean =>
+  q.role && !!v.role && v.role !== "same" && text.length >= READABLE;
 
 /** A quote of another field that isn't one: software is in it. */
 const RE_SOFTWARE = /\b(software|programming|coding|developers?|web|apps?|applications?)\b/i;

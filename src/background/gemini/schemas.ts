@@ -250,7 +250,8 @@ export const NeedsZ = z.object({
       to: z.string().nullish(),
     }),
   ),
-  role: z.enum(["same", "unsure", "field", "level"]).catch("unsure"),
+  // Unread is no answer, not doubt: doubt can skip a job (`unclearTitles`).
+  role: z.enum(["same", "unsure", "field", "level"]).optional().catch(undefined),
   quote: z.string().catch(""),
 });
 

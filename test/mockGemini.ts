@@ -410,7 +410,11 @@ export class MockGemini {
           : [],
       );
       const quote = /inspect bridges[^.]*/i.exec(String(payload.posting ?? ""))?.[0] ?? "";
-      return send(200, reply({ needs, role: quote ? "field" : "same", quote }), call);
+      return send(
+        200,
+        reply({ needs, role: quote ? "field" : /many teams/.test(String(payload.posting)) ? "unsure" : "same", quote }),
+        call,
+      );
     }
     if (kind === "essay")
       return send(

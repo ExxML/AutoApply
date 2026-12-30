@@ -189,6 +189,14 @@ On a timer, YOLO Mode checks your sources, adds matching jobs to a queue, and ap
 
 A job's title must have every word of at least one search query, or a synonym ("Co-op" for "intern"). A job is left out only when something it states rules it out: its title, location, age, dates or an excluded word. If that's missing or unclear, it is queued. A city in **Locations** also covers the rest of its state or province, so nearby towns aren't missed. Jobs with an unclear title, like "Engineering Intern", are applied to last, after YOLO checks their posting.
 
+**Jobs with unclear titles** sets how sure YOLO must be of those:
+
+- **Apply unless clearly different** (default) skips a job only if its posting is plainly for other work. You miss the fewest jobs, but some you apply to won't fit.
+- **Apply only if clearly a match** skips a job unless its posting clearly fits your searches. You send fewer wrong applications, but can miss a job whose posting is vague. If the AI doesn't answer or the posting can't be read, YOLO applies. Skipped jobs are listed under **Applications**, where you can choose **Apply anyway**.
+- **Skip** never applies to them, and doesn't check job titles with AI. You miss every fitting job with an unclear title. They are listed under **Jobs left out**, where you can choose **Queue anyway**.
+
+If you switch to **Skip**, unclear jobs already in the queue move to **Jobs left out**. If you switch away from it, the next source check queues the ones it still finds. Jobs skipped by **Apply only if clearly a match** are checked again after any change. Jobs you queue yourself are never skipped by this setting.
+
 **Skip titles with** leaves out every job with one of your words or phrases in its title. Only whole words count, in capitals or not, and punctuation separates words: "lead" skips "Intern, Lead Generation" but not "Leadership", and "phd" skips "Intern (BS/MS/PhD)". You can still queue these under **Jobs left out**.
 
 **Check job titles with AI** (on by default) finds titles that mean one of your searches in other words. It never leaves out a job.

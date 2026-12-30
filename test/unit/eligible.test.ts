@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ineligible, questions, type Need, type Verdict } from "../../src/background/yolo/eligible";
+import { doubtful, ineligible, questions, type Need, type Verdict } from "../../src/background/yolo/eligible";
 import { NeedsZ } from "../../src/background/gemini/schemas";
 import { ProfileSchema } from "../../src/shared/profileSchema";
 
@@ -164,11 +164,23 @@ describe("eligibility", () => {
     expect(say({ quote: "inspect bridges" }, false)).toBeNull();
   });
 
+  it("is in doubt only of a maybe the AI answered for, with a posting to read", () => {
+    const text = "You will join one of our many teams and learn how we work. ".repeat(5);
+    const doubt = (role?: Verdict["role"], maybe = true, t = text) =>
+      doubtful(questions(`Applicants must be U.S. citizens. ${t}`, person(), maybe)!, { needs: [], role }, t);
+    expect((["unsure", "field", "level"] as const).map((r) => doubt(r))).toEqual([true, true, true]);
+    expect(doubt("same")).toBe(false);
+    expect(doubt(undefined)).toBe(false);
+    expect(doubt("unsure", false)).toBe(false);
+    expect(doubt("unsure", true, "Loading…")).toBe(false);
+  });
+
   it("reads the AI's reply with parts left out or null", () => {
     expect(NeedsZ.parse({ needs: [{ i: 0, kind: "citizenship", firm: true, countries: null }] })).toEqual({
       needs: [{ i: 0, kind: "citizenship", firm: true, countries: null }],
-      role: "unsure",
       quote: "",
     });
+    // No answer, or none we know, isn't "unsure", which can skip a job.
+    expect(NeedsZ.parse({ needs: [], role: "maybe" }).role).toBeUndefined();
   });
 });

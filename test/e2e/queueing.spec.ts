@@ -116,10 +116,73 @@ test("checks the role of a job whose title was unsure", async ({ sw }) => {
   expect((await apps(sw))[0]!.reason).toMatch(/^Another kind of job than you search for: “inspect bridges/);
 });
 
+test("skips an unclear title that isn't clearly a match when asked to, then applies anyway", async ({
+  sw,
+  page,
+  mock,
+}) => {
+  test.setTimeout(150_000);
+  await seed(sw, { caps: true, profile });
+  await run(sw, { url: posting("vague"), title: "Engineering Intern", maybe: "Title" }, { unclearTitles: "only" });
+  await expect.poll(async () => (await apps(sw))[0]?.status, { timeout: 60_000 }).toBe("skipped");
+  const reason = "Its title is unclear, and its posting doesn't clearly match your searches";
+  expect((await apps(sw))[0]!.reason).toBe(reason);
+  await page.goto(settings(sw, "applications"));
+  await expect(page.getByText(reason)).toBeVisible();
+  await page.getByRole("button", { name: "Apply anyway" }).click();
+  await expect.poll(async () => (await apps(sw))[0]?.status, { timeout: 80_000 }).toBe("submitted");
+  expect(mock.calls.filter((c) => c.kind === "needs")).toHaveLength(1);
+});
+
+test("leaves out unclear titles when they are skipped, queued ones too, and applies to one put back", async ({
+  sw,
+  page,
+  mock,
+}) => {
+  test.setTimeout(150_000);
+  await seed(sw, { caps: true, profile });
+  const feed = [
+    row("Software Intern", "https://jobs.example.com/jobs/1001"),
+    row("Computer Science Intern", posting("vague")),
+    row("Marketing Intern", "https://jobs.example.com/jobs/1002"),
+  ];
+  const yolo = { ...base, batchSize: 0, feeds: [listed(feed)] };
+  await sw.evaluate((yolo) => chrome.storage.local.set({ yolo }), { ...yolo, aiRelevanceCheck: false });
+  const queue = async () => ((await storage<QueueItem[] | undefined>(sw, "yoloQueue")) ?? []).map((i) => i.title);
+  await expect.poll(queue, { timeout: 60_000 }).toEqual(["Software Intern", "Computer Science Intern"]);
+  await page.goto(settings(sw, "yolo"));
+  await page.getByLabel("Jobs with unclear titles").selectOption({ label: "Skip" });
+  await expect.poll(queue).toEqual(["Software Intern"]);
+  if (process.env.AA_SHOT) await page.screenshot({ path: process.env.AA_SHOT, fullPage: true });
+  // The next check leaves it out too, and asks the AI about no title.
+  await sw.evaluate(async (yolo) => {
+    await chrome.storage.local.set({ yolo: { ...yolo, enabled: false }, yoloQueue: [], yoloLeftOut: [] });
+    await chrome.storage.local.set({ yolo });
+  }, { ...yolo, unclearTitles: "skip" }); // prettier-ignore
+  await expect.poll(queue, { timeout: 60_000 }).toEqual(["Software Intern"]);
+  expect(mock.calls).toEqual([]);
+  await page.goto(settings(sw, "applications"));
+  await page.getByText("Last source check").click();
+  await page.getByText("Jobs left out").click();
+  await expect(page.getByText("Unclear title (you chose to skip these)", { exact: true })).toBeVisible();
+  await sw.evaluate((yolo) => chrome.storage.local.set({ yoloQueue: [], yolo }), { ...yolo, unclearTitles: "skip", feeds: [listed(feed.slice(1))], batchSize: 5 }); // prettier-ignore
+  await page.getByRole("button", { name: "Queue Contoso – Computer Science Intern anyway" }).click();
+  await expect.poll(async () => (await apps(sw))[0]?.status, { timeout: 80_000 }).toBe("submitted");
+  expect(mock.calls.filter((c) => c.kind === "needs")).toEqual([]);
+});
+
 for (const [name, query, item, yolo, asked, fail] of [
   ["the check is off", "citizens", {}, { skipIneligible: false }, 0, false],
   ["the AI fails", "citizens", {}, {}, 1, true],
   ["an unsure title turns out to fit", "fits", { title: "Engineering Intern", maybe: "Title" }, {}, 1, false],
+  [
+    "the AI fails on an unclear title that must match",
+    "vague",
+    { title: "Engineering Intern", maybe: "Title" },
+    { unclearTitles: "only" },
+    1,
+    true,
+  ],
   ["a clear title asks nothing", "fits", {}, {}, 0, false],
 ] as const)
   test(`applies when ${name}`, async ({ sw, mock }) => {

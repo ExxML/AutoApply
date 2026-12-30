@@ -18,11 +18,13 @@
     <a href="yolo-apply.html">Apply now</a>
     <script>
       // Named, not dated: digits in the address would read as the posting's number.
-      const year = /^\?(fits|citizens|bridges)$/.test(location.search) ? 2090 : 2089;
+      const year = /^\?(fits|citizens|bridges|vague)$/.test(location.search) ? 2090 : 2089;
       if (location.search === "?citizens")
         document.getElementById("needs").textContent = "Applicants must be U.S. citizens.";
       if (location.search === "?bridges")
         document.getElementById("needs").textContent = "You will inspect bridges with our civil team.";
+      if (location.search === "?vague")
+        document.getElementById("needs").textContent = "You will join one of our many teams.";
       document.getElementById("term").textContent = `Work term: January - April ${year}.`;
     </script>
   </body>

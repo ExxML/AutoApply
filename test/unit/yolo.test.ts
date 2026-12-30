@@ -41,7 +41,7 @@ import {
   sameTitle,
   workdayPosted,
 } from "../../src/background/yolo/careers";
-import { checkedFor } from "../../src/background/yolo/eligible";
+import { checkedFor, checkedNow } from "../../src/background/yolo/eligible";
 import { judge, placeFit, titleFit } from "../../src/background/yolo/filter";
 import { loadPlaces, PLACES_FILE } from "../../src/background/yolo/places";
 import {
@@ -64,7 +64,15 @@ import {
   encrypt,
   newPassword,
 } from "../../src/background/yolo/vault";
-import { applied, discover, inQueueOrder, RETRY, runnable, standing } from "../../src/background/yolo/discover";
+import {
+  applied,
+  discover,
+  inQueueOrder,
+  RETRY,
+  runnable,
+  standing,
+  UNCLEAR,
+} from "../../src/background/yolo/discover";
 import { credit, overdue, woke, type Run } from "../../src/background/yolo/runner";
 import { mapFields } from "../../src/background/services/mapFields";
 import type { Gemini } from "../../src/background/gemini/client";
@@ -77,6 +85,8 @@ import {
   YoloSchema,
   type Application,
   type LeftOut,
+  LeftOutSchema,
+  type Yolo,
   type Listing,
   type QueueItem,
   type SourceCheck,
@@ -1132,11 +1142,29 @@ describe("filters", () => {
     expect(why("Senior Baker", ["senior"], { location: "Paris, France" })).toEqual({ fit: "no", reason: 'Title has "senior"' }); // prettier-ignore
   });
 
+  it("checks a job skipped for not clearly matching again once that setting changes, and no other skipped job", () => {
+    const p = emptyProfile();
+    const only = { ...defaultYolo(), queries: ["Software Intern"], unclearTitles: "only" as const };
+    const left = (strict: boolean, z: Partial<Yolo> = {}) => {
+      const was = ApplicationSchema.parse({
+        key: "k",
+        url: "u",
+        status: "skipped",
+        unfit: checkedFor(p, only, strict),
+      });
+      return standing([was], null, checkedNow(p, { ...only, ...z })).length;
+    };
+    expect([left(true), left(false)]).toEqual([1, 1]);
+    for (const unclearTitles of ["apply", "skip"] as const)
+      expect([left(true, { unclearTitles }), left(false, { unclearTitles })]).toEqual([0, 1]);
+    expect(left(true, { queries: ["Data Intern"] })).toBe(0);
+  });
+
   it("checks a job skipped for a requirement again once the Profile or the searches change", () => {
     const y = { ...defaultYolo(), queries: ["Software Intern"] };
     const p = emptyProfile();
     const was = ApplicationSchema.parse({ key: "k", url: "u", status: "skipped", at: 1, unfit: checkedFor(p, y) });
-    const left = (q = p, z = y) => standing([was], null, checkedFor(q, z)).length;
+    const left = (q = p, z = y) => standing([was], null, checkedNow(q, z)).length;
     expect(left()).toBe(1);
     // Saved as "true" at first.
     expect(ApplicationSchema.parse({ ...was, unfit: true }).unfit).toBe("?");
@@ -1854,6 +1882,33 @@ describe("discovery", () => {
       ["lever:away", "Location"],
       ["lever:other", "Title doesn't match a search"],
     ]);
+  });
+
+  it("leaves out unclear titles when the user skips them, asking the AI about none", async () => {
+    const rows = [
+      feedRow("fit", "Software Intern"),
+      feedRow("maybe", "Computer Science Intern"),
+      feedRow("away", "Computer Science Intern", { location: "London, UK" }),
+      feedRow("other", "Marketing Intern"),
+    ];
+    const titles = vi.fn(async () => new Set([0]));
+    const check = (o: Partial<Yolo>, during = async () => {}) =>
+      discover({ yolo: { ...feedOnly, ...o }, titles, fetch: async () => (await during(), new Response(JSON.stringify(rows))) }); // prettier-ignore
+    expect(await check({ unclearTitles: "skip" })).toBe(1);
+    expect(titles).not.toHaveBeenCalled();
+    expect((await leftOut()).map((l) => [l.key, l.reason, l.open])).toEqual([
+      ["lever:maybe", UNCLEAR, undefined],
+      ["lever:away", "Location", undefined],
+      ["lever:other", "Title doesn't match a search", undefined],
+    ]);
+    // Changed back, they are queued again; "only" decides once the posting is open.
+    expect(await check({ unclearTitles: "only" })).toBe(2);
+    expect(titles).toHaveBeenCalledTimes(1);
+    expect((await queuedJobs()).map((i) => [i.key, !!i.maybe])).toEqual([["lever:fit", false], ["lever:maybe", true], ["lever:other", true]]); // prettier-ignore
+    // One moved out of the queue while a check runs stays listed.
+    const moved = LeftOutSchema.parse({ key: "lever:moved", url: "https://jobs.lever.co/x/moved", reason: UNCLEAR });
+    await check({ unclearTitles: "skip" }, () => chrome.storage.local.set({ yoloLeftOut: [moved] }));
+    expect((await leftOut()).map((l) => l.key)).toContain("lever:moved");
   });
 
   it("isn't hidden from a job by its copy that was left out", async () => {

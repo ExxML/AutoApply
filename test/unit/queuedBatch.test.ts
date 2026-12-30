@@ -1,8 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { ServiceCtx } from "../../src/background/services/mapFields";
+import type { Verdict } from "../../src/background/yolo/eligible";
 import type { Run } from "../../src/background/yolo/runner";
 import type { PageFacts } from "../../src/shared/messages";
-import { ApplicationSchema, defaultYolo, QueueItemSchema, type Yolo, type YoloState } from "../../src/shared/yolo";
+import {
+  ApplicationSchema,
+  defaultYolo,
+  QueueItemSchema,
+  type LeftOut,
+  type QueueItem,
+  type Yolo,
+  type YoloState,
+} from "../../src/shared/yolo";
 import { installChromeMock, installIndexedDbMock } from "./chromeMock";
 
 let coordinator: typeof import("../../src/background/yolo");
@@ -635,5 +644,99 @@ describe("a run back at the same step", () => {
     expect(log[0]).toMatchObject({ first: true, status: "failed", steps: ["form"] });
     expect(JSON.stringify([log[0], log[2]])).not.toMatch(/example|first"[^:]|ada|Your application|Stuck/);
     expect(log[1]).toMatchObject({ key: "second" });
+  });
+});
+
+describe("jobs with unclear titles", () => {
+  const maybe = (key: string, o: Partial<QueueItem> = {}) => ({ ...job(key), maybe: "Title may not match a search", title: "Engineering Intern", ...o }); // prettier-ignore
+  const text = "You will join one of our many teams, learn how we work and help wherever you are needed most. ".repeat(
+    4,
+  );
+  /** What YOLO_TERM answers for a queued job whose posting the AI reads as `role`; null = the AI fails. */
+  async function opened(
+    unclearTitles: Yolo["unclearTitles"],
+    role: Verdict["role"] | null,
+    { item = {}, posting = text, quote = "" }: { item?: Partial<QueueItem>; posting?: string; quote?: string } = {},
+  ) {
+    await setup();
+    await chrome.storage.local.set({ yoloQueue: [maybe("opened", item)] });
+    await request();
+    const run = await running("opened");
+    // Changed once it runs: the setting as it is when the posting is read counts.
+    const { yolo } = await chrome.storage.local.get<{ yolo: Yolo }>("yolo");
+    await chrome.storage.local.set({ yolo: { ...yolo, unclearTitles } });
+    const { url } = run.item;
+    const context = { url, company: "Contoso", jobTitle: "", title: "Engineering Intern", location: "", text: posting, capturedAt: Date.now() }; // prettier-ignore
+    const ask = vi.fn(async () => (role === null ? null : { needs: [], role, quote }));
+    const reason = await coordinator.yoloTerm(sender(run), context, async () => ({ term: [], open: true }), ask);
+    return { reason, unfit: (await runner.getRun())!.unfit, asked: ask.mock.calls.length };
+  }
+  const NOT_CLEARLY = "Its title is unclear, and its posting doesn't clearly match your searches";
+
+  it.each(["unsure", "field", "level"] as const)("applies to one read as %s without proof by default", async (role) => {
+    expect(await opened("apply", role)).toEqual({ reason: "", unfit: undefined, asked: 1 });
+  });
+
+  it.each(["unsure", "field", "level"] as const)("skips one read as %s when it must clearly match", async (role) => {
+    const { reason, unfit } = await opened("only", role);
+    expect(reason).toBe(NOT_CLEARLY);
+    expect(JSON.parse(unfit!).at(-1)).toBe("only");
+  });
+
+  it.each(["apply", "only"] as const)("quotes a posting that shows another kind of job, on “%s”", async (setting) => {
+    const quote = "learn how we work and help wherever";
+    expect((await opened(setting, "field", { quote })).reason).toMatch(/^Another kind of job than you search for/);
+  });
+
+  it.each([
+    ["it matches", "same", {}, 1],
+    ["the AI fails", null, {}, 1],
+    ["the AI gives no role", undefined, {}, 1],
+    ["the posting has no text", "unsure", { posting: "" }, 0],
+    ["the posting is hardly there", "unsure", { posting: "Loading…" }, 1],
+    ["the user added it too", "unsure", { item: { wanted: true } }, 1],
+    ["the user queued it anyway", "unsure", { item: { anyTerm: true } }, 0],
+    ["the user added it", "unsure", { item: { source: "added" } }, 0],
+    ["its title is clear", "unsure", { item: { maybe: undefined } }, 0],
+  ] as const)("applies when only clear matches should be and %s", async (_, role, o, asked) => {
+    expect(await opened("only", role, o)).toEqual({ reason: "", unfit: undefined, asked });
+  });
+
+  it("moves queued ones to the jobs left out once the user skips them, but not one checked or wanted", async () => {
+    await setup({ batchSize: 0 });
+    const had = { key: "old", url: "https://x/old", reason: "Location" };
+    const yoloQueue = [job("clear"), maybe("unclear"), maybe("checked", { anyTerm: true }), maybe("mine", { wanted: true })]; // prettier-ignore
+    await chrome.storage.local.set({ yoloQueue, yoloLeftOut: [had] });
+    const left = async () => {
+      const s = await chrome.storage.local.get<{ yoloQueue: QueueItem[]; yoloLeftOut: LeftOut[] }>(null);
+      return [s.yoloQueue.map((i) => i.key), s.yoloLeftOut.map((l) => [l.key, l.reason])];
+    };
+    const { yolo } = await chrome.storage.local.get<{ yolo: Yolo }>("yolo");
+    await chrome.storage.local.set({ yolo: { ...yolo, unclearTitles: "only" } });
+    await status();
+    expect((await left())[0]).toHaveLength(4);
+    await chrome.storage.local.set({ yolo: { ...yolo, unclearTitles: "skip" } });
+    await vi.waitFor(async () =>
+      expect(await left()).toEqual([
+        ["clear", "checked", "mine"],
+        [
+          ["old", "Location"],
+          ["unclear", discovery.UNCLEAR],
+        ],
+      ]),
+    );
+  });
+
+  it("looks a LinkedIn job the user queues anyway up on the employer's own board", async () => {
+    await setup({ enabled: true });
+    vi.mocked(fetch).mockImplementation(async (url) =>
+      String(url).endsWith("/boards/contoso/jobs")
+        ? new Response(JSON.stringify({ jobs: [{ absolute_url: "https://boards.greenhouse.io/contoso/jobs/1001", title: "Engineering Intern" }] })) // prettier-ignore
+        : new Response("", { status: 404 }),
+    );
+    const l = { key: "linkedin:1", url: "https://www.linkedin.com/jobs/view/1", company: "Contoso", title: "Engineering Intern", source: "linkedin", reason: discovery.UNCLEAR }; // prettier-ignore
+    await chrome.storage.local.set({ yoloQueue: [], yoloLeftOut: [l] });
+    await coordinator.yoloHandlers.YOLO_QUEUE_LEFT!({ type: "YOLO_QUEUE_LEFT", key: "linkedin:1" }, {});
+    expect((await running("greenhouse:1001")).item).toMatchObject({ listing: "linkedin:1", anyTerm: true });
   });
 });

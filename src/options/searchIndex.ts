@@ -63,6 +63,7 @@ const WORDS: Record<string, string> = {
   "yolo.skipCompanies": "exclude block blacklist",
   "yolo.excludeTitleWords": "exclude block senior",
   "yolo.aiRelevanceCheck": "synonyms matches relevance",
+  "yolo.unclearTitles": "maybe strict vague ambiguous",
   "yolo.skipIneligible": "citizenship clearance degree graduation requirements",
   "yolo.realInput": "real clicks typing debugger bot captcha",
   "yolo.verifyLinks": "gmail confirm",

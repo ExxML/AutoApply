@@ -91,8 +91,27 @@ import {
   verifyFailed,
   workdaySent,
 } from "./classify";
-import { applied, discover, indeedSignedOutNow, inQueueOrder, readIndeed, RETRY, runnable, standing } from "./discover";
-import { checkedFor, ineligible, questions, type Question, type Verdict } from "./eligible";
+import {
+  applied,
+  discover,
+  indeedSignedOutNow,
+  inQueueOrder,
+  readIndeed,
+  RETRY,
+  runnable,
+  standing,
+  UNCLEAR,
+} from "./discover";
+import {
+  checkedFor,
+  checkedNow,
+  doubtful,
+  ineligible,
+  NOT_CLEARLY,
+  questions,
+  type Question,
+  type Verdict,
+} from "./eligible";
 import { postingOutside, whenFree, type AskTerm } from "./term";
 import {
   checkGmail,
@@ -547,9 +566,33 @@ const freed = () => {
 /** The applications that still count, as the Profile and settings are now. */
 async function standingNow(apps: Application[]) {
   const profile = await store.get("profile");
-  return standing(apps, whenFree(profile, yolo), checkedFor(profile, yolo));
+  return standing(apps, whenFree(profile, yolo), checkedNow(profile, yolo));
 }
-const RE_BOARD_KEY = /^(glassdoor|indeed|ziprecruiter):/;
+/**
+ * With unclear titles skipped, moves the queued ones to the jobs left out, where the user can queue them again. Not one
+ * whose posting was already checked, or that the user wants.
+ */
+async function setAsideUnclear() {
+  if (yolo.unclearTitles !== "skip") return;
+  const unclear = (i: QueueItem) => !!i.maybe && !i.anyTerm && !i.wanted;
+  const aside = (await store.get("yoloQueue")).filter(unclear);
+  if (!aside.length) return;
+  const had = await store.get("yoloLeftOut");
+  const keys = new Set(aside.map((i) => i.key));
+  // Listed before they leave the queue: stopped in between, none is lost.
+  await store.set({
+    yoloLeftOut: [
+      ...had.filter((l) => !keys.has(l.key)),
+      ...aside.map(({ key, alt, url, company, title, location, source, postedAt }) => ({
+        ...{ key, alt, url, company, title, location, source, postedAt },
+        reason: UNCLEAR,
+      })),
+    ],
+  });
+  await updateQueue((q) => q.filter((i) => !keys.has(i.key) || !unclear(i)));
+}
+/** LinkedIn's only when the user queued one left out: discovery looks the rest up itself. */
+const RE_BOARD_KEY = /^(linkedin|glassdoor|indeed|ziprecruiter):/;
 /** A board's listing as a job on the employer's own posting, if their job board has it; else as it was. */
 async function onEmployerBoard(item: QueueItem): Promise<QueueItem> {
   // A copy: discovery writes the cache back at its end, and would overwrite this.
@@ -562,6 +605,7 @@ async function pump() {
   if (pumping) return void (pumpAgain = true);
   pumping = true;
   try {
+    await setAsideUnclear();
     if (await getRun()) return;
     const state = await store.get("yoloState");
     if (state.pausedUntil > Date.now()) return;
@@ -1256,7 +1300,8 @@ export async function yoloTerm(
     free && postingOutside({ title: item.title, place, text, posted }, free, ask),
     q && askNeeds(item.title, yolo.queries, q),
   ]);
-  const unfit = (q && needs && ineligible(q, needs, text, profile, item.title)) || "";
+  const strict = yolo.unclearTitles === "only" && !item.wanted && !!q && !!needs && doubtful(q, needs, job!.text);
+  const unfit = (q && needs && ineligible(q, needs, text, profile, item.title)) || (strict ? NOT_CLEARLY : "");
   if (!dates?.outside && !dates?.asked && !q) return "";
   const now = await getRun();
   if (now?.id !== run.id) return "";
@@ -1264,7 +1309,7 @@ export async function yoloTerm(
   await saveRun({
     ...now,
     item: { ...now.item, anyTerm: true },
-    ...(dates?.outside ? { term: dates.outside.term } : unfit ? { unfit: checkedFor(profile, yolo) } : {}),
+    ...(dates?.outside ? { term: dates.outside.term } : unfit ? { unfit: checkedFor(profile, yolo, strict) } : {}),
   });
   return dates?.outside?.reason ?? unfit;
 }
@@ -1827,7 +1872,8 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
     await updateQueue((q) => {
       const adding = newJobs(q, items, skipped, "Already queued").map(({ item }) => item);
       added = adding.length;
-      return [...q, ...adding];
+      const mine = new Postings(items.map(({ item }) => item));
+      return [...q.map((i) => (i.maybe && mine.has(i) ? { ...i, wanted: true } : i)), ...adding];
     });
     if (added) void pump();
     return { ok: true, added, skipped };

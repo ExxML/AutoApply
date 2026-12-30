@@ -26,6 +26,9 @@ export const MAX_BATCH_APPLICATIONS = 500;
 /** What YOLO does with a job whose dates only partly fit the user's availability (yolo/term.ts). */
 export const PARTIAL_AVAILABILITY = ["apply", "start", "skip"] as const;
 
+/** What YOLO does with a job whose title may not match a search (`QueueItem.maybe`); "only": applies if its posting does. */
+export const UNCLEAR_TITLES = ["apply", "only", "skip"] as const;
+
 export const REAL_INPUT = ["off", "clicks", "typing", "both"] as const;
 
 const reviewBase = z.object({
@@ -91,6 +94,7 @@ const base = z.object({
   partialAvailability: z.enum(PARTIAL_AVAILABILITY).catch("apply"),
   /** Asks the AI whether titles that match no search mean one in other words (yolo/discover.ts). It rejects none. */
   aiRelevanceCheck: b(true),
+  unclearTitles: z.enum(UNCLEAR_TITLES).catch("apply"),
   /** Skips an opened posting that states a requirement the Profile doesn't meet (yolo/eligible.ts). */
   skipIneligible: b(true),
   boards: z.array(z.enum(BOARDS)).catch(["linkedin", "indeed", "glassdoor", "ziprecruiter"]),
@@ -186,6 +190,8 @@ export const QueueItemSchema = z.object({
   anyTerm: z.boolean().optional().catch(undefined),
   /** Why its title may not fit: applied to after the clear fits, its posting checked for the role (yolo/eligible.ts). */
   maybe: z.string().optional().catch(undefined),
+  /** The user added a job already queued as a maybe: `unclearTitles` doesn't skip it. */
+  wanted: z.boolean().optional().catch(undefined),
 });
 export type QueueItem = z.infer<typeof QueueItemSchema>;
 
@@ -204,6 +210,7 @@ export const ApplicationSchema = QueueItemSchema.omit({
   postedKnown: true,
   anyTerm: true,
   maybe: true,
+  wanted: true,
 }).extend({
   /** Skipped for its dates: the terms it offers (yolo/term.ts), to apply after all once the user is free for one. */
   term: z
@@ -211,8 +218,8 @@ export const ApplicationSchema = QueueItemSchema.omit({
     .optional()
     .catch(undefined),
   /**
-   * Skipped for what its posting asks of applicants: the Profile and searches it was checked against (`checkedFor` in
-   * yolo/eligible.ts), to check it again once they change.
+   * Skipped for what its posting asks of applicants, or for its role: the Profile, searches and settings it was checked
+   * against (`checkedFor` in yolo/eligible.ts), to check it again once they change.
    */
   unfit: z.preprocess((v) => (v === true ? "?" : v), z.string().optional()).catch(undefined),
   /** The confirmation page a submission ended on. */
