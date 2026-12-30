@@ -186,7 +186,7 @@ const TASKS: [AiTask, string, string][] = [
   [
     "fill",
     "Autofill & YOLO screening",
-    "Field answers, dropdown picks, the answer check, and YOLO's job relevance check. A fill waits on these.",
+    "Field answers, dropdown picks, the answer check, and YOLO's checks of job titles and requirements. A fill waits on these.",
   ],
   ["write", "Essays & cover letters", "Drafted essay answers and tailored cover letter PDFs."],
   ["resume", "Résumé import", "Reading your résumé into the profile (Prefill)."],
@@ -288,8 +288,8 @@ export function ClaudeModels() {
         <summary>What Gemini does and doesn’t do</summary>
         <ul class="help">
           <li>
-            It takes field answers, dropdown picks, the answer check and YOLO’s relevance check, using your Gemini API
-            keys and model (shown below while this is on).
+            It takes field answers, dropdown picks, the answer check and YOLO’s job checks, using your Gemini API keys
+            and model (shown below while this is on).
           </li>
           <li>
             Claude still does essays, résumés, navigation and the answer review, which checks every answer. That’s why

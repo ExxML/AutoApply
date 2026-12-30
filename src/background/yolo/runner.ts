@@ -77,6 +77,8 @@ export interface Run {
   documentId?: string;
   /** Its job is skipped for these dates (YOLO_TERM). */
   term?: Term[];
+  /** Its job is skipped for a requirement the user doesn't meet, or for another role (YOLO_TERM). */
+  unfit?: string;
   /** Carries on a run parked at a CAPTCHA (parked.ts), in its own tab, once the user opens it. */
   adopted?: boolean;
 }

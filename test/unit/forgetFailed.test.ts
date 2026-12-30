@@ -112,11 +112,7 @@ describe("forget all failed applications", () => {
       locations: ["Remote"],
       active: true,
     }));
-    const fetch = vi.fn(async (_url: string, init?: RequestInit) =>
-      new Headers(init?.headers).has("if-none-match")
-        ? new Response(null, { status: 304 })
-        : new Response(JSON.stringify(rows), { headers: { etag: '"unchanged"' } }),
-    );
+    const fetch = vi.fn(async () => new Response(JSON.stringify(rows)));
     const yolo = {
       ...defaultYolo(),
       queries: ["Software Engineer Intern"],
@@ -124,9 +120,6 @@ describe("forget all failed applications", () => {
       boards: [],
     };
     expect(await discover({ yolo, fetch })).toBe(0);
-    expect((await chrome.storage.local.get("feedCache")).feedCache).toEqual({
-      "https://example.com/feed.json": { etag: '"unchanged"', modified: "" },
-    });
     await forgetFailed();
     expect(await discover({ yolo, fetch })).toBe(1);
     expect((await chrome.storage.local.get("yoloQueue")).yoloQueue).toEqual([

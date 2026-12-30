@@ -208,7 +208,6 @@ test("every YOLO setting saves what its control says, and rare ones start closed
     ["Run a batch every (minutes)", "60"],
     ["Applications per batch", "5"],
     ["Posted within (days)", "7"],
-    ["Remember AI rejections (days)", "30"],
   ]) {
     await field(name).fill(value);
     await field(name).press("Tab");
@@ -225,7 +224,8 @@ test("every YOLO setting saves what its control says, and rare ones start closed
   await field("Human-like input on bot-checked pages").selectOption("clicks");
   for (const name of [
     "Include remote jobs",
-    "Check matches with AI",
+    "Check job titles with AI",
+    "Skip jobs I’m not eligible for",
     "LinkedIn",
     "Double-check answers with AI",
     "Use AI navigation when stuck",
@@ -264,7 +264,7 @@ test("every YOLO setting saves what its control says, and rare ones start closed
     skipOutsideAvailability: true,
     partialAvailability: "start",
     aiRelevanceCheck: false,
-    aiRejectDays: 30,
+    skipIneligible: false,
     boards: ["indeed", "glassdoor", "ziprecruiter"],
     feeds: ["https://example.com/listings.json"],
     jobright: ["recommendations"],

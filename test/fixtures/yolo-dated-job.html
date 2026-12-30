@@ -13,11 +13,16 @@
       <p>Responsibilities: write code, test it, and talk to the people who use it.</p>
       <p>Applications close on October 15, 2088.</p>
       <p id="term"></p>
+      <p id="needs"></p>
     </div>
     <a href="yolo-apply.html">Apply now</a>
     <script>
       // Named, not dated: digits in the address would read as the posting's number.
-      const year = location.search === "?fits" ? 2090 : 2089;
+      const year = /^\?(fits|citizens|bridges)$/.test(location.search) ? 2090 : 2089;
+      if (location.search === "?citizens")
+        document.getElementById("needs").textContent = "Applicants must be U.S. citizens.";
+      if (location.search === "?bridges")
+        document.getElementById("needs").textContent = "You will inspect bridges with our civil team.";
       document.getElementById("term").textContent = `Work term: January - April ${year}.`;
     </script>
   </body>

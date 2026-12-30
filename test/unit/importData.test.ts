@@ -540,7 +540,6 @@ describe("selective document imports", () => {
       yoloQueue: [queue],
       yoloInFlight: queue,
       yoloSourceCheck: { at: 5, doneAt: 7, groups: [] },
-      yoloRejected: { job: 2 },
       yoloTabHosts: ["jobs.example.test"],
       employerBoards: { Example: "greenhouse:example" },
       modelListFetchedAt: 8,

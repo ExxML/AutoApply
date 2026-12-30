@@ -3,7 +3,7 @@ import { RE_APPLIED } from "../../shared/constants";
 import { createStorage, session } from "../../shared/storage";
 import type { Application } from "../../shared/yolo";
 import { expandGroup, GROUPS, joinGroup, leaveGroup } from "../tabStrip";
-import { markApplicationSubmitted, updateApplications } from "./applicationStore";
+import { markApplicationSubmitted, updateApplications, DISMISSED } from "./applicationStore";
 import { closeTab } from "./host";
 import { pendingReview } from "./submissionReview";
 
@@ -213,7 +213,7 @@ export async function dismissReview(key: string) {
         ? {
             ...a,
             status: "skipped",
-            reason: "Dismissed without submitting",
+            reason: DISMISSED,
             at: Date.now(),
           }
         : a,

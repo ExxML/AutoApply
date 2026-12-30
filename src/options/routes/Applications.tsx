@@ -562,12 +562,12 @@ export function Applications() {
                           </button>
                         )
                       )}
-                      {a.status === "skipped" && a.term && (
+                      {a.status === "skipped" && (a.term || a.unfit) && (
                         <button
                           type="button"
                           class="btn small primary"
                           disabled={busy === a.key || queue?.some((i) => i.key === a.key)}
-                          title="Queues it first, whatever its dates"
+                          title="Queues it first, whatever its posting says"
                           onClick={() => void applicationAction("YOLO_APPLY_ANYWAY", a.key)}
                         >
                           {queue?.some((i) => i.key === a.key) ? "Queued" : "Apply anyway"}

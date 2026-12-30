@@ -1,6 +1,7 @@
 import { formatDateTime } from "../../shared/time";
 import { SOURCE_NAMES, type SourceGroupCheck, type SourceLevel } from "../../shared/yolo";
 import { useStored } from "../store";
+import { LeftOutJobs } from "./LeftOutJobs";
 
 /** Shape and word for each level, so colour never carries the meaning alone. */
 const LEVELS: Record<SourceLevel, [icon: string, word: string]> = {
@@ -92,6 +93,7 @@ export function SourceCheck() {
       ) : (
         <p class="muted">No sources were on.</p>
       )}
+      <LeftOutJobs />
     </details>
   );
 }

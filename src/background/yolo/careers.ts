@@ -3,6 +3,7 @@
 import { alnum, normalize } from "../../shared/normalize";
 import { workdayTenant } from "../../shared/workday";
 import type { Listing } from "../../shared/yolo";
+import { altKey, samePlace, termsDiffer } from "./jobKey";
 import type { Link } from "./sources";
 
 type Ats = "greenhouse" | "lever" | "ashby" | "smartrecruiters";
@@ -17,13 +18,48 @@ interface Board {
   base?: string;
 }
 
-const json = async <T>(f: Fetcher, url: string, init?: RequestInit): Promise<T | null> => {
+/** `failed`: told when the site gave no answer, rather than answering that there is no such board. */
+const json = async <T>(f: Fetcher, url: string, init?: RequestInit, failed?: () => void): Promise<T | null> => {
   const r = await f(url, init).catch(() => null);
-  return r?.ok ? ((await r.json().catch(() => null)) as T | null) : null;
+  const data = r?.ok ? ((await r.json().catch(() => null)) as T | null) : null;
+  if (!data && r?.status !== 404) failed?.();
+  return data;
 };
 
+/**
+ * Every page of a list, one after another, up to `max`; null when the first gives no answer. `failed`: told when a later
+ * one doesn't, so what is missing is reported.
+ */
+async function allPages<T>(
+  max: number,
+  read: (page: number) => Promise<{ total?: number; jobs?: T[] } | null>,
+  failed?: () => void,
+): Promise<T[] | null> {
+  const out: T[] = [];
+  // Only the first page is sure to count them all.
+  for (let page = 0, total = Infinity; page < max && out.length < total; page++) {
+    const r = await read(page);
+    if (!r && !page) return null;
+    if (!r) failed?.();
+    if (!r?.jobs?.length) break;
+    total = r.total || total;
+    out.push(...r.jobs);
+  }
+  return out;
+}
+
+/** Every place a posting is open in, as one location. */
+const places = (first = "", more: (string | undefined)[] = []) =>
+  [...new Set([first, ...more])].filter(Boolean).join("; ");
+
 /** Every posting on a board; null when the board doesn't exist. */
-async function boardJobs(f: Fetcher, b: Board, company: string, query = ""): Promise<Listing[] | null> {
+async function boardJobs(
+  f: Fetcher,
+  b: Board,
+  company: string,
+  query = "",
+  failed?: () => void,
+): Promise<Listing[] | null> {
   const L = (url: string, title: string, location: string, posted?: string | number): Listing => ({
     url,
     title,
@@ -37,33 +73,60 @@ async function boardJobs(f: Fetcher, b: Board, company: string, query = ""): Pro
       type R = {
         jobs: { absolute_url: string; title: string; location?: { name?: string }; first_published?: string }[];
       };
-      const r = await json<R>(f, `https://boards-api.greenhouse.io/v1/boards/${b.slug}/jobs`);
+      const r = await json<R>(f, `https://boards-api.greenhouse.io/v1/boards/${b.slug}/jobs`, undefined, failed);
       return r && r.jobs.map((j) => L(j.absolute_url, j.title, j.location?.name ?? "", j.first_published));
     }
     case "lever": {
-      type R = { text: string; hostedUrl: string; categories?: { location?: string }; createdAt?: number }[];
-      const r = await json<R>(f, `https://api.lever.co/v0/postings/${b.slug}?mode=json`);
-      return r && r.map((j) => L(j.hostedUrl, j.text, j.categories?.location ?? "", j.createdAt));
+      type R = {
+        text: string;
+        hostedUrl: string;
+        categories?: { location?: string; allLocations?: string[] };
+        createdAt?: number;
+      }[];
+      const r = await json<R>(f, `https://api.lever.co/v0/postings/${b.slug}?mode=json`, undefined, failed);
+      return (
+        r &&
+        r.map((j) => L(j.hostedUrl, j.text, places(j.categories?.location, j.categories?.allLocations), j.createdAt))
+      );
     }
     case "ashby": {
-      type R = { jobs: { title: string; jobUrl: string; location?: string; publishedAt?: string }[] };
-      const r = await json<R>(f, `https://api.ashbyhq.com/posting-api/job-board/${b.slug}`);
-      return r && r.jobs.map((j) => L(j.jobUrl, j.title, j.location ?? "", j.publishedAt));
+      type J = { title: string; jobUrl: string; location?: string; publishedAt?: string; secondaryLocations?: { location?: string }[] }; // prettier-ignore
+      type R = { jobs: J[] };
+      const r = await json<R>(f, `https://api.ashbyhq.com/posting-api/job-board/${b.slug}`, undefined, failed);
+      return (
+        r &&
+        r.jobs.map((j) =>
+          L(
+            j.jobUrl,
+            j.title,
+            places(
+              j.location,
+              j.secondaryLocations?.map((s) => s.location),
+            ),
+            j.publishedAt,
+          ),
+        )
+      );
     }
     case "smartrecruiters": {
       type R = {
-        content: {
+        totalFound?: number;
+        content?: {
           id: string;
           name: string;
           location?: { fullLocation?: string; city?: string };
           releasedDate?: string;
         }[];
       };
-      const q = query ? `&q=${encodeURIComponent(query)}` : "";
-      const r = await json<R>(f, `https://api.smartrecruiters.com/v1/companies/${b.slug}/postings?limit=100${q}`);
+      // Unsearched: its search gives 1,500 of a company's 3,900 jobs for "software intern", the closest not first.
+      const jobs = await allPages(SMARTRECRUITERS_PAGES, async (page) => {
+        const url = `https://api.smartrecruiters.com/v1/companies/${b.slug}/postings?limit=100&offset=${page * 100}`;
+        const r = await json<R>(f, url);
+        return r && { total: r.totalFound, jobs: r.content };
+      }, failed); // prettier-ignore
       return (
-        r &&
-        r.content.map((j) =>
+        jobs &&
+        jobs.map((j) =>
           L(
             `https://jobs.smartrecruiters.com/${b.slug}/${j.id}`,
             j.name,
@@ -74,15 +137,26 @@ async function boardJobs(f: Fetcher, b: Board, company: string, query = ""): Pro
       );
     }
     case "workday": {
-      type R = { jobPostings?: { title: string; externalPath: string; locationsText?: string; postedOn?: string }[] };
-      const r = await json<R>(f, `https://${b.host}/wday/cxs/${b.slug}/${b.site}/jobs`, {
-        method: "POST",
-        headers: { "content-type": "application/json", accept: "application/json" },
-        body: JSON.stringify({ appliedFacets: {}, limit: 20, offset: 0, searchText: query }),
-      });
+      type R = {
+        total?: number;
+        jobPostings?: { title: string; externalPath: string; locationsText?: string; postedOn?: string }[];
+      };
+      const jobs = await allPages(
+        WORKDAY_PAGES,
+        async (page) => {
+          // 20 a page is the most it gives.
+          const r = await json<R>(f, `https://${b.host}/wday/cxs/${b.slug}/${b.site}/jobs`, {
+            method: "POST",
+            headers: { "content-type": "application/json", accept: "application/json" },
+            body: JSON.stringify({ appliedFacets: {}, limit: 20, offset: page * 20, searchText: query }),
+          });
+          return r && { total: r.total, jobs: r.jobPostings };
+        },
+        failed,
+      );
       return (
-        r &&
-        (r.jobPostings ?? []).map((j) =>
+        jobs &&
+        jobs.map((j) =>
           L(
             `https://${b.host}/${b.base ?? ""}${b.site}${j.externalPath}`,
             j.title,
@@ -160,7 +234,9 @@ export async function careerSite(
   const url = raw.replace(/\{q\}/g, encodeURIComponent(query));
   const b = boardOf(url);
   if (b) {
-    const jobs = await boardJobs(f, b, b.slug, query);
+    let cut = false;
+    const jobs = await boardJobs(f, b, b.slug, query, () => (cut = true));
+    if (jobs && cut) onProblem?.(`${ATS_NAMES[b.ats]} stopped answering partway, so some jobs weren't read`);
     if (!jobs) onProblem?.(`No ${ATS_NAMES[b.ats]} job board answered at this URL: check it`);
     return jobs ?? [];
   }
@@ -180,6 +256,11 @@ export async function careerSite(
     );
   return jobs;
 }
+
+/** 600 of a site's jobs for one search. */
+const WORKDAY_PAGES = 30;
+/** 5,000 of a company's jobs. */
+const SMARTRECRUITERS_PAGES = 50;
 
 const RE_JOB_LINK =
   /\/(jobs?|positions?|openings?|requisitions?|vacanc\w*|careers?\/job)\/[^?#]*\d|jobdetail|[?&](job_?id|gh_jid|jobreq|req_?id)=|\/j\/[A-Z0-9]{6,}|\.recruitee\.com\/o\/[^/?#]/i;
@@ -204,45 +285,60 @@ export function jobLinks(links: Link[], company: string, base: string): Listing[
   });
 }
 
-/** Same title, ignoring case, punctuation, and term or year decorations. */
-export const sameTitle = (a: string, b: string) => {
-  const t = (s: string) =>
-    normalize(s)
-      .replace(/\b(20\d\d|summer|fall|winter|spring)\b/g, "")
-      .replace(/\s+/g, " ")
-      .trim();
-  return t(a) === t(b);
-};
+/** Same title, however a board words it, and not for another term. */
+export const sameTitle = (a: string, b: string) => altKey("", a) === altKey("", b) && !termsDiffer(a, b);
+
+/** "none:<day>": no board found that day, looked for again after this many. "" was saved without a day, once. */
+const NO_BOARD_DAYS = 14;
 
 /**
  * Where a board listing (LinkedIn hides its "Apply" link from logged-out visitors) is posted on the employer's own
  * ATS: their Greenhouse, Ashby or Lever board, found by trying slugs made from the company name. `known` caches the
- * company → board answer ("" = none found) across calls.
+ * company's boards ("greenhouse:acme,lever:acme") across calls, and that it has none only once every site said so: a
+ * failed request says nothing.
  */
 export async function findOnEmployerBoard(
   f: Fetcher,
   l: Listing,
   known: Record<string, string>,
   boards: Map<string, Listing[] | null>,
+  now = Date.now(),
 ): Promise<string | null> {
   const name = normalize(l.company);
   if (!name) return null;
+  const today = Math.floor(now / 86400e3);
+  const none = /^none:(\d+)$/.exec(known[name] ?? "");
+  if (none && today - Number(none[1]) < NO_BOARD_DAYS) return null;
   const tries: Board[] =
-    name in known
-      ? known[name]
-        ? [{ ats: known[name].split(":")[0] as Ats, slug: known[name].split(":")[1] }]
-        : []
+    known[name] && !none
+      ? known[name].split(",").map((id) => ({ ats: id.split(":")[0] as Ats, slug: id.split(":")[1] }))
       : (["greenhouse", "ashby", "lever"] as const).flatMap((ats) =>
           [...new Set([alnum(name), name.replace(/ /g, "-"), name.split(" ")[0]])].map((slug) => ({ ats, slug })),
         );
+  const theirs: string[] = [];
+  let failed = false;
   for (const b of tries) {
     const id = `${b.ats}:${b.slug}`;
-    if (!boards.has(id)) boards.set(id, await boardJobs(f, b, l.company));
+    if (!boards.has(id)) {
+      let unanswered = false;
+      const jobs = await boardJobs(f, b, l.company, "", () => (unanswered = true));
+      if (unanswered) {
+        failed = true;
+        continue;
+      }
+      boards.set(id, jobs);
+    }
     const jobs = boards.get(id);
     if (!jobs) continue;
+    theirs.push(id);
+    const same = jobs.filter((j) => sameTitle(j.title, l.title));
+    // One of several openings with this title: the one in the listing's place.
+    const own = same.find((j) => samePlace(j.location, l.location)) ?? same[0];
+    if (!own) continue;
     known[name] = id;
-    return jobs.find((j) => sameTitle(j.title, l.title))?.url ?? null;
+    return own.url;
   }
-  known[name] ??= "";
+  // A company named like another ("Acme Robotics", "Acme") can have both their boards: each is kept.
+  if (!failed && (!known[name] || none)) known[name] = theirs.join(",") || `none:${today}`;
   return null;
 }

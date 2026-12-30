@@ -187,7 +187,13 @@ On a timer, YOLO Mode checks your sources, adds matching jobs to a queue, and ap
 
 **Applications per batch** is the most jobs one batch tries, whether or not they end up submitted. Skipped jobs, applications you resume and job tabs don't count. At 0, YOLO finds jobs without applying.
 
-A job's title must contain every word of at least one search query. **Check matches with AI** then drops poor fits by title, company and location. It doesn't read job descriptions.
+A job's title must have every word of at least one search query, or a synonym ("Co-op" for "intern"). A job is left out only when something it states rules it out: its title, location, age, dates or an excluded word. If that's missing or unclear, it is queued. A city in **Locations** also covers the rest of its state or province, so nearby towns aren't missed. Jobs with an unclear title, like "Engineering Intern", are applied to last, after YOLO checks their posting.
+
+**Skip titles with** leaves out every job with one of your words or phrases in its title. Only whole words count, in capitals or not, and punctuation separates words: "lead" skips "Intern, Lead Generation" but not "Leadership", and "phd" skips "Intern (BS/MS/PhD)". You can still queue these under **Jobs left out**.
+
+**Check job titles with AI** (on by default) finds titles that mean one of your searches in other words. It never leaves out a job.
+
+**Skip jobs I'm not eligible for** (on by default) reads the posting when YOLO opens it. YOLO skips the job only if it plainly requires a citizenship, security clearance, degree or graduation date that your Profile says you don't have. You can still choose **Apply anyway** under **Applications**. If you change your Profile or search queries, YOLO checks those jobs again.
 
 **Skip jobs outside my availability** (on by default) compares a job's dates with **Earliest start date**, **Available until** and **Available months** in your Profile. It checks the title while searching, then the description when YOLO opens the job. If the dates are missing or unclear, YOLO applies. **Jobs that partly fit my availability** sets what happens when only some of the job's dates suit you. Jobs skipped for their description are listed under **Applications**, where you can choose **Apply anyway**.
 
@@ -271,7 +277,7 @@ What you can do with one:
 
 Open **Saved answers and files** under an application to see what was sent. To free up space, tick applications and click **Delete saved data**; the applications stay listed.
 
-**Last source check** shows how many jobs each source found and why others were dropped.
+**Last source check** shows how many jobs each source found. Under **Jobs left out** are the ones it didn't queue, each with the reason. Click **Queue anyway** to apply to one.
 
 ## Saved answers and backups
 

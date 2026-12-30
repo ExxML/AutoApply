@@ -54,7 +54,7 @@ function removeProfile(dir: string) {
 const test = base.extend<{ sw: Worker }>({
   sw: async ({}, use) => {
     const dir = mkdtempSync(path.join(tmpdir(), "autoapply-bg-"));
-    const ext = path.resolve("dist");
+    const ext = path.resolve(process.env.AA_EXT ?? "dist");
     const proc = spawn(
       chromium.executablePath(),
       [

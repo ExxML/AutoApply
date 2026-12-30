@@ -62,6 +62,8 @@ const WORDS: Record<string, string> = {
   "yolo.intervalMin": "schedule timer how often",
   "yolo.skipCompanies": "exclude block blacklist",
   "yolo.excludeTitleWords": "exclude block senior",
+  "yolo.aiRelevanceCheck": "synonyms matches relevance",
+  "yolo.skipIneligible": "citizenship clearance degree graduation requirements",
   "yolo.realInput": "real clicks typing debugger bot captcha",
   "yolo.verifyLinks": "gmail confirm",
   "yolo.emailCodes": "gmail otp passcode verification",

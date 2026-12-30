@@ -2,6 +2,7 @@
 import { RE_SF_HOST } from "../../shared/constants";
 import { normalize } from "../../shared/normalize";
 import { workdayTenant } from "../../shared/workday";
+import { resolvePlace, type Place } from "./places";
 
 const parse = (raw: string) => {
   try {
@@ -25,6 +26,7 @@ const RE_NOT_JOB_ID =
   /utm|source|src|campaign|session|track|visit|click|ref|site|org|company|client|portal|lang|locale|board|section|tenant|user|candidate|step|page|form/i;
 const RE_ACCOUNT_PATH = /(^|\/)(log-?in|sign-?(in|on|up)|sso)(\/|$)/i;
 const RE_ID_VALUE = /^([a-z]{0,4}[-_]?\d{3,}([-_]\d+)?|[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})$/i;
+const RE_SHORTENER = /^(go|links?|l)\.|^(bit\.ly|grnh\.se|lnkd\.in|tinyurl\.com|rb\.gy|cutt\.ly|t\.co)$/;
 const siteIds = (u: URL) =>
   [...u.searchParams]
     .filter(([k, v]) => RE_ID_NAME.test(k) && !RE_NOT_JOB_ID.test(k) && RE_ID_VALUE.test(v))
@@ -87,6 +89,8 @@ export function jobKey(raw: string): string {
     return `adp:${q("cid")!.toLowerCase()}:${q("jobid")!.toLowerCase()}`;
   if (host.endsWith("icims.com") && after("jobs")) return `icims:${host}:${after("jobs")}`;
 
+  // A link shortener's codes tell jobs apart by case alone: go.example.com/2cq and /2cQ.
+  if (RE_SHORTENER.test(host) && seg.length === 1) return `${host}/${seg[0]}`;
   const path = seg
     .join("/")
     .replace(/\/(apply(\/applymanually)?|application|thanks|confirmation)$/i, "")
@@ -107,15 +111,13 @@ const avatureId = (key: string) =>
     ?.slice(1)
     .join(":");
 
+/** One form for the keys that name one posting in two ways. */
+const canonical = (key: string) => eightfoldId(key) ?? avatureId(key) ?? key;
 /**
  * Whether two job keys name one posting: Los Pollos's was applied to again under its employer-domain address, IBM's by
  * its other link.
  */
-export function sameKey(a: string, b: string): boolean {
-  if (a === b) return true;
-  const id = eightfoldId(a) ?? avatureId(a);
-  return !!id && id === (eightfoldId(b) ?? avatureId(b));
-}
+export const sameKey = (a: string, b: string): boolean => canonical(a) === canonical(b);
 
 /** A record's key; one written before its posting's id was part of the key is read from its address instead. */
 export const recordKey = (a: { key: string; url: string }): string =>
@@ -283,3 +285,101 @@ export function applyUrl(raw: string): string {
   else if (host === "apply.workable.com" && /\/j\/[^/]+$/.test(path)) u.pathname = `${path}/apply`;
   return u.toString();
 }
+
+/** What tells postings apart: a queued job, an application or a posting just found. */
+export interface Posting {
+  key: string;
+  /** altKey, "" when its company or title isn't known. */
+  alt: string;
+  title: string;
+  location: string;
+  /** The key of the board listing it was found by. */
+  listing?: string;
+}
+
+/** A board numbers its listings, not the employer's openings: two numbers can be one job. */
+const RE_LISTING_KEY = /^(linkedin|indeed|glassdoor|ziprecruiter):/;
+const RE_UUID = /[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/;
+
+/** Where a key keeps its posting's id, and the id; null when it has none ("example.com/careers/software-intern"). */
+function idIn(key: string): { of: string; id: string } | null {
+  // "workday:acme:r-12"; not "localhost:8080/jobs/12".
+  const ats = /^([a-z]+:(?!\d+\/)(?:.*:)?)([^:]+)$/.exec(key);
+  if (ats) return { of: ats[1], id: ats[2].toLowerCase() };
+  const [path, params = ""] = key.split("?");
+  const host = path.split("/")[0];
+  const [name, value] = params.split("&")[0].split("=");
+  if (value) return { of: `${host}?${name}`, id: value.toLowerCase() };
+  const id = path
+    .split("/")
+    .slice(1)
+    .findLast((s) => /\d{4,}|^\d+$|^[0-9a-f]{10,}$/.test(s) || RE_UUID.test(s));
+  return id ? { of: host, id: RE_UUID.exec(id)?.[0] ?? /\d{4,}(?!.*\d{4,})/.exec(id)?.[0] ?? id } : null;
+}
+const number = (id: string) => RE_UUID.exec(id)?.[0] ?? /\d{4,}$/.exec(id)?.[0];
+const hostIn = (key: string) => key.split(/[/?]/)[0];
+
+/** Whether two locations share a place: the same words, or a city both name ("Ottawa", "Kanata, Ottawa, ON"). */
+export function samePlace(a: string, b: string): boolean {
+  const places = (s: string) => s.split(/[;|]/).filter((p) => normalize(p));
+  const words = (s: string) => normalize(s).split(" ").filter((w) => w !== "in").sort().join(" "); // prettier-ignore
+  const cities = (s: string) => s.split(/[,()/]| - /).filter((p) => resolvePlace(p).some((m) => m.city)).map(normalize); // prettier-ignore
+  const near = (x: Place, y: Place) => x.country === y.country && (!x.region || !y.region || x.region === y.region);
+  return places(a).some((p) =>
+    places(b).some((q) => {
+      if (words(p) === words(q)) return true;
+      const theirs = cities(q);
+      // London, ON isn't London, UK.
+      return cities(p).some((c) => theirs.includes(c)) && resolvePlace(p).some((x) => resolvePlace(q).some((y) => near(x, y))); // prettier-ignore
+    }),
+  );
+}
+
+/**
+ * Whether two postings are one job. Their keys decide where they can: different numbers on one site are different
+ * openings, however alike their titles (a bank's 4-, 8- and 12-month co-ops). A board's listing, or a link that has no
+ * number, is the same job only with the same company, title, term and place. Unsure is no: a run that lands on a posting
+ * already applied to stops there, while a job taken for another is never applied to at all.
+ */
+export function samePosting(a: Posting, b: Posting): boolean {
+  const keys = (p: Posting) => [p.key, p.listing].filter((k): k is string => !!k).map(canonical);
+  const theirs = keys(b);
+  if (keys(a).some((k) => theirs.includes(k))) return true;
+  if (!a.alt || a.alt !== b.alt || termsDiffer(a.title, b.title)) return false;
+  const [x, y] = [a.key, b.key].map((k) => (RE_LISTING_KEY.test(k) ? null : idIn(k)));
+  if (x && y) {
+    // One number on a site's posting page and its application page, or on the ATS and the employer's own site.
+    const n = number(x.id);
+    if (n && n === number(y.id)) return true;
+    if (x.of === y.of) return false;
+  }
+  return !!a.location && !!b.location && samePlace(a.location, b.location);
+}
+
+/** Postings to look others up in. */
+export class Postings {
+  private keys = new Set<string>();
+  private alts = new Map<string, Posting[]>();
+  constructor(list: Posting[] = []) {
+    list.forEach((p) => this.add(p));
+  }
+  add(p: Posting) {
+    for (const k of [p.key, p.listing]) if (k) this.keys.add(canonical(k));
+    if (p.alt) this.alts.set(p.alt, [...(this.alts.get(p.alt) ?? []), p]);
+  }
+  has(p: Posting): boolean {
+    return (
+      [p.key, p.listing].some((k) => k && this.keys.has(canonical(k))) ||
+      !!this.alts.get(p.alt)?.some((q) => samePosting(p, q))
+    );
+  }
+}
+
+/** Two addresses of one site with no number to compare: an old record of a submission may be the job. */
+export const maybeSame = (a: Posting, b: Posting): boolean =>
+  !!a.alt &&
+  a.alt === b.alt &&
+  !termsDiffer(a.title, b.title) &&
+  hostIn(a.key) === hostIn(b.key) &&
+  (!idIn(a.key) || !idIn(b.key)) &&
+  (!a.location || !b.location);

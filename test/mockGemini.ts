@@ -13,7 +13,8 @@ export type CallKind =
   | "essay"
   | "resume"
   | "guess"
-  | "relevance"
+  | "titles"
+  | "needs"
   | "term"
   | "tailor"
   | "review"
@@ -280,10 +281,12 @@ export class MockGemini {
               ? "audit"
               : system.startsWith("You complete the fields")
                 ? "guess"
-                : system.startsWith("You screen job postings")
-                  ? "relevance"
+                : system.startsWith('You receive "searches"')
+                  ? "titles"
                   : system.startsWith("You receive a job posting's")
-                    ? "term"
+                    ? system.includes("requires of applicants")
+                      ? "needs"
+                      : "term"
                     : system.startsWith("You tailor")
                       ? "tailor"
                       : system.startsWith("You review")
@@ -395,8 +398,20 @@ export class MockGemini {
         call,
       );
     }
-    if (kind === "relevance")
-      return send(200, reply({ keep: (payload.jobs as { i: number }[]).map((j) => j.i) }), call);
+    if (kind === "titles") {
+      const titles = payload.titles as { i: number; text: string }[];
+      return send(200, reply({ same: titles.filter((t) => /logiciel/i.test(t.text)).map((t) => t.i) }), call);
+    }
+    if (kind === "needs") {
+      const said = payload.sentences as { i: number; text: string }[];
+      const needs = said.flatMap(({ i, text }) =>
+        /must be (a )?u\.?s\.? citizen/i.test(text)
+          ? [{ i, kind: "citizenship", firm: true, countries: ["United States"] }]
+          : [],
+      );
+      const quote = /inspect bridges[^.]*/i.exec(String(payload.posting ?? ""))?.[0] ?? "";
+      return send(200, reply({ needs, role: quote ? "field" : "same", quote }), call);
+    }
     if (kind === "essay")
       return send(
         200,

@@ -2048,8 +2048,13 @@ main:has(.applications-table-scroll) {
   background: color-mix(in srgb, var(--bad) 15%, transparent);
   color: var(--bad);
 }
-.source-check > p {
+.source-check > p,
+.left-out {
   margin: 8px 0 0;
+}
+.left-out > summary {
+  margin-left: 4px;
+  cursor: pointer;
 }
 .source-problem {
   display: block;

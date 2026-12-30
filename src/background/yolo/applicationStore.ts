@@ -11,6 +11,12 @@ export function serial() {
     return next;
   };
 }
+/** The reason of an application the user marked skipped. */
+const SKIPPED_BY_USER = "Marked skipped by you";
+export const DISMISSED = "Dismissed without submitting";
+/** Skipped on the user's word, not YOLO's. */
+export const userSkipped = (a: Application) =>
+  a.status === "skipped" && (a.reason === SKIPPED_BY_USER || a.reason === DISMISSED);
 const apps = serial();
 const queue = serial();
 
@@ -57,7 +63,7 @@ export async function markApplicationSkipped(key: string): Promise<Application |
   await updateApplications((apps) =>
     apps.map((a) => {
       if (a.key !== key) return a;
-      skipped = isResumable(a) ? { ...a, status: "skipped", at: Date.now(), reason: "Marked skipped by you" } : a;
+      skipped = isResumable(a) ? { ...a, status: "skipped", at: Date.now(), reason: SKIPPED_BY_USER } : a;
       return skipped;
     }),
   );

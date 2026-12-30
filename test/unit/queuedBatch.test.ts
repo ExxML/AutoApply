@@ -132,7 +132,29 @@ describe("worker start", () => {
 });
 
 describe("apply queued jobs", () => {
-  it("stops and requeues an active application when the discovery relevance check hits a usage limit", async () => {
+  it("applies to a board's listing on the employer's own posting, past one applied to there already", async () => {
+    await setup({ enabled: true });
+    const listing = (key: string, title: string, postedAt: number) =>
+      QueueItemSchema.parse({ key, url: `https://www.indeed.com/viewjob?jk=${key.slice(7)}`, company: "Contoso", title, postedAt }); // prettier-ignore
+    const own = (id: number, title: string) => ({ absolute_url: `https://boards.greenhouse.io/contoso/jobs/${id}`, title }); // prettier-ignore
+    vi.mocked(fetch).mockImplementation(async (url) =>
+      String(url).endsWith("/boards/contoso/jobs")
+        ? new Response(JSON.stringify({ jobs: [own(1001, "Data Intern"), own(1002, "Web Intern")] }))
+        : new Response("", { status: 404 }),
+    );
+    await chrome.storage.local.set({
+      yoloQueue: [listing("indeed:a1", "Data Intern", 2), listing("indeed:b2", "Web Intern", 1)],
+      applications: [
+        ApplicationSchema.parse({ key: "greenhouse:1001", url: "https://x/1001", status: "submitted", at: 1 }),
+      ],
+    });
+    await request();
+    const run = await running("greenhouse:1002");
+    expect(run.item).toMatchObject({ url: "https://boards.greenhouse.io/contoso/jobs/1002", listing: "indeed:b2" });
+    expect((await chrome.storage.local.get<{ yoloQueue: unknown[] }>("yoloQueue")).yoloQueue).toEqual([]);
+  });
+
+  it("stops and requeues an active application when the discovery title check hits a usage limit", async () => {
     // Import after resetModules, so the coordinator and test use the same error class.
     const { ClaudeLimitError } = await import("../../src/background/gemini/errors");
     const until = Date.now() + 300_000;
@@ -149,7 +171,7 @@ describe("apply queued jobs", () => {
     await request();
     await running("first");
     vi.mocked(discovery.discover).mockImplementationOnce(async (d) => {
-      await d.relevance!([job("candidate")]);
+      await d.titles!(["candidate"]);
       return 0;
     });
     await coordinator.yoloHandlers.YOLO_CHECK_NOW!({ type: "YOLO_CHECK_NOW" }, {});

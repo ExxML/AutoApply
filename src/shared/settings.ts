@@ -63,11 +63,11 @@ ${TAILOR_PROMPT_REST}`;
 const base = z.object({
   /** Gemini with API keys, or Claude through the user's own Claude Code and plan (background/claude). */
   aiProvider: z.enum(["gemini", "claude"]).catch("gemini"),
-  /** Per task: fill = autofill and YOLO's relevance check, write = essays and cover letters, resume = résumé import. */
+  /** Per task: fill = autofill and YOLO's job checks, write = essays and cover letters, resume = résumé import. */
   claude: claudeTasks.catch(() => claudeTasks.parse({})),
   /**
    * Claude as the provider: the fill task (field answers, the answer check, YOLO's best guesses, dropdown picks and
-   * relevance check) goes to the Gemini keys and model instead, leaving Claude's limits to writing and review.
+   * job checks) goes to the Gemini keys and model instead, leaving Claude's limits to writing and review.
    */
   geminiFill: b(false),
   overwritePrefilled: b(false),

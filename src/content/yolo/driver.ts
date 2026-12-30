@@ -300,14 +300,14 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
         .join("\n")}`,
       guesses: deps.guesses(),
     });
-  /** The job's dates are outside the user's availability: the run ends here, nothing pressed or filled. */
+  /** The job's dates or requirements rule the user out: the run ends here, nothing pressed or filled. */
   const outside = async () => {
     if (!hello.checkTerm) return false;
     const { skip } = await send({ type: "YOLO_TERM" }).catch(() => ({ skip: "" }));
     if (skip) result({ status: "skipped", reason: skip });
     return !!skip;
   };
-  /** The first form of this page load has been checked for its job's dates. */
+  /** The first form of this page load has been checked for what its job asks. */
   let formChecked = false;
   let navCalls = 0;
   /**

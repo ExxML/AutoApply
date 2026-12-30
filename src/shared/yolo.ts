@@ -89,9 +89,10 @@ const base = z.object({
   /** Skips jobs whose title or description gives dates outside the Profile's availability. */
   skipOutsideAvailability: b(true),
   partialAvailability: z.enum(PARTIAL_AVAILABILITY).catch("apply"),
+  /** Asks the AI whether titles that match no search mean one in other words (yolo/discover.ts). It rejects none. */
   aiRelevanceCheck: b(true),
-  /** Days a job the AI judged not a fit is skipped without asking again (yolo/discover.ts). */
-  aiRejectDays: n(90, 1, 365),
+  /** Skips an opened posting that states a requirement the Profile doesn't meet (yolo/eligible.ts). */
+  skipIneligible: b(true),
   boards: z.array(z.enum(BOARDS)).catch(["linkedin", "indeed", "glassdoor", "ziprecruiter"]),
   feeds: strs(),
   /** Non-empty = read the signed-in user's Jobright recommendations. Its values are unused (once Jobright's GitHub lists). */
@@ -181,8 +182,10 @@ export const QueueItemSchema = z.object({
   account: z.string().optional().catch(undefined),
   /** `postedAt` is the posting's own date, not when it was found. */
   postedKnown: z.boolean().optional().catch(undefined),
-  /** Applied to whatever its dates: the user said so, or they were already checked. */
+  /** Applied to whatever its posting says: the user said so, or it was already checked. */
   anyTerm: z.boolean().optional().catch(undefined),
+  /** Why its title may not fit: applied to after the clear fits, its posting checked for the role (yolo/eligible.ts). */
+  maybe: z.string().optional().catch(undefined),
 });
 export type QueueItem = z.infer<typeof QueueItemSchema>;
 
@@ -200,12 +203,18 @@ export const ApplicationSchema = QueueItemSchema.omit({
   account: true,
   postedKnown: true,
   anyTerm: true,
+  maybe: true,
 }).extend({
   /** Skipped for its dates: the terms it offers (yolo/term.ts), to apply after all once the user is free for one. */
   term: z
     .array(z.array(z.object({ from: z.number(), to: z.number(), start: z.number(), end: z.number() })))
     .optional()
     .catch(undefined),
+  /**
+   * Skipped for what its posting asks of applicants: the Profile and searches it was checked against (`checkedFor` in
+   * yolo/eligible.ts), to check it again once they change.
+   */
+  unfit: z.preprocess((v) => (v === true ? "?" : v), z.string().optional()).catch(undefined),
   /** The confirmation page a submission ended on. */
   doneUrl: z.string().catch(""),
   /** "manual": submitted by the user after an AutoApply fill. "added": entered by hand on the Applications page. */
@@ -309,6 +318,21 @@ export const SourceCheckSchema = z.object({
   groups: z.array(SourceGroupCheckSchema).catch([]),
 });
 export type SourceCheck = z.infer<typeof SourceCheckSchema>;
+/** A posting the latest discovery found and didn't queue, for the user to queue anyway. */
+export const LeftOutSchema = z.object({
+  key: z.string(),
+  alt: z.string().catch(""),
+  url: z.string(),
+  company: z.string().catch(""),
+  title: z.string().catch(""),
+  location: z.string().catch(""),
+  source: z.string().catch(""),
+  postedAt: z.number().optional().catch(undefined),
+  reason: z.string().catch(""),
+  /** YOLO has no way to apply to it: the user can only open it. */
+  open: z.boolean().optional().catch(undefined),
+});
+export type LeftOut = z.infer<typeof LeftOutSchema>;
 export type SourceGroupCheck = SourceCheck["groups"][number];
 export type SourceRow = SourceGroupCheck["rows"][number];
 

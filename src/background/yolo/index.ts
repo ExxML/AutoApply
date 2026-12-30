@@ -8,6 +8,7 @@ import { createStorage, isFull, session } from "../../shared/storage";
 import type { AiTask } from "../../shared/settings";
 import type { ApiError, DocumentMeta, JobContext, Settings } from "../../shared/types";
 import {
+  sourceGroup,
   defaultYolo,
   FORGETTABLE,
   hasReviewRules,
@@ -20,13 +21,13 @@ import {
   type Yolo,
   type YoloState,
 } from "../../shared/yolo";
-import { RELEVANCE_PROMPT } from "../gemini/prompts";
+import { TITLES_PROMPT } from "../gemini/prompts";
 import { AllKeysExhaustedError } from "../gemini/errors";
 import { nextMidnightPacific } from "../../shared/time";
-import { RELEVANCE_SCHEMA, RelevanceZ } from "../gemini/schemas";
+import { TITLES_SCHEMA, TitlesZ } from "../gemini/schemas";
 import { draftEssays } from "../services/draftEssays";
 import { jobBrief } from "../services/jobBrief";
-import { compactProfile, type ServiceCtx } from "../services/mapFields";
+import type { ServiceCtx } from "../services/mapFields";
 import { getJobContext, setJobContext } from "../jobContext";
 import { realInput, realInputReady, releaseRealInput } from "./realInput";
 import {
@@ -91,6 +92,7 @@ import {
   workdaySent,
 } from "./classify";
 import { applied, discover, indeedSignedOutNow, inQueueOrder, readIndeed, RETRY, runnable, standing } from "./discover";
+import { checkedFor, ineligible, questions, type Question, type Verdict } from "./eligible";
 import { postingOutside, whenFree, type AskTerm } from "./term";
 import {
   checkGmail,
@@ -114,8 +116,10 @@ import {
   leftPosting,
   namesPosting,
   postingNumber,
+  Postings,
   restartUrl,
   sameKey,
+  samePosting,
   strayed,
 } from "./jobKey";
 import { findOnEmployerBoard } from "./careers";
@@ -420,7 +424,7 @@ function cycle(topUp = false): Promise<void> {
         fetch: fetcher,
         scrape: busy ? undefined : scrape,
         indeedTab,
-        relevance: yolo.aiRelevanceCheck ? relevance : undefined,
+        titles: yolo.aiRelevanceCheck ? meansSearch : undefined,
         jobrightSignedOut: (out) => setState({ jobrightSignedOut: out }),
         indeedSignedOut: (out) => setState({ indeedSignedOut: out }),
         indeedBlocked: (blocked) => setState({ indeedBlocked: blocked }),
@@ -430,6 +434,8 @@ function cycle(topUp = false): Promise<void> {
     } catch (e) {
       console.warn("[AutoApply] YOLO check failed:", (e as Error)?.message);
       if (e instanceof AllKeysExhaustedError) {
+        // Only the title check asks the AI: what matched without it is queued.
+        added = 1;
         const retryAt = e.earliestRetryAt ?? nextMidnightPacific();
         await pause(retryAt, "AI usage limit reached");
         const run = await getRun();
@@ -501,33 +507,17 @@ async function topUp(): Promise<boolean> {
   return true;
 }
 
-async function relevance(items: Listing[]): Promise<Set<number>> {
-  const all = new Set(items.keys());
+/** Of titles no search matches by its words, the indexes of those that mean one; null when the AI couldn't say. */
+async function meansSearch(titles: string[]): Promise<Set<number> | null> {
   const ctx = await deps.serviceCtx();
-  if ("error" in ctx) return all;
-  const p = await store.get("profile");
+  if ("error" in ctx) return null;
   const r = await ctx.ai
     .call(
       {
-        system: RELEVANCE_PROMPT,
-        payload: {
-          queries: yolo.queries,
-          candidate: compactProfile({
-            education: p.education.map(({ degree, degreeLevel, major, expectedGraduation, yearLevel }) => ({
-              degree,
-              degreeLevel,
-              major,
-              expectedGraduation,
-              yearLevel,
-            })),
-            workAuthorization: p.workAuthorization.entries,
-            home: p.personal.address.country,
-            willingToRelocate: p.preferences.willingToRelocate,
-          }),
-          jobs: items.map((l, i) => ({ i, title: l.title, company: l.company, location: l.location })),
-        },
-        schema: RELEVANCE_SCHEMA,
-        validate: (d) => RelevanceZ.parse(d),
+        system: TITLES_PROMPT,
+        payload: { searches: yolo.queries, titles: titles.map((text, i) => ({ i, text })) },
+        schema: TITLES_SCHEMA,
+        validate: (d) => TitlesZ.parse(d),
         timeoutMs: ctx.settings.requestTimeoutMs,
       },
       { model: ctx.model, fallback: ctx.fallback },
@@ -536,7 +526,7 @@ async function relevance(items: Listing[]): Promise<Set<number>> {
       if (e instanceof AllKeysExhaustedError) throw e;
       return null;
     });
-  return r ? new Set(r.data.keep) : all;
+  return r && new Set(r.data.same);
 }
 
 /** Why YOLO can't upload résumés in its mode (Best-fitting résumé with none, AI tailor without a .tex); "" when it can. */
@@ -554,6 +544,19 @@ const freed = () => {
   chrome.tabs.onRemoved.removeListener(freed);
   void pump();
 };
+/** The applications that still count, as the Profile and settings are now. */
+async function standingNow(apps: Application[]) {
+  const profile = await store.get("profile");
+  return standing(apps, whenFree(profile, yolo), checkedFor(profile, yolo));
+}
+const RE_BOARD_KEY = /^(glassdoor|indeed|ziprecruiter):/;
+/** A board's listing as a job on the employer's own posting, if their job board has it; else as it was. */
+async function onEmployerBoard(item: QueueItem): Promise<QueueItem> {
+  // A copy: discovery writes the cache back at its end, and would overwrite this.
+  const known = { ...(await store.get("employerBoards")) };
+  const own = await findOnEmployerBoard(fetcher, item, known, new Map()).catch(() => null);
+  return own ? { ...item, url: own, key: jobKey(own), listing: item.key } : item;
+}
 /** Starts the next queued job when nothing runs, the batch has room, and the AI is usable. */
 async function pump() {
   if (pumping) return void (pumpAgain = true);
@@ -650,7 +653,7 @@ async function pump() {
     // Requeued jobs were put back on purpose.
     else {
       const states = await accountStates();
-      const open = standing(apps, whenFree(await store.get("profile"), yolo));
+      const open = await standingNow(apps);
       await updateQueue((q) => {
         const ok = (i: QueueItem) => runnable(open, i, yolo.reapplyManual);
         const rest = inQueueOrder(q.filter(ok), yolo);
@@ -663,6 +666,17 @@ async function pump() {
       });
     }
     if (!item) return;
+    if (!tabbed && RE_BOARD_KEY.test(item.key)) {
+      // Out of the queue already: put back if the browser closes meanwhile (recoverLost).
+      await store.set({ yoloInFlight: item });
+      item = await onEmployerBoard(item);
+      const open = await standingNow(apps);
+      if (item.postedAt !== RETRY && applied(open, item, yolo.reapplyManual)) {
+        await store.set({ yoloInFlight: null });
+        pumpAgain = true;
+        return;
+      }
+    }
     await setState({ pauseReason: "" });
     const tab =
       !!tabbed || (yolo.tabFallback && (await store.get("yoloTabHosts")).includes(hostOf(applyUrl(item.url))));
@@ -690,7 +704,7 @@ async function nextTabJob(apps: Application[]): Promise<QueueItem | undefined> {
   for (const job of await tabJobs()) {
     const tab = await chrome.tabs.get(job.tabId!).catch(() => null);
     const shown = job.postedAt === RETRY || jobKey(tab?.url ?? "") === job.listing;
-    if (tab && shown && !applied(apps, job.key, job.alt, yolo.reapplyManual, job.title)) return job;
+    if (tab && shown && !applied(apps, job, yolo.reapplyManual)) return job;
     await updateTabJobs((jobs) => jobs.filter((j) => j.tabId !== job.tabId));
   }
 }
@@ -759,12 +773,7 @@ export async function recoverLost() {
   if (!item || (await getRun())) return;
   await store.set({ yoloInFlight: null });
   // A worker may have stopped after saving the handoff and before clearing its in-flight marker.
-  if (
-    (await store.get("applications")).some(
-      (a) => a.review && (a.key === item.key || (!!item.alt && a.alt === item.alt)),
-    )
-  )
-    return;
+  if ((await store.get("applications")).some((a) => a.review && samePosting(a, item))) return;
   // Recorded, so the next check doesn't queue it again: past Submit it may have gone through, and a page that keeps
   // crashing the browser would loop.
   const { submitted, ...job } = item;
@@ -956,6 +965,7 @@ async function outcome(run: Run, r: YoloResult): Promise<Application> {
     status: r.status === "hostBlocked" || r.status === "scraped" ? "failed" : r.status,
     reason: "reason" in r ? r.reason : "",
     ...(run.term && r.status === "skipped" ? { term: run.term } : {}),
+    ...(run.unfit && r.status === "skipped" ? { unfit: run.unfit } : {}),
     guesses: mergeGuesses(mergeGuesses(previous?.guesses ?? [], run.guesses), "guesses" in r ? r.guesses : []),
     notes: [...new Set([...(previous?.notes ?? []), ...(run.notes ?? [])])],
     at: Date.now(),
@@ -1213,32 +1223,53 @@ export async function yoloRunInfo(sender: chrome.runtime.MessageSender) {
   return { company: run.item.company, title: run.item.title, steps: run.steps };
 }
 
-/** Whether the dates of the run's job are still to be checked: a job found by YOLO, before its application is filled. */
+/** Whether what the run's job asks is still to be checked: a job found by YOLO, before its application is filled. */
 const termDue = (run: Run) =>
-  yolo.skipOutsideAvailability &&
+  (yolo.skipOutsideAvailability || yolo.skipIneligible || !!run.item.maybe) &&
   queuedRun(run) &&
   run.item.source !== "added" &&
   !run.item.anyTerm &&
   !run.steps.slice(0, -1).some((s) => s.startsWith("form|") && Number(s.split("|").pop()) > 2);
 
-/** Why the job on the run's page is outside the user's availability; "" when it isn't, or nothing says so clearly. */
-export async function yoloTerm(sender: chrome.runtime.MessageSender, job: JobContext | null, ask: AskTerm) {
+/**
+ * Why the job on the run's page isn't for the user: its dates, a requirement they don't meet, or, for a job whose title
+ * was unsure, its role; "" when it is, or nothing says otherwise clearly.
+ */
+export async function yoloTerm(
+  sender: chrome.runtime.MessageSender,
+  job: JobContext | null,
+  ask: AskTerm,
+  askNeeds: (title: string, searches: string[], q: Question) => Promise<Verdict | null>,
+) {
   const run = await getRun();
-  const free = fromRun(run, sender) && termDue(run) ? whenFree(await store.get("profile"), yolo) : null;
-  if (!run || !free) return "";
+  if (!fromRun(run, sender) || !termDue(run)) return "";
+  const profile = await store.get("profile");
+  const free = whenFree(profile, yolo);
+  const { item } = run;
   // An application form's own words name other dates.
   // Nor is the last job's posting this one's: the hidden page keeps one for every run.
   const text = job?.text && !job.form && job.capturedAt >= run.startedAt ? `${job.title}\n${job.text}` : "";
-  const posted = run.item.postedKnown && run.item.postedAt !== RETRY ? run.item.postedAt : undefined;
-  const place = [run.item.location, job?.location].filter(Boolean).join("; ");
-  const { outside, asked } = await postingOutside({ title: run.item.title, place, text, posted }, free, ask);
-  if (!outside && !asked) return "";
+  const posted = item.postedKnown && item.postedAt !== RETRY ? item.postedAt : undefined;
+  const place = [item.location, job?.location].filter(Boolean).join("; ");
+  const q = text ? questions(text, yolo.skipIneligible ? profile : NOBODY, !!item.maybe) : null;
+  const [dates, needs] = await Promise.all([
+    free && postingOutside({ title: item.title, place, text, posted }, free, ask),
+    q && askNeeds(item.title, yolo.queries, q),
+  ]);
+  const unfit = (q && needs && ineligible(q, needs, text, profile, item.title)) || "";
+  if (!dates?.outside && !dates?.asked && !q) return "";
   const now = await getRun();
   if (now?.id !== run.id) return "";
   // Asked once a job, whatever page or tab its run goes on to.
-  await saveRun({ ...now, item: { ...now.item, anyTerm: true }, ...(outside ? { term: outside.term } : {}) });
-  return outside?.reason ?? "";
+  await saveRun({
+    ...now,
+    item: { ...now.item, anyTerm: true },
+    ...(dates?.outside ? { term: dates.outside.term } : unfit ? { unfit: checkedFor(profile, yolo) } : {}),
+  });
+  return dates?.outside?.reason ?? unfit;
 }
+/** A Profile that says nothing no requirement can conflict with. */
+const NOBODY = { workAuthorization: { entries: [], securityClearance: "", over18: "", hasSin: "", noOtherCitizenship: "" }, education: [] } satisfies Parameters<typeof questions>[1]; // prettier-ignore
 
 /**
  * A YOLO run's page is busy on a long AI call (the review of a filled page, the navigator): its step is making
@@ -1311,13 +1342,9 @@ async function vetJobs<T extends NamedJob>(jobs: T[]) {
     }
     const key = jobKey(url);
     const alt = altKey(company, title);
-    if (applied(apps, key, alt, yolo.reapplyManual, title) || applied(apps, listing, "", yolo.reapplyManual))
-      skip("Already in Applications");
-    else if (
-      run?.mode === "apply" &&
-      [run.item.key, run.item.listing, run.item.alt].some((k) => k && [key, listing, alt].includes(k))
-    )
-      skip("YOLO is applying to it now");
+    const posting = { key, alt, title, listing, location: "" };
+    if (applied(apps, posting, yolo.reapplyManual)) skip("Already in Applications");
+    else if (run?.mode === "apply" && samePosting(run.item, posting)) skip("YOLO is applying to it now");
     else {
       const posted = job.postedAt && job.postedAt > 0 && job.postedAt <= now ? job.postedAt : now;
       const item = { key, alt, listing, url, company, title, location: "", postedAt: posted, addedAt: now };
@@ -1334,11 +1361,10 @@ function newJobs<T extends NamedJob>(
   skipped: { url: string; reason: string }[],
   reason: string,
 ) {
-  const have = new Set(list.flatMap((i) => [i.key, i.alt, i.listing]).filter(Boolean));
+  const have = new Postings(list);
   return items.filter(({ item: i, job }) => {
-    const ids = [i.key, i.alt, i.listing].filter(Boolean);
-    if (ids.some((k) => have.has(k))) return void skipped.push({ url: job.url, reason });
-    ids.forEach((k) => have.add(k));
+    if (have.has(i)) return void skipped.push({ url: job.url, reason });
+    have.add(i);
     return true;
   });
 }
@@ -1453,7 +1479,7 @@ async function markByUser(key: string, mark: (key: string) => Promise<Applicatio
   await releaseReview(key);
   await dropParked(key);
   await pendingResumeStarted(key);
-  await updateQueue((q) => q.filter((i) => i.key !== key && i.listing !== key && (!a.alt || i.alt !== a.alt)));
+  await updateQueue((q) => q.filter((i) => !samePosting(a, i)));
   void pump();
   return { ok: true as const };
 }
@@ -1723,7 +1749,9 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
 
   YOLO_MARK_SUBMITTED: ({ key }) => markByUser(key, markApplicationSubmitted),
   async YOLO_APPLY_ANYWAY({ key }) {
-    const a = (await store.get("applications")).find((a) => a.key === key && a.status === "skipped" && a.term);
+    const a = (await store.get("applications")).find(
+      (a) => a.key === key && a.status === "skipped" && (a.term || a.unfit),
+    );
     if (!a) return { error: { kind: "other", message: "This application is no longer skipped." } };
     if ((await getRun())?.item.key === key) return { ok: true };
     const { alt, url, company, title, location, source, sourceGroups } = a;
@@ -1737,6 +1765,20 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
   },
 
   YOLO_MARK_SKIPPED: ({ key }) => markByUser(key, markApplicationSkipped),
+
+  async YOLO_QUEUE_LEFT({ key }) {
+    const left = await store.get("yoloLeftOut");
+    const l = left.find((x) => x.key === key && !x.open);
+    if (!l) return { error: { kind: "other", message: "This job is no longer in the list." } };
+    const { alt, url, company, title, location, source } = l;
+    const item = { key, alt, listing: key, url, company, title, location, source, sourceGroups: [sourceGroup(source)] };
+    await updateQueue((q) =>
+      q.some((i) => i.key === key) ? q : [{ ...item, postedAt: RETRY, addedAt: Date.now(), anyTerm: true }, ...q],
+    );
+    await store.set({ yoloLeftOut: left.filter((x) => x.key !== key) });
+    void pump();
+    return { ok: true };
+  },
 
   async YOLO_ADD_APPLICATION({ job }) {
     const [url, company, title] = [job.url.trim(), job.company.trim(), job.title.trim()];
@@ -1772,8 +1814,9 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
     if (exists) return fail("This job is already in Applications: use its Mark submitted button if it isn't marked.");
     // YOLO applying to it right now would submit it a second time.
     const run = await getRun();
-    if (run?.mode === "apply" && (run.item.key === key || run.item.alt === alt)) await end(run.id);
-    await updateQueue((q) => q.filter((i) => i.key !== key && i.listing !== key && i.alt !== alt));
+    const added = { key, alt, title, location: "" };
+    if (run?.mode === "apply" && samePosting(run.item, added)) await end(run.id);
+    await updateQueue((q) => q.filter((i) => !samePosting(i, added)));
     void pump();
     return { ok: true };
   },
@@ -1843,8 +1886,6 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
     const keys = failed.map((a) => a.key);
     await forgetBatchJobs(keys);
     await deleteSaved(keys);
-    // Unchanged feeds must be read again so forgotten jobs can be rediscovered.
-    if (failed.length) await store.set({ feedCache: {} });
     void pump();
     return { ok: true, forgotten: failed.length };
   },
@@ -2023,13 +2064,11 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
             (a) =>
               a.key !== (run.reviewKey ?? run.resumeKey) &&
               a.key !== run.item.key &&
-              // Skipped for its dates, under another link, and since found to fit.
-              !(a.status === "skipped" && a.term),
+              // Skipped for its dates or a requirement, and since found to fit.
+              !(a.status === "skipped" && (a.term || a.unfit)),
           ),
-          jobKey(url),
-          run.item.alt,
+          { ...run.item, listing: "", key: jobKey(url) },
           yolo.reapplyManual,
-          run.item.title,
         )
       )
         // Recorded under the queued listing's key: the posting's own record (submitted, say) stays as it was.
@@ -2434,9 +2473,6 @@ export function initYolo(d: YoloDeps) {
     const jobright = turnedOn((y) => y.jobright.length > 0);
     const indeed = turnedOn((y) => y.boards.includes("indeed"));
     if (jobright || indeed) void checkSignIns({ jobright, indeed });
-    // New searches: re-read the feeds in full at the next check, not only what changed since the last one.
-    const search = (y: Yolo) => JSON.stringify([y.queries, y.locations, y.remoteOk, y.excludeTitleWords, y.feeds]);
-    if (search(prev) !== search(yolo)) void store.set({ feedCache: {} });
     void ready.then(() => schedule()).then(() => pump());
   });
   chrome.alarms.onAlarm.addListener(

@@ -147,7 +147,7 @@ function AddJobs(props: { onClose: (added?: string) => void }) {
             onInput={(e) => setText(e.currentTarget.value)}
           />
           <p class="help" id="queue-add-help">
-            Your searches, title and date filters and the AI fit check are skipped for these.
+            Your searches, filters and the check of what a posting requires are skipped for these.
           </p>
         </>
       )}
@@ -380,6 +380,9 @@ export function QueuedJobs({ queue }: { queue: QueueItem[] }) {
                       <div class="help">
                         {[i.company, i.location, sourceName(i.source)].filter(Boolean).join(" · ")}
                       </div>
+                      {i.maybe && (
+                        <div class="help">Maybe: {i.maybe}. YOLO applies to it last, and checks its posting first.</div>
+                      )}
                     </div>
                     <button
                       type="button"

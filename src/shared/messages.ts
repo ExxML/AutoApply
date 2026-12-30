@@ -202,6 +202,8 @@ export type Message =
   | { type: "YOLO_TERM" }
   | { type: "YOLO_APPLY_ANYWAY"; key: string }
   /** A job the user applied to outside AutoApply, entered on the Applications page. */
+  /** Queues a job the latest source check left out (`yoloLeftOut`), whatever its posting says. */
+  | { type: "YOLO_QUEUE_LEFT"; key: string }
   | { type: "YOLO_ADD_APPLICATION"; job: { url: string; company: string; title: string } }
   /** Jobs the user queues by hand, from Applications > Queued jobs; `postedAt` as the posting's page gives it. */
   | { type: "YOLO_QUEUE_ADD"; jobs: { url: string; company: string; title: string; postedAt?: number }[] }
@@ -370,7 +372,7 @@ export interface Responses {
     visible: boolean;
     /** Use AI navigation when the usual navigation gets stuck, independently of page review. */
     aiNavigation: boolean;
-    /** The job's dates are still to be checked (YOLO_TERM). */
+    /** The job's dates and requirements are still to be checked (YOLO_TERM). */
     checkTerm: boolean;
     /** Real input for pages a bot check grades: "off" in the hidden frame, or without chrome.debugger. */
     realInput: (typeof REAL_INPUT)[number];
@@ -453,6 +455,7 @@ export interface Responses {
   /** Why the run's job is outside the user's availability; "" to go on. */
   YOLO_TERM: { skip: string };
   YOLO_APPLY_ANYWAY: Ok | Err;
+  YOLO_QUEUE_LEFT: Ok | Err;
   YOLO_ADD_APPLICATION: Ok | Err;
   /** `skipped`: the links not queued, each with why. */
   YOLO_QUEUE_ADD: { ok: true; added: number; skipped: { url: string; reason: string }[] } | Err;

@@ -7,6 +7,7 @@ import {
   AttemptSchema,
   migrateYoloReview,
   QueueItemSchema,
+  LeftOutSchema,
   SourceCheckSchema,
   AccountStateSchema,
   VaultEntrySchema,
@@ -14,7 +15,7 @@ import {
   YoloStateSchema,
 } from "./yolo";
 
-export const SCHEMA_VERSION = 6;
+export const SCHEMA_VERSION = 7;
 
 const ThinkingSchema = z.union([
   z.object({ kind: z.literal("level"), value: z.enum(["minimal", "low", "high"]) }),
@@ -139,14 +140,17 @@ export const LOCAL_SCHEMAS = {
   savedIndex: rec(z.number()),
   /** The latest discovery's per-source report (yolo/sourceCheck.ts). */
   yoloSourceCheck: SourceCheckSchema.nullable().catch(null),
-  /** Job keys the AI fit check judged not a fit → when (yolo/discover.ts). */
-  yoloRejected: rec(z.number()),
+  /** What the latest discovery found and didn't queue, and why: not exported. */
+  yoloLeftOut: list(LeftOutSchema),
+  /** The AI's word on titles no search matched (yolo/discover.ts), for these searches: whether each means one. */
+  yoloTitles: z
+    .object({ searches: z.string(), means: z.record(z.string(), z.boolean()) })
+    .nullable()
+    .catch(null),
   /** Hosts whose bot checks stopped YOLO's hidden frame, latest last: their jobs start in a background tab. */
   yoloTabHosts: list(z.string()),
-  /** Company → its ATS board ("greenhouse:lyft"), "" when none was found (yolo/careers.ts). */
+  /** Company → its ATS boards ("greenhouse:lyft"), "none:<day>" when it has none (yolo/careers.ts). */
   employerBoards: rec(z.string()),
-  /** Validators of each source URL's last response, for conditional requests. */
-  feedCache: rec(z.object({ etag: z.string().catch(""), modified: z.string().catch("") })),
   /** Site accounts YOLO created, passwords encrypted with a device key (yolo/vault.ts). Exported decrypted. */
   vault: rec(VaultEntrySchema),
   /** Passwords refused, resets asked for and accounts left alone (yolo/accounts.ts), by vault key. */
@@ -292,6 +296,8 @@ export async function migrate(): Promise<void> {
   await chrome.storage.local.remove("overlayPos");
   // v6: Debug logging is gone; every application's answers and files are kept per application (yolo/savedStore.ts).
   await chrome.storage.local.remove("yoloLogs");
+  // v7: the AI no longer rejects jobs for days, and every feed is read each time.
+  await chrome.storage.local.remove(["yoloRejected", "feedCache"]);
 }
 
 // ---------- chrome.storage.session (background only) ----------

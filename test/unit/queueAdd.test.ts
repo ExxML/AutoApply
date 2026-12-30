@@ -24,7 +24,8 @@ describe("queue jobs by hand", () => {
     });
     const r = await add([
       { url: " https://jobs.lever.co/acme/1 ", company: "Acme", title: "Intern", postedAt: 5 },
-      // The same job through another link.
+      // The same posting again, and another with its title: nothing says that one is the same job.
+      { url: "https://jobs.lever.co/acme/1/apply", company: "acme", title: "Intern" },
       { url: "https://boards.greenhouse.io/acme/jobs/9", company: "acme", title: "Intern" },
       { url: "https://jobs.lever.co/co/done", company: "Co", title: "Engineer" },
       { url: "https://jobs.ashbyhq.com/co/queued", company: "Co", title: "Other" },
@@ -35,7 +36,7 @@ describe("queue jobs by hand", () => {
     ]);
     expect(r).toEqual({
       ok: true,
-      added: 2,
+      added: 3,
       skipped: [
         { url: "https://jobs.lever.co/co/done", reason: "Already in Applications" },
         { url: "https://acme.com/", reason: "Not a link to one job posting" },
@@ -44,11 +45,12 @@ describe("queue jobs by hand", () => {
           url: "https://www.linkedin.com/jobs/view/123/",
           reason: "LinkedIn doesn't link to the employer's site: add the employer's own posting link",
         },
-        { url: "https://boards.greenhouse.io/acme/jobs/9", reason: "Already queued" },
+        { url: "https://jobs.lever.co/acme/1/apply", reason: "Already queued" },
         { url: "https://jobs.ashbyhq.com/co/queued", reason: "Already queued" },
       ],
     });
-    const [, mine, board] = await queue();
+    const [, mine, other, board] = await queue();
+    expect(other).toMatchObject({ key: "greenhouse:9" });
     expect(mine).toMatchObject({
       key: "lever:1",
       url: "https://jobs.lever.co/acme/1",

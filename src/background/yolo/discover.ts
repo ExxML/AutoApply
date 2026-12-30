@@ -1,9 +1,11 @@
 // One discovery cycle: read every source, keep the new postings that fit the user, queue them for applying.
+import { normalize } from "../../shared/normalize";
 import { createStorage } from "../../shared/storage";
 import {
   SOURCE_GROUPS,
   sourceGroup,
   type Application,
+  type LeftOut,
   type Listing,
   type QueueItem,
   type QueueSort,
@@ -12,10 +14,11 @@ import {
   type Yolo,
 } from "../../shared/yolo";
 import { boardOf, careerSite, findOnEmployerBoard, type Fetcher } from "./careers";
-import { rejectReason } from "./filter";
-import { altKey, jobKey, recordKey, sameKey, termsDiffer } from "./jobKey";
+import { checkedFor } from "./eligible";
+import { judge, type Judged } from "./filter";
+import { altKey, jobKey, maybeSame, Postings, recordKey, sameKey, samePosting, type Posting } from "./jobKey";
 import { loadPlaces } from "./places";
-import { updateQueue } from "./applicationStore";
+import { updateQueue, userSkipped } from "./applicationStore";
 import { getRun } from "./runner";
 import { plainError, startSourceCheck } from "./sourceCheck";
 import { titleOutside, verdict, whenFree, type Free } from "./term";
@@ -42,10 +45,14 @@ import {
 } from "./sources";
 
 const store = createStorage("background");
-/** Postings checked by the AI per cycle; the rest wait for the next one. */
-const BATCH = 60;
+/** Titles asked about per AI call: in a longer list more are overlooked. */
+const TITLES = 100;
+/** Titles remembered, the latest last. */
+const MAX_TITLES = 20_000;
 /** Board search pages read per search, to the end of its results, a second apart at most. */
 const PAGES = 30;
+/** Of 10 jobs, to the 1,000 LinkedIn shows at most: a search's results ran to page 40 (live, 2026-12-29). */
+const LINKEDIN_PAGES = 100;
 const PAGE_GAP_MS = 1000;
 /**
  * LinkedIn answers about 1 logged-out search in 4 with a 429 at random, at any pace (10 s apart too), and the same page
@@ -55,9 +62,11 @@ const LINKEDIN_RETRIES = 3;
 const LINKEDIN_RETRY_MS = 2000;
 /**
  * Some 429 bursts outlast those retries (live, 2026-11-08): such a search is put aside and read on from the page it
- * stopped at once the other sources are read, at least this long after; refused again, it's a real limit.
+ * stopped at once the other sources are read, at least this long after, and again while each round reads further: a
+ * check on 2026-12-29 lost most of three searches after 2, 5 and 23 pages. No page read in a round is a real limit.
  */
 const LINKEDIN_COOLDOWN_MS = 30_000;
+const LINKEDIN_ROUNDS = 8;
 /** Jobright recommendation pages of 20 (~240 kB each) read per cycle; the feed held 160 jobs (live, 2026-11-03). */
 const JOBRIGHT_PAGES = 15;
 const NO_OWN = "No posting on the employer's own site";
@@ -67,8 +76,8 @@ export interface DiscoverDeps {
   fetch: Fetcher;
   /** Renders a page in the hidden host and reads its links; absent while an application is running there. */
   scrape?: (url: string) => Promise<Link[] | null>;
-  /** Indexes of the listings the AI judges a match; absent = keep all. */
-  relevance?: (items: Listing[]) => Promise<Set<number>>;
+  /** Of titles that match no search, the indexes of those that mean one in other words; null = it couldn't say. Throws out of AI usage. */
+  titles?: (titles: string[]) => Promise<Set<number> | null>;
   /** Told whether Jobright's feed answered as signed out, each time it's read. */
   jobrightSignedOut?: (out: boolean) => unknown;
   /**
@@ -87,19 +96,28 @@ export interface DiscoverDeps {
 
 /**
  * Already applied: always for YOLO's own attempts and jobs the user added by hand, and for the user's submissions
- * after a fill unless re-applying is allowed. `title`: the job's, so a same-titled posting for another term is not it.
+ * after a fill unless re-applying is allowed. A job YOLO skipped stands only for its own link: another link to the same
+ * job may work (Contoso's dead one hid the good one), and what the user marked skipped stays skipped.
  */
-export function applied(apps: Application[], key: string, alt: string, reapplyManual: boolean, title = ""): boolean {
-  return apps.some(
-    (a) =>
-      (sameKey(recordKey(a), key) || (!!alt && a.alt === alt && !termsDiffer(a.title, title))) &&
-      (a.mode === "yolo" || a.mode === "added" || (a.status === "submitted" && !reapplyManual)),
-  );
+export function applied(apps: Application[], p: Posting, reapplyManual: boolean): boolean {
+  return apps.some((a) => {
+    if (a.mode !== "yolo" && a.mode !== "added" && (a.status !== "submitted" || reapplyManual)) return false;
+    const was = { ...a, key: recordKey(a) };
+    if (a.status === "skipped" && !userSkipped(a)) return [p.key, p.listing].some((k) => !!k && sameKey(was.key, k));
+    return samePosting(was, p) || (a.status === "submitted" && maybeSame(was, p));
+  });
 }
 
-/** The applications but those skipped for dates the user is free for by now: YOLO may apply to them after all. */
-export const standing = (apps: Application[], free: Free | null) =>
-  apps.filter((a) => !(a.status === "skipped" && a.term && (!free || verdict(a.term, free) !== "out")));
+/**
+ * The applications but those skipped for dates the user is free for by now, or for a requirement checked against
+ * another Profile or other searches (`asked`: today's, from `checkedFor`): YOLO may apply to them after all.
+ */
+export const standing = (apps: Application[], free: Free | null, asked: string) =>
+  apps.filter(
+    (a) =>
+      a.status !== "skipped" ||
+      !((a.term && (!free || verdict(a.term, free) !== "out")) || (a.unfit && a.unfit !== asked)),
+  );
 
 /** A requeued job's `postedAt`: it runs next, whatever the order. */
 export const RETRY = Number.MAX_SAFE_INTEGER;
@@ -110,15 +128,14 @@ export const RETRY = Number.MAX_SAFE_INTEGER;
  * form hours after that run's resume had submitted it.
  */
 export function runnable(apps: Application[], i: QueueItem, reapplyManual: boolean): boolean {
-  if (i.postedAt !== RETRY) return !applied(apps, i.key, i.alt, reapplyManual, i.title);
+  if (i.postedAt !== RETRY) return !applied(apps, i, reapplyManual);
   return !apps.some(
-    (a) =>
-      a.status === "submitted" && a.at >= i.addedAt && (sameKey(recordKey(a), i.key) || (!!i.alt && a.alt === i.alt)),
+    (a) => a.status === "submitted" && a.at >= i.addedAt && samePosting({ ...a, key: recordKey(a) }, i),
   );
 }
 const groupOf = sourceGroup;
 
-type Ranked = Pick<Listing, "source" | "postedAt"> & { addedAt?: number };
+type Ranked = Pick<Listing, "source" | "postedAt"> & { addedAt?: number; maybe?: string };
 
 /** Jobs in the order the user wants them applied to. Undated jobs count as posted when found. */
 export function inQueueOrder<T extends Ranked>(items: T[], y: Yolo, now = Date.now()): T[] {
@@ -150,6 +167,7 @@ export function inQueueOrder<T extends Ranked>(items: T[], y: Yolo, now = Date.n
       +(b.postedAt === RETRY) - +(a.postedAt === RETRY) ||
       pin(a) - pin(b) ||
       (pin(a) ? found(a) - found(b) : 0) ||
+      +!!a.maybe - +!!b.maybe ||
       (y.queueBySource ? rank(a) - rank(b) : 0) ||
       within[y.queueSort](a, b),
   );
@@ -203,12 +221,17 @@ export async function discover(d: DiscoverDeps): Promise<number> {
   const { yolo: y } = d;
   const now = d.now ?? Date.now();
   const [s, running] = await Promise.all([
-    store.getMany(["yoloRejected", "applications", "yoloQueue", "feedCache", "employerBoards", "profile"]),
+    store.getMany(["applications", "yoloQueue", "employerBoards", "profile", "yoloTitles"]),
     getRun(),
   ]);
   const free = whenFree(s.profile, y);
-  const apps = standing(s.applications, free);
-  const reject = (l: Listing) => rejectReason(l, y, now) ?? titleOutside(l.title, l.location, free)?.reason ?? null;
+  const apps = standing(s.applications, free, checkedFor(s.profile, y));
+  const sift = (l: Listing): Judged => {
+    const j = judge(l, y, now);
+    if (j.fit === "no") return j;
+    const outside = titleOutside(l.title, l.location, free);
+    return outside ? { fit: "no", reason: outside.reason } : j;
+  };
   const found: Listing[] = [];
   const t = await startSourceCheck(y, !!d.topUp, now);
   const safely = async (row: SourceRow, fn: () => Promise<Listing[]>) => {
@@ -225,18 +248,12 @@ export async function discover(d: DiscoverDeps): Promise<number> {
   const readFeed = (url: string, parse: (body: string) => Listing[]) => {
     const row = t.row("feeds", labelOf(url, sourceName), url);
     return safely(row, async () => {
-      // Conditional: GitHub answers 304 while the file is unchanged (most polls), so only changes are downloaded.
-      const c = s.feedCache[url];
-      const r = await d.fetch(feedFile(url), {
-        headers: {
-          ...(c?.etag ? { "if-none-match": c.etag } : {}),
-          ...(c?.modified ? { "if-modified-since": c.modified } : {}),
-        },
-      });
-      if (r.status === 304) t.problem(row, "Unchanged since its last read: its jobs were already looked at", "info");
-      else if (!r.ok) t.problem(row, `The list answered HTTP ${r.status}: check the URL`, "error");
-      if (r.status === 304 || !r.ok) return [];
-      s.feedCache[url] = { etag: r.headers.get("etag") ?? "", modified: r.headers.get("last-modified") ?? "" };
+      // Whole each time: jobs left out of it once may fit by now, the searches or Applications having changed.
+      const r = await d.fetch(feedFile(url));
+      if (!r.ok) {
+        t.problem(row, `The list answered HTTP ${r.status}: check the URL`, "error");
+        return [];
+      }
       const list = parse(await r.text());
       if (!list.length) t.problem(row, "No jobs read from it (not a listings.json or a job table?)", "warn");
       return list;
@@ -274,23 +291,17 @@ export async function discover(d: DiscoverDeps): Promise<number> {
   }
 
   await loadPlaces();
-  const rejected = s.yoloRejected;
-  // Expired before use, so a shortened `aiRejectDays` applies this check.
-  for (const [k, at] of Object.entries(rejected)) if (now - at > y.aiRejectDays * 86400e3) delete rejected[k];
   // Every job not yet in Applications can be queued, once: the queue's, and the one being applied to right now.
-  const queued = new Set(
-    [...s.yoloQueue, ...(running?.mode === "apply" ? [running.item] : [])]
-      .flatMap((i) => [i.key, i.alt, i.listing])
-      .filter(Boolean),
-  );
-  const taken = (key: string, alt: string) => queued.has(key) || queued.has(alt);
-  // What the pass below keeps before the AI and employer lookups, so LinkedIn stops paging once there's enough.
-  const fits = (l: Listing, key = jobKey(l.url), alt = altKey(l.company, l.title)) =>
-    !rejected[key] &&
-    !rejected[alt] &&
-    !taken(key, alt) &&
-    !reject(l) &&
-    !applied(apps, key, alt, y.reapplyManual, l.title);
+  const queued = new Postings([...s.yoloQueue, ...(running?.mode === "apply" ? [running.item] : [])]);
+  const posting = (l: Listing) => ({
+    key: jobKey(l.url),
+    alt: altKey(l.company, l.title),
+    title: l.title,
+    location: l.location,
+  });
+  const done = (p: Posting) => applied(apps, p, y.reapplyManual);
+  /** Worth looking up on the employer's own board. */
+  const fits = (l: Listing, p = posting(l)) => !queued.has(p) && sift(l).fit !== "no" && !done(p);
   const boards = new Map<string, Listing[] | null>();
   // LinkedIn shows logged-out visitors no way to the employer, so each fitting card is looked up on the employer's own
   // board while paging: about 3 in 4 have none (live, 2026-11-03).
@@ -299,10 +310,11 @@ export async function discover(d: DiscoverDeps): Promise<number> {
   /** Searches a lasting 429 stopped, each read on from its page once the other sources are read. */
   const parked: (() => Promise<void>)[] = [];
   let parkedAt = 0;
+  let lastRound = false;
   const days = y.postedWithinDays;
-  /** One LinkedIn search from `page` on, to its last page; `last` = already put aside once. */
-  const searchLinkedIn = async (q: string, loc: string, row: SourceRow, page = 0, read = 0, last = false) => {
-    for (; page < PAGES; page++) {
+  /** One LinkedIn search from `page` on, to its last page; `stuck`: the page it was put aside at. */
+  const searchLinkedIn = async (q: string, loc: string, row: SourceRow, page = 0, read = 0, stuck = -1) => {
+    for (; page < LINKEDIN_PAGES; page++) {
       const at = page;
       let more = false;
       await safely(row, async () => {
@@ -317,9 +329,9 @@ export async function discover(d: DiscoverDeps): Promise<number> {
           await new Promise((ok) => setTimeout(ok, LINKEDIN_RETRY_MS * i));
           r = await ask();
         }
-        if (r.status === 429 && !last) {
+        if (r.status === 429 && at !== stuck && !lastRound) {
           parkedAt = Date.now();
-          parked.push(() => searchLinkedIn(q, loc, row, at, read, true));
+          parked.push(() => searchLinkedIn(q, loc, row, at, read, at));
           return [];
         }
         if (!r.ok)
@@ -333,11 +345,17 @@ export async function discover(d: DiscoverDeps): Promise<number> {
         const jobs = r.ok ? parseLinkedIn(await r.text()) : [];
         if (r.ok && !jobs.length && !at) t.problem(row, "No results for this search", "info");
         if (r.ok) read++;
-        for (const l of jobs) {
-          const key = jobKey(l.url);
-          if (linkedin.has(key) || !fits(l, key)) continue;
-          linkedin.set(key, await findOnEmployerBoard(d.fetch, l, s.employerBoards, boards).catch(() => null));
-        }
+        // A page's companies side by side, one company's jobs in turn: they share its boards.
+        const look = jobs.filter((l) => !linkedin.has(jobKey(l.url)) && fits(l));
+        await Promise.all(
+          [...new Set(look.map((l) => normalize(l.company)))].map(async (company) => {
+            for (const l of look.filter((x) => normalize(x.company) === company))
+              linkedin.set(
+                jobKey(l.url),
+                await findOnEmployerBoard(d.fetch, l, s.employerBoards, boards, now).catch(() => null),
+              );
+          }),
+        );
         // An empty page is the end of the results; a failed one means stop asking.
         more = jobs.length > 0;
         return jobs;
@@ -457,9 +475,9 @@ export async function discover(d: DiscoverDeps): Promise<number> {
 
   for (const url of y.careerSites) {
     const row = t.row("careers", labelOf(url, sitePath), url);
-    // Workday and SmartRecruiters search server-side; the other boards' APIs list every posting at once.
+    // Workday searches server-side; the other boards' APIs list every posting.
     const ats = boardOf(url)?.ats;
-    const perQuery = /\{q\}/.test(url) || ats === "workday" || ats === "smartrecruiters";
+    const perQuery = ats ? ats === "workday" : /\{q\}/.test(url);
     for (const q of perQuery ? y.queries : [""]) {
       // Before each page: an application started since the check began holds the hidden page, and a scrape would
       // take it over.
@@ -473,10 +491,11 @@ export async function discover(d: DiscoverDeps): Promise<number> {
     }
   }
   await t.done("careers");
-  if (parked.length) {
+  for (let round = 1; parked.length; round++) {
+    lastRound = round === LINKEDIN_ROUNDS;
     const wait = parkedAt + LINKEDIN_COOLDOWN_MS - Date.now();
     if (wait > 0) await new Promise((r) => setTimeout(r, wait));
-    for (const resume of parked) await resume();
+    for (const resume of parked.splice(0)) await resume();
   }
   await t.done("linkedin");
 
@@ -493,101 +512,133 @@ export async function discover(d: DiscoverDeps): Promise<number> {
   const groupsFor = (l: Listing) => [
     ...new Set([...(origins.get(jobKey(l.url)) ?? []), ...(origins.get(altKey(l.company, l.title)) ?? [])]),
   ];
-  // New postings that fit.
-  const fresh: Listing[] = [];
-  const keys = new Set<string>();
-  for (const l of found) {
-    const key = jobKey(l.url);
-    const alt = altKey(l.company, l.title);
-    // Also once per cycle: the same job from two sources, or a requisition's copies, are one application.
-    const old =
-      keys.has(key) || keys.has(alt)
-        ? "Found twice (on another source, or a copy)"
-        : taken(key, alt)
-          ? "Already queued"
-          : rejected[key] || rejected[alt]
-            ? `AI judged it not a fit (in the last ${y.aiRejectDays} days)`
-            : "";
-    if (old) {
-      t.drop(l, old);
-      continue;
-    }
-    keys.add(key);
-    keys.add(alt);
-    t.count(l, "fresh");
-    const why = reject(l) ?? (applied(apps, key, alt, y.reapplyManual, l.title) ? "Already applied" : "");
-    if (why) {
-      t.drop(l, why);
-      continue;
-    }
-    t.count(l, "matched");
-    // Looked up while paging and not on the employer's board: done with, without taking a place in the AI's batch.
-    if (l.source === "linkedin" && !linkedin.get(key)) {
-      t.drop(l, NO_OWN);
-      continue;
-    }
-    fresh.push(l);
-  }
-  // In queue order, so the jobs the user ranks first aren't the ones left for the next cycle.
-  const ordered = inQueueOrder(fresh, y, now);
-  const batch = ordered.slice(0, BATCH);
-  for (const l of ordered.slice(BATCH)) t.drop(l, `Waits for the next check (${BATCH} per check)`);
-  const keep = d.relevance && batch.length ? await d.relevance(batch) : null;
-
   const items: QueueItem[] = [];
-  for (const [i, l] of batch.entries()) {
-    const key = jobKey(l.url);
-    const alt = altKey(l.company, l.title);
-    if (keep && !keep.has(i)) {
-      rejected[key] = now;
-      if (alt) rejected[alt] = now;
-      t.drop(l, "AI judged it not a fit");
-      continue;
-    }
-    let url = l.url;
-    // Boards: apply on the employer's own posting. LinkedIn shows logged-out visitors no way there; Glassdoor and
-    // Indeed pages have an "Apply on company site" button the run can click instead, ZipRecruiter's an "Apply" link.
-    if (["linkedin", "glassdoor", "indeed", "ziprecruiter"].includes(l.source)) {
-      const own =
-        l.source === "linkedin"
-          ? linkedin.get(key)
-          : await findOnEmployerBoard(d.fetch, l, s.employerBoards, boards).catch(() => null);
-      if (own) url = own;
-      else if (l.source === "linkedin") {
-        t.drop(l, NO_OWN);
-        continue;
-      }
-    }
-    const k = jobKey(url);
-    if (k !== key && (queued.has(k) || applied(apps, k, alt, y.reapplyManual, l.title))) {
-      t.drop(l, "Employer's posting already queued or applied to");
-      continue;
-    }
-    queued.add(k);
+  const left = new Map<string, LeftOut>();
+  const kept = new Postings();
+  const leave = (l: Listing, reason: string, open = false) => {
+    t.drop(l, reason);
+    const p = posting(l);
+    const { url, company, title, location, source, postedAt } = l;
+    left.set(p.key, {
+      key: p.key,
+      alt: p.alt,
+      url,
+      company,
+      title,
+      location,
+      source,
+      postedAt,
+      reason,
+      ...(open ? { open } : {}),
+    });
+  };
+  const queue = (l: Listing, p: Posting, own: string | null | undefined, maybe: string) => {
+    // LinkedIn shows logged-out visitors no way to the employer. The other boards' listings are looked up there when
+    // their turn comes (index.ts): hundreds at once would hold up the check.
+    const url = own ?? l.url;
+    const item = { ...p, key: jobKey(url), listing: p.key };
+    if (own && (queued.has(item) || kept.has(item) || done(item)))
+      return t.drop(l, "Employer's posting already queued or applied to");
+    // A copy only once queued: one left out ("Easy Apply" on Indeed) doesn't hide the same job elsewhere.
+    kept.add(item);
+    left.delete(p.key);
     t.count(l, "queued");
     items.push({
-      key: k,
-      alt,
-      listing: key,
+      ...item,
       url,
       company: l.company,
-      title: l.title,
-      location: l.location,
       source: l.source,
       sourceGroups: groupsFor(l),
       postedAt: l.postedAt ?? now,
       ...(l.postedAt ? { postedKnown: true } : {}),
       addedAt: now,
+      ...(maybe ? { maybe } : {}),
     });
+  };
+  /** Left out for their titles alone: the AI is asked whether they mean a search in other words. */
+  const untitled: { l: Listing; p: Posting }[] = [];
+  const taken = (l: Listing, p: Posting) => {
+    const why = kept.has(p)
+      ? "Found twice (on another source, or a copy)"
+      : queued.has(p)
+        ? "Already queued"
+        : done(p)
+          ? "Already applied"
+          : "";
+    if (why) t.drop(l, why);
+    return !!why;
+  };
+  const seen = new Set<string>();
+  const consider = async (l: Listing, p: Posting, { fit, reason }: Judged) => {
+    if (fit === "no") return leave(l, reason, l.easyApply);
+    t.count(l, "matched");
+    let own: string | null | undefined;
+    if (l.source === "linkedin") {
+      own = linkedin.has(p.key)
+        ? linkedin.get(p.key)
+        : await findOnEmployerBoard(d.fetch, l, s.employerBoards, boards, now).catch(() => null);
+      if (!own) return leave(l, NO_OWN, true);
+    }
+    queue(l, p, own, fit === "maybe" ? reason : "");
+  };
+  for (const l of found) {
+    const p = posting(l);
+    // By place too: of an opening listed in several cities, one link each, only some may be wanted.
+    const copy = `${p.key}|${l.title}|${l.location}`;
+    if (seen.has(copy)) {
+      t.drop(l, "Found twice (on another source, or a copy)");
+      continue;
+    }
+    seen.add(copy);
+    if (taken(l, p)) continue;
+    t.count(l, "fresh");
+    const judged = sift(l);
+    if (judged.title && d.titles) untitled.push({ l, p });
+    else await consider(l, p, judged);
+  }
+  // Each title once, until the searches change: the AI's answer isn't always the same, so a new one isn't sought.
+  const searches = JSON.stringify(y.queries.map(normalize).sort());
+  const means = new Map(Object.entries(s.yoloTitles?.searches === searches ? s.yoloTitles.means : {}));
+  // Asked as written: "Intern/Co-op" is one word once normalized.
+  const ask = [...new Map(untitled.map(({ l }) => [normalize(l.title), l.title]))].filter(([k]) => !means.has(k));
+  /** Out of AI usage: thrown once what needs no AI is queued. */
+  let limit: unknown;
+  for (let i = 0; i < ask.length; i += TITLES) {
+    const part = ask.slice(i, i + TITLES);
+    const same = await d.titles!(part.map(([, title]) => title)).catch((e: unknown) => {
+      limit = e;
+      return null;
+    });
+    if (limit) break;
+    // No answer now: asked again next check, and left out until then.
+    if (same) part.forEach(([key], k) => means.set(key, same.has(k)));
+  }
+  for (const { l, p } of untitled) {
+    if (taken(l, p)) continue;
+    const outside = titleOutside(l.title, l.location, free);
+    await consider(
+      l,
+      p,
+      !means.get(normalize(l.title))
+        ? { fit: "no", reason: "Title doesn't match a search" }
+        : outside
+          ? { fit: "no", reason: outside.reason }
+          : { fit: "maybe", reason: "Title says a search in other words" },
+    );
   }
 
-  await store.set({ yoloRejected: rejected, feedCache: s.feedCache, employerBoards: s.employerBoards });
+  await store.set({
+    employerBoards: s.employerBoards,
+    yoloTitles: { searches, means: Object.fromEntries([...means].slice(-MAX_TITLES)) },
+    // Not one queued through another source after all.
+    yoloLeftOut: [...left.values()].filter((l) => !kept.has(l)),
+  });
   // Into the queue as it is now, not as read above: the pump may have started jobs from it meanwhile (written back,
   // they'd be applied to twice), and jobs may have been requeued or removed.
   let added = 0;
   await updateQueue((q) => {
-    const have = new Set(q.flatMap((i) => [i.key, i.alt, i.listing]).filter(Boolean));
-    const adding = items.filter((i) => ![i.key, i.alt, i.listing].some((k) => k && have.has(k)));
+    const have = new Postings(q);
+    const adding = items.filter((i) => !have.has(i));
     added = adding.length;
     return [
       ...q.map((l) => ({ ...l, sourceGroups: [...new Set([...groupsFor(l), ...(l.sourceGroups ?? [])])] })),
@@ -595,5 +646,6 @@ export async function discover(d: DiscoverDeps): Promise<number> {
     ];
   });
   await t.finish();
+  if (limit) throw limit;
   return added;
 }

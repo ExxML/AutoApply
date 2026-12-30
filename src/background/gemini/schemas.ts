@@ -200,12 +200,59 @@ export const EssaysZ = z.object({ essays: z.array(z.object({ fieldId: z.string()
 
 export const ValidationZ = z.object({ ok: z.boolean() });
 
-export const RELEVANCE_SCHEMA = {
+export const TITLES_SCHEMA = {
   type: "OBJECT",
-  properties: { keep: { type: "ARRAY", items: { type: "INTEGER" } } },
-  required: ["keep"],
+  properties: { same: { type: "ARRAY", items: { type: "INTEGER" } } },
+  required: ["same"],
 };
-export const RelevanceZ = z.object({ keep: z.array(z.number()) });
+export const TitlesZ = z.object({ same: z.array(z.number()) });
+
+/** What a posting's sentences ask of applicants (services/readNeeds.ts). */
+export const NEEDS_SCHEMA = {
+  type: "OBJECT",
+  properties: {
+    needs: {
+      type: "ARRAY",
+      items: {
+        type: "OBJECT",
+        properties: {
+          i: { type: "INTEGER" },
+          kind: { type: "STRING", enum: ["citizenship", "clearance", "degree", "graduation"] },
+          firm: { type: "BOOLEAN" },
+          countries: { type: "ARRAY", items: { type: "STRING" } },
+          residents: { type: "BOOLEAN" },
+          authorized: { type: "BOOLEAN" },
+          held: { type: "BOOLEAN" },
+          levels: { type: "ARRAY", items: { type: "STRING" } },
+          from: { type: "STRING" },
+          to: { type: "STRING" },
+        },
+        required: ["i", "kind", "firm"],
+      },
+    },
+    role: { type: "STRING", enum: ["same", "unsure", "field", "level"] },
+    quote: { type: "STRING" },
+  },
+  required: ["needs", "role", "quote"],
+};
+export const NeedsZ = z.object({
+  needs: z.array(
+    z.object({
+      i: z.number(),
+      kind: z.enum(["citizenship", "clearance", "degree", "graduation"]),
+      firm: z.boolean(),
+      countries: z.array(z.string()).nullish(),
+      residents: z.boolean().nullish(),
+      authorized: z.boolean().nullish(),
+      held: z.boolean().nullish(),
+      levels: z.array(z.string()).nullish(),
+      from: z.string().nullish(),
+      to: z.string().nullish(),
+    }),
+  ),
+  role: z.enum(["same", "unsure", "field", "level"]).catch("unsure"),
+  quote: z.string().catch(""),
+});
 
 /** Which of a posting's dated sentences give its work term (services/findTerm.ts). */
 export const TERM_SCHEMA = {

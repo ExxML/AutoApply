@@ -5,6 +5,10 @@ import {
   altKey,
   applyUrl,
   jobKey,
+  Postings,
+  samePlace,
+  samePosting,
+  type Posting,
   sameKey,
   leftPosting,
   namesPosting,
@@ -37,7 +41,8 @@ import {
   sameTitle,
   workdayPosted,
 } from "../../src/background/yolo/careers";
-import { locationMatches, rejectReason, titleMatches } from "../../src/background/yolo/filter";
+import { checkedFor } from "../../src/background/yolo/eligible";
+import { judge, placeFit, titleFit } from "../../src/background/yolo/filter";
 import { loadPlaces, PLACES_FILE } from "../../src/background/yolo/places";
 import {
   connectGmail,
@@ -59,7 +64,7 @@ import {
   encrypt,
   newPassword,
 } from "../../src/background/yolo/vault";
-import { applied, discover, inQueueOrder, RETRY, runnable } from "../../src/background/yolo/discover";
+import { applied, discover, inQueueOrder, RETRY, runnable, standing } from "../../src/background/yolo/discover";
 import { credit, overdue, woke, type Run } from "../../src/background/yolo/runner";
 import { mapFields } from "../../src/background/services/mapFields";
 import type { Gemini } from "../../src/background/gemini/client";
@@ -71,6 +76,7 @@ import {
   defaultYolo,
   YoloSchema,
   type Application,
+  type LeftOut,
   type Listing,
   type QueueItem,
   type SourceCheck,
@@ -326,8 +332,9 @@ describe("job keys", () => {
       status: "submitted",
       title: "Student Developer",
     } as Application;
-    expect(applied([old], `ukg:${id.toLowerCase()}`, "", false)).toBe(true);
-    expect(applied([old], "ukg:0ba347f1-3fac-4563-9b78-7a0ea9c92cf6", "", false)).toBe(false);
+    const now = (k: string) => ({ key: k, alt: "", title: "", location: "" });
+    expect(applied([old], now(`ukg:${id.toLowerCase()}`), false)).toBe(true);
+    expect(applied([old], now("ukg:0ba347f1-3fac-4563-9b78-7a0ea9c92cf6"), false)).toBe(false);
     expect(jobKey("https://careers.example.com/Jobs/42?utm_source=a&ref=b")).toBe("careers.example.com/jobs/42");
   });
 
@@ -731,6 +738,31 @@ describe("employer boards", () => {
     expect(problems).toEqual(["The page didn't load in the hidden page, or had no links"]);
   });
 
+  it("reads every place and every page a job board gives", async () => {
+    const sr = (n: number, from: number) =>
+      Array.from({ length: n }, (_, i) => ({ id: `${from + i}`, name: "Intern" }));
+    let down = false;
+    const f = async (url: string) => {
+      if (url.includes("greenhouse")) return new Response("", { status: 503 });
+      const page = Number(/offset=(\d+)/.exec(url)?.[1]);
+      if (url.includes("ashbyhq")) return Response.json({ jobs: [{ title: "Intern", jobUrl: "https://jobs.ashbyhq.com/contoso/1", location: "London", secondaryLocations: [{ location: "Toronto" }] }] }); // prettier-ignore
+      if (url.includes("lever")) return Response.json([{ text: "Intern", hostedUrl: "https://jobs.lever.co/contoso/1", categories: { location: "London", allLocations: ["London", "Toronto"] } }]); // prettier-ignore
+      if (page && down) return new Response("", { status: 500 });
+      return Response.json({ totalFound: 130, content: page ? sr(30, 100) : sr(100, 0) });
+    };
+    const problems: string[] = [];
+    const read = (url: string) => careerSite(f, async () => [], url, "", (p) => problems.push(p)); // prettier-ignore
+    expect((await read("https://jobs.ashbyhq.com/contoso")).map((j) => j.location)).toEqual(["London; Toronto"]);
+    expect((await read("https://jobs.lever.co/contoso")).map((j) => j.location)).toEqual(["London; Toronto"]);
+    expect(await read("https://jobs.smartrecruiters.com/Contoso")).toHaveLength(130);
+    expect(problems).toEqual([]);
+    down = true;
+    expect(await read("https://jobs.smartrecruiters.com/Contoso")).toHaveLength(100);
+    expect(problems).toEqual(["SmartRecruiters stopped answering partway, so some jobs weren't read"]);
+    expect(await read("https://boards.greenhouse.io/contoso")).toEqual([]);
+    expect(problems.slice(1)).toEqual(["No Greenhouse job board answered at this URL: check it"]);
+  });
+
   it("dates Workday postings and compares titles loosely", () => {
     const now = 1_000_000_000_000;
     expect(workdayPosted("Posted Today", now)).toBe(now);
@@ -804,62 +836,246 @@ describe("employer boards", () => {
     expect(known).toEqual({ munson: "greenhouse:munson" });
     calls.length = 0;
     expect(await findOnEmployerBoard(f, { ...l, company: "Nobody Corp" }, known, new Map())).toBeNull();
-    expect(known["nobody corp"]).toBe("");
+    expect(known["nobody corp"]).toMatch(/^none:\d+$/);
     const n = calls.length;
     await findOnEmployerBoard(f, { ...l, company: "Nobody Corp" }, known, new Map());
     expect(calls.length).toBe(n); // the miss is remembered
+    // For two weeks; one saved without its day is looked up again.
+    const later = Date.now() + 15 * 86400e3;
+    await findOnEmployerBoard(f, { ...l, company: "Nobody Corp" }, known, new Map(), later);
+    expect(calls.length).toBeGreaterThan(n);
+    const old: Record<string, string> = { munson: "" };
+    expect(await findOnEmployerBoard(f, l, old, new Map())).toBe("https://munson.com/jobs/1?gh_jid=1");
+  });
+
+  it("doesn't take a site that didn't answer for a company without a board", async () => {
+    let up = false;
+    const f = async (url: string) =>
+      up && url.includes("lever.co")
+        ? new Response(
+            JSON.stringify([{ text: "Software Engineer Intern", hostedUrl: "https://jobs.lever.co/acme/1" }]),
+          )
+        : new Response("", { status: up ? 404 : 503 });
+    const l: Listing = {
+      url: "u",
+      company: "Acme",
+      title: "Software Engineering Internship",
+      location: "",
+      source: "linkedin",
+    };
+    const known: Record<string, string> = {};
+    const boards = new Map();
+    expect(await findOnEmployerBoard(f, l, known, boards)).toBeNull();
+    expect(known).toEqual({});
+    up = true;
+    expect(await findOnEmployerBoard(f, l, known, boards)).toBe("https://jobs.lever.co/acme/1");
+  });
+
+  it("takes the opening in the listing's place, and looks on past a namesake's board", async () => {
+    const job = (id: number, city: string) => ({ absolute_url: `https://x/${id}`, title: "Software Engineer Intern", location: { name: city } }); // prettier-ignore
+    const f = async (url: string) =>
+      url.endsWith("/boards/acmerobotics/jobs")
+        ? new Response(JSON.stringify({ jobs: [job(1, "Boston, MA"), job(2, "Toronto, ON")] }))
+        : url.endsWith("/boards/acme/jobs")
+          ? new Response(JSON.stringify({ jobs: [] }))
+          : new Response("", { status: 404 });
+    const l: Listing = { url: "u", company: "Acme Robotics", title: "Software Engineer Intern", location: "Toronto, Ontario, Canada", source: "linkedin" }; // prettier-ignore
+    expect(await findOnEmployerBoard(f, l, {}, new Map())).toBe("https://x/2");
+    const known: Record<string, string> = {};
+    expect(await findOnEmployerBoard(f, { ...l, title: "Data Intern" }, known, new Map())).toBeNull();
+    expect(known["acme robotics"]).toBe("greenhouse:acmerobotics,greenhouse:acme");
+  });
+
+  it("reads every page of a Workday site's jobs", async () => {
+    const asked: number[] = [];
+    const f = async (_url: string, init?: RequestInit) => {
+      const { offset } = JSON.parse(init!.body as string) as { offset: number };
+      asked.push(offset);
+      const n = Math.max(0, Math.min(20, 45 - offset));
+      const jobPostings = Array.from({ length: n }, (_, i) => ({ title: `Job ${offset + i}`, externalPath: `/job/x/J_R${offset + i}` })); // prettier-ignore
+      // Only the first page counts them.
+      return new Response(JSON.stringify({ total: offset ? 0 : 45, jobPostings }));
+    };
+    const jobs = await careerSite(f, async () => [], "https://acme.wd1.myworkdayjobs.com/en-US/careers", "intern");
+    expect(jobs).toHaveLength(45);
+    expect(asked).toEqual([0, 20, 40]);
   });
 });
 
 describe("filters", () => {
   it("matches titles by every query word, with plurals and synonyms", () => {
-    expect(titleMatches("Software Engineering Internship - Summer 2027", "Software Engineer Intern")).toBe(true);
-    expect(titleMatches("Software Developer Co-op (Fall 2027)", "Software Engineer Intern")).toBe(true);
-    expect(titleMatches("SWE Intern", "Software Engineer Intern")).toBe(true);
-    expect(titleMatches("Application/Software Developer Co-op (Winter 2027)", "Software Developer Intern")).toBe(true);
-    expect(titleMatches("Embedded C/C++ SW Developer Co-op/Intern", "Software Developer Co-op")).toBe(true);
-    expect(titleMatches("Hardware Engineer Intern", "Software Engineer Intern")).toBe(false);
-    expect(titleMatches("International Sales Associate", "Intern")).toBe(false);
+    expect(titleFit("Software Engineering Internship - Summer 2027", "Software Engineer Intern")).toBe("yes");
+    expect(titleFit("Software Developer Co-op (Fall 2027)", "Software Engineer Intern")).toBe("yes");
+    expect(titleFit("SWE Intern", "Software Engineer Intern")).toBe("yes");
+    expect(titleFit("Application/Software Developer Co-op (Winter 2027)", "Software Developer Intern")).toBe("yes");
+    expect(titleFit("Embedded C/C++ SW Developer Co-op/Intern", "Software Developer Co-op")).toBe("yes");
+    expect(titleFit("Hardware Engineer Intern", "Software Engineer Intern")).toBe("no");
+    expect(titleFit("International Sales Associate", "Intern")).toBe("no");
+  });
+
+  const fitOf = (title: string, queries = ["software intern", "developer intern"], source = "") => {
+    const y = { ...defaultYolo(), queries };
+    return judge({ url: "u", company: "Acme", title, location: "", source }, y).fit;
+  };
+  it.each([
+    ["yes", "Software Developer Intern"],
+    ["yes", "AI Developer, Student"],
+    ["yes", "Summer Student - Software"],
+    ["yes", "Software Apprentice"],
+    ["yes", "Developer Trainee"],
+    ["yes", "Software Engineering Fellow"],
+    ["yes", "Backend Intern"],
+    ["yes", "Front-End Intern"],
+    ["yes", "Full-Stack Co-op"],
+    ["yes", "iOS Intern"],
+    ["yes", "DevOps, Intern"],
+    ["yes", "Site Reliability Intern"],
+    ["yes", "SDET Intern"],
+    ["yes", "Application Programmer Analyst Intern"],
+    ["yes", "Firmware Intern"],
+    ["yes", "AI/ML Engineer Intern"],
+    ["yes", "Data Engineering Co-op (Winter 2027)"],
+    ["yes", "Cloud Engineer Intern"],
+    ["yes", "Web Development Intern"],
+    ["yes", "Electrical & Software Engineer Intern"],
+    ["yes", "Développeur logiciel, stagiaire"],
+    ["maybe", "Engineering Intern"],
+    ["maybe", "Systems Engineer Intern"],
+    ["maybe", "Computer Science Intern"],
+    ["maybe", "QA Intern"],
+    ["maybe", "Statistical Programming Intern"],
+    ["maybe", "Business Developer Intern"],
+    ["maybe", "Electrical Engineer Intern - AI Accelerators"],
+    ["no", "Process Engineer Intern"],
+    ["no", "Civil Engineering Co-op"],
+    ["no", "Electrical Engineer Intern"],
+    ["no", "Business Development Intern"],
+    ["no", "Data Center Engineering Intern"],
+    ["no", "Data Analyst Intern"],
+    ["no", "IT Support Intern"],
+    ["no", "Cybersecurity Intern"],
+    ["no", "Marketing Intern"],
+    ["no", "Web Marketing Intern"],
+    ["no", "Software Developer"],
+    ["maybe", "Software Developer (Summer 2027)"],
+    ["no", "Software Engineer, New Grad 2027"],
+    ["yes", "Software Engineer, New Grad / Intern"],
+  ])("%s: %s", (fit, title) => expect(fitOf(title)).toBe(fit));
+
+  it("reads a title without a level as an internship only where one is likely", () => {
+    expect(fitOf("Platform Engineering", undefined, "example/Summer2027-Internships")).toBe("maybe");
+    expect(fitOf("Platform Engineering", undefined, "linkedin")).toBe("no");
+  });
+
+  it("keeps other searches to their own words", () => {
+    expect(fitOf("Registered Nurse - ICU", ["nurse"])).toBe("yes");
+    expect(fitOf("Marketing Intern", ["marketing intern"])).toBe("yes");
+    expect(fitOf("Business Development Intern", ["business development intern"])).toBe("yes");
+    expect(fitOf("Process Engineer Intern", ["engineer intern"])).toBe("yes");
+    expect(fitOf("Data Analytics Co-op", ["data intern"])).toBe("yes");
+    expect(fitOf("Data Science Intern", ["data scientist intern"])).toBe("yes");
+    expect(fitOf("ML Research Intern", ["machine learning intern"])).toBe("yes");
+    expect(fitOf("Applied AI Intern", ["machine learning intern"])).toBe("maybe");
+    expect(fitOf("Product Management Co-op", ["product manager intern"])).toBe("yes");
+    expect(fitOf("Human Resources Student", ["hr intern"])).toBe("yes");
+    expect(fitOf("Accounting Intern", ["marketing intern"])).toBe("no");
+    expect(fitOf("Partner Development Manager - AWS", ["software engineer"])).not.toBe("yes");
+    expect(fitOf("Senior Software Developer", ["software engineer"])).toBe("yes");
+    expect(fitOf("Systems Engineer Intern", ["software engineer intern"])).toBe("no");
   });
 
   it("matches places by country, city or remote", () => {
-    expect(locationMatches("Toronto, ON, Canada", ["Canada"], false)).toBe(true);
-    expect(locationMatches("Waterloo, ON", ["Canada"], false)).toBe(true);
-    expect(locationMatches("San Francisco, CA; Toronto, ON", ["Canada"], false)).toBe(true);
-    expect(locationMatches("Seattle, WA", ["Canada"], true)).toBe(false);
-    expect(locationMatches("Remote in USA", ["Canada"], true)).toBe(false);
-    expect(locationMatches("Remote", ["Canada"], true)).toBe(true);
-    expect(locationMatches("Remote", ["Canada"], false)).toBe(false);
-    expect(locationMatches("Seattle, WA", ["Seattle"], false)).toBe(true);
-    expect(locationMatches("Anywhere", [], false)).toBe(true);
+    expect(placeFit("Toronto, ON, Canada", ["Canada"], false)).toBe("in");
+    expect(placeFit("Waterloo, ON", ["Canada"], false)).toBe("in");
+    expect(placeFit("San Francisco, CA; Toronto, ON", ["Canada"], false)).toBe("in");
+    expect(placeFit("Seattle, WA", ["Canada"], true)).toBe("out");
+    expect(placeFit("Remote in USA", ["Canada"], true)).toBe("out");
+    expect(placeFit("Remote", ["Canada"], true)).toBe("in");
+    expect(placeFit("Remote", ["Canada"], false)).toBe("out");
+    expect(placeFit("Seattle, WA", ["Seattle"], false)).toBe("in");
+    expect(placeFit("Anywhere", [], true)).toBe("in");
+    expect(placeFit("Remote", [], false)).toBe("out");
+    expect(placeFit("Remote; Toronto, ON", [], false)).toBe("in");
+    expect(placeFit("", [], false)).toBe("in");
   });
 
   it("matches a city or region inside a wanted country or region", () => {
-    expect(locationMatches("Kelowna", ["Canada"], false)).toBe(true);
-    expect(locationMatches("Kelowna, BC", ["British Columbia"], false)).toBe(true);
-    expect(locationMatches("Burnaby", ["BC"], false)).toBe(true);
-    expect(locationMatches("Toronto, ON", ["Ontario"], false)).toBe(true);
-    expect(locationMatches("Toronto, ON", ["British Columbia"], false)).toBe(false);
-    expect(locationMatches("Ontario", ["Canada"], false)).toBe(true);
-    expect(locationMatches("Redmond, Washington", ["United States"], false)).toBe(true);
-    expect(locationMatches("Munich", ["Bavaria"], false)).toBe(true);
-    expect(locationMatches("Bengaluru, IN", ["India"], false)).toBe(true);
-    // The likeliest place for a bare name; a region or country part picks another.
-    expect(locationMatches("London", ["Canada"], false)).toBe(false);
-    expect(locationMatches("London, ON", ["Canada"], false)).toBe(true);
-    expect(locationMatches("Vancouver, WA", ["British Columbia"], false)).toBe(false);
-    expect(locationMatches("Vancouver, British Columbia", ["Vancouver, BC"], false)).toBe(true);
+    expect(placeFit("Kelowna", ["Canada"], false)).toBe("in");
+    expect(placeFit("Kelowna, BC", ["British Columbia"], false)).toBe("in");
+    expect(placeFit("Burnaby", ["BC"], false)).toBe("in");
+    expect(placeFit("Toronto, ON", ["Ontario"], false)).toBe("in");
+    expect(placeFit("Toronto, ON", ["British Columbia"], false)).toBe("out");
+    expect(placeFit("Ontario", ["Canada"], false)).toBe("in");
+    expect(placeFit("Redmond, Washington", ["United States"], false)).toBe("in");
+    expect(placeFit("Munich", ["Bavaria"], false)).toBe("in");
+    expect(placeFit("Bengaluru, IN", ["India"], false)).toBe("in");
+    // A bare name may be any of its namesakes; a region or country part picks one.
+    expect(placeFit("London", ["Canada"], false)).toBe("in");
+    expect(placeFit("London, ON", ["Canada"], false)).toBe("in");
+    expect(placeFit("London, UK", ["Canada"], false)).toBe("out");
+    expect(placeFit("Vancouver, WA", ["British Columbia"], false)).toBe("out");
+    expect(placeFit("Vancouver, British Columbia", ["Vancouver, BC"], false)).toBe("in");
     // A country-wide remote job covers a wanted region; a region-wide one does not cover another region.
-    expect(locationMatches("Remote - Canada", ["Ontario"], true)).toBe(true);
-    expect(locationMatches("Remote - Ontario", ["British Columbia"], true)).toBe(false);
+    expect(placeFit("Remote - Canada", ["Ontario"], true)).toBe("in");
+    expect(placeFit("Remote - Ontario", ["British Columbia"], true)).toBe("out");
   });
 
-  it("explains why a posting is skipped", () => {
+  it("calls a place outside only when it is known to be", () => {
+    const both = ["Canada", "United States"];
+    for (const l of [
+      "SF",
+      "South SF",
+      "Abbeville, AL",
+      "Hamilton",
+      "Victoria",
+      "GTA",
+      "LA",
+      "Toronto / Vancouver",
+      "Toronto or Vancouver",
+    ])
+      expect([l, placeFit(l, both, true)]).toEqual([l, "in"]);
+    for (const l of ["", "2 Locations", "Multiple Locations", "Full-time", "US-CA-San Jose"])
+      expect([l, placeFit(l, both, true)]).toEqual([l, "unknown"]);
+    // Text that only mentions a country isn't a place.
+    expect(placeFit("Applicants from Iran are not eligible to apply", both, true)).toBe("unknown");
+    for (const l of ["Farnborough, UK", "Singapore", "London, UK; Singapore", "Bengaluru, India", "Remote in UK"])
+      expect([l, placeFit(l, both, true)]).toEqual([l, "out"]);
+    // A country may hold the wanted city, and a wanted place that can't be read proves nothing.
+    expect(placeFit("Canada", ["Kelowna"], false)).toBe("unknown");
+    expect(placeFit("Toronto / Vancouver", ["Vancouver, BC"], false)).toBe("in");
+    expect(placeFit("Seattle, WA", ["Torotno"], false)).toBe("unknown");
+  });
+
+  it("reads several places named in one line", () => {
+    expect(placeFit("London, New York", ["United Kingdom"], true)).toBe("in");
+    expect(placeFit("London, NYC", ["United Kingdom"], true)).toBe("in");
+    expect(placeFit("San Francisco, CA • New York, NY", ["California"], true)).toBe("in");
+    expect(placeFit("New York, NY, San Francisco, CA", ["New York"], true)).toBe("in");
+    expect(placeFit("Toronto, ON / Burnaby, BC / Vancouver, BC", ["Ontario"], true)).toBe("in");
+    expect(placeFit("3 locations Paris, France; Berlin, Germany", ["Canada"], true)).toBe("out");
+    expect(placeFit("US-Remote", ["Remote"], true)).toBe("in");
+    // "OR" is Oregon.
+    expect(placeFit("Portland, OR", ["Oregon"], true)).toBe("in");
+    // Towns too small for the list, named like one of Ontario's and one of Israel's code.
+    expect(placeFit("Malvern, PA", ["Ontario"], true)).toBe("out");
+    expect(placeFit("Tel Aviv, IL", ["Israel"], true)).toBe("in");
+  });
+
+  it("keeps a wanted city to its own state or province", () => {
+    expect(placeFit("Redmond, WA", ["Seattle"], true)).toBe("unknown");
+    expect(placeFit("Mississauga, ON", ["Toronto"], true)).toBe("unknown");
+    for (const l of ["Wayne, NJ", "Austin, TX", "Los Angeles, CA"])
+      expect([l, placeFit(l, ["New York", "Seattle"], true)]).toEqual([l, "out"]);
+    expect(placeFit("Vancouver, BC", ["Toronto"], true)).toBe("out");
+    expect(placeFit("Louisville, KY", ["London"], true)).toBe("out");
+  });
+
+  it("explains why a posting is left out", () => {
     const y = {
       ...defaultYolo(),
       queries: ["Software Engineer Intern"],
       locations: ["Canada"],
-      excludeTitleWords: ["senior"],
+      excludeTitleWords: ["senior", "phd"],
     };
     const now = Date.UTC(2026, 9, 26);
     const l: Listing = {
@@ -870,14 +1086,64 @@ describe("filters", () => {
       source: "x",
       postedAt: now,
     };
-    expect(rejectReason(l, y, now)).toBeNull();
-    expect(rejectReason({ ...l, easyApply: true }, y, now)).toMatch(/Easy Apply/);
-    expect(rejectReason({ ...l, title: "Senior Software Engineer Intern" }, y, now)).toBe('Title has "senior"');
-    expect(rejectReason({ ...l, location: "Austin, TX" }, y, now)).toBe("Location");
-    expect(rejectReason({ ...l, postedAt: now - 30 * 86400e3 }, y, now)).toBe("Too old");
-    expect(rejectReason({ ...l, company: "ACME" }, { ...y, skipCompanies: ["acme"] }, now)).toBe("Company skipped");
-    // A career site the user pasted rarely says where each job is.
-    expect(rejectReason({ ...l, location: "", source: "careers" }, y, now)).toBeNull();
+    const why = (o: Partial<Listing>, z = y) => judge({ ...l, ...o }, z, now);
+    expect(why({})).toEqual({ fit: "yes", reason: "" });
+    expect(why({ easyApply: true }).reason).toMatch(/Easy Apply/);
+    expect(why({ location: "Austin, TX" })).toEqual({ fit: "no", reason: "Location" });
+    expect(why({ postedAt: now - 30 * 86400e3 }).reason).toBe("Too old");
+    expect(why({ postedAt: now - 14.5 * 86400e3 }).fit).toBe("yes");
+    expect(why({ company: "ACME" }, { ...y, skipCompanies: ["acme"] }).reason).toBe("Company skipped");
+    expect(why({ company: "Acme, Inc." }, { ...y, skipCompanies: ["Acme"] }).fit).toBe("no");
+    expect(why({ company: "Acme Robotics" }, { ...y, skipCompanies: ["Acme"] }).fit).toBe("yes");
+    expect(why({ title: "Mechanical Intern" })).toMatchObject({ fit: "no", title: true });
+    expect(why({ location: "", source: "careers" }).fit).toBe("yes");
+  });
+
+  it("leaves out every title with an excluded word or phrase on its own", () => {
+    const why = (title: string, words: string[], o: Partial<Listing> = {}, queries = ["Software Intern"]) =>
+      judge(
+        { url: "u", company: "Acme", title, location: "Toronto, ON", source: "x", ...o },
+        { ...defaultYolo(), queries, locations: ["Canada"], excludeTitleWords: words },
+      );
+    const skipped = (title: string, word: string) =>
+      expect([title, why(title, ["zzz", word])]).toEqual([title, { fit: "no", reason: `Title has "${word}"` }]);
+    skipped("Software Engineer Intern - Rising Senior", "senior");
+    skipped("SENIOR Software Intern", "senior");
+    skipped("Software Intern, Lead Generation", "lead");
+    skipped("Software Intern", "Intern");
+    skipped("Software Intern, New-Grad Track", "new grad");
+    for (const t of ["BS/MS/PhD", "MS+PhD", "PhD+", "PhD's", "MS–PhD", "ms|phd", "#PhD"])
+      skipped(`Software Intern (${t})`, "phd");
+    skipped("C++ Software Intern", "c++");
+    skipped("C# Software Intern", "C#");
+    // Part of a word isn't the word, nor a phrase's words apart.
+    for (const [t, w] of [
+      ["Software Intern, Leadership Tools", "lead"],
+      ["Software Intern, Misleading Ads", "lead"],
+      ["Software Intern II", "i"],
+      ["C++ Software Intern", "c"],
+      ["Software Intern, New Tools for Grad Schools", "new grad"],
+      ["Software Intern", " / "],
+    ])
+      expect([t, why(t, [w]).fit]).toEqual([t, "yes"]);
+    // Whatever the search, the source or the place; and the AI isn't asked about it (`title`).
+    expect(why("Senior Nurse", ["senior"], {}, ["Senior Nurse"]).reason).toBe('Title has "senior"');
+    expect(why("Senior Software Intern", ["senior"], { source: "jobright" }).reason).toBe('Title has "senior"');
+    expect(why("Senior Baker", ["senior"], { location: "Paris, France" })).toEqual({ fit: "no", reason: 'Title has "senior"' }); // prettier-ignore
+  });
+
+  it("checks a job skipped for a requirement again once the Profile or the searches change", () => {
+    const y = { ...defaultYolo(), queries: ["Software Intern"] };
+    const p = emptyProfile();
+    const was = ApplicationSchema.parse({ key: "k", url: "u", status: "skipped", at: 1, unfit: checkedFor(p, y) });
+    const left = (q = p, z = y) => standing([was], null, checkedFor(q, z)).length;
+    expect(left()).toBe(1);
+    // Saved as "true" at first.
+    expect(ApplicationSchema.parse({ ...was, unfit: true }).unfit).toBe("?");
+    const citizen = { country: "Canada", status: "Citizen" } as (typeof p.workAuthorization.entries)[number];
+    expect(left({ ...p, workAuthorization: { ...p.workAuthorization, entries: [citizen] } })).toBe(0);
+    expect(left(p, { ...y, queries: ["Data Intern"] })).toBe(0);
+    expect(left(p, { ...y, skipIneligible: false })).toBe(0);
   });
 
   it("never re-applies to YOLO's own attempts; to the user's only when allowed", () => {
@@ -896,28 +1162,86 @@ describe("filters", () => {
       guesses: [],
       at: 0,
     });
-    expect(applied([a("yolo", "failed")], "k", "", true)).toBe(true);
-    expect(applied([a("manual", "submitted")], "k", "", false)).toBe(true);
-    expect(applied([a("manual", "submitted")], "k", "", true)).toBe(false);
-    expect(applied([a("added", "submitted")], "k", "", true)).toBe(true); // added by hand: never re-applied
-    expect(applied([a("yolo", "submitted")], "other", "", false)).toBe(false);
-    // Same title for another term (Prestige Worldwide's Winter 4-month vs Summer 12-month co-op) isn't the job; a board's
-    // term-less title still is.
-    const winter = "Software Developer, Winter 2027 (Co-op/Internship) - 4 Months";
-    const summer = "Software Developer, Summer 2027 (Co-op/Internship) - 12 Months";
-    expect(altKey("Prestige Worldwide", winter)).toBe(altKey("Prestige Worldwide", summer));
-    const w = {
+    const p = (key: string, alt = "", title = "", location = "") => ({ key, alt, title, location });
+    expect(applied([a("yolo", "failed")], p("k"), true)).toBe(true);
+    expect(applied([a("manual", "submitted")], p("k"), false)).toBe(true);
+    expect(applied([a("manual", "submitted")], p("k"), true)).toBe(false);
+    expect(applied([a("added", "submitted")], p("k"), true)).toBe(true); // added by hand: never re-applied
+    expect(applied([a("yolo", "submitted")], p("other"), false)).toBe(false);
+    // A dead link's skip doesn't hide the same job's good one; the user's own does.
+    const title = "Software Engineer Intern";
+    const alt = altKey("Acme", title);
+    const was = {
       ...a("yolo", "skipped"),
-      key: "workday:prestigeworldwide:r1",
-      alt: altKey("Prestige Worldwide", winter),
-      title: winter,
+      key: "jobs.example.com/go/a",
+      url: "https://jobs.example.com/go/a",
+      alt,
+      title,
+      location: "Toronto, ON",
     };
-    expect(applied([w], "workday:prestigeworldwide:r2", w.alt, false, summer)).toBe(false);
-    expect(applied([w], "workday:prestigeworldwide:r2", w.alt, false, "Software Developer Co-op")).toBe(true);
-    expect(
-      applied([w], "workday:prestigeworldwide:r2", w.alt, false, "Software Developer, Fall/Winter 2027 Co-op"),
-    ).toBe(true);
-    expect(applied([w], "workday:prestigeworldwide:r2", w.alt, false)).toBe(true);
+    const good = p("greenhouse:12345", alt, title, "Toronto, ON");
+    expect(applied([{ ...was, reason: "The posting is gone" }], good, false)).toBe(false);
+    expect(applied([{ ...was, reason: "The posting is gone" }], p(was.key), false)).toBe(true);
+    expect(applied([{ ...was, reason: "Marked skipped by you" }], good, false)).toBe(true);
+    expect(applied([{ ...was, reason: "Dismissed without submitting" }], good, false)).toBe(true);
+    // An old submission whose address kept no number may be this job: never sent twice.
+    const sent = {
+      ...a("yolo", "submitted"),
+      key: "jobs.example.com/confirmation",
+      url: "https://jobs.example.com/confirmation",
+      alt,
+      title,
+    };
+    expect(applied([sent], p("jobs.example.com/jobs/12345", alt, title, "Toronto, ON"), false)).toBe(true);
+    expect(applied([sent], p("careers.example.org/jobs/12345", alt, title, "Toronto, ON"), false)).toBe(false);
+  });
+
+  it("tells openings apart by their numbers, and a board's listing by its company, title, term and place", () => {
+    const title = "Software Developer Co-op";
+    const p = (key: string, o: Partial<Posting> = {}): Posting => ({
+      key,
+      title,
+      alt: altKey("Contoso", o.title ?? title),
+      location: "Toronto, ON",
+      ...o,
+    });
+    const same = (x: Posting, y: Posting) => [samePosting(x, y), samePosting(y, x)];
+    const yes = [true, true];
+    const no = [false, false];
+    // Different requisitions with one title, on every kind of site.
+    for (const [x, y] of [
+      ["workday:contoso:r-100", "workday:contoso:r-101"],
+      ["greenhouse:8414440", "greenhouse:8414430"],
+      ["ashby:220a440e-5298-4450-a00d-a4fb6391c1d6", "ashby:eebfb0d2-b4d7-407b-941e-51f53f5412ec"],
+      ["oracle:contoso.fa.ocs.oraclecloud.com:11320", "oracle:contoso.fa.ocs.oraclecloud.com:11383"],
+      ["careers.contoso.com/jobs/7415", "careers.contoso.com/jobs/7416"],
+      ["careers.contoso.com/job/toronto-developer/608482517", "careers.contoso.com/job/montreal-developer/608482617"],
+      ["contoso.com/careers/details?jobid=1001", "contoso.com/careers/details?jobid=1002"],
+      ["contoso.bamboohr.com/careers/67", "contoso.bamboohr.com/careers/69"],
+    ])
+      expect([x, same(p(x), p(y))]).toEqual([x, no]);
+    // One number on the ATS and the employer's site, or on the posting and its application page.
+    expect(same(p("workday:contoso:jr11781"), p("careers.contoso.com/global/en/job/jr11781"))).toEqual(yes);
+    expect(same(p("contoso.com/jobdetail/531804"), p("contoso.com/apply?folderid=531804"))).toEqual(yes);
+    // A board's own number says nothing.
+    expect(same(p("linkedin:4001"), p("linkedin:4002"))).toEqual(yes);
+    expect(same(p("glassdoor:1", { location: "Ottawa" }), p("workday:contoso:r-1", { location: "Kanata, Ottawa, ON" }))).toEqual(yes); // prettier-ignore
+    expect(samePlace("London, ON", "London, UK")).toBe(false);
+    expect(samePlace("Remote - Canada", "Remote in Canada")).toBe(true);
+    expect(samePlace("Toronto, ON; Hybrid", "Toronto, Ontario, Canada")).toBe(true);
+    expect(same(p("glassdoor:1", { location: "Vancouver, BC" }), p("workday:contoso:r-1"))).toEqual(no);
+    // Not known to be one: queued.
+    expect(same(p("glassdoor:1", { location: "" }), p("workday:contoso:r-1"))).toEqual(no);
+    expect(same(p("indeed:a1", { title: `${title} - Winter 2027` }), p("indeed:b2", { title: `${title} - Summer 2027` }))).toEqual(no); // prettier-ignore
+    expect(same(p("indeed:a1", { alt: altKey("Fabrikam", title) }), p("workday:contoso:r-1"))).toEqual(no);
+    // By the listing a queued job was found through.
+    expect(same(p("greenhouse:9", { listing: "linkedin:7", location: "" }), p("linkedin:7", { location: "" }))).toEqual(yes); // prettier-ignore
+    expect(new Postings([p("workday:contoso:r-100")]).has(p("workday:contoso:r-101"))).toBe(false);
+    expect(new Postings([p("workday:contoso:r-100")]).has(p("indeed:c3"))).toBe(true);
+  });
+
+  it("keeps a link shortener's codes apart by case", () => {
+    expect(jobKey("https://go.example.com/2cq?s=y")).not.toBe(jobKey("https://go.example.com/2cQ?s=y"));
   });
 });
 
@@ -1240,7 +1564,7 @@ describe("Gmail sign-in", () => {
 describe("discovery", () => {
   beforeEach(() => installChromeMock());
 
-  it("queues new matching postings once, and re-downloads a feed only when it changed", async () => {
+  it("queues new matching postings once, reading each feed whole every time", async () => {
     const feed = "https://raw.githubusercontent.com/SimplifyJobs/Summer2027-Internships/dev/listings.json";
     const now = Date.UTC(2026, 9, 26);
     const rows = [
@@ -1269,13 +1593,11 @@ describe("discovery", () => {
         active: true,
       },
     ];
-    const seenHeaders: Record<string, string>[] = [];
+    let asked = 0;
     const f = async (_url: string, init?: RequestInit) => {
-      const h = (init?.headers ?? {}) as Record<string, string>;
-      seenHeaders.push(h);
-      return h["if-none-match"] === '"v1"'
-        ? new Response(null, { status: 304 })
-        : new Response(JSON.stringify(rows), { headers: { etag: '"v1"' } });
+      asked++;
+      expect(init?.headers).toBeUndefined();
+      return new Response(JSON.stringify(rows), { headers: { etag: '"v1"' } });
     };
     await chrome.storage.local.set({
       applications: [{ key: "lever:c3", alt: "", url: "", mode: "manual", status: "submitted", at: 1 }],
@@ -1293,7 +1615,9 @@ describe("discovery", () => {
     };
     expect(yoloQueue.map((i) => [i.key, i.url])).toEqual([["lever:a1", "https://jobs.lever.co/munson/a1"]]);
     expect(await discover({ yolo: y, fetch: f, now })).toBe(0);
-    expect(seenHeaders[1]).toEqual({ "if-none-match": '"v1"' });
+    expect(asked).toBe(2);
+    // Left out before, it fits once the searches change.
+    expect(await discover({ yolo: { ...y, queries: ["Mechanical Intern"] }, fetch: f, now })).toBe(1);
   });
 
   it("leaves out jobs dated outside the availability, and applies to those it fits by now", async () => {
@@ -1405,6 +1729,8 @@ describe("discovery", () => {
     expect(await run({ 10: 4 })).toEqual([[0, 10, 10, 10, 10, 10, 20, 30, 40], 3]);
     expect(gaps.filter((ms) => ms > 1000)).toEqual([2000, 4000, 6000, expect.any(Number)]);
     expect(gaps.at(gaps.indexOf(6000) + 1)).toBeGreaterThan(29_000);
+    // Again at a later page: put aside once more, as it had read further.
+    expect(await run({ 10: 4, 30: 4 })).toEqual([[0, ...Array(5).fill(10), 20, ...Array(5).fill(30), 40], 3]);
     // Refused again then: paging stops there and the limit is reported.
     expect(await run({ 10: Infinity })).toEqual([[0, ...Array(8).fill(10)], 1]);
     const { yoloSourceCheck } = (await chrome.storage.local.get("yoloSourceCheck")) as { yoloSourceCheck: SourceCheck };
@@ -1422,10 +1748,21 @@ describe("discovery", () => {
     };
     expect(yoloQueue.map((i) => i.url)).toEqual([1, 2, 3].map((n) => `https://jobs.lever.co/acme/${n}`));
     // Nobody has no board on record, so its postings are dropped again without asking any board.
-    expect(employerBoards.nobody).toBe("");
+    expect(employerBoards.nobody).toMatch(/^none:/);
   });
 
-  it("leaves LinkedIn postings without an employer posting out of the AI's batch", async () => {
+  const leftOut = async () => ((await chrome.storage.local.get("yoloLeftOut")).yoloLeftOut ?? []) as LeftOut[];
+  const queuedJobs = async () => ((await chrome.storage.local.get("yoloQueue")).yoloQueue ?? []) as QueueItem[];
+  const feedRow = (id: string, title: string, o: { company?: string; location?: string; url?: string } = {}) => ({
+    company_name: o.company ?? "Contoso",
+    title,
+    url: o.url ?? `https://jobs.lever.co/contoso/${id}`,
+    locations: [o.location ?? "Toronto, ON"],
+    active: true,
+  });
+  const feedOnly = { ...defaultYolo(), queries: ["Software Intern"], locations: ["Canada"], feeds: ["https://x/feed.json"], boards: [] }; // prettier-ignore
+
+  it("lists LinkedIn postings without an employer posting as left out, for the user to open", async () => {
     const card = (id: number, company: string) =>
       `<li data-entity-urn="urn:li:jobPosting:${id}"><h3 class="base-search-card__title">Software Engineer Intern</h3>
       <h4 class="base-search-card__subtitle">${company}</h4><span class="job-search-card__location">Toronto, ON</span></li>`;
@@ -1438,23 +1775,31 @@ describe("discovery", () => {
         );
       return new Response("", { status: 404 });
     };
-    const y = {
-      ...defaultYolo(),
-      queries: ["Software Engineer Intern"],
-      locations: ["Canada"],
-      boards: ["linkedin" as const],
-    };
-    const asked: string[][] = [];
-    const n = await discover({
-      yolo: y,
-      fetch: f,
-      relevance: async (items) => (asked.push(items.map((i) => i.company)), new Set(items.keys())),
-    });
-    expect(asked).toEqual([["Acme"]]);
-    expect(n).toBe(1);
+    const y = { ...defaultYolo(), queries: ["Software Engineer Intern"], locations: ["Canada"], boards: ["linkedin" as const] }; // prettier-ignore
+    expect(await discover({ yolo: y, fetch: f })).toBe(1);
+    expect((await queuedJobs()).map((i) => [i.key, i.listing])).toEqual([["lever:1", "linkedin:1"]]);
+    expect(await leftOut()).toEqual([
+      expect.objectContaining({ key: "linkedin:2", company: "Nobody", open: true, reason: "No posting on the employer's own site" }), // prettier-ignore
+    ]);
   });
 
-  it("queues one application for a job's copies across requisitions and sources", async () => {
+  it("doesn't list a job as left out that another source got queued", async () => {
+    const card = `<li data-entity-urn="urn:li:jobPosting:1"><h3 class="base-search-card__title">Software Intern</h3>
+      <h4 class="base-search-card__subtitle">Contoso</h4><span class="job-search-card__location">Toronto, ON</span></li>`;
+    // LinkedIn finds no board of Contoso's; its Workday site, read after, has the job.
+    const f = async (url: string) =>
+      url.includes("linkedin")
+        ? new Response(url.includes("start=0") ? card : "")
+        : url.includes("/wday/cxs/contoso/")
+          ? new Response(JSON.stringify({ total: 1, jobPostings: [{ title: "Software Intern", externalPath: "/job/Toronto/Software-Intern_R1", locationsText: "Toronto, ON" }] })) // prettier-ignore
+          : new Response("", { status: 404 });
+    const y = { ...feedOnly, feeds: [], boards: ["linkedin" as const], careerSites: ["https://contoso.wd1.myworkdayjobs.com/ext"] }; // prettier-ignore
+    expect(await discover({ yolo: y, fetch: f })).toBe(1);
+    expect((await queuedJobs()).map((i) => i.key)).toEqual(["workday:contoso:r1"]);
+    expect(await leftOut()).toEqual([]);
+  });
+
+  it("queues every opening of one title, and one application for a board's copy of it", async () => {
     const rows = ["J000704364", "J000704365"].map((id) => ({
       company_name: "Dunder Mifflin",
       title: "Cloud Software Engineer Intern",
@@ -1474,9 +1819,7 @@ describe("discovery", () => {
       ]),
     );
     const f = async (url: string) =>
-      new Response(url.includes("glassdoor") ? glassdoor : url.includes("greenhouse") ? "" : JSON.stringify(rows), {
-        status: url.includes("greenhouse") || url.includes("lever") || url.includes("ashby") ? 404 : 200,
-      });
+      new Response(url.includes("glassdoor") ? glassdoor : JSON.stringify(rows), { status: 200 });
     const y = {
       ...defaultYolo(),
       queries: ["Software Engineer Intern"],
@@ -1484,9 +1827,45 @@ describe("discovery", () => {
       feeds: ["https://x/feed.json"],
       boards: ["glassdoor" as const],
     };
-    expect(await discover({ yolo: y, fetch: f })).toBe(1);
-    const queued = (await chrome.storage.local.get("yoloQueue")).yoloQueue as { sourceGroups: string[] }[];
-    expect(queued[0].sourceGroups).toEqual(expect.arrayContaining(["feeds", "glassdoor"]));
+    expect(await discover({ yolo: y, fetch: f })).toBe(2);
+    const jobs = await queuedJobs();
+    expect(jobs.map((i) => i.key)).toEqual(["workday:dundermifflin:j000704364", "workday:dundermifflin:j000704365"]);
+    expect(jobs[0].sourceGroups).toEqual(expect.arrayContaining(["feeds", "glassdoor"]));
+  });
+
+  it("queues all that fits, the unsure last, and lists the rest with why", async () => {
+    const rows = [
+      ...Array.from({ length: 150 }, (_, i) => feedRow(`fit${i}`, `Software Intern ${i + 1}`)),
+      feedRow("maybe", "Computer Science Intern"),
+      feedRow("phd", "Software Intern (BS/MS/PhD)"),
+      feedRow("away", "Software Intern", { company: "Fabrikam", location: "London, UK" }),
+      feedRow("other", "Marketing Intern"),
+    ];
+    const f = async () => new Response(JSON.stringify(rows));
+    const y = { ...feedOnly, excludeTitleWords: ["phd"] };
+    expect(await discover({ yolo: y, fetch: f })).toBe(151);
+    const jobs = await queuedJobs();
+    expect(jobs.filter((i) => i.maybe).map((i) => [i.key, i.maybe])).toEqual([
+      ["lever:maybe", "Title may not match a search"],
+    ]);
+    expect(inQueueOrder([jobs[150], ...jobs.slice(0, 150)], y).at(-1)?.key).toBe("lever:maybe");
+    expect((await leftOut()).map((l) => [l.key, l.reason])).toEqual([
+      ["lever:phd", 'Title has "phd"'],
+      ["lever:away", "Location"],
+      ["lever:other", "Title doesn't match a search"],
+    ]);
+  });
+
+  it("isn't hidden from a job by its copy that was left out", async () => {
+    // One requisition listed in two cities; the first link's isn't wanted.
+    const url = "https://contoso.wd1.myworkdayjobs.com/ext/job/x/Software-Intern_R1";
+    const rows = [
+      feedRow("", "Software Intern", { url, location: "London, UK" }),
+      feedRow("", "Software Intern", { url: `${url}-1`, location: "Toronto, ON" }),
+    ];
+    expect(await discover({ yolo: feedOnly, fetch: async () => new Response(JSON.stringify(rows)) })).toBe(1);
+    expect((await queuedJobs()).map((i) => i.location)).toEqual(["Toronto, ON"]);
+    expect(await leftOut()).toEqual([]);
   });
 
   it("reads every page of a Glassdoor search, each later one at the cursor the page before gave", async () => {
@@ -1579,94 +1958,62 @@ describe("discovery", () => {
     ]);
   });
 
-  it("asks the AI about the batch and drops what it rejects", async () => {
-    const rows = ["Software Engineer Intern", "Software Engineer Intern (PhD)"].map((title, i) => ({
-      company_name: "Co",
-      title,
-      url: `https://jobs.lever.co/co/${i}`,
-      locations: ["Remote"],
-      active: true,
-    }));
+  it("asks the AI once about titles that match no search, which can only add jobs", async () => {
+    const rows = [
+      feedRow("a", "Software Intern"),
+      feedRow("b", "Praktikant Softwareentwicklung"),
+      feedRow("c", "Marketing Intern"),
+      feedRow("d", "Marketing Intern", { company: "Fabrikam" }),
+      feedRow("e", "Stage en informatique", { location: "Paris, France" }),
+    ];
     const f = async () => new Response(JSON.stringify(rows));
-    const y = {
-      ...defaultYolo(),
-      queries: ["Software Engineer Intern"],
-      excludeTitleWords: [],
-      feeds: ["https://x/feed.json"],
-      boards: [],
-    };
     const asked: string[][] = [];
-    const n = await discover({
-      yolo: y,
-      fetch: f,
-      relevance: async (items) => (asked.push(items.map((i) => i.title)), new Set([0])),
-    });
-    expect(asked).toEqual([["Software Engineer Intern", "Software Engineer Intern (PhD)"]]);
-    expect(n).toBe(1);
+    let answer: ((t: string[]) => Promise<Set<number> | null>) | null = async (t) =>
+      new Set(t.flatMap((x, i) => (/Softwareentwicklung/.test(x) ? [i] : [])));
+    const titles = async (t: string[]) => (asked.push(t), answer!(t));
+    // No answer: left out for now, and asked again.
+    const good = answer;
+    answer = async () => null;
+    expect(await discover({ yolo: feedOnly, fetch: f, titles })).toBe(1);
+    answer = good;
+    expect(await discover({ yolo: feedOnly, fetch: f, titles })).toBe(1);
+    // Each title once, and only of jobs that fit otherwise.
+    const both = ["Praktikant Softwareentwicklung", "Marketing Intern"];
+    expect(asked).toEqual([both, both]);
+    expect((await queuedJobs()).map((i) => [i.key, !!i.maybe])).toEqual([["lever:a", false], ["lever:b", true]]); // prettier-ignore
+    expect((await leftOut()).map((l) => l.key).sort()).toEqual(["lever:c", "lever:d", "lever:e"]);
+    // Remembered, until the searches change.
+    await chrome.storage.local.set({ yoloQueue: [] });
+    expect(await discover({ yolo: feedOnly, fetch: f, titles })).toBe(2);
+    expect(asked).toHaveLength(2);
+    await discover({ yolo: { ...feedOnly, queries: ["Software Intern", "Web Intern"] }, fetch: f, titles });
+    expect(asked).toHaveLength(3);
   });
 
-  it("queues any job not in Applications, the queue or the running application, and remembers only AI rejects", async () => {
-    const rows = ["a", "b", "c", "d"].map((id) => ({
-      company_name: `Co ${id}`,
-      title: "Software Engineer Intern",
-      url: `https://jobs.lever.co/co/${id}`,
-      locations: ["Remote"],
-      active: true,
-    }));
+  it("queues what needs no AI before stopping for its usage limit", async () => {
+    const rows = [feedRow("a", "Software Intern"), feedRow("b", "Marketing Intern")];
     const f = async () => new Response(JSON.stringify(rows));
-    const y = {
-      ...defaultYolo(),
-      queries: ["Software Engineer Intern"],
-      feeds: ["https://x/feed.json"],
-      boards: [],
-    };
-    const asked: string[][] = [];
-    // The AI rejects d.
-    const relevance = async (items: Listing[]) => (
-      asked.push(items.map((i) => i.url.slice(-1))),
-      new Set([...items.keys()].filter((i) => !items[i].url.endsWith("d")))
-    );
-    const queue = async () =>
-      ((await chrome.storage.local.get("yoloQueue")).yoloQueue as { key: string }[]).map((i) => i.key).sort();
-    expect(await discover({ yolo: y, fetch: f, relevance })).toBe(3);
-    expect(await queue()).toEqual(["lever:a", "lever:b", "lever:c"]);
+    const titles = async () => Promise.reject(new Error("limit"));
+    await expect(discover({ yolo: feedOnly, fetch: f, titles })).rejects.toThrow("limit");
+    expect((await queuedJobs()).map((i) => i.key)).toEqual(["lever:a"]);
+  });
+
+  it("queues any job not in Applications, the queue or the running application", async () => {
+    const rows = ["a", "b", "c"].map((id) => feedRow(id, "Software Intern", { company: `Co ${id}` }));
+    const f = async () => new Response(JSON.stringify(rows));
+    const keys = async () => (await queuedJobs()).map((i) => i.key).sort();
+    expect(await discover({ yolo: feedOnly, fetch: f })).toBe(3);
+    expect(await keys()).toEqual(["lever:a", "lever:b", "lever:c"]);
 
     // a was applied to, b is running (out of the queue, not yet recorded), c was dropped (turned off, removed).
-    const [a, b] = ["a", "b"].map((id) => ({
-      key: `lever:${id}`,
-      alt: altKey(`Co ${id}`, "Software Engineer Intern"),
-    }));
+    const [a, b] = ["a", "b"].map((id) => ({ key: `lever:${id}`, alt: altKey(`Co ${id}`, "Software Intern") }));
     await chrome.storage.local.set({
       yoloQueue: [],
       applications: [{ ...a, url: "", mode: "yolo", status: "failed", at: 1 }],
     });
-    await chrome.storage.session.set({ yoloRun: { mode: "apply", item: { ...b, listing: b.key } } });
-    asked.length = 0;
-    expect(await discover({ yolo: y, fetch: f, relevance })).toBe(1);
-    expect(await queue()).toEqual(["lever:c"]);
-    // d, rejected by the AI, isn't asked about again.
-    expect(asked).toEqual([["c"]]);
-  });
-
-  it("asks the AI again about a job it rejected once aiRejectDays have passed", async () => {
-    const rows = [
-      {
-        company_name: "Co d",
-        title: "Software Engineer Intern",
-        url: "https://jobs.lever.co/co/d",
-        locations: ["Remote"],
-        active: true,
-      },
-    ];
-    const f = async () => new Response(JSON.stringify(rows));
-    const y = { ...defaultYolo(), queries: ["Software Engineer Intern"], feeds: ["https://x/feed.json"], boards: [] };
-    let asked = 0;
-    const relevance = async () => (asked++, new Set<number>());
-    await chrome.storage.local.set({ yoloRejected: { "lever:d": Date.now() - 10 * 86400e3 } });
-    await discover({ yolo: { ...y, aiRejectDays: 30 }, fetch: f, relevance });
-    expect(asked).toBe(0);
-    await discover({ yolo: { ...y, aiRejectDays: 7 }, fetch: f, relevance });
-    expect(asked).toBe(1);
+    await chrome.storage.session.set({ yoloRun: { mode: "apply", item: { ...b, title: "", location: "" } } });
+    expect(await discover({ yolo: feedOnly, fetch: f })).toBe(1);
+    expect(await keys()).toEqual(["lever:c"]);
   });
 
   it("adds to the queue as it is when discovery ends, and leaves the hidden page to a running application", async () => {
@@ -1731,7 +2078,7 @@ describe("discovery", () => {
     });
     const pages = [
       // Not a "software intern" title, but what the user's Jobright preferences ask for; excluded words still count.
-      [job("Backend Developer - Intern", "Toronto, ON", 1), job("Senior Software Intern", "Toronto, ON", 2)],
+      [job("Backend Developer - Intern", "Toronto, ON", 1), job("Senior Software Developer", "Toronto, ON", 2)],
       [job("Software Engineer Intern", "Seattle, WA", 3)],
       [],
     ];
@@ -1957,12 +2304,12 @@ describe("source check", () => {
     // Each site's row links to the page the user entered.
     expect(g.careers.rows.map((r) => r.url)).toEqual(y.careerSites);
 
-    // Read again: the list hasn't changed, so it's a note rather than a problem.
+    // Read again: its one job that fits is queued already.
     await discover({ yolo: { ...y, boards: [], jobright: [], careerSites: [] }, fetch: f, now, topUp: true });
     const again = await report();
     expect(again.topUp).toBe(true);
-    expect(again.groups.map((x) => [x.group, x.level, x.problem])).toEqual([
-      ["feeds", "info", "Unchanged since its last read: its jobs were already looked at"],
+    expect(again.groups.map((x) => [x.group, x.level, x.drops])).toEqual([
+      ["feeds", "info", { "Already queued": 1, "Title doesn't match a search": 1 }],
     ]);
   });
 
@@ -2015,7 +2362,9 @@ describe("queue order", () => {
     expect(runnable([], item, false)).toBe(true);
     // Submitted meanwhile, under its key or another copy's (Contoso): applying again would apply twice.
     expect(runnable([app("submitted", 200)], item, false)).toBe(false);
-    expect(runnable([app("submitted", 200, "other")], item, false)).toBe(false);
+    const at = { location: "Toronto, ON", title: "Dev" };
+    const copy = { ...app("submitted", 200, "indeed:a1"), ...at };
+    expect(runnable([copy], { ...item, ...at }, false)).toBe(false);
     // The user's own submission before it was queued, re-applying allowed: it runs.
     expect(runnable([{ ...app("submitted", 50), mode: "manual" }], item, true)).toBe(true);
     // Not a retry: the already-applied check as before.

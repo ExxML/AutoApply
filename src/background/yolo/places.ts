@@ -1,5 +1,5 @@
 // Where a location line points, down to its region and city, so a wanted country or region covers every place in it.
-import { canonicalCountry, canonicalRegion, HUBS, regionCountry } from "../../shared/constants";
+import { canonicalCountry, canonicalRegion, HUB_REGIONS, HUBS, regionCountry } from "../../shared/constants";
 import { normalize } from "../../shared/normalize";
 
 /** Normalized names; a missing region or city means the whole country or region. */
@@ -41,6 +41,31 @@ export async function loadPlaces(
   cities = list;
 }
 
+/**
+ * Short names job boards print alone. Not in HUBS, which also reads question labels: "la" is a French word there.
+ */
+const NICKNAMES: Record<string, Place> = (() => {
+  const us = (region: string, city?: string): Place => ({ country: "united states", region, city });
+  const sf = us("california", "san francisco");
+  const bay = us("california");
+  const gta: Place = { country: "canada", region: "ontario" };
+  return {
+    sf,
+    "sf bay": bay,
+    "south sf": us("california", "south san francisco"),
+    "silicon valley": bay,
+    la: us("california", "los angeles"),
+    nyc: us("new york", "new york"),
+    dc: us("district of columbia", "washington"),
+    philly: us("pennsylvania", "philadelphia"),
+    "research triangle": us("north carolina"),
+    "research triangle park": us("north carolina"),
+    rtp: us("north carolina"),
+    gta,
+    "greater toronto area": gta,
+  };
+})();
+
 /** Every place a name may mean, likeliest first: a province or state, a country, another region, a city, a hub. */
 function meanings(part: string): Place[] {
   const s = normalize(part);
@@ -59,7 +84,10 @@ function meanings(part: string): Place[] {
       const end = cities.indexOf("\n", at);
       out.push({ ...regions[parseInt(cities.slice(at, end < 0 ? undefined : end), 36)], city: s });
     }
-  if (HUBS[s]) out.push({ country: HUBS[s] }); // "Bay Area", "NYC"
+  if (NICKNAMES[s]) out.push(NICKNAMES[s]);
+  // "Bay Area". Not beside the city itself: "Seattle" would mean all of Washington, "London" all of the UK.
+  if (HUBS[s] && !out.some((p) => p.country === HUBS[s]))
+    out.push({ country: HUBS[s], region: canonicalRegion(HUB_REGIONS[s] ?? "") ?? undefined });
   // LinkedIn's "Greater Vancouver Metropolitan Area", "Downtown Toronto".
   const bare = s.replace(/\b(greater|downtown|metro(politan)?|area|region)\b/g, "").trim();
   return out.length || bare === s ? out : meanings(bare);
@@ -87,16 +115,25 @@ const merge = (a: Place, b: Place): Place | null =>
 
 /**
  * What one place ("Kelowna, BC", "Toronto, ON, CA", "Hybrid - San Francisco") may mean, likeliest first. Each part
- * narrows the meanings; a part that fits none is ignored ("Hybrid", "HQ").
+ * narrows the one before; one that names no place is ignored ("Hybrid", "HQ"), and one that names another adds its
+ * own: "London, New York" is both.
  */
 export function resolvePlace(place: string): Place[] {
-  let pick: Place[] = [];
+  const done: Place[] = [];
+  let last: Place[] = [];
   for (const part of place.split(/[,()/]| - /)) {
     const options = meanings(part);
-    const both = pick.flatMap((a) => options.flatMap((b) => merge(a, b) ?? []));
-    pick = pick.length ? (both.length ? both : pick) : options;
+    if (!options.length) continue;
+    const both = last.flatMap((a) => options.flatMap((b) => merge(a, b) ?? []));
+    // "Malvern, PA", a town too small for the list: Pennsylvania's, not Ontario's Malvern.
+    const small =
+      /^\s*[A-Z]{2}\s*$/.test(part) && !NICKNAMES[normalize(part)] && normalize(part) !== "ny"
+        ? last.every((p) => p.city) && last.some((p) => p.country === regionCountry(part))
+        : false;
+    if (!both.length && !small) done.push(...last);
+    last = both.length ? both : options;
   }
-  return pick;
+  return [...done, ...last];
 }
 
 /** Whether every part of `inner` lies in `outer`: Kelowna in British Columbia, British Columbia in Canada. */
