@@ -148,6 +148,26 @@ test("sends a form once when it stays, emptied, over its confirmation", async ({
   expect(await page.evaluate(() => localStorage.getItem("sends"))).toBe("1");
 });
 
+for (const answer of ["no", "yes"])
+  test(`a sign-up's ticked job alerts follow the Profile's ${answer}`, async ({ sw, page }) => {
+    test.setTimeout(120_000);
+    await seed(sw, {
+      caps: true,
+      profile: { ...PROFILE, background: { consentToJobOpportunities: answer } },
+      settings: { reviewFills: false },
+    });
+    await queue(sw, `${BASE}yolo-signup-alerts.html`, {
+      aiNavigation: false,
+      reviewFills: false,
+      email: "ada@example.com",
+    });
+    await outcome(sw).toBe("submitted");
+    await page.goto(BASE + "no-form.html");
+    expect(await page.evaluate(() => localStorage.getItem("ticked"))).toBe(
+      answer === "no" ? "similar-no,terms" : "alerts,campaign,similar-yes,terms",
+    );
+  });
+
 /** Jobs that share one site account (yolo-account.html), the password saved for it being one the site refuses. */
 async function accountJobs(sw: Worker, page: Page, n: number, site: Record<string, string> = {}) {
   await seed(sw, { caps: true, settings: { reviewFills: false } });

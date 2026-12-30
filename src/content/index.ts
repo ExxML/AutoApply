@@ -949,6 +949,20 @@ async function replaceDocument(h: FieldHandle, groupId: string, ctrl: AbortContr
   if (failed && h.el.isConnected && h.container.innerText.includes(old)) setStatus(h, "prefilled");
 }
 
+/**
+ * An opt-in the site accepted by itself and the Profile declines: SuccessFactors' sign-up comes with "Receive new job
+ * posting notifications" ticked, and kept as prefilled it mailed job alerts. Not a required box: the page refuses it
+ * unticked.
+ */
+function presetOptIn(h: FieldHandle): boolean {
+  const { kind, label, hint } = h.desc;
+  const declined = (text: string) =>
+    profileConsentAnswer(text, config.profileSnapshotForDeterministic.consents) === "no";
+  if (!h.prefilled || !profileConsent(h.desc)) return false;
+  if (kind === "checkbox_group") return readValue(h).split(" | ").some(declined);
+  return (kind === "checkbox" ? !h.desc.required : /^yes\b/i.test(readValue(h))) && declined(`${label} ${hint ?? ""}`);
+}
+
 /** PHASE A for one field: deterministic and learned answers, no AI. False: the AI is to map it. */
 function localFill(h: FieldHandle, env: LocalEnv): boolean {
   const { det, cityField, usedLearned, ctrl, jobs, groupId } = env;
@@ -970,6 +984,7 @@ function localFill(h: FieldHandle, env: LocalEnv): boolean {
     !defaultCountry(h) &&
     !shoutedName(h.desc, det.personal) &&
     !(yolo && parserWrote && misparsed(h.desc, det.personal)) &&
+    !(yolo && presetOptIn(h)) &&
     !rejected.has(h.id) &&
     // A draft's transcript alone, where the résumé goes too.
     !(resumeAndTranscript(h) && !RE_RESUME_ONLY.test(h.container.textContent ?? ""))

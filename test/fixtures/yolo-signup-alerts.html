@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Software Engineer Intern</title>
+  </head>
+  <body>
+    <!-- A sign-up with its opt-ins already ticked, in SuccessFactors' markup: the first box is labelled "Notification:"
+         only, what it asks sits in its description. localStorage.ticked keeps the boxes sent ticked. -->
+    <main id="app">
+      <h1>Create an Account</h1>
+      <form onsubmit="return false;">
+        <p><label for="em">Email Address: *</label> <input id="em" type="email" required /></p>
+        <p><label for="p1">Choose Password: *</label> <input id="p1" type="password" required /></p>
+        <p><label for="p2">Retype Password: *</label> <input id="p2" type="password" required /></p>
+        <table>
+          <tr>
+            <td><label for="alerts">Notification:</label></td>
+            <td>
+              <input role="checkbox" type="checkbox" id="alerts" aria-describedby="alerts_described" checked />
+              <span id="alerts_described">Receive new job posting notifications</span>
+            </td>
+          </tr>
+          <tr>
+            <td></td>
+            <td>
+              <input role="checkbox" type="checkbox" id="campaign" checked />
+              <label for="campaign">Hear more about career opportunities</label>
+            </td>
+          </tr>
+          <tr>
+            <td>Job alerts by email?</td>
+            <td>
+              <fieldset>
+                <legend>Receive alerts for similar jobs?</legend>
+                <label><input type="radio" name="similar" id="similar-yes" checked /> Yes</label>
+                <label><input type="radio" name="similar" id="similar-no" /> No</label>
+              </fieldset>
+            </td>
+          </tr>
+          <tr>
+            <td></td>
+            <td><input type="checkbox" id="terms" checked /> <label for="terms">I agree to the Terms of Use</label></td>
+          </tr>
+        </table>
+        <button type="button" id="up">Create Account</button>
+      </form>
+    </main>
+    <script>
+      const app = document.getElementById("app");
+      document.getElementById("up").onclick = () => {
+        if ([...app.querySelectorAll("[required]")].some((e) => !e.value)) return;
+        localStorage.setItem("ticked", [...app.querySelectorAll("input:checked")].map((e) => e.id).join());
+        app.innerHTML = `<h1>Apply</h1><form><p><label for="fn">First Name *</label> <input id="fn" required></p>
+          <p><label for="ln">Last Name *</label> <input id="ln" required></p>
+          <p><label for="em">Email *</label> <input id="em" type="email" required></p>
+          <button type="button" id="go">Submit Application</button></form>`;
+        document.getElementById("go").onclick = () => {
+          if (![...app.querySelectorAll("[required]")].some((e) => !e.value)) location.href = "yolo-thanks.html";
+        };
+      };
+    </script>
+  </body>
+</html>

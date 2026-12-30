@@ -148,3 +148,15 @@ for (const answer of ["no", ""])
     await expect(page.locator("#marketing")).toHaveText(answer ? "No" : "Select...");
     if (!answer) await expect(page.locator("autoapply-root .needs")).toContainText("Consent not set in your Profile");
   });
+
+test("a fill the user started leaves an opt-in already ticked as it was", async ({ page, sw }) => {
+  await seed(sw, {
+    profile: { ...PROFILE, background: { consentToJobOpportunities: "no" } },
+    settings: { reviewFills: false },
+  });
+  await page.goto(BASE + "consent.html");
+  await page.evaluate(() => (document.querySelector<HTMLInputElement>("#c5")!.checked = true));
+  await fillPage(page, sw);
+  await waitDone(page);
+  await expect(page.locator("#c5")).toBeChecked();
+});
