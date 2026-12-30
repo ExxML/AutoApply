@@ -407,9 +407,9 @@ const PARTIAL_NAMES: [YoloConfig["partialAvailability"], string][] = [
   ["skip", "Skip"],
 ];
 const PARTIAL_HELP: Record<YoloConfig["partialAvailability"], string> = {
-  apply: "Skips only jobs you aren’t free for at all. Least likely to miss a job you could take.",
-  start: "You must be free within about a month of the start, even if you can’t stay to the end.",
-  skip: "You must be free for the whole job. Can miss jobs whose dates are negotiable.",
+  apply: "Skips a job only if you aren’t free for any of it. You miss the fewest jobs.",
+  start: "You must be free in the month the job starts or the month after, even if you can’t stay to the end.",
+  skip: "You must be free for the whole job. You may miss jobs whose dates are flexible.",
 };
 
 const UNCLEAR_NAMES: [YoloConfig["unclearTitles"], string][] = [
@@ -419,9 +419,9 @@ const UNCLEAR_NAMES: [YoloConfig["unclearTitles"], string][] = [
 ];
 const UNCLEAR_HELP: Record<YoloConfig["unclearTitles"], string> = {
   apply:
-    "For titles like “Engineering Intern”. YOLO reads the posting and skips only clearly different jobs. You miss the fewest jobs, but some you apply to won’t fit.",
-  only: "For titles like “Engineering Intern”. YOLO reads the posting and applies only if it clearly fits your searches. Fewer wrong applications, but you can miss a job whose posting is vague.",
-  skip: "For titles like “Engineering Intern”. YOLO never applies to these, and doesn’t check job titles with AI. Fewest wrong applications, but you miss every fitting job with an unclear title.",
+    "Titles that may or may not fit, like “Engineering Intern”. YOLO reads the posting and skips only clearly different jobs. You miss the fewest jobs, but some won’t fit.",
+  only: "Titles that may or may not fit, like “Engineering Intern”. YOLO reads the posting and applies only if it clearly fits. Fewer poor fits, but you may miss jobs with vague postings.",
+  skip: "Titles that may or may not fit, like “Engineering Intern”. YOLO skips them all, and “Check job titles with AI” has no effect. Fewest poor fits, but you miss the most jobs.",
 };
 
 /** Whether the job's dates are checked against the Profile's, and how strictly. */
@@ -435,7 +435,7 @@ function AvailabilityFilter(props: { y: YoloConfig; set: (p: Partial<YoloConfig>
       <div class="form">
         <Toggle
           label="Skip jobs outside my availability"
-          help="Checks the title, then the job description, for the job’s dates. If they’re unclear, YOLO applies."
+          help="Compares the job’s dates with your Profile. If they’re missing or unclear, YOLO applies."
           checked={y.skipOutsideAvailability}
           onChange={(skipOutsideAvailability) => set({ skipOutsideAvailability })}
         />
@@ -551,37 +551,37 @@ export function Yolo() {
       <div class="panel-box">
         <h2>Jobs to find</h2>
         <p class="help above">
-          YOLO queues a job when its title matches a search query and no filter below rules it out. Missing or unclear
-          details don’t rule a job out, unless you choose so for unclear titles.
+          YOLO queues a job if its title matches a search query and no filter below rules it out. If a detail is missing
+          or unclear, the job is kept. Unclear titles have their own setting below.
         </p>
         <div class="form">
           <TagInput
             label="Search queries"
-            help="One job title each, e.g. “software intern”. A job matches if its title has every word of one query, or synonyms of them."
+            help="Job titles to look for, e.g. “software intern”. A job’s title must have every word of at least one query, or a synonym."
             value={y.queries}
             onChange={(queries) => set({ queries })}
           />
           <TagInput
             label="Locations"
-            help="Countries, states, provinces or cities, e.g. Canada or Seattle. A city also covers the rest of its state or province. Empty: anywhere."
+            help="Countries, states, provinces or cities, e.g. Canada or Seattle. A city includes its whole state or province. Empty: anywhere."
             value={y.locations}
             onChange={(locations) => set({ locations })}
           />
           <TagInput
             label="Skip titles with"
-            help="Whole words or phrases, e.g. senior. Every job with one in its title is skipped."
+            help="Skips every job with one of these words or phrases in its title, e.g. senior. Whole words only."
             value={y.excludeTitleWords}
             onChange={(excludeTitleWords) => set({ excludeTitleWords })}
           />
           <TagInput
             label="Skip companies"
-            help="Full names, e.g. Contoso. That skips “Contoso Inc.” too, but not “Contoso Robotics”."
+            help="Full company names, e.g. Contoso. Also skips “Contoso Inc.”, but not “Contoso Robotics”."
             value={y.skipCompanies}
             onChange={(skipCompanies) => set({ skipCompanies })}
           />
           <NumberInput
             label="Posted within (days)"
-            help="Older jobs are skipped. Jobs that don’t give a date are kept."
+            help="Skips older jobs. Jobs with no posting date are kept."
             value={y.postedWithinDays}
             min={1}
             max={90}
@@ -589,7 +589,7 @@ export function Yolo() {
           />
           <Toggle
             label="Include remote jobs"
-            help="Off: jobs that only say “Remote” are skipped. “Remote in Canada” still counts as Canada."
+            help="Off: skips jobs whose only location is “Remote”. “Remote in Canada” still counts as Canada."
             checked={y.remoteOk}
             onChange={(remoteOk) => set({ remoteOk })}
           />
@@ -598,31 +598,20 @@ export function Yolo() {
           <summary>How matching works</summary>
           <ul class="help">
             <li>
-              <strong>Titles:</strong> word order and plurals don’t matter. “Intern” also finds Co-op, Student and
-              Trainee. “Software” also finds Backend, Full Stack and DevOps.
+              <strong>Search queries:</strong> word order and plurals don’t matter. “Intern” also finds Co-op, Student
+              and Trainee. “Software” also finds Backend, Full Stack and DevOps.
             </li>
             <li>
-              <strong>Engineer or developer:</strong> in software they mean the same, so “developer” finds “Cloud
-              Engineer” but not “Civil Engineer”.
-            </li>
-            <li>
-              <strong>Unclear titles</strong>, like “Engineering Intern”, are applied to last. YOLO reads the posting
-              first, and “Jobs with unclear titles” decides how sure it must be. If the posting can’t be read or the AI
-              doesn’t answer, YOLO applies.
-            </li>
-            <li>
-              <strong>Changing “Jobs with unclear titles”:</strong> “Skip” moves such jobs from the queue to Jobs left
-              out. If you change it back, the next source check queues those it still finds. Jobs skipped by “Apply only
-              if clearly a match” are checked again.
+              <strong>Developer:</strong> also finds software engineers, like “Cloud Engineer”, but not other engineers,
+              like “Civil Engineer”.
             </li>
             <li>
               <strong>Skip titles with:</strong> capitals don’t matter, and punctuation separates words. “lead” skips
-              “Intern, Lead Generation” but not “Leadership”. “senior” also skips “Intern (Rising Senior)”, and “phd”
-              skips “Intern (BS/MS/PhD)”.
+              “Intern, Lead Generation” but not “Leadership”. “phd” skips “Intern (BS/MS/PhD)”.
             </li>
             <li>
-              <strong>Locations:</strong> a country, state or province covers every place in it. A city covers its state
-              or province so that nearby towns aren’t missed. If a job lists several places, one is enough.
+              <strong>Locations:</strong> if a job lists several places, one match is enough. A city includes its state
+              or province so that nearby towns aren’t missed.
             </li>
             <li>
               <strong>Places with the same name:</strong> “London” finds every London. For one, enter “London, ON” or
@@ -639,7 +628,7 @@ export function Yolo() {
           <div class="form">
             <Toggle
               label="Check job titles with AI"
-              help="Finds jobs whose titles say your search in other words, or in another language. It only adds jobs, never removes them."
+              help="Finds jobs whose titles mean the same as a search query in other words or another language. Only adds jobs, never removes any."
               checked={y.aiRelevanceCheck}
               onChange={(aiRelevanceCheck) => set({ aiRelevanceCheck })}
             />
@@ -652,7 +641,7 @@ export function Yolo() {
             />
             <Toggle
               label="Skip jobs I’m not eligible for"
-              help="Skips a job whose posting requires a citizenship, security clearance, degree or graduation date that your Profile says you don’t have. If unclear, YOLO applies."
+              help="Skips a job if its posting requires a citizenship, security clearance, degree or graduation date your Profile says you don’t have. If unclear, YOLO applies."
               checked={y.skipIneligible}
               onChange={(skipIneligible) => set({ skipIneligible })}
             />
@@ -661,8 +650,17 @@ export function Yolo() {
             <summary>How these are checked</summary>
             <ul class="help">
               <li>
-                <strong>Titles:</strong> only new titles that match no search query are sent to the AI, 100 at a time.
-                The jobs it finds are applied to last.
+                <strong>AI title check:</strong> only new titles that match no search query are sent, 100 at a time.
+                Jobs it finds count as unclear titles.
+              </li>
+              <li>
+                <strong>Unclear titles</strong>, unless skipped, are applied to last. If the posting can’t be read or
+                the AI doesn’t answer, YOLO applies.
+              </li>
+              <li>
+                <strong>Changing “Jobs with unclear titles”:</strong> “Skip” moves these jobs from the queue to Jobs
+                left out. If you change it back, the next source check queues those it still finds. Jobs skipped by
+                “Apply only if clearly a match” are checked again.
               </li>
               <li>
                 <strong>Eligibility:</strong> YOLO reads the posting when it opens the job. Most postings need no AI,
