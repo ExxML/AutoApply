@@ -191,8 +191,8 @@ A job's title must have every word of at least one search query, or a synonym ("
 
 **Jobs with unclear titles** sets how sure YOLO must be of those:
 
-- **Apply unless clearly different** (default) skips a job only if its posting is plainly for other work. You miss the fewest jobs, but some you apply to won't fit.
-- **Apply only if clearly a match** skips a job unless its posting clearly fits your searches. You send fewer wrong applications, but can miss a job whose posting is vague. If the AI doesn't answer or the posting can't be read, YOLO applies. Skipped jobs are listed under **Applications**, where you can choose **Apply anyway**.
+- **Apply unless clearly different** skips a job only if its posting is plainly for other work. You miss the fewest jobs, but some you apply to won't fit.
+- **Apply only if clearly a match** (default) skips a job unless its posting clearly fits your searches. You send fewer wrong applications, but can miss a job whose posting is vague. If the AI doesn't answer or the posting can't be read, YOLO applies. Skipped jobs are listed under **Applications**, where you can choose **Apply anyway**.
 - **Skip** never applies to them, and doesn't check job titles with AI. You miss every fitting job with an unclear title. They are listed under **Jobs left out**, where you can choose **Queue anyway**.
 
 If you switch to **Skip**, unclear jobs already in the queue move to **Jobs left out**. If you switch away from it, the next source check queues the ones it still finds. Jobs skipped by **Apply only if clearly a match** are checked again after any change. Jobs you queue yourself are never skipped by this setting.

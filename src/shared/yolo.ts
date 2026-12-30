@@ -94,7 +94,7 @@ const base = z.object({
   partialAvailability: z.enum(PARTIAL_AVAILABILITY).catch("apply"),
   /** Asks the AI whether titles that match no search mean one in other words (yolo/discover.ts). It rejects none. */
   aiRelevanceCheck: b(true),
-  unclearTitles: z.enum(UNCLEAR_TITLES).catch("apply"),
+  unclearTitles: z.enum(UNCLEAR_TITLES).catch("only"),
   /** Skips an opened posting that states a requirement the Profile doesn't meet (yolo/eligible.ts). */
   skipIneligible: b(true),
   boards: z.array(z.enum(BOARDS)).catch(["linkedin", "indeed", "glassdoor", "ziprecruiter"]),

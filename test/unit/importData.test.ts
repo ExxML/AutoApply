@@ -117,10 +117,10 @@ describe("selective import planning", () => {
   it("imports how strict to be with unclear titles, and reads an export from before it as the default", async () => {
     const { unclearTitles: _, ...old } = { ...defaultYolo(), batchSize: 9 };
     expect((await planFor(data({ yolo: old }))).changes.map((c) => c.label)).toEqual(["Applications per batch"]);
-    const plan = await planFor(data({ yolo: { ...defaultYolo(), unclearTitles: "only" } }));
+    const plan = await planFor(data({ yolo: { ...defaultYolo(), unclearTitles: "apply" } }));
     expect(plan.changes.map((c) => [c.page, c.section, c.label])).toEqual([["YOLO Mode", "Jobs to find", "Jobs with unclear titles"]]); // prettier-ignore
     await applyImportPlan(plan, all(plan), store);
-    expect((await store.get("yolo")).unclearTitles).toBe("only");
+    expect((await store.get("yolo")).unclearTitles).toBe("apply");
   });
 
   it("updates only checked leaves and leaves all other data intact", async () => {

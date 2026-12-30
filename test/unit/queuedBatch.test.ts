@@ -747,9 +747,12 @@ describe("jobs with unclear titles", () => {
   }
   const NOT_CLEARLY = "Its title is unclear, and its posting doesn't clearly match your searches";
 
-  it.each(["unsure", "field", "level"] as const)("applies to one read as %s without proof by default", async (role) => {
-    expect(await opened("apply", role)).toEqual({ reason: "", unfit: undefined, asked: 1 });
-  });
+  it.each(["unsure", "field", "level"] as const)(
+    "applies to one read as %s without proof when only clearly different ones are skipped",
+    async (role) => {
+      expect(await opened("apply", role)).toEqual({ reason: "", unfit: undefined, asked: 1 });
+    },
+  );
 
   it.each(["unsure", "field", "level"] as const)("skips one read as %s when it must clearly match", async (role) => {
     const { reason, unfit } = await opened("only", role);

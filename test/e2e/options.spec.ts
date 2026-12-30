@@ -221,7 +221,7 @@ test("every YOLO setting saves what its control says, and rare ones start closed
   await field("Jobs you queue").selectOption("end");
   await field("Upload résumés").selectOption("tailor");
   await field("Jobs that partly fit my availability").selectOption("start");
-  await field("Jobs with unclear titles").selectOption("only");
+  await field("Jobs with unclear titles").selectOption("apply");
   await field("Human-like input on bot-checked pages").selectOption("clicks");
   for (const name of [
     "Include remote jobs",
@@ -265,7 +265,7 @@ test("every YOLO setting saves what its control says, and rare ones start closed
     skipOutsideAvailability: true,
     partialAvailability: "start",
     aiRelevanceCheck: false,
-    unclearTitles: "only",
+    unclearTitles: "apply",
     skipIneligible: false,
     boards: ["indeed", "glassdoor", "ziprecruiter"],
     feeds: ["https://example.com/listings.json"],
