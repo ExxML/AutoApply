@@ -44,7 +44,8 @@ export interface Question {
   sentences: string[];
   /** Asks about the role too. */
   role: boolean;
-  opening: string;
+  /** All of it, for the role: many open with the company and give the duties late. "" when the role isn't asked. */
+  posting: string;
 }
 
 const RE_KIND: Record<Kind, RegExp> = {
@@ -176,7 +177,7 @@ export function questions(text: string, p: Candidate, maybe: boolean): Question 
   });
   if (picked.length > MAX_SENTENCES) picked.length = 0;
   if (!picked.length && !maybe) return null;
-  return { sentences: picked, role: maybe, opening: maybe ? text.slice(0, 2000) : "" };
+  return { sentences: picked, role: maybe, posting: maybe ? text : "" };
 }
 
 const months = (d: string) => Number(d.slice(0, 4)) * 12 + Number(d.slice(5, 7));

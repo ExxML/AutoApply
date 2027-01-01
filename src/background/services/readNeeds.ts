@@ -15,7 +15,7 @@ export async function readNeeds(ctx: ServiceCtx, title: string, searches: string
       payload: {
         title,
         sentences: q.sentences.map((text, i) => ({ i, text })),
-        ...(q.role ? { searches, posting: q.opening } : {}),
+        ...(q.role ? { searches, posting: q.posting } : {}),
       },
       schema: NEEDS_SCHEMA,
       validate: (d) => NeedsZ.parse(d),

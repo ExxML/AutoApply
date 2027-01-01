@@ -164,6 +164,12 @@ describe("eligibility", () => {
     expect(say({ quote: "inspect bridges" }, false)).toBeNull();
   });
 
+  it("gives the AI the whole posting of a job whose title was unsure, however late its duties come", () => {
+    const text = `${"We are a company with a long history. ".repeat(150)}You will inspect bridges.`;
+    expect(questions(text, person(), true)?.posting).toBe(text);
+    expect(questions(`${text} Applicants must be U.S. citizens.`, person(), false)?.posting).toBe("");
+  });
+
   it("is in doubt only of a maybe the AI answered for, with a posting to read", () => {
     const text = "You will join one of our many teams and learn how we work. ".repeat(5);
     const doubt = (role?: Verdict["role"], maybe = true, t = text) =>
