@@ -210,6 +210,11 @@ export type Message =
   | { type: "YOLO_FORGET"; key: string }
   /** Every application with this outcome, including those the page's filters hide. */
   | { type: "YOLO_FORGET_ALL"; status: (typeof FORGETTABLE)[number] }
+  /**
+   * Deletes these applications, whatever their status, with their saved answers and files. `clearJobs`: also the queue,
+   * the latest source check and the jobs it left out.
+   */
+  | { type: "YOLO_DELETE_APPLICATIONS"; keys: string[]; clearJobs: boolean }
   /** Deletes these applications' saved answers and files (savedStore.ts); the applications stay. */
   | { type: "SAVED_DELETE"; keys: string[] }
   | { type: "YOLO_GMAIL_CONNECT" }
@@ -461,6 +466,7 @@ export interface Responses {
   YOLO_QUEUE_ADD: { ok: true; added: number; skipped: { url: string; reason: string }[] } | Err;
   YOLO_FORGET: Ok;
   YOLO_FORGET_ALL: { ok: true; forgotten: number } | Err;
+  YOLO_DELETE_APPLICATIONS: { ok: true; deleted: number } | Err;
   YOLO_GMAIL_CONNECT: Ok | Err;
   YOLO_GMAIL_CHECK: Ok;
   /** `company`: "" when unknown. */

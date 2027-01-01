@@ -45,7 +45,13 @@ export async function failSourceCheck(error: string) {
 
 export type SourceTracker = Awaited<ReturnType<typeof startSourceCheck>>;
 
-export async function startSourceCheck(y: Yolo, topUp: boolean, now = Date.now()) {
+/** `cancelled`: whether the user cleared the check since it started, so it isn't written back. */
+export async function startSourceCheck(
+  y: Yolo,
+  topUp: boolean,
+  now = Date.now(),
+  cancelled: () => boolean = () => false,
+) {
   const check: SourceCheck = {
     at: now,
     topUp,
@@ -64,7 +70,7 @@ export async function startSourceCheck(y: Yolo, topUp: boolean, now = Date.now()
       level: "ok",
     })),
   };
-  const save = () => store.set({ yoloSourceCheck: check });
+  const save = async () => void (cancelled() || (await store.set({ yoloSourceCheck: check })));
   const groupOf = (g: SourceGroup) => check.groups.find((x) => x.group === g);
   const owner = new Map<SourceRow, SourceGroupCheck>();
   const from = new WeakMap<Listing, SourceRow>();

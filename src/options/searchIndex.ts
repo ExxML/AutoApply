@@ -102,7 +102,10 @@ const OTHERS: Entry[] = [
   entry("yolo", "Review before submission", "Review whenever YOLO guesses an answer", "best guess"),
   entry("yolo", "Accounts and email", "Connect Gmail", "email google oauth verification"),
   entry("yolo", "Accounts and email", "Site accounts", "password login sign in workday"),
-  whole("applications", "history submitted blocked failed queued jobs queue source check"),
+  whole(
+    "applications",
+    "history submitted blocked failed queued jobs queue source check delete clear log new job search start fresh",
+  ),
   entry("data", "Export", "Export", "backup save json download"),
   entry("data", "Import", "Import", "restore backup json"),
 ];

@@ -775,7 +775,153 @@ test("shows each application's saved responses and deletes the selected ones' in
   expect(await storage(sw, "saved:history-0")).toBeUndefined();
   expect(await storage(sw, "saved:history-1")).toBeTruthy();
   expect(await storage<unknown[]>(sw, "applications")).toHaveLength(3);
-  // The header box selects every shown application with saved data.
-  await page.getByRole("checkbox", { name: "Select all shown applications that have saved data" }).check();
-  await expect(remove).toHaveText("Delete saved data (1 selected)");
+  // The header box selects every shown application; only those with saved data count for deleting it.
+  await page.getByRole("checkbox", { name: "Select all shown applications" }).check();
+  await expect(remove).toHaveText("Delete saved data (1)");
 });
+
+const deleteButton = (page: Page) => page.getByRole("button", { name: /^Delete applications \(/ });
+const rowBox = (page: Page, i: number) =>
+  page.getByRole("checkbox", { name: `Select History company ${i} – Engineer`, exact: true });
+const allBox = (page: Page) => page.getByRole("checkbox", { name: "Select all shown applications" });
+
+test("deleting ticked applications asks first, counts those hidden by filters, and keeps the rest", async ({
+  sw,
+  page,
+}) => {
+  await applicationsPage(sw, page, 4, 3);
+  const before = await storage<Application[]>(sw, "applications");
+  await expect(deleteButton(page)).toHaveCount(0);
+  await rowBox(page, 0).check();
+  await page.getByLabel("Status", { exact: true }).selectOption("failed");
+  await rowBox(page, 1).check();
+  await deleteButton(page).click();
+  const dialog = page.getByRole("dialog", { name: "Delete 2 applications?" });
+  await expect(dialog).toContainText("1 of them is hidden by your filters.");
+  await expect(dialog).toContainText("including 1 already submitted");
+  await expect(dialog.getByRole("checkbox")).toHaveCount(0);
+  await expect(dialog.getByRole("textbox")).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await deleteButton(page).click();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(await storage(sw, "applications")).toEqual(before);
+  await deleteButton(page).click();
+  await dialog.getByRole("button", { name: "Delete 2 applications" }).click();
+  await expect(page.getByText("Deleted 2 applications.")).toBeVisible();
+  expect(await storage(sw, "applications")).toEqual(before.slice(2));
+  expect(await storage<QueueItem[]>(sw, "yoloQueue")).toHaveLength(3);
+  // All ticks only what the filter shows: not every application, so not the fresh start.
+  await allBox(page).check();
+  await expect(deleteButton(page)).toHaveText("Delete applications (1)");
+  await page.getByRole("button", { name: "Clear selection" }).click();
+  await expect(deleteButton(page)).toHaveCount(0);
+});
+
+test("deleting over 10 applications asks for their number, even when not all", async ({ sw, page }) => {
+  await applicationsPage(sw, page, 13, 0);
+  await allBox(page).check();
+  await rowBox(page, 0).uncheck();
+  await deleteButton(page).click();
+  const dialog = page.getByRole("dialog", { name: "Delete 12 applications?" });
+  await expect(dialog.getByRole("button", { name: "Delete 12 applications" })).toBeDisabled();
+  await dialog.getByRole("textbox", { name: "Type 12 to confirm" }).fill("12");
+  await expect(dialog.getByRole("button", { name: "Delete 12 applications" })).toBeEnabled();
+});
+
+test("deleting every application starts afresh: its number typed, the queue cleared and YOLO off", async ({
+  sw,
+  page,
+}) => {
+  await applicationsPage(sw, page, 6, 3);
+  await sw.evaluate(async () => {
+    const { yolo } = await chrome.storage.local.get("yolo");
+    await chrome.storage.local.set({
+      yolo: { ...(yolo as object), enabled: true, queries: [], batchSize: 0 },
+      apiKeys: [{ id: "k", label: "Key", key: "made-up-key", addedAt: 1 }],
+      yoloSourceCheck: { at: 1, doneAt: 2, groups: [] },
+      yoloLeftOut: [{ key: "left", url: "https://example.com/left" }],
+    });
+  });
+  const profile = await storage(sw, "profile");
+  await allBox(page).check();
+  await deleteButton(page).click();
+  const dialog = page.getByRole("dialog", { name: "Delete all 6 applications?" });
+  await expect(dialog).toContainText("3 submitted · 3 failed");
+  await expect(dialog.getByRole("checkbox", { name: /Also clear 3 queued jobs/ })).toBeChecked();
+  await expect(dialog.getByRole("checkbox", { name: /Turn YOLO off/ })).toBeChecked();
+
+  // The backup is the Data page's export: leaving for it deletes nothing.
+  await dialog.getByRole("button", { name: "Export a backup first" }).click();
+  await expect(page).toHaveURL(/#\/data\/export$/);
+  await expect(page.getByRole("heading", { name: "Export", exact: true })).toBeFocused();
+  await expect(dialog).toHaveCount(0);
+  expect(await storage<unknown[]>(sw, "applications")).toHaveLength(6);
+  await page.goBack();
+  await allBox(page).check();
+  await deleteButton(page).click();
+
+  const confirm = dialog.getByRole("button", { name: "Delete all 6" });
+  const box = dialog.getByRole("textbox", { name: "Type 6 to confirm" });
+  await expect(confirm).toBeDisabled();
+  await box.fill("5");
+  await box.press("Enter");
+  await expect(confirm).toBeDisabled();
+  expect(await storage<unknown[]>(sw, "applications")).toHaveLength(6);
+  await box.fill("6");
+  await confirm.click();
+  await expect(page.getByText("Deleted 6 applications.")).toBeFocused();
+  await expect(page.getByText("Nothing yet.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Queued jobs 0", exact: true })).toBeVisible();
+  expect(await storage(sw, "applications")).toEqual([]);
+  expect(await storage(sw, "yoloLeftOut")).toEqual([]);
+  expect(await storage(sw, "yoloSourceCheck")).toBeNull();
+  expect((await storage<{ enabled: boolean }>(sw, "yolo")).enabled).toBe(false);
+  expect(await storage(sw, "profile")).toEqual(profile);
+});
+
+test("deleting every application can keep the queue, and a failure keeps everything", async ({ sw, page }) => {
+  await applicationsPage(sw, page, 2, 3);
+  await page.evaluate(() => {
+    const send = chrome.runtime.sendMessage.bind(chrome.runtime);
+    let failed = false;
+    chrome.runtime.sendMessage = ((message: { type: string }) => {
+      if (message.type !== "YOLO_DELETE_APPLICATIONS" || failed) return send(message);
+      failed = true;
+      return Promise.resolve({ error: { kind: "other", message: "Failed" } });
+    }) as typeof chrome.runtime.sendMessage;
+  });
+  await allBox(page).check();
+  await deleteButton(page).click();
+  const dialog = page.getByRole("dialog", { name: "Delete all 2 applications?" });
+  await expect(dialog.getByRole("checkbox", { name: /Turn YOLO off/ })).toHaveCount(0);
+  await dialog.getByRole("checkbox", { name: /Also clear/ }).uncheck();
+  await dialog.getByRole("textbox").fill("2");
+  const confirm = dialog.getByRole("button", { name: "Delete all 2" });
+  await confirm.click();
+  await expect(dialog.getByRole("alert")).toHaveText("Couldn't delete them. Try again.");
+  expect(await storage<unknown[]>(sw, "applications")).toHaveLength(2);
+  await confirm.click();
+  await expect(page.getByText("Deleted 2 applications.")).toBeVisible();
+  expect(await storage<QueueItem[]>(sw, "yoloQueue")).toHaveLength(3);
+});
+
+for (const [name, colorScheme, width] of [
+  ["light", "light", 1280],
+  ["dark-narrow", "dark", 420],
+] as const)
+  test(`the delete bar and dialog fit a ${name} window`, async ({ sw, page }, testInfo) => {
+    await page.emulateMedia({ colorScheme });
+    await page.setViewportSize({ width, height: 800 });
+    await applicationsPage(sw, page, 128, 34);
+    await allBox(page).check();
+    await page.screenshot({ path: testInfo.outputPath(`bar-${name}.png`) });
+    await deleteButton(page).click();
+    const dialog = page.getByRole("dialog", { name: "Delete all 128 applications?" });
+    await expect(dialog).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath(`dialog-${name}.png`) });
+    expect(await dialog.evaluate((d) => d.scrollWidth <= d.clientWidth)).toBe(true);
+    await expect(dialog.getByRole("button", { name: "Delete all 128" })).toBeInViewport();
+  });

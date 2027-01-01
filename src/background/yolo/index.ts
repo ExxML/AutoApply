@@ -441,8 +441,10 @@ function cycle(topUp = false): Promise<void> {
       batchAt = state.batchAt;
       await orphanChecked;
       keepAlive = setInterval(() => void chrome.runtime.getPlatformInfo(), KEEPALIVE_MS);
+      const clearsBefore = clears;
       added = await discover({
         yolo,
+        cancelled: () => clears !== clearsBefore,
         fetch: fetcher,
         scrape: busy ? undefined : scrape,
         indeedTab,
@@ -481,6 +483,14 @@ function cycle(topUp = false): Promise<void> {
     if (batchAt && !added) dryBatch = batchAt;
     await pump();
   })());
+}
+
+/** How many times the user cleared the found jobs: a check started before one must not put its jobs back. */
+let clears = 0;
+async function clearFoundJobs() {
+  clears++;
+  await updateQueue(() => []);
+  await store.set({ yoloLeftOut: [], yoloSourceCheck: null });
 }
 
 let checking: Promise<void> | null = null;
@@ -1945,6 +1955,23 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
     await deleteSaved(keys);
     void pump();
     return { ok: true, forgotten: failed.length };
+  },
+
+  async YOLO_DELETE_APPLICATIONS({ keys, clearJobs }) {
+    const gone = new Set(keys);
+    // First: should a later step fail, the applications are still listed to delete again.
+    await deleteSaved(keys);
+    let deleted: Application[] = [];
+    // Only the ones named: whatever was recorded since the user chose them stays.
+    await updateApplications((apps) => {
+      deleted = apps.filter((a) => gone.has(a.key));
+      return apps.filter((a) => !gone.has(a.key));
+    });
+    for (const a of deleted) if (a.review) await releaseReview(a.key);
+    await forgetBatchJobs(keys);
+    if (clearJobs) await clearFoundJobs();
+    void pump();
+    return { ok: true, deleted: deleted.length };
   },
 
   async YOLO_GMAIL_CONNECT() {

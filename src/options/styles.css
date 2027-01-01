@@ -1399,12 +1399,27 @@ main:has(.applications-table-scroll) {
 }
 /* Below the list and stuck to the window, so ticking an application never moves the rows. */
 .selection-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
   position: sticky;
   bottom: 0;
   z-index: 1;
   padding: 10px 0;
   background: var(--bg);
   border-top: 1px solid var(--line);
+}
+.selection-count {
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.selection-deletes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
 }
 .application-when {
   white-space: nowrap;
@@ -1585,19 +1600,53 @@ main:has(.applications-table-scroll) {
   color: var(--muted);
   font-size: 0.85em;
 }
-.stop-resuming {
+.confirm-dialog {
   width: min(440px, calc(100% - 32px));
   border: 1px solid var(--line);
   border-radius: 8px;
   background: var(--panel);
   color: var(--fg);
 }
-.stop-resuming::backdrop {
+.confirm-dialog::backdrop {
   background: #0005;
 }
-.stop-resuming h2 {
+.confirm-dialog h2 {
   font-size: 18px;
   margin: 0 0 8px;
+}
+.delete-applications p {
+  margin: 0 0 10px;
+}
+.delete-applications .delete-warning {
+  padding: 8px 10px;
+  border-left: 3px solid var(--warn);
+  background: color-mix(in srgb, var(--warn) 10%, var(--panel));
+}
+.delete-applications label.inline {
+  display: block;
+  margin: 0 0 8px;
+}
+.delete-backup {
+  margin: 12px 0;
+}
+.delete-backup .btn,
+.delete-applications label.inline input {
+  margin-left: 0;
+}
+.delete-backup p {
+  margin: 4px 0 0;
+}
+.delete-count {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 12px;
+}
+.delete-count input {
+  width: 110px;
+}
+.delete-applications .row {
+  justify-content: flex-end;
 }
 /*
  * A setting per row on every page but Profile, whose form is a grid: its name and help, then its control at the right.

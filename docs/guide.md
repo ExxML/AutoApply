@@ -284,8 +284,13 @@ What you can do with one:
 | **Dismiss & close tab**    | Skips a held application. YOLO Mode won't apply to it again                         |
 | **Forget**                 | Deletes the entry and its saved data. **YOLO Mode may then apply to the job again** |
 | **Resume all, Forget all** | Under **Bulk actions**. They include applications hidden by your filters            |
+| **Delete applications**    | Deletes the ticked entries and their saved data, whatever their status              |
 
 Open **Saved answers and files** under an application to see what was sent. To free up space, tick applications and click **Delete saved data**; the applications stay listed.
+
+**To start a new job search with an empty log,** clear any search or status filter, tick **All** at the top of the list, and click **Delete applications**. You are asked to type how many there are, and **Export a backup first** takes you to the **Data** page. Queued jobs and the last source check are cleared too, and YOLO Mode is turned off so you can change your searches, unless you untick those boxes. Your profile, documents and settings stay.
+
+> **AutoApply keeps no record of deleted applications.** YOLO Mode may apply again to any job that is still posted, including ones you already applied to.
 
 **Last source check** shows how many jobs each source found. Under **Jobs left out** are the ones it didn't queue, each with the reason. Click **Queue anyway** to apply to one.
 

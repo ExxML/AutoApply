@@ -9,6 +9,7 @@ import { useStored } from "../store";
 import { QueuedJobs } from "../components/QueuedJobs";
 import { SourceCheck } from "../components/SourceCheck";
 import { ApplicationSummary } from "../components/ApplicationSummary";
+import { DeleteApplications, type Deletion } from "../components/DeleteApplications";
 import { formatBytes, SavedResponses } from "../components/SavedResponses";
 
 const STATUS: Record<Application["status"], string> = {
@@ -31,10 +32,16 @@ export function Applications() {
   const queue = useStored("yoloQueue");
   const savedIndex = useStored("savedIndex");
   const yoloState = useStored("yoloState");
+  const yolo = useStored("yolo");
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [deletingSaved, setDeletingSaved] = useState(false);
+  const [deletion, setDeletion] = useState<Deletion | null>(null);
+  const [deletedText, setDeletedText] = useState("");
+  const deletedStatus = useRef<HTMLParagraphElement>(null);
+  // The button that had the focus went with the selection.
+  useLayoutEffect(() => deletedStatus.current?.focus(), [deletedText]);
   const [reviewTabs, setReviewTabs] = useState<Responses["YOLO_REVIEW_LIST"]>({
     live: [],
     refilling: [],
@@ -200,9 +207,10 @@ export function Applications() {
         (!status || a.status === status) &&
         (!nq || normalize(`${a.company} ${a.title} ${a.reason} ${a.source} ${sourceName(a.source)}`).includes(nq)),
     );
-  // Only what's still saved counts as selected (a Forget or another tab may have deleted it).
-  const chosen = [...selected].filter((k) => k in savedIndex);
-  const selectable = rows.filter((a) => a.key in savedIndex).map((a) => a.key);
+  // Only what's still listed counts as selected (a Forget or another tab may have deleted it).
+  const chosen = apps.filter((a) => selected.has(a.key));
+  const chosenSaved = chosen.filter((a) => a.key in savedIndex).map((a) => a.key);
+  const selectable = rows.map((a) => a.key);
   const allChosen = selectable.length > 0 && selectable.every((k) => selected.has(k));
   const savedBytes = Object.values(savedIndex).reduce((n, b) => n + b, 0);
   const savedCount = Object.keys(savedIndex).length;
@@ -211,6 +219,29 @@ export function Applications() {
     if (on) next.add(key);
     else next.delete(key);
     setSelected(next);
+  };
+  const askDelete = async () => {
+    setDeletedText("");
+    const status = await send({ type: "YOLO_STATUS" }).catch(() => null);
+    setDeletion({
+      apps: chosen,
+      all: chosen.length === apps.length,
+      hidden: chosen.filter((a) => !rows.includes(a)).length,
+      savedBytes: chosenSaved.reduce((n, k) => n + savedIndex[k], 0),
+      queued: queue.length,
+      yoloOn: !!yolo?.enabled,
+      running: status?.running ?? "",
+    });
+  };
+  const closeDelete = (deleted?: number) => {
+    setDeletion(null);
+    if (deleted === undefined) return;
+    setSelected(new Set());
+    if (deletion?.all) {
+      setQ("");
+      setStatus("");
+    }
+    setDeletedText(`Deleted ${deleted.toLocaleString()} application${deleted === 1 ? "" : "s"}.`);
   };
   const pending = apps.filter(awaitsReview).length;
   return (
@@ -277,7 +308,7 @@ export function Applications() {
       </div>
       <dialog
         ref={stopDialog}
-        class="stop-resuming"
+        class="confirm-dialog"
         aria-labelledby="stop-resuming-title"
         aria-describedby="stop-resuming-description"
         onClose={(e) => {
@@ -369,6 +400,11 @@ export function Applications() {
           </p>
         )
       )}
+      {deletedText && (
+        <p ref={deletedStatus} role="status" class="ok" tabIndex={-1}>
+          {deletedText}
+        </p>
+      )}
       <details class="bulk-actions">
         <summary>Bulk actions</summary>
         <div class="resume-all" role="group" aria-labelledby="resume-all-label">
@@ -409,6 +445,11 @@ export function Applications() {
           Saved answers and files: {formatBytes(savedBytes)} for {savedCount} application
           {savedCount === 1 ? "" : "s"}.{savedCount > 0 && " Tick applications in the list to delete theirs."}
         </p>
+        {apps.length > 0 && (
+          <p class="help">
+            Starting a new job search? Tick <b>All</b> in the list, then <b>Delete applications</b>.
+          </p>
+        )}
       </details>
       {rows.length === 0 ? (
         <p class="muted">{apps.length ? "No matches." : "Nothing yet."}</p>
@@ -418,18 +459,10 @@ export function Applications() {
             <thead>
               <tr>
                 <th scope="col" class="select-cell">
-                  <label
-                    class="select-hit"
-                    title={
-                      selectable.length
-                        ? "Select all shown applications that have saved data, to delete it"
-                        : "No shown application has saved data"
-                    }
-                  >
+                  <label class="select-hit" title="Select all shown applications, to delete them or their saved data">
                     <input
                       type="checkbox"
-                      aria-label="Select all shown applications that have saved data"
-                      disabled={!selectable.length}
+                      aria-label="Select all shown applications"
                       checked={allChosen}
                       onChange={(e) => {
                         const on = e.currentTarget.checked;
@@ -455,16 +488,14 @@ export function Applications() {
               {rows.map((a) => (
                 <tr>
                   <td class="select-cell">
-                    {a.key in savedIndex && (
-                      <label class="select-hit" title="Select to delete this application's saved data">
-                        <input
-                          type="checkbox"
-                          aria-label={`Select ${a.company} – ${a.title || "(untitled)"}`}
-                          checked={selected.has(a.key)}
-                          onChange={(e) => toggle(a.key, e.currentTarget.checked)}
-                        />
-                      </label>
-                    )}
+                    <label class="select-hit" title="Select to delete this application or its saved data">
+                      <input
+                        type="checkbox"
+                        aria-label={`Select ${a.company} – ${a.title || "(untitled)"}`}
+                        checked={selected.has(a.key)}
+                        onChange={(e) => toggle(a.key, e.currentTarget.checked)}
+                      />
+                    </label>
                   </td>
                   <td class="muted application-when">{formatDateTime(a.at)}</td>
                   <td>
@@ -631,17 +662,36 @@ export function Applications() {
       )}
       {chosen.length > 0 && (
         <div class="selection-bar">
-          <button
-            type="button"
-            class="btn small danger"
-            disabled={deletingSaved}
-            title="Delete the saved answers, résumés and cover letters of the selected applications. The applications stay, so YOLO still won't apply to them again."
-            onClick={() => void deleteSaved(chosen)}
-          >
-            {deletingSaved ? "Deleting…" : `Delete saved data (${chosen.length} selected)`}
+          <span class="selection-count">{chosen.length.toLocaleString()} selected</span>
+          <button type="button" class="btn small" onClick={() => setSelected(new Set())}>
+            Clear selection
           </button>
+          <div class="selection-deletes">
+            {chosenSaved.length > 0 && (
+              <button
+                type="button"
+                class="btn small danger"
+                disabled={deletingSaved}
+                title="Delete the saved answers, résumés and cover letters of the selected applications. The applications stay, so YOLO still won't apply to them again."
+                onClick={() => void deleteSaved(chosenSaved)}
+              >
+                {deletingSaved ? "Deleting…" : `Delete saved data (${chosenSaved.length})`}
+              </button>
+            )}
+            <button
+              type="button"
+              class="btn small danger"
+              disabled={deletingSaved || !!deletion}
+              aria-haspopup="dialog"
+              title="Delete the selected applications from the log, with their saved answers and files"
+              onClick={() => void askDelete()}
+            >
+              Delete applications ({chosen.length})
+            </button>
+          </div>
         </div>
       )}
+      {deletion && <DeleteApplications what={deletion} onClose={closeDelete} />}
     </section>
   );
 }

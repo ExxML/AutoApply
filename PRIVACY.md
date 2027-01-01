@@ -11,7 +11,7 @@ AutoApply is a Chrome extension that fills in job applications from a profile yo
 - **Your profile:** name, contact details, links, work authorization, education, work experience, skills, job preferences, background questions, references, and optional self-identification answers (such as gender, race/ethnicity, veteran status and disability status).
 - **Your documents:** résumés, cover letters, transcripts and other files, and the text extracted from them. Extraction runs in your browser.
 - **Saved answers** that you choose to reuse.
-- **Your applications:** the jobs you or YOLO Mode applied to, their status, the answers given, and the résumé and cover letter used. Also YOLO Mode's queue of jobs to apply to, and a log of its latest runs for finding problems: how each ended and, if it failed or was blocked, the text of the page it stopped on. The log stays in your browser and isn't in exports. Forgetting an application removes its details from the log.
+- **Your applications:** the jobs you or YOLO Mode applied to, their status, the answers given, and the résumé and cover letter used. Also YOLO Mode's queue of jobs to apply to, and a log of its latest runs for finding problems: how each ended and, if it failed or was blocked, the text of the page it stopped on. The log stays in your browser and isn't in exports. Forgetting or deleting an application removes its details from the log.
 - **Pages you apply on:** form fields and what they contain, and the job's title, company, address and description.
 - **Site accounts:** the email and password of accounts YOLO Mode creates on job sites, and of any you add.
 - **Gmail (optional):** the connection you set up, and the verification emails described below.

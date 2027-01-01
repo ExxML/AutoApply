@@ -93,6 +93,8 @@ export interface DiscoverDeps {
   indeedBlocked?: (blocked: boolean) => unknown;
   /** A mid-batch top-up, as the source check reports it. */
   topUp?: boolean;
+  /** Whether the user cleared the found jobs since it started: it then lists and queues nothing. */
+  cancelled?: () => boolean;
   now?: number;
 }
 
@@ -236,7 +238,7 @@ export async function discover(d: DiscoverDeps): Promise<number> {
     return j.fit === "maybe" && y.unclearTitles === "skip" ? { fit: "no", reason: UNCLEAR } : j;
   };
   const found: Listing[] = [];
-  const t = await startSourceCheck(y, !!d.topUp, now);
+  const t = await startSourceCheck(y, !!d.topUp, now, d.cancelled);
   const safely = async (row: SourceRow, fn: () => Promise<Listing[]>) => {
     try {
       const list = await fn();
@@ -638,12 +640,13 @@ export async function discover(d: DiscoverDeps): Promise<number> {
     employerBoards: s.employerBoards,
     yoloTitles: { searches, means: Object.fromEntries([...means].slice(-MAX_TITLES)) },
     // Not one queued through another source after all.
-    yoloLeftOut: [...left.values()].filter((l) => !kept.has(l)),
+    ...(d.cancelled?.() ? {} : { yoloLeftOut: [...left.values()].filter((l) => !kept.has(l)) }),
   });
   // Into the queue as it is now, not as read above: the pump may have started jobs from it meanwhile (written back,
   // they'd be applied to twice), and jobs may have been requeued or removed.
   let added = 0;
   await updateQueue((q) => {
+    if (d.cancelled?.()) return q;
     const have = new Postings(q);
     const adding = items.filter((i) => !have.has(i));
     added = adding.length;
