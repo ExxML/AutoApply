@@ -25,6 +25,7 @@ import {
   regionCountry,
   sinAnswer,
 } from "../../shared/constants";
+import { PLEDGE_NOTE } from "../../shared/aiPledge";
 import { plainDashes, RE_AI_TELL } from "../../shared/aiTell";
 import { matchesProfileConsent, profileConsentDecision } from "../../shared/consents";
 import { defang } from "../../shared/injection";
@@ -54,7 +55,15 @@ import { todayIso } from "../../shared/time";
 import { trapWords } from "../../shared/trapWords";
 import type { Gemini } from "../gemini/client";
 import { AllKeysExhaustedError, BadOutputError, BlockedError } from "../gemini/errors";
-import { AUDIT_PROMPT, BEST_GUESS_PROMPT, INSTRUCTION_RULE, MAP_FIELDS_PROMPT, UNSET_RULE } from "../gemini/prompts";
+import {
+  AUDIT_PROMPT,
+  BEST_GUESS_PROMPT,
+  INSTRUCTION_RULE,
+  AUDIT_REQUESTS_RULE,
+  MAP_REQUESTS_RULE,
+  MAP_FIELDS_PROMPT,
+  UNSET_RULE,
+} from "../gemini/prompts";
 import {
   AUDIT_SCHEMA,
   AuditZ,
@@ -3230,7 +3239,7 @@ async function auditFills(
     const { profile, resume, learnedAnswers, job, today, desiredCompensationForThisJob } = base;
     const r = await ctx.ai.call(
       {
-        system: AUDIT_PROMPT,
+        system: AUDIT_PROMPT + (job?.postingRequests ? AUDIT_REQUESTS_RULE : ""),
         context: { profile, resume },
         payload: { learnedAnswers, job, today, desiredCompensationForThisJob, items },
         schema: AUDIT_SCHEMA,
@@ -3395,6 +3404,13 @@ async function guessFlagged(
   }
 }
 
+const AI_PART = "application.aiInvolvement";
+const AI_PART_FIELD = {
+  name: "AI involvement",
+  help: "Whether AI or automation helped with this application, or a promise that none did. Not the candidate's experience with AI, nor whether they are human.",
+  group: "",
+};
+
 /**
  * YOLO: the blank Profile field an answer decided here rests on: no work authorization entry at all read as "not
  * authorized", no dates as always available. Not when a saved answer holds the question's own.
@@ -3418,6 +3434,10 @@ export interface MapInput {
   pays?: Pay[];
   /** YOLO mode: nothing is left for the user, so unanswered fields get a best guess (guessFlagged). */
   yolo?: boolean;
+  /** What the posting asks every applicant to put in their application (background/postingRequests.ts). */
+  requests?: string[];
+  /** YOLO: whether AI helped with the application is the user's to answer, not guessed (shared/aiPledge.ts). */
+  leavePledges?: boolean;
   /** Labels of the page's upload boxes, so no answer claims a document went in that had nowhere to go. */
   uploads?: string[];
   /**
@@ -3472,6 +3492,7 @@ export function mappingPayloadBase(input: Omit<MapInput, "fields">, pay: PayTarg
       url: input.job?.url,
       location: input.job?.location,
       descriptionExcerpt: input.job?.text.slice(0, 3000) || input.job?.header,
+      postingRequests: input.requests,
     }),
     today: todayIso(),
     ...(forJob && JSON.stringify(forJob) !== JSON.stringify(desiredCompensation)
@@ -3587,8 +3608,12 @@ export async function mapFields(
   const local = instruction ? new Map<string, Decision>() : localDecisions(input);
   // The user's rule: in YOLO a required question a blank Profile field is for blocks, whatever else could answer it.
   const unset: UnsetFields = input.yolo && !instruction ? unsetFields(input.profile) : new Map();
+  // What its words alone didn't give away, the AI names as it does a blank field's question.
+  if (input.yolo && !instruction && input.leavePledges) unset.set(AI_PART, AI_PART_FIELD);
   const blankFlag = (f: FieldDescriptor, path = "") =>
-    f.required && unset.has(path) ? unsetFlag(f.id, `Set ${unset.get(path)!.name} in your Profile`) : null;
+    f.required && unset.has(path)
+      ? unsetFlag(f.id, path === AI_PART ? PLEDGE_NOTE : `Set ${unset.get(path)!.name} in your Profile`)
+      : null;
   for (const f of input.fields) {
     const d = local.get(f.id);
     const blank = d && blankFlag(f, restsOnUnset(f, d, input.profile, unset));
@@ -3626,7 +3651,10 @@ export async function mapFields(
     try {
       const r = await ctx.ai.call(
         {
-          system: MAP_FIELDS_PROMPT + (instruction ? INSTRUCTION_RULE : unset.size ? UNSET_RULE : ""),
+          system:
+            MAP_FIELDS_PROMPT +
+            (instruction ? INSTRUCTION_RULE : unset.size ? UNSET_RULE : "") +
+            (input.requests?.length ? MAP_REQUESTS_RULE : ""),
           context: { profile, resume },
           payload: {
             ...rest,

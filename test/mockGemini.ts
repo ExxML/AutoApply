@@ -18,7 +18,8 @@ export type CallKind =
   | "term"
   | "tailor"
   | "review"
-  | "navigate";
+  | "navigate"
+  | "requests";
 export interface Call {
   kind: CallKind;
   key: string;
@@ -293,7 +294,9 @@ export class MockGemini {
                         ? "review"
                         : system.startsWith("You navigate")
                           ? "navigate"
-                          : "resume";
+                          : system.startsWith('You receive "passages"')
+                            ? "requests"
+                            : "resume";
     const payload = kind === "resume" ? { text } : (JSON.parse(text) as Json);
     const call = { kind, key, model, payload };
     const gc = body.generationConfig as Json;
@@ -416,12 +419,23 @@ export class MockGemini {
         call,
       );
     }
-    if (kind === "essay")
+    if (kind === "requests") {
+      const said = payload.passages as { i: number; text: string }[];
+      const requests = said.flatMap(({ i, text }) => {
+        const words = /include the word (\w+)/.exec(text)?.[1];
+        return words ? [{ i, ask: text, words, resume: /in your r[eé]sum[eé]/.test(text) }] : [];
+      });
+      return send(200, reply({ requests }), call);
+    }
+    if (kind === "essay") {
+      const asked = ((payload.postingRequests ?? []) as { words?: string }[]).map((r) => r.words).join(" ");
+      const text = (i: Json) => [essay(i), asked].filter(Boolean).join(" ");
       return send(
         200,
-        reply({ essays: (payload.items as Json[]).map((i) => ({ fieldId: i.fieldId, text: essay(i) })) }),
+        reply({ essays: (payload.items as Json[]).map((i) => ({ fieldId: i.fieldId, text: text(i), met: [] })) }),
         call,
       );
+    }
     return send(200, reply({ personal: { firstName: "Ada", lastName: "Lovelace" } }), call);
   }
 }

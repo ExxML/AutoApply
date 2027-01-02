@@ -233,7 +233,7 @@ export function screeningDecision(
     f.kind !== "checkbox" &&
     !asksMost(label);
   if (f.options?.length) {
-    const options = f.options.map(defang);
+    const options = f.options.map((o) => defang(o));
     const yes = options.findIndex((s, i) => s === f.options![i] && /^yes\W*$/i.test(s.trim()));
     const no = options.findIndex((s, i) => s === f.options![i] && /^no\W*$/i.test(s.trim()));
     if (yes >= 0 && no >= 0) {

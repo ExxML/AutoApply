@@ -27,8 +27,9 @@ import { nextMidnightPacific } from "../../shared/time";
 import { TITLES_SCHEMA, TitlesZ } from "../gemini/schemas";
 import { draftEssays } from "../services/draftEssays";
 import { jobBrief } from "../services/jobBrief";
+import type { PostingRequest } from "../../shared/postingRequests";
 import type { ServiceCtx } from "../services/mapFields";
-import { getJobContext, setJobContext } from "../jobContext";
+import { setJobContext } from "../jobContext";
 import { realInput, realInputReady, releaseRealInput } from "./realInput";
 import {
   markApplicationSkipped,
@@ -1252,6 +1253,7 @@ export async function yoloOverrides(sender: chrome.runtime.MessageSender): Promi
   visible: boolean;
   /** The documents the run uploaded so far. */
   uploads: string[];
+  leavePledges: boolean;
 } | null> {
   const run = await getRun();
   if (!fromRun(run, sender)) return null;
@@ -1260,6 +1262,7 @@ export async function yoloOverrides(sender: chrome.runtime.MessageSender): Promi
       draftEssays: true,
       autoAcceptAcknowledgements: true,
       coverLetterPdfs: yolo.optionalCoverLetters,
+      postingRequests: yolo.postingRequests,
       resumeUpload: yolo.resumeUpload,
       reviewFills: yolo.reviewFills,
       ...(run.host === "visible" ? {} : { showBadges: false }),
@@ -1267,6 +1270,7 @@ export async function yoloOverrides(sender: chrome.runtime.MessageSender): Promi
     email: await accountEmail(),
     visible: run.host === "visible",
     uploads: run.uploads ?? [],
+    leavePledges: yolo.aiPledges === "ask",
   };
 }
 
@@ -1284,7 +1288,14 @@ export async function yoloApplied(url: string): Promise<{ at: number; url: strin
 export async function yoloRunInfo(sender: chrome.runtime.MessageSender) {
   const run = await getRun();
   if (!fromRun(run, sender)) return null;
-  return { company: run.item.company, title: run.item.title, steps: run.steps };
+  return {
+    company: run.item.company,
+    title: run.item.title,
+    steps: run.steps,
+    id: run.id,
+    adopted: !!run.adopted,
+    resumed: resumed(run),
+  };
 }
 
 /** Whether what the run's job asks is still to be checked: a job found by YOLO, before its application is filled. */
@@ -1554,20 +1565,24 @@ export async function coverLetterPdf(
   question: string,
   job: JobContext | null,
   signal?: AbortSignal,
-): Promise<{ meta: DocumentMeta } | { error: ApiError }> {
+  requests: PostingRequest[] = [],
+): Promise<{ meta: DocumentMeta; met: string[] } | { error: ApiError }> {
   const ctx = await deps.serviceCtx("write");
   if ("error" in ctx) return ctx;
   const profile = await store.get("profile");
+  let met: string[] = [];
   const letter = await letterText(
-    async (words) =>
-      (
-        await draftEssays(
-          { ...ctx, signal: signal ?? ctx.signal, settings: { ...ctx.settings, coverLetterDefaultWords: words } },
-          [{ fieldId: "cl", question, kind: "cover_letter" }],
-          profile,
-          job,
-        )
-      )[0],
+    async (words) => {
+      const [e] = await draftEssays(
+        { ...ctx, signal: signal ?? ctx.signal, settings: { ...ctx.settings, coverLetterDefaultWords: words } },
+        [{ fieldId: "cl", question, kind: "cover_letter" }],
+        profile,
+        job,
+        requests,
+      );
+      met = e.met ?? [];
+      return e;
+    },
     ctx.settings.coverLetterDefaultWords,
     ctx.settings.coverLetterOnePage,
   );
@@ -1590,7 +1605,7 @@ export async function coverLetterPdf(
     // For the overlay: the job as draftEssays gave it to the AI.
     session.set(`docjob:${id}`, jobBrief(job) ?? {}),
   ]);
-  return { meta };
+  return { meta, met };
 }
 
 /**
@@ -2450,11 +2465,6 @@ export const yoloHandlers: { [T in Message["type"]]?: Handler<T> } = {
       }
       return { error: { kind: "other", message: (e as Error).message } };
     }
-  },
-
-  async COVER_LETTER_PDF({ question }, sender) {
-    const tab = await runTab(sender);
-    return coverLetterPdf(question, tab?.id !== undefined ? await getJobContext(tab.id) : null);
   },
 
   /** A manual fill's answers and uploads, kept for the tab until the user submits (APPLY_ATTEMPT). */

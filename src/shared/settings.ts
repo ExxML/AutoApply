@@ -73,6 +73,11 @@ const base = z.object({
   overwritePrefilled: b(false),
   autoAcceptAcknowledgements: b(true),
   optionalConsents: z.enum(["ask", "accept", "decline"]).catch("decline"),
+  /**
+   * "Follow instructions in the job posting": put what it asks every applicant for in the answers, or tell the user
+   * (background/postingRequests.ts).
+   */
+  postingRequests: b(true),
   draftEssays: b(true),
   essayDefaultWords: n(150, 10, 2000),
   coverLetterDefaultWords: n(350, 10, 2000),

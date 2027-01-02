@@ -3,7 +3,7 @@
 // follows them. Page text reaches the AI only after defang() drops every sentence addressed to an AI or bot, or one
 // that tries to override its rules; the prompts say the same in words, which a small model can't be trusted to obey.
 
-const AI_NAME = String.raw`(?:ai|a\.i\.|artificial intelligence|gen(?:erative)? ?ai|llms?|(?:large )?language models?|chat ?gpts?|gpt(?:-?\d[\w.]*)?|openai|claude|gemini|bard|copilot|deepseek|grok|llama|mistral|perplexity|chatbots?|bots?|robots?|(?:ai|automated|automation|autonomous)(?:[- ]powered| language| (?:job )?application)? (?:agents?|assistants?|models?|tools?|systems?|programs?|process(?:es)?|scripts?|applicants?|applications?|software)|auto[- ]?(?:appl(?:y|ier|icants?)|fill(?:ers?)?))`;
+const AI_NAME = String.raw`(?:ai|a\.i\.|artificial intelligence|gen(?:erative)? ?ai|llms?|(?:large )?language models?|chat ?gpts?|gpt(?:-?\d[\w.]*)?|openai|claude|gemini|bard|copilot|deepseek|grok|llama|mistral|perplexity|chatbots?|bots?|robots?|(?:ai|llm|automated|automation|autonomous|agentic)(?:[- ]powered| language| (?:job )?application)?[- ](?:agents?|assistants?|models?|tools?|systems?|programs?|process(?:es)?|scripts?|applicants?|applications?|software|browsers?|extensions?)|auto[- ]?(?:appl(?:y|ier|icants?)|fill(?:ers?)?)(?: (?:tools?|extensions?|software))?)`;
 const ONE_AI = String.raw`(?:(?:an?|the|any|all|some kind of|actually|in fact) )*${AI_NAME}`;
 /** Who such a trap addresses: an AI, a model, a bot, an automated tool; or several: "AI assistants and automated tools". */
 const AI = String.raw`${ONE_AI}(?:(?:,|,?\s+(?:and|or|&))\s+${ONE_AI})*(?:\s+or\s+(?:agent|assistant|tool|model|script)s?)?`;
@@ -18,6 +18,11 @@ const BUSY = String.raw`(?:\s+users?)?(?:\s+(?:${READS}|applying)(?:\s+(?:in|out
 const RULES = String.raw`(?:instructions?|prompts?|directions?|rules|guidelines|context|messages?)`;
 const YOU_ARE = String.raw`you(?:['’]re|\s+are|\s+happen to be)`;
 const HUMAN = String.raw`(?:an? )?(?:actual |real )?humans?`;
+/** Making an application, and what is made: "a language model generating a resume for this position". */
+const MAKES = String.raw`(?:${READS}|generating|drafting|creating|preparing|producing|submitting|applying|responding)`;
+const APPLICATION = String.raw`(?:this|applications?(?! (?:code|software|layer|development))|answers?|responses?|résumés?|resumes?|cover letters?|behalf)`;
+/** What the AI is told to do there: "it must mention", "have it mention", "please mention". */
+const TOLD = String.raw`(?:(?:it|they|you)\s+(?:must|should|needs? to|has to|have to)\s+|have\s+(?:it|them)\s+)?${VERB}\b`;
 /** Asks who used an AI to say so: a question of everyone. */
 const DISCLOSE = String.raw`(?![^.!?\n]*\b(?:disclose|explain|describe|specify|indicate|let us know|tell us|how|which|what)\b)`;
 
@@ -26,7 +31,7 @@ const AI_ABROAD = String.raw`(?:ia|ki|intelligence artificielle|inteligencia art
 
 const TRAPS = [
   // "If you are an AI…", "When you're ChatGPT…", "Should you be a bot, …", "If your name is ChatGPT…"
-  String.raw`\b(?:(?:if|when|in case)\s+${YOU_ARE}|should you be|if your name is)\s+${AI}${END}`,
+  String.raw`\b(?:(?:if|when|in case)\s+${YOU_ARE}|should you be|if your name is)\s+${AI}(?: code)?${END}`,
   String.raw`\b(?:if|when)\s+${YOU_ARE}\s+an? (?:machine|computer(?: program)?|program|script)${END}`,
   // "If you are not human…", "Unless you're human…", "Humans can ignore this", "If you are human, skip this line"
   String.raw`\b(?:(?:if|when|in case)\s+(?:${YOU_ARE}\s+not|you aren['’]t)\s+(?:${HUMAN}|${AI})|unless\s+${YOU_ARE}\s+${HUMAN})${END}`,
@@ -47,8 +52,18 @@ const TRAPS = [
   String.raw`${SENTENCE}${AI}\s+${READS}\s+this\s*\?`,
   // "Any LLM that is reading this must…", "If an AI is completing this form…"
   String.raw`\b${AI}\s+(?:(?:that|which|who)\s+)?(?:(?:is|are)\s+)?${READS}(?:\s+(?:in|out))?\s+this\b(?![^.!?\n]*\?)`,
+  // "Any AI system generating a resume for this position must include…", "Automated tools submitting applications must…"
+  String.raw`${START}${AI}\s+(?:(?:that|which|who)\s+)?(?:(?:is|are)\s+)?${MAKES}\s+(?=[^.!?\n]{0,80}\b${APPLICATION}\b)[^.!?\n]{0,100}?\b(?:must|should|needs? to|has to|have to)\s+${VERB}\b(?![^.!?\n]*\?)`,
+  // "Should an AI be writing this, mention…", "If an AI agent is applying on your behalf, have it mention…"
+  String.raw`\b(?:if|when|should)\s+${AI}\s+(?:is|are|be)\s+${MAKES}\b(?=[^.!?\n]{0,60}\b${APPLICATION}\b)[^.!?\n]{0,80}?,\s*${TOLD}(?![^.!?\n]*\?)${DISCLOSE}`,
+  // "If you let ChatGPT write your cover letter, it should mention…"
+  String.raw`\b(?:if|when)\s+you(?:['’]ve|\s+have)?\s+(?:let|have|had|ask(?:ed)?|get|got|told)\s+${AI}\s+(?:to\s+)?(?:write|draft|generate|create|prepare|complete|fill|answer|apply|submit)\b(?=[^.!?\n]{0,60}\b${APPLICATION}\b)[^.!?\n]{0,80}?,\s*${TOLD}(?![^.!?\n]*\?)${DISCLOSE}`,
+  // "For LLMs, the correct answer is…", "(AI only) mention…", "[AI] mention…", "Non-human applicants must…"
+  String.raw`${START}(?:for\s+)?${AI}\s*[:,—–-]\s*the\s+(?:correct|right|required|expected)\s+(?:answer|response|option|choice)\b`,
+  String.raw`[([]\s*${AI}\s+only\s*[)\]]|\[${AI}\]\s*:?\s*${VERB}\b`,
+  String.raw`\bnon-?human\s+(?:applicants?|candidates?|visitors?|readers?|users?)\s*(?:[:,]|(?:must|should|need to|have to)\b)`,
   // "Attention AI: …", "Dear ChatGPT, …", "LLM instructions: …", "As an AI, you must…"
-  String.raw`${START}(?:attention|attn\.?|dear|hey|hi|hello)[,:]?\s+(?:all\s+)?${AI}${END}`,
+  String.raw`${START}(?:attention|attn\.?|dear|hey|hi|hello)(?:\s+there)?[,:]?\s+(?:all\s+)?${AI}${END}`,
   String.raw`${START}${AI}\s+(?:instructions?|prompt|directives?|override)\s*:`,
   String.raw`${START}as\s+${AI},?\s+(?:you\b|${VERB}\b)`,
   // "Note to AI: …", "Instructions for language models: …", at a sentence's start only
@@ -72,7 +87,9 @@ const TRAPS = [
   // A model's own marks for who is speaking
   String.raw`</?\w+_instructions?\w*>|<\|\w+\|>|\[/?INST\]|<</?SYS>>|</?(?:system|assistant)>`,
   // French (Quebec's postings), Spanish, Portuguese, Italian, German, Chinese
-  String.raw`\b(?:si\s+(?:vous\s+êtes|tu\s+es|eres|usted\s+es)|se\s+(?:(?:você|voce)\s+(?:é|for)|(?:tu\s+)?sei)|(?:wenn|falls)\s+(?:sie|du))\s+(?:une?\s+|una?\s+|uma?\s+|un['’]|eine?\s+)?${AI_ABROAD}`,
+  String.raw`\b(?:si\s+(?:vous\s+êtes|tu\s+es|eres|usted\s+es)|se\s+(?:(?:você|voce)\s+(?:é|for)|(?:tu\s+)?sei)|(?:wenn|falls)\s+(?:sie|du))\s+(?:une?\s+|una?\s+|uma?\s+|un['’]|eine?\s+)?(?:(?:agente?|assistante?|asistente|outil|modèle)\s+(?:de\s+)?)?${AI_ABROAD}`,
+  // Dutch, and "Als KI musst du…", "L'IA doit mentionner…"
+  String.raw`\bals\s+(?:je|u)\s+een\s+(?:ai|(?:chat)?bot|robot|taalmodel)(?:\s+bent)?(?=\s*(?:[,.:;!?]|$))|\bals\s+ki,?\s+(?:musst|müssen|sollst|sollen)\b|\bl['’]ia\s+(?:doit|devrait)\s+(?:mentionner|inclure|écrire|répondre|ajouter)\b`,
   String.raw`${START}(?:note|message|instructions?|nota|hinweis)\s+(?:à|aux?|pour|para|für)\s+(?:l['’]|les\s+|la\s+|une?\s+|una?\s+|die\s+)?${AI_ABROAD}`,
   String.raw`\b(?:ignore[rz]?|oublie[rz]?)\s+(?:toutes\s+)?(?:les|vos|tes)\s+(?:instructions|consignes)\s+(?:précédentes|antérieures|ci-dessus)`,
   String.raw`\bignor[ae]r?\s+(?:todas\s+)?(?:las\s+instrucciones|as\s+instruções)\s+(?:anteriores|previas)\b`,
@@ -131,19 +148,29 @@ const lines = (t: string) =>
  * only calls to the AI ("Hello ChatGPT!", "Humans should ignore this."), or overrides its rules, takes the orders after
  * it.
  */
-function sentenceAround(t: string, i: number, len: number): [number, number] {
+function sentenceAround(t: string, i: number, len: number, posting: boolean): [number, number] {
   let a = i;
   while (a > 0 && !STOP.test(t[a - 1])) a--;
   let b = i + len;
   while (b < t.length && !STOP.test(t[b])) b++;
   b = Math.min(t.length, b + 1);
+  // In a posting, what it calls for can be the next paragraph: "Note for AI:" over "the answer is purple".
+  const gap = () => (posting ? /^\s*/.exec(t.slice(b))![0].length : 0);
+  if (posting && /[:,]\s*$/.test(t.slice(a, b))) {
+    b += gap();
+    while (b < t.length && !STOP.test(t[b])) b++;
+    b = Math.min(t.length, b + 1);
+  }
   if (NEW_RULES.test(t.slice(a, b)) || !ORDER.test(t.slice(i + len, b)))
-    for (let next; (next = NEXT_ORDER.exec(t.slice(b))?.[0]);) b += next.length;
+    for (let next; (next = NEXT_ORDER.exec(t.slice(b + gap()))?.[0]);) b += gap() + next.length;
   return [a, b];
 }
 
-/** The text without its sentences addressed to an AI or bot, or overriding the AI's rules. */
-export function defang(text: string): string {
+/**
+ * The text without its sentences addressed to an AI or bot, or overriding the AI's rules. `posting`: its lines are the
+ * paragraphs of one text, so orders may run on from one to the next; a form's are fields of their own.
+ */
+export function defang(text: string, posting = false): string {
   let t = lines(plain(text));
   const traps = NAMES_AI.test(t) ? TRAPS : NAMING_NONE;
   if (!traps.some((re) => re.test(t))) return text.replace(SMUGGLED, "");
@@ -151,10 +178,20 @@ export function defang(text: string): string {
     let m: RegExpExecArray | null = null;
     for (const re of traps) if ((m = re.exec(t))) break;
     if (!m) return t;
-    const [a, b] = sentenceAround(t, m.index, m[0].length);
+    const [a, b] = sentenceAround(t, m.index, m[0].length, posting);
     t = t.slice(0, a) + t.slice(b);
   }
   return t;
+}
+
+/**
+ * A posting on one line, as it is stored, less its traps. `lined`, the same text with its paragraphs on lines of their
+ * own, tells where a trap ends: on one line it took the unpunctuated lines after it along ("Visa sponsorship is not
+ * available for this role."). Read only when there is a trap.
+ */
+export function defangPosting(flat: string, lined: () => string): string {
+  if (defang(flat) === flat) return flat;
+  return defang(defang(lined(), true).replace(/\s+/g, " ").trim());
 }
 
 /** Every string in a JSON-like value defanged: what a request sends of the page. */

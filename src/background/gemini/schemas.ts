@@ -141,6 +141,25 @@ export const ESSAYS_SCHEMA = {
   },
   required: ["essays"],
 };
+/** With requests of the posting to work in: which of them each essay meets. */
+export const ESSAYS_MET_SCHEMA = {
+  type: "OBJECT",
+  properties: {
+    essays: {
+      type: "ARRAY",
+      items: {
+        type: "OBJECT",
+        properties: {
+          fieldId: { type: "STRING" },
+          text: { type: "STRING" },
+          met: { type: "ARRAY", items: { type: "INTEGER" } },
+        },
+        required: ["fieldId", "text", "met"],
+      },
+    },
+  },
+  required: ["essays"],
+};
 
 export const VALIDATION_SCHEMA = {
   type: "OBJECT",
@@ -196,7 +215,9 @@ export const ChooseZ = z.object({
   ),
 });
 
-export const EssaysZ = z.object({ essays: z.array(z.object({ fieldId: z.string(), text: z.string() })) });
+export const EssaysZ = z.object({
+  essays: z.array(z.object({ fieldId: z.string(), text: z.string(), met: z.array(z.number()).catch([]) })),
+});
 
 export const ValidationZ = z.object({ ok: z.boolean() });
 
@@ -262,6 +283,32 @@ export const TERM_SCHEMA = {
   required: ["term", "open"],
 };
 export const TermZ = z.object({ term: z.array(z.number()), open: z.boolean() });
+
+/** What a posting asks applicants to put in their application (services/findRequests.ts). */
+export const REQUESTS_SCHEMA = {
+  type: "OBJECT",
+  properties: {
+    requests: {
+      type: "ARRAY",
+      items: {
+        type: "OBJECT",
+        properties: {
+          i: { type: "INTEGER" },
+          ask: { type: "STRING" },
+          words: { type: "STRING" },
+          resume: { type: "BOOLEAN" },
+        },
+        required: ["i", "ask", "words", "resume"],
+      },
+    },
+  },
+  required: ["requests"],
+};
+export const RequestsZ = z.object({
+  requests: z.array(
+    z.object({ i: z.number(), ask: z.string(), words: z.string().catch(""), resume: z.boolean().catch(false) }),
+  ),
+});
 
 // Résumé tailoring: edit operations on the LaTeX body's numbered units (shared/latex.ts).
 export const TAILOR_SCHEMA = {

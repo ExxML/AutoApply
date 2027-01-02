@@ -173,6 +173,18 @@
   background: color-mix(in srgb, var(--red) 12%, transparent);
   color: var(--fg);
 }
+.asks {
+  display: grid;
+  gap: 4px;
+  margin-top: 8px;
+  padding: 8px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--orange) 12%, transparent);
+}
+.asks span {
+  color: var(--muted);
+  font-size: 12px;
+}
 .needs,
 .files {
   list-style: none;

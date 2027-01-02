@@ -401,6 +401,16 @@ const RESUME_HELP: Record<YoloConfig["resumeUpload"], string> = {
     "Your LaTeX résumé, tailored to the job. Slower, uses AI. If tailoring fails, the untailored version is sent.",
 };
 
+const PLEDGE_NAMES: [YoloConfig["aiPledges"], string][] = [
+  ["accept", "Accept for me"],
+  ["ask", "Leave for me"],
+];
+const PLEDGE_HELP: Record<YoloConfig["aiPledges"], string> = {
+  accept:
+    "Some forms make you certify that no AI helped with the application, or ask if it did. YOLO answers as if none did, which isn’t true of what it fills in. If found out, you could be disqualified.",
+  ask: "Some forms make you certify that no AI helped with the application, or ask if it did. YOLO doesn’t submit those: the application is marked Blocked, and you answer after clicking Resume.",
+};
+
 const PARTIAL_NAMES: [YoloConfig["partialAvailability"], string][] = [
   ["apply", "Apply"],
   ["start", "Apply if I’m free at the start"],
@@ -795,11 +805,24 @@ export function Yolo() {
             checked={y.optionalCoverLetters}
             onChange={(optionalCoverLetters) => set({ optionalCoverLetters })}
           />
+          <SelectInput
+            label="Promises that no AI was used"
+            help={PLEDGE_HELP[y.aiPledges]}
+            value={y.aiPledges}
+            options={PLEDGE_NAMES}
+            onChange={(v) => set({ aiPledges: v as YoloConfig["aiPledges"] })}
+          />
           <Toggle
             label="Double-check answers with AI"
             help="Corrects mistakes on each filled page before going on. Slower, and uses more AI."
             checked={y.reviewFills}
             onChange={(reviewFills) => set({ reviewFills })}
+          />
+          <Toggle
+            label="Follow instructions in the job posting"
+            help="Some postings ask every applicant for something, like a certain word in the cover letter, to see who read them. On: AI puts it in an answer. If it can’t, the application is marked Blocked and shows you the instruction. Uses a little more AI."
+            checked={y.postingRequests}
+            onChange={(postingRequests) => set({ postingRequests })}
           />
           <Toggle
             label="Use AI navigation when stuck"

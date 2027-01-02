@@ -1,5 +1,6 @@
 // Service worker: message router, commands, onInstalled.
 import { ensureContentScript, type MadeDoc, type MadeDocKind, type Message, type Responses } from "../shared/messages";
+import { noteMet, type Place, requestsHere, unmetRequests } from "./postingRequests";
 import { createStorage, migrate, session } from "../shared/storage";
 import { normalize } from "../shared/normalize";
 import { needsNoCanadianPermit } from "../shared/constants";
@@ -330,6 +331,18 @@ function kindOfUpload(id: string, docs: DocumentMeta[]): DocumentMeta["kind"] | 
   return docs.find((d) => d.id === id)?.kind;
 }
 
+/** Where a fill is, for what its posting asks applicants for; null with that turned off. */
+async function placeOf(sender: chrome.runtime.MessageSender): Promise<Place | null> {
+  const [tab, run, y] = await Promise.all([runTab(sender), yoloRunInfo(sender), yoloOverrides(sender)]);
+  if (tab?.id === undefined || !(y?.settings ?? settings).postingRequests) return null;
+  const url = (sender.url ?? "").split("#")[0];
+  return { tabId: tab.id, url, ...(run && { run: { id: run.id, adopted: run.adopted, resumed: run.resumed } }) };
+}
+const requestsCtx = async () => {
+  const ctx = await serviceCtx(undefined);
+  return "error" in ctx ? null : ctx;
+};
+
 // ---------- router ----------
 type Handler<T extends Message["type"]> = (
   msg: Extract<Message, { type: T }>,
@@ -367,6 +380,7 @@ const handlers: Handlers = {
       },
       ...(y && {
         unset: [...unsetFields({ ...s.profile, personal: { ...s.profile.personal, email: y.email } }).keys()],
+        leavePledges: y.leavePledges,
         sentKinds: y.uploads.flatMap((id) => kindOfUpload(id, s.documentsIndex) ?? []),
       }),
       entryCounts: entryCounts(s.profile),
@@ -448,7 +462,7 @@ const handlers: Handlers = {
     return { ok: true };
   },
 
-  async MAP_FIELDS({ fields, groupId, yolo, uploads, instruction }, sender) {
+  async MAP_FIELDS({ fields, groupId, yolo, uploads, instruction, requests }, sender) {
     const ctx = await serviceCtx(groupSignal(sender, groupId));
     if ("error" in ctx) return ctx;
     const s = await store.getMany(["profile", "documentsIndex"]);
@@ -466,7 +480,20 @@ const handlers: Handlers = {
             ...s.documentsIndex.filter((d) => d.kind !== "resume"),
             ...(mode === "tailor" ? [{ ...TAILORED_PLACEHOLDER_META }] : []),
           ];
-    const r = await mapFields(ctx, { fields, profile, documents, job, pays, yolo: !!y, uploads, instruction });
+    const place = requests ? await placeOf(sender) : null;
+    const asks = place ? await requestsHere(place, job, requestsCtx) : [];
+    const r = await mapFields(ctx, {
+      fields,
+      profile,
+      documents,
+      job,
+      pays,
+      yolo: !!y,
+      leavePledges: y?.leavePledges,
+      ...(asks.length && { requests: asks.map((a) => a.text) }),
+      uploads,
+      instruction,
+    });
     return { ...r, usedModel: (await modelName(r.usedModel)) ?? r.usedModel };
   },
 
@@ -501,7 +528,9 @@ const handlers: Handlers = {
       if (!job?.text && !job?.header)
         return await save({ error: { kind: "other", message: "No job description found on this page" } });
       if (kind === "cover_letter") {
-        const r = await coverLetterPdf("Cover letter", job, ctrl.signal);
+        const place = settings.postingRequests ? { tabId, url: job.url } : null;
+        const asks = place ? await requestsHere(place, job, requestsCtx) : [];
+        const r = await coverLetterPdf("Cover letter", job, ctrl.signal, asks);
         return await save("error" in r ? r : { meta: r.meta, note: "Written for this job" });
       }
       const r = await tailoredResume(store, job, () => serviceCtx(ctrl.signal, "write"), fresh);
@@ -624,13 +653,36 @@ const handlers: Handlers = {
     return { choices: await chooseOptions(ctx, items, await store.get("profile"), job) };
   },
 
-  async DRAFT_ESSAYS({ items, groupId }, sender) {
+  async DRAFT_ESSAYS({ items, groupId, requests }, sender) {
     const ctx = await serviceCtx(groupSignal(sender, groupId), "write");
     if ("error" in ctx) return ctx;
     const profile = await store.get("profile");
     const tab = await runTab(sender);
     const job = tab?.id !== undefined ? await getJobContext(tab.id) : null;
-    return { essays: await draftEssays(ctx, items, profile, job) };
+    const place = requests ? await placeOf(sender) : null;
+    const asks = place ? await requestsHere(place, job, requestsCtx) : [];
+    const essays = await draftEssays(ctx, items, profile, job, asks);
+    if (place) await noteMet(place, asks, essays.flatMap((e) => e.met ?? [])); // prettier-ignore
+    return { essays };
+  },
+
+  async COVER_LETTER_PDF({ question }, sender) {
+    const tab = await runTab(sender);
+    const job = tab?.id !== undefined ? await getJobContext(tab.id) : null;
+    const place = await placeOf(sender);
+    const asks = place ? await requestsHere(place, job, requestsCtx) : [];
+    const r = await coverLetterPdf(question, job, undefined, asks);
+    if ("error" in r) return r;
+    if (place) await noteMet(place, asks, r.met);
+    return { meta: r.meta };
+  },
+
+  async UNMET_REQUESTS({ answers, last }, sender) {
+    const place = await placeOf(sender);
+    if (!place) return { unmet: [] };
+    const job = await getJobContext(place.tabId);
+    const { resumeText } = await store.get("profile");
+    return { unmet: await unmetRequests(place, job, requestsCtx, { answers, resume: resumeText, last: !!last }) };
   },
 
   async SAVE_LEARNED_ANSWER({ answer }) {

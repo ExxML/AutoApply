@@ -77,6 +77,8 @@ export function hasReviewRules(r: SubmissionReview): boolean {
   return r.sources.length > 0 || r.fortune !== "off" || r.companies.some((c) => c.trim()) || r.guessedAnswers;
 }
 
+export const AI_PLEDGES = ["accept", "ask"] as const;
+
 const base = z.object({
   enabled: b(false),
   /** Minutes between batches: each finds new jobs, then attempts up to `batchSize` of the queue. */
@@ -135,6 +137,13 @@ const base = z.object({
   reviewFills: b(true),
   /** Use AI to find the next step when the usual navigation gets stuck. */
   aiNavigation: b(true),
+  /**
+   * "Follow instructions in the job posting": what it asks every applicant for goes in the answers; what can't blocks
+   * the application.
+   */
+  postingRequests: b(true),
+  /** Promises that no AI helped with the application, and questions whether any did (shared/aiPledge.ts). */
+  aiPledges: z.enum(AI_PLEDGES).catch("accept"),
   /** Human review before the final application submission, independently of AI form review. */
   submissionReview: SubmissionReviewSchema,
 });

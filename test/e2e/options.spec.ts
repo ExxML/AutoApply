@@ -220,6 +220,7 @@ test("every YOLO setting saves what its control says, and rare ones start closed
   await field("Apply order").selectOption("oldest");
   await field("Jobs you queue").selectOption("end");
   await field("Upload résumés").selectOption("tailor");
+  await field("Promises that no AI was used").selectOption("ask");
   await field("Jobs that partly fit my availability").selectOption("start");
   await field("Jobs with unclear titles").selectOption("apply");
   await field("Human-like input on bot-checked pages").selectOption("clicks");
@@ -229,6 +230,7 @@ test("every YOLO setting saves what its control says, and rare ones start closed
     "Skip jobs I’m not eligible for",
     "LinkedIn",
     "Double-check answers with AI",
+    "Follow instructions in the job posting",
     "Use AI navigation when stuck",
     "Use emailed access codes",
     "Open emailed verification links",
@@ -286,6 +288,8 @@ test("every YOLO setting saves what its control says, and rare ones start closed
     realInput: "clicks",
     optionalCoverLetters: true,
     resumeUpload: "tailor",
+    aiPledges: "ask",
+    postingRequests: false,
     reviewFills: false,
     aiNavigation: false,
     submissionReview: {

@@ -43,6 +43,11 @@ export function Behavior() {
             "After a manual fill, AI corrects mistakes and fills missed fields. Slower, and uses more AI.",
           )}
           {toggle(
+            "postingRequests",
+            "Follow instructions in the job posting",
+            "Some postings ask every applicant for something, like a certain word in the cover letter, to see who read them. On: AI puts it in your answers, or the panel tells you if it can’t. Uses a little more AI.",
+          )}
+          {toggle(
             "showBadges",
             "Highlight fields on the page",
             "Colored outlines and tags on each field. The AutoApply panel lists them either way.",

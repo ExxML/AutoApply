@@ -1,8 +1,10 @@
 // §11.7 job context extraction.
 import { canonicalCountry, HUBS, isAtsHost, regionCountry } from "../shared/constants";
+import { defangPosting } from "../shared/injection";
 import { collapse, normalize } from "../shared/normalize";
 import { demandsWords } from "../shared/trapWords";
 import type { JobContext, Pay } from "../shared/types";
+import { blends, channels, solid } from "./scan/color";
 import { asShown, stealthy } from "./scan/unread";
 import { isVisible as isRendered } from "./scan/visibility";
 
@@ -26,9 +28,52 @@ function spacedText(root: Node): string {
   return parts.join(" ");
 }
 
+const BLOCK = "p,div,li,ul,ol,br,hr,h1,h2,h3,h4,h5,h6,tr,table,section,article,header,footer,blockquote,pre,dt,dd";
+
+/** A description not rendered, on one line and less its instructions for AI (shared/injection.ts). */
+function blockText(root: Element): string {
+  return defangPosting(collapse(spacedText(root)), () => {
+    const copy = root.cloneNode(true) as Element;
+    const walker = copy.ownerDocument.createTreeWalker(copy, NodeFilter.SHOW_TEXT);
+    // The source's own line breaks show as spaces.
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) n.textContent = collapse(n.textContent ?? "");
+    for (const el of copy.querySelectorAll(BLOCK)) {
+      el.before("\n");
+      el.after("\n");
+    }
+    return spacedText(copy);
+  });
+}
+
 /** Inline styles that hide text from people: where a posting's HTML (JSON-LD) plants an instruction for AI. */
 const RE_HIDING_STYLE =
   /display\s*:\s*none|visibility\s*:\s*hidden|opacity\s*:\s*0?(\.0\d*)?\s*(;|$)|font-size\s*:\s*(0|[0-3](\.\d+)?)(px)?\s*(;|$)|(^|;|\s)color\s*:\s*(#fff(fff)?|white|rgba?\(\s*255\s*,\s*255\s*,\s*255\s*(,\s*1(\.0*)?)?\s*\)|transparent|rgba\([^)]*,\s*0(\.0*)?\s*\))|(left|top|text-indent)\s*:\s*-\d{3,}|(^|;|\s)color\s*:\s*#f[a-f\d]f[a-f\d]f[a-f\d]\b|(^|;|\s)(max-)?(width|height)\s*:\s*[01](px)?\s*(;|$)|clip\s*:\s*rect\(\s*[01]|clip-path\s*:\s*inset\(\s*(50|100)%|scale\(\s*0|translate[xy]?\(\s*-\d{3,}/i;
+/** A length of at most 3 px, whatever its unit. */
+const tiny = (v: string) => {
+  const [, n, unit = ""] = /^(-?[\d.]+)([a-z%]*)$/i.exec(v.trim()) ?? [];
+  const px = { "": 1, px: 1, pt: 4 / 3, pc: 16, em: 16, rem: 16, "%": 0.16 }[unit.toLowerCase()];
+  return n !== undefined && px !== undefined && Number(n) * px <= 3;
+};
+/** A color written in any way, as its red, green, blue and alpha. */
+const rgba = (c: string) => (c && !/var\(|inherit|currentcolor|initial|unset|revert/i.test(c) ? channels(c) : []);
+
+/** The same for what those patterns can't spell: "1pt", "1%", "rgb(255 255 255)", "hsl(0 0% 100%)", black on black. */
+function hides(css: string): boolean {
+  if (RE_HIDING_STYLE.test(css)) return true;
+  if (!/font|color|opacity|zoom|left|top|text-indent|background/i.test(css)) return false;
+  const { style } = document.createElement("i");
+  style.cssText = css;
+  if (tiny(style.fontSize) || style.getPropertyValue("zoom") === "0") return true;
+  const opacity = style.opacity && parseFloat(style.opacity) / (style.opacity.endsWith("%") ? 100 : 1);
+  if (opacity !== "" && opacity < 0.1) return true;
+  if ([style.left, style.top, style.textIndent].some((v) => /^-\d{2,}(\.\d+)?r?em$/.test(v))) return true;
+  const color = rgba(style.color);
+  if (color.length < 3) return false;
+  if ((color[3] ?? 1) < 0.1) return true;
+  const back = rgba(style.backgroundColor);
+  // With no background of its own, it is taken to be on a white page.
+  return blends(color, back.length >= 3 && solid(back) ? back : [255, 255, 255]);
+}
 const UNSEEN =
   "script,style,noscript,template,[hidden],[aria-hidden=true],.sr-only,.visually-hidden,.screen-reader-text";
 
@@ -43,11 +88,10 @@ const matching = (root: Element, selector: string): Element[] => {
 /** Drops what people wouldn't see of HTML that is not rendered, as far as its own markup says. */
 function dropUnseen<T extends Element>(root: T, css = ""): T {
   for (const el of root.querySelectorAll(`${UNSEEN},[style]`))
-    if (el.matches(UNSEEN) || RE_HIDING_STYLE.test(el.getAttribute("style")!)) el.remove();
+    if (el.matches(UNSEEN) || hides(el.getAttribute("style")!)) el.remove();
   // A style sheet's rules hide much that a script shows later: only a demand they hide is a trap.
   for (const [, selector, style] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g))
-    if (RE_HIDING_STYLE.test(style))
-      for (const el of matching(root, selector)) if (demandsWords(el.textContent ?? "")) el.remove();
+    if (hides(style)) for (const el of matching(root, selector)) if (demandsWords(el.textContent ?? "")) el.remove();
   return root;
 }
 
@@ -59,7 +103,7 @@ function htmlToText(html: string): string {
   if (body) dropUnseen(body, styleText(doc));
   const text = body ? spacedText(body) : "";
   // Krustylu's JSON-LD escapes its HTML twice ("&lt;div class=&quot;…"): one pass leaves markup behind.
-  return /<\/?[a-z][^>]*>/i.test(text) && text !== html ? htmlToText(text) : collapse(text);
+  return /<\/?[a-z][^>]*>/i.test(text) && text !== html ? htmlToText(text) : body ? blockText(body) : "";
 }
 
 type Named = string | { name?: string } | null | undefined;
@@ -211,7 +255,7 @@ function largestDescriptionBlock(doc: Document): { text: string; form?: boolean 
   return {
     text:
       best.ownerDocument !== document
-        ? collapse(spacedText(dropUnseen(best.cloneNode(true) as HTMLElement, styleText(doc)))).slice(0, 8000)
+        ? blockText(dropUnseen(best.cloneNode(true) as HTMLElement, styleText(doc))).slice(0, 8000)
         : shownText(best),
     ...(best.querySelectorAll(CONTROLS).length >= 5 ? { form: true } : {}),
   };
@@ -219,9 +263,16 @@ function largestDescriptionBlock(doc: Document): { text: string; form?: boolean 
 
 /** An element's text as people see it, less what's hidden from them (instructions planted for AI). */
 export function shownText(el: HTMLElement): string {
-  let shown = collapse(el.innerText);
-  for (const t of hiddenStrings(el)) shown = shown.replace(t, " ");
-  return collapse(shown).slice(0, 8000);
+  const hidden = hiddenStrings(el);
+  const without = (shown: string) => hidden.reduce((s, t) => s.replace(t, " "), shown);
+  const lined = () =>
+    without(
+      el.innerText
+        .split(/\n+/)
+        .map((l) => collapse(l))
+        .join("\n"),
+    );
+  return defangPosting(collapse(without(collapse(el.innerText))), lined).slice(0, 8000);
 }
 
 /**

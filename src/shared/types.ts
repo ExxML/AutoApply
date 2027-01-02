@@ -186,6 +186,8 @@ export interface FrameStatus {
   /** The AI review is reading this frame's page. */
   reviewing?: boolean;
   error?: string;
+  /** What the posting asks applicants for that no answer holds yet. */
+  requests?: string[];
   /** Résumés and cover letters this frame's fill uploaded, for the overlay to preview. */
   uploads?: UploadedDoc[];
 }
@@ -244,6 +246,8 @@ export interface RuntimeConfig {
   profileSnapshotForDeterministic: DeterministicProfile;
   /** YOLO: paths of the Profile's blank fields (background/services/unsetFields.ts). */
   unset?: string[];
+  /** YOLO: questions about AI's part in the application are the user's (shared/aiPledge.ts). */
+  leavePledges?: boolean;
   /** YOLO: the kinds of document this run already uploaded, on this page or an earlier one. */
   sentKinds?: DocumentMeta["kind"][];
   entryCounts: EntryCounts;

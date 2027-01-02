@@ -9,6 +9,8 @@ export interface OverlayView {
   running: boolean;
   /** The AI review is checking the answers. */
   reviewing?: boolean;
+  /** What the posting asks applicants for that no answer holds. */
+  requests?: string[];
   /** Résumés and cover letters the fill uploaded, opened in a new tab on click. */
   uploads: UploadedDoc[];
   error: ApiError | null;
@@ -64,10 +66,10 @@ function jobRows(b: JobBrief | null): HTMLElement {
   );
 }
 
-export function statusLine(c: StatusCounts, running: boolean, reviewing = false): string {
+export function statusLine(c: StatusCounts, running: boolean, reviewing = false, requests = 0): string {
   if (running && reviewing) return `Reviewing answers… ${c.total - pendingOf(c)}/${c.total}`;
   if (running) return `Filling… ${c.total - pendingOf(c)}/${c.total}`;
-  return `Done · ${c.filled} filled · ${c.aiDrafted} AI draft${c.aiDrafted === 1 ? "" : "s"} · ${c.needsYou + c.failed} need you`;
+  return `Done · ${c.filled} filled · ${c.aiDrafted} AI draft${c.aiDrafted === 1 ? "" : "s"} · ${c.needsYou + c.failed + requests} need you`;
 }
 const pendingOf = (c: StatusCounts) =>
   Math.max(0, c.total - c.filled - c.needsYou - c.failed - c.prefilled - c.skipped);
@@ -92,6 +94,7 @@ export function createOverlay(h: OverlayHandlers) {
   const wait = el("div", { className: "waiting" });
   const error = el("div", { className: "error" });
   const needs = el("ul", { className: "needs" });
+  const asks = el("div", { className: "asks" });
   const files = el("ul", { className: "files" });
   // Collapsed by default and fetched on first open: what the AI was told about the job, for tailoring/cover letters.
   const jobBody = el("div");
@@ -136,7 +139,7 @@ export function createOverlay(h: OverlayHandlers) {
     "div",
     { className: "panel" },
     head,
-    el("div", { className: "body" }, status, wait, notice, model, error, needs, files, jobInfo, timings),
+    el("div", { className: "body" }, status, wait, notice, model, error, asks, needs, files, jobInfo, timings),
     el("div", { className: "actions" }, btn("Re-run", h.onRerun, "btn primary"), btn("Stop", h.onStop)),
   );
   panel.setAttribute("role", "region");
@@ -167,8 +170,10 @@ export function createOverlay(h: OverlayHandlers) {
   return {
     update(v: OverlayView) {
       const c = v.counts;
+      const requests = v.requests ?? [];
+      const left = v.needsYou.length + requests.length;
       close.style.display = v.running ? "none" : "";
-      status.textContent = statusLine(c, v.running, v.reviewing);
+      status.textContent = statusLine(c, v.running, v.reviewing, requests.length);
       model.textContent = v.model ? `Model: ${v.model}` : "";
       notice.textContent = v.notice ?? "";
       notice.style.display = v.notice ? "" : "none";
@@ -183,8 +188,8 @@ export function createOverlay(h: OverlayHandlers) {
         el("div", { textContent: v.waiting ?? "" }),
         ...(v.waiting && v.canContinue ? [el("div", { className: "actions" }, go)] : []),
       );
-      count.textContent = v.error ? "!" : String(v.needsYou.length || c.filled);
-      count.style.background = v.error ? "var(--red)" : v.needsYou.length ? "" : "var(--green)";
+      count.textContent = v.error ? "!" : String(left || c.filled);
+      count.style.background = v.error ? "var(--red)" : left ? "" : "var(--green)";
       count.style.color = v.error ? "#fff" : "";
       error.style.display = v.error ? "" : "none";
       error.replaceChildren();
@@ -196,6 +201,12 @@ export function createOverlay(h: OverlayHandlers) {
             : btn("Retry", h.onRetry);
         error.append(el("div", { className: "actions" }, fix));
       }
+      asks.style.display = requests.length ? "" : "none";
+      asks.replaceChildren(
+        el("b", { textContent: "The posting asks every applicant for this" }),
+        ...requests.map((t) => el("q", { textContent: ellipsize(t, 200) })),
+        el("span", { textContent: "No answer here includes it. Add it yourself, or on a later page." }),
+      );
       needs.replaceChildren(
         ...v.needsYou.map((n) => {
           const label = n.label || "(unlabeled field)";

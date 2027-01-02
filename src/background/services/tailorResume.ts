@@ -4,6 +4,7 @@
 // limit on (settings.tailorOnePage), the AI also ranks what to cut, the fewest of those cuts that fit are applied, and
 // no résumé over one page is ever uploaded: not the tailored one, nor a fallback.
 import { applyOps, describe, errorLines, parseTex, planCuts, type TailorOps } from "../../shared/latex";
+import { demandsWords } from "../../shared/trapWords";
 import type { createStorage } from "../../shared/storage";
 import { session } from "../../shared/storage";
 import type { DocumentMeta, JobContext, Profile } from "../../shared/types";
@@ -29,6 +30,15 @@ export interface TailorOutcome {
 
 const COMPILE_MS = 30_000;
 
+/** A posting less the words it tells applicants to include: a résumé states facts, and never gets them. */
+const lessDemands = (text: string) =>
+  demandsWords(text)
+    ? text
+        .split(/(?<=[.!?])\s+/)
+        .filter((s) => !(demandsWords(s) && /\b(?:your|cover letter|r[eé]sum[eé]|application|applicants?)\b/i.test(s)))
+        .join(" ")
+    : text;
+
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 /**
@@ -53,7 +63,7 @@ export async function tailor(
         // The user's instructions and résumé are the same for every job: ahead of the job, for prompt caching.
         context: { instructions: input.prompt, resume, groups, ...(onePage ? { pages: input.pages } : {}) },
         payload: compactProfile({
-          job: { ...jobBrief(input.job), location: input.job.location },
+          job: { ...jobBrief({ ...input.job, text: lessDemands(input.job.text) }), location: input.job.location },
           profileSkills: input.profile.skills.technical,
         }),
         schema: onePage ? TAILOR_CUT_SCHEMA : TAILOR_SCHEMA,

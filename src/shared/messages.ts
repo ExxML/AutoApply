@@ -1,5 +1,6 @@
 import type { ReviewField, ReviewResult } from "./review";
 import type { NavReply } from "../background/gemini/schemas";
+import type { PostingRequest } from "./postingRequests";
 import type {
   ApiError,
   Choice,
@@ -111,6 +112,8 @@ export type Message =
       yolo?: boolean;
       uploads?: string[];
       instruction?: string;
+      /** A fill of the page: what the posting asks applicants for counts too. */
+      requests?: boolean;
     }
   /** The user submitted a form we filled; `doneUrl` once its confirmation shows. */
   | {
@@ -235,7 +238,9 @@ export type Message =
   | { type: "NAVIGATE"; page: string; facts: PageFacts; url: string; why: string }
   /** The AI review of a filled page (content/review): the page as text and the fields found on it. */
   | { type: "REVIEW_FORM"; page: string; fields: ReviewField[]; groupId: string; yolo?: boolean }
-  | { type: "DRAFT_ESSAYS"; items: EssayItem[]; groupId: string }
+  | { type: "DRAFT_ESSAYS"; items: EssayItem[]; groupId: string; requests?: boolean }
+  /** What the posting asks applicants for that `answers` and earlier pages lack. `last`: YOLO is about to submit. */
+  | { type: "UNMET_REQUESTS"; answers: string; last?: boolean }
   | { type: "SAVE_LEARNED_ANSWER"; answer: LearnedAnswerInput }
   | { type: "LEARNED_USED"; ids: string[] }
   | { type: "FRAME_STATUS"; status: FrameStatus }
@@ -332,7 +337,8 @@ export interface Responses {
   CHOOSE_OPTIONS: { choices: Choice[] } | Err;
   REVIEW_FORM: ReviewResult | Err;
   NAVIGATE: NavReply | Err;
-  DRAFT_ESSAYS: { essays: { fieldId: string; text: string | null; note?: string }[] } | Err;
+  DRAFT_ESSAYS: { essays: { fieldId: string; text: string | null; note?: string; met?: string[] }[] } | Err;
+  UNMET_REQUESTS: { unmet: PostingRequest[] } | Err;
   SAVE_LEARNED_ANSWER: Ok;
   LEARNED_USED: Ok;
   FRAME_STATUS: Ok;

@@ -151,7 +151,29 @@ YOLO Mode makes its best guess for other questions. It never guesses work author
 | Other required ones, such as "I certify this is true"                  | **Accepts them by default.** Turn off **Auto-accept required consents** to stop it |
 | Other optional ones, such as text messages about your application      | Declines them, unless you change **Optional consents**                             |
 
-YOLO Mode always accepts other required consents, because it can't submit without them.
+YOLO Mode always accepts other required consents, because it can't submit without them. The exception is **Promises that no AI was used**, which has its own setting.
+
+#### Promises that no AI was used
+
+Some forms make you certify that no AI helped with the application, or ask whether any did. **YOLO Mode → Filling applications → Promises that no AI was used** sets what YOLO Mode does with a required one:
+
+- **Accept for me** (default) answers as if no AI helped. That isn't true of what YOLO Mode fills in, and could get you disqualified.
+- **Leave for me** doesn't submit the application. It is marked **Blocked** with the question. Click **Resume**, answer it, then click **Continue YOLO**.
+
+Promises about the interview only, and "Are you human?", are answered as before. So are the forms you fill yourself.
+
+### Instructions in the job posting
+
+Some postings ask every applicant for something, often to see who read them: "start your cover letter with the word teal", or "tell us about a project you built". **Follow instructions in the job posting** looks for these and has the AI work them into an answer or cover letter. It is on by default. **Autofill** and **YOLO Mode** each have their own switch.
+
+If no answer on the form can include what it asks for:
+
+- **Autofill** shows the instruction in the AutoApply panel, so you can add it yourself.
+- **YOLO Mode** writes a cover letter if the form takes one, even an optional one. Otherwise it doesn't submit: the application is marked **Blocked** with the instruction. Click **Resume**, add what it asks for, then click **Continue YOLO**.
+
+AutoApply never adds these words to your résumé. If a posting wants something there, it is left for you.
+
+Most postings ask for nothing, and cost no AI. About 3 in 100 need one small AI request to check. If that check fails, the application goes on without it.
 
 ### Traps for bots
 

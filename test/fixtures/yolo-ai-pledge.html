@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Apply – Developer Intern at Acme</title>
+  </head>
+  <body>
+    <h1>Developer Intern at Acme</h1>
+    <form>
+      <p><label for="fn">First name *</label> <input id="fn" required /></p>
+      <p>
+        <input type="checkbox" id="pledge" required />
+        <label for="pledge">I certify that no AI tool was used to fill out this application *</label>
+      </p>
+      <p>
+        <label for="words">Did you use AI to write your answers? *</label>
+        <select id="words" required>
+          <option value="">Select</option>
+          <option>Yes</option>
+          <option>No</option>
+        </select>
+      </p>
+      <p><label for="tools">Which AI tools did you use to prepare your application?</label> <input id="tools" /></p>
+      <p>
+        <input type="checkbox" id="true" required />
+        <label for="true">I certify that my answers are true *</label>
+      </p>
+      <button type="submit">Submit application</button>
+    </form>
+    <script>
+      document.querySelector("form").addEventListener("submit", (e) => {
+        e.preventDefault();
+        location.href = "yolo-thanks.html";
+      });
+    </script>
+  </body>
+</html>

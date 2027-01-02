@@ -1,6 +1,7 @@
 // YOLO's driver: runs in the page a YOLO run loaded and takes it from posting to confirmation, one step at a time
 // (Apply → account → each form page → Submit). A step that loads a new document ends this script there; the new
 // page's driver asks the background where the run stands and carries on.
+import { quoteRequests } from "../../shared/postingRequests";
 import { CAPTCHA_SELF_CLEAR_MS, CAPTCHA_WAIT_MS, RE_APPLIED, SENT_UNSAID, topLevelUrl } from "../../shared/constants";
 import { isErr, send, type Err, type PageFacts, type StepKind, type YoloResult } from "../../shared/messages";
 import { nextMidnightPacific } from "../../shared/time";
@@ -82,6 +83,8 @@ export interface DriverDeps {
   refill(errors: HTMLElement[]): void;
   guesses(): Guess[];
   hasGuessedAnswers?(): boolean;
+  /** What the posting asks applicants for that nothing in the application holds. */
+  unmetRequests(): Promise<string[]>;
   handoff?(): void;
   /** The address the run applies with. */
   email(): string;
@@ -275,6 +278,12 @@ export async function drive(deps: DriverDeps): Promise<void | "parked"> {
   };
   /** Every protected final action must receive explicit permission from the current run. */
   const beforeSubmit = async (ambiguous = false): Promise<boolean> => {
+    const asked = await deps.unmetRequests();
+    if (asked.length) {
+      const reason = `The posting asks for something no answer includes: ${quoteRequests(asked)}`;
+      result({ status: "blocked", reason, guesses: deps.guesses() });
+      return false;
+    }
     if (!hello.submissionReview) return true;
     const permission = await send({
       type: "YOLO_BEFORE_SUBMIT",

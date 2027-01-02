@@ -100,6 +100,8 @@ import { labelOf, validationErrors } from "./yolo/nav";
 import { adoption, opForAnswer, RE_POLICY_NOTE, revealable } from "./review/reconcile";
 import { snapshot } from "./review/snapshot";
 import type { ReviewField } from "../shared/review";
+import { asksAiPledge, PLEDGE_NOTE } from "../shared/aiPledge";
+import type { PostingRequest } from "../shared/postingRequests";
 import { clip, normalize } from "../shared/normalize";
 
 type Status =
@@ -202,6 +204,8 @@ let listening = false;
 const life = new AbortController();
 /** This page belongs to a YOLO run: every field gets an answer, and nothing is left for the user. */
 let yolo = false;
+/** What the posting asks applicants for that the last fill left out. */
+let unmet: string[] = [];
 let reviewContext: { key: string; ready: boolean } | undefined;
 /** Hands the page back from a YOLO run to the user: once, whichever way the run stops. */
 let releaseYolo = () => undefined as void;
@@ -278,6 +282,7 @@ function frameStatus(): FrameStatus {
     ...(reviewing ? { reviewing } : {}),
     error: lastError?.message,
     uploads: docs,
+    ...(unmet.length && !running ? { requests: unmet } : {}),
   };
 }
 
@@ -353,6 +358,7 @@ function renderOverlay() {
     needsYou: frames.flatMap((f) => f.needsYou.map((n) => ({ ...n, frameId: f.frameId }))),
     running: frames.some((f) => f.running),
     reviewing: frames.some((f) => f.reviewing),
+    requests: [...new Set(frames.flatMap((f) => f.requests ?? []))],
     uploads: [...new Map(frames.flatMap((f) => f.uploads ?? []).map((d) => [d.id, d])).values()],
     error,
     waiting,
@@ -998,6 +1004,7 @@ function localFill(h: FieldHandle, env: LocalEnv): boolean {
     setStatus(h, yolo && !h.desc.required ? "skipped" : "needs", "Sensitive – fill manually");
     return true;
   }
+  if (leavePledge(h)) return true;
   if (profileConsent(h.desc)) {
     // Harvest unknown choices first; Unset can be flagged immediately without opening the dropdown.
     if (
@@ -1072,7 +1079,17 @@ function needsProfile(h: FieldHandle, note = "Not set in your Profile", suggesti
   states.get(h.id)!.unset = true;
 }
 
-/** YOLO: required fields asking for what the Profile leaves blank. Nothing else may answer them, the review included. */
+const isPledge = (h: FieldHandle) => asksAiPledge({ ...h.desc, options: h.desc.options ?? harvested.get(h.id) });
+
+/** YOLO with "Promises that no AI was used" set to Leave for me: a required one is the user's, others stay empty. */
+function leavePledge(h: FieldHandle): boolean {
+  if (!yolo || !config.leavePledges || !isPledge(h)) return false;
+  if (h.desc.required) needsProfile(h, PLEDGE_NOTE);
+  else setStatus(h, "skipped", PLEDGE_NOTE);
+  return true;
+}
+
+/** YOLO: required fields only the user can answer: what the Profile leaves blank, and AI pledges left to them. */
 const unsetRequired = () => (yolo ? unfilledRequired().filter((h) => states.get(h.id)?.unset) : []);
 
 /** A mapping decision applied to its field; an essay to draft is added to `essays`. */
@@ -1259,7 +1276,9 @@ async function runPipeline(opts: { rerun?: boolean; depth?: number; round?: numb
           });
           // Late-discovered consent choices use Autofill settings only when Profile does not own the question.
           const consents = new Set(fields.filter((f) => isConsent(f) || profileConsent(f)).map((f) => f.id));
-          for (const h of chunk) if (consents.has(h.id)) handleConsent(h, undefined, ctrl, jobs);
+          for (const h of chunk)
+            if (leavePledge(h)) consents.add(h.id);
+            else if (consents.has(h.id)) handleConsent(h, undefined, ctrl, jobs);
           maps.push(
             mapAndApply(
               chunk.filter((h) => !consents.has(h.id)),
@@ -1278,6 +1297,7 @@ async function runPipeline(opts: { rerun?: boolean; depth?: number; round?: numb
           host: HOST,
           groupId,
           yolo,
+          requests: true,
           ...(uploads.length ? { uploads } : {}),
         });
         if (isErr(res)) {
@@ -1293,7 +1313,7 @@ async function runPipeline(opts: { rerun?: boolean; depth?: number; round?: numb
           if (h && !states.get(h.id)?.userOwned) applyDecision(h, d, groupId, ctrl, jobs, essays);
         }
         // Drafted now, not after the other mapping calls: an essay needs nothing from them.
-        if (essays.length) jobs.push(draftEssays(essays, groupId, ctrl, mark));
+        if (essays.length) jobs.push(draftEssays(essays, groupId, ctrl, mark, true));
       };
       const fieldsNow = now.map((h) => h.desc);
       await Promise.all([mapAndApply(now, fieldsNow), harvestThenMap()]);
@@ -1356,6 +1376,7 @@ async function runPipeline(opts: { rerun?: boolean; depth?: number; round?: numb
       await Promise.all(fresh.filter((h) => undone(h, parsed)).map((h) => doFill(h, ...applied.get(h.id)!, ctrl)));
       if (fresh.some((h) => !states.has(h.id))) queued ??= { rerun: false, depth: depth + 1, round: opts.round };
     }
+    if (yolo && !queued && !ctrl.signal.aborted && !lastError) await letterForRequests(ctrl);
     // The AI review (content/review): the page as shown, read once nothing more is queued for this trigger.
     // Not a page that won't be sent: Continue YOLO fills and reviews it once the Profile is complete.
     if (!queued && !ctrl.signal.aborted && !lastError && config.settings.reviewFills && !unsetRequired().length)
@@ -1387,6 +1408,8 @@ async function runPipeline(opts: { rerun?: boolean; depth?: number; round?: numb
       if (saved && !queued && !ctrl.signal.aborted && entries < 10 && moreEntries(want, saved))
         queued = { rerun: false, depth: 0, entries };
     }
+    if (!yolo && !reviewContext && !queued && !ctrl.signal.aborted && !lastError && targets.length)
+      unmet = (await unmetRequests()).map((r) => r.text);
   } catch (e) {
     if (lastError?.kind !== "allKeysExhausted")
       lastError = { kind: "other", message: (e as Error)?.message ?? String(e) };
@@ -1440,6 +1463,7 @@ function reviewField(h: FieldHandle): ReviewField {
     RE_POLICY_NOTE.test(s?.note ?? "") ||
     screened.has(h.id) ||
     traps.has(h.id) ||
+    s?.note === PLEDGE_NOTE ||
     (h.desc.kind === "file" && (!!shown || s?.status === "filled"));
   return {
     id: h.id,
@@ -1540,6 +1564,10 @@ async function reviewPage(groupId: string, ctrl: AbortController): Promise<"none
         scanState.relabeled.set(h.el, fix.question);
         h.desc.label = fix.question;
         relabeled = true;
+        if (leavePledge(h)) {
+          changed = true;
+          continue;
+        }
       }
       const why = `Review: ${fix.reason || "corrected"}`;
       const suggestion = fix.answer ? `Suggested: ${fix.answer}` : undefined;
@@ -1608,7 +1636,7 @@ async function reviewPage(groupId: string, ctrl: AbortController): Promise<"none
       changed = true;
       jobs.push(doFill(h, op, "ai", tooltip, ctrl));
     }
-    if (essays.length) jobs.push(draftEssays(essays, groupId, ctrl, () => undefined));
+    if (essays.length) jobs.push(draftEssays(essays, groupId, ctrl, () => undefined, true));
     await Promise.all(jobs);
     let found = false;
     for (const m of r.missed) {
@@ -1664,6 +1692,31 @@ async function tailoredUpload(h: FieldHandle, groupId: string, ctrl: AbortContro
 }
 
 /** A cover-letter upload with none in Documents gets one written for this job (always for YOLO's required ones). */
+/** What the posting asks applicants for that no answer holds yet (background/postingRequests.ts). */
+async function unmetRequests(last = false): Promise<PostingRequest[]> {
+  if (!config.settings.postingRequests) return [];
+  const answers = [...handles.values()]
+    .filter((h) => /^(text|textarea|contenteditable)$/.test(h.desc.kind) && h.el.isConnected)
+    .map(readValue)
+    .filter(Boolean)
+    .join("\n");
+  const r = await send({ type: "UNMET_REQUESTS", answers, last }).catch(() => null);
+  return r && !isErr(r) ? r.unmet : [];
+}
+
+/** YOLO: a posting that asks for something no answer could hold needs a cover letter, optional or not. */
+async function letterForRequests(ctrl: AbortController) {
+  const h = [...handles.values()].find(
+    (h) =>
+      h.desc.kind === "file" &&
+      RE_COVER_LETTER.test(h.desc.label) &&
+      states.get(h.id)?.status === "skipped" &&
+      h.el.isConnected &&
+      !readValue(h),
+  );
+  if (h && (await unmetRequests()).some((r) => !r.resume) && !ctrl.signal.aborted) await coverLetter(h, ctrl);
+}
+
 async function coverLetter(h: FieldHandle, ctrl: AbortController) {
   setStatus(h, "working", "Drafting a cover letter…");
   const r = await send({ type: "COVER_LETTER_PDF", question: h.desc.label });
@@ -1699,9 +1752,16 @@ async function regenerate(id: string) {
   }
 }
 
-async function draftEssays(items: EssayItem[], groupId: string, ctrl: AbortController, mark: (k: string) => void) {
+async function draftEssays(
+  items: EssayItem[],
+  groupId: string,
+  ctrl: AbortController,
+  mark: (k: string) => void,
+  /** A fill of the page: what the posting asks applicants for goes in too. */
+  requests = false,
+) {
   for (const i of items) setStatus(handles.get(i.fieldId)!, "working", "Drafting…");
-  const r = await send({ type: "DRAFT_ESSAYS", items, groupId });
+  const r = await send({ type: "DRAFT_ESSAYS", items, groupId, requests });
   if (isErr(r)) {
     for (const i of items) setStatus(handles.get(i.fieldId)!, "needs", r.error.message);
     return;
@@ -1726,7 +1786,8 @@ async function draftEssays(items: EssayItem[], groupId: string, ctrl: AbortContr
       if (states.get(h.id)?.userOwned) return;
       if (fr.outcome === "ok") {
         essayed.add(h.id);
-        setStatus(h, "draft", "AI draft – review", `${wordCount(e.text)} words`);
+        const note = e.met?.length ? " · includes what the posting asks for" : "";
+        setStatus(h, "draft", "AI draft – review", `${wordCount(e.text)} words${note}`);
       } else if (ctrl.signal.aborted) setStatus(h, "needs", "Stopped");
       else setStatus(h, fr.outcome === "mismatch" ? "check" : fr.outcome === "flag" ? "needs" : "failed", fr.note);
     }),
@@ -2046,8 +2107,20 @@ async function yoloFill(): Promise<FillReport> {
     }
     if (yoloFatal) return { unfilled: [], fatal: yoloFatal };
     // Every one at once, so the Profile is filled in one go.
-    const unset = unsetRequired().map(whyUnfilled);
-    if (unset.length) return { unfilled: [], fatal: `Missing from your Profile: ${unset.join("; ")}` };
+    const left = unsetRequired();
+    const pledges = left.filter((h) => states.get(h.id)?.note === PLEDGE_NOTE);
+    const unset = left.filter((h) => !pledges.includes(h)).map(whyUnfilled);
+    if (left.length)
+      return {
+        unfilled: [],
+        fatal: [
+          unset.length && `Missing from your Profile: ${unset.join("; ")}`,
+          pledges.length &&
+            `Asks about AI’s part in this application: ${pledges.map((h) => `“${clip(h.desc.label, 160)}”`).join("; ")}`,
+        ]
+          .filter(Boolean)
+          .join(". "),
+      };
     if (!unfilledRequired().length) break;
     if (await dropUnlistedLanguages()) continue;
     if (pass >= 1) break;
@@ -2144,6 +2217,7 @@ async function startYolo() {
     },
     guesses: () => [...guesses.values()],
     hasGuessedAnswers: () => hasGuessedAnswers,
+    unmetRequests: async () => (await unmetRequests(true)).map((r) => r.text),
     handoff: () => releaseYolo(),
     email: () => config.profileSnapshotForDeterministic.personal.email,
     answers,

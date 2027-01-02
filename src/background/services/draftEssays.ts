@@ -1,12 +1,13 @@
 // §10.8.3 essay drafting.
 import { stripMarkdown, trimToLimits } from "../../shared/essay";
 import { plainDashes, RE_AI_TELL } from "../../shared/aiTell";
+import { holdsWords, type PostingRequest } from "../../shared/postingRequests";
 import type { EssayItem, JobContext, Profile } from "../../shared/types";
 import { coopForAi } from "../../shared/availability";
 import { screeningDecision } from "../../shared/screening";
 import { BadOutputError, BlockedError } from "../gemini/errors";
-import { ESSAYS_PROMPT, INSTRUCTION_RULE } from "../gemini/prompts";
-import { ESSAYS_SCHEMA, EssaysZ } from "../gemini/schemas";
+import { ESSAY_REQUESTS_RULE, ESSAYS_PROMPT, INSTRUCTION_RULE } from "../gemini/prompts";
+import { ESSAYS_MET_SCHEMA, ESSAYS_SCHEMA, EssaysZ } from "../gemini/schemas";
 import { jobBrief } from "./jobBrief";
 import { compactProfile, type ServiceCtx } from "./mapFields";
 
@@ -14,6 +15,8 @@ export interface EssayResult {
   fieldId: string;
   text: string | null;
   note?: string;
+  /** The posting's requests it meets, by their text. */
+  met?: string[];
 }
 
 export async function draftEssays(
@@ -21,6 +24,8 @@ export async function draftEssays(
   items: EssayItem[],
   profile: Profile,
   job: JobContext | null,
+  /** What the posting asks applicants for, to work into these answers. */
+  requests: PostingRequest[] = [],
 ): Promise<EssayResult[]> {
   const local = new Map<string, EssayResult>();
   // An item the user gave their own words for is theirs to answer, not the screening policy's.
@@ -55,21 +60,25 @@ export async function draftEssays(
         ? ctx.settings.coverLetterDefaultWords
         : ctx.settings.essayDefaultWords;
 
-  async function run(batch: EssayItem[]): Promise<EssayResult[]> {
+  async function run(batch: EssayItem[], asks: PostingRequest[]): Promise<EssayResult[]> {
     try {
       const r = await ctx.ai.call(
         {
-          system: batch.some((i) => i.instruction) ? ESSAYS_PROMPT + INSTRUCTION_RULE : ESSAYS_PROMPT,
+          system:
+            ESSAYS_PROMPT +
+            (batch.some((i) => i.instruction) ? INSTRUCTION_RULE : "") +
+            (asks.length ? ESSAY_REQUESTS_RULE : ""),
           context: batch.some((i) => i.kind === "cover_letter") ? letterContext : essayContext,
           payload: {
             ...base,
+            ...(asks.length && { postingRequests: asks.map(({ text, words }, i) => ({ i, text, words })) }),
             items: batch.map(({ instruction, ...i }) => ({
               ...i,
               ...(instruction && { candidateInstruction: instruction }),
               targetWords: target(i),
             })),
           },
-          schema: ESSAYS_SCHEMA,
+          schema: asks.length ? ESSAYS_MET_SCHEMA : ESSAYS_SCHEMA,
           validate: (d) => EssaysZ.parse(d),
           essay: true,
           timeoutMs: ctx.settings.requestTimeoutMs * 2,
@@ -83,13 +92,15 @@ export async function draftEssays(
         const text = e ? trimToLimits(plainDashes(stripMarkdown(e.text)), item) : "";
         // A draft that gives itself away as an AI's ("As an AI…") is never sent.
         if (RE_AI_TELL.test(text)) return { fieldId: item.fieldId, text: null, note: "The draft read as AI-written" };
+        // Exact words are looked for, cut-off endings and all; the rest is the writer's word.
+        const met = asks.filter((a, i) => (a.words ? holdsWords(text, a) : e?.met.includes(i))).map((a) => a.text);
         return text
-          ? { fieldId: item.fieldId, text }
+          ? { fieldId: item.fieldId, text, ...(met.length && { met }) }
           : { fieldId: item.fieldId, text: null, note: "No draft returned" };
       });
     } catch (e) {
       if (!(e instanceof BadOutputError || e instanceof BlockedError)) throw e;
-      if (batch.length > 1) return (await Promise.all(batch.map((i) => run([i])))).flat();
+      if (batch.length > 1) return (await Promise.all(batch.map((i) => run([i], asks)))).flat();
       return [
         {
           fieldId: batch[0].fieldId,
@@ -109,6 +120,12 @@ export async function draftEssays(
     ...pending.filter((i) => i.instruction).map((i) => [i]),
   ])
     for (let i = 0; i < group.length; i += 4) batches.push(group.slice(i, i + 4));
-  const mapped = new Map((await Promise.all(batches.map(run))).flat().map((e) => [e.fieldId, e]));
+  // Each request goes to one call, which sees all it could go in: the cover letter's when it names one.
+  const open = batches.filter((b) => !b[0].instruction);
+  const letter = open.find((b) => b[0].kind === "cover_letter");
+  const essays = open.find((b) => b[0].kind !== "cover_letter");
+  const home = (r: PostingRequest) => (/cover letter/i.test(r.text) ? (letter ?? essays) : (essays ?? letter));
+  const write = (b: EssayItem[]) => run(b, requests.filter((r) => home(r) === b)); // prettier-ignore
+  const mapped = new Map((await Promise.all(batches.map(write))).flat().map((e) => [e.fieldId, e]));
   return items.map((i) => local.get(i.fieldId) ?? mapped.get(i.fieldId)!);
 }

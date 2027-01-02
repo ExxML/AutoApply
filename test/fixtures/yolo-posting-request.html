@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Apply – Developer Intern at Acme</title>
+  </head>
+  <body>
+    <h1>Developer Intern at Acme</h1>
+    <div class="job-description">
+      <h2>Responsibilities</h2>
+      <p>Build tools our customers love, with a small team that ships every week and writes things down.</p>
+      <h2>Requirements</h2>
+      <p>Curiosity. To show you read this, please include the word heron in your application.</p>
+    </div>
+    <form>
+      <p><label for="fn">First name *</label> <input id="fn" required /></p>
+      <button type="submit">Submit application</button>
+    </form>
+    <script>
+      // ?box: a box that could hold what the posting asks for
+      if (location.search.includes("box"))
+        document
+          .querySelector("button")
+          .insertAdjacentHTML(
+            "beforebegin",
+            '<p><label for="why">Tell us more</label><textarea id="why"></textarea></p>',
+          );
+      // ?resume: asked for in the résumé
+      if (location.search.includes("resume"))
+        document.querySelector(".job-description p:last-child").textContent =
+          "Curiosity. To show you read this, please include the word heron in your resume.";
+      // ?letter: an optional cover letter upload
+      if (location.search.includes("letter"))
+        document
+          .querySelector("button")
+          .insertAdjacentHTML(
+            "beforebegin",
+            '<p><label for="cl">Cover letter</label><input id="cl" type="file" accept=".pdf" /></p>',
+          );
+      document.querySelector("form").addEventListener("submit", (e) => {
+        e.preventDefault();
+        location.href = "yolo-thanks.html";
+      });
+    </script>
+  </body>
+</html>
