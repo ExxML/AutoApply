@@ -373,6 +373,35 @@ describe("callGemini rotation", () => {
     expect(e.earliestRetryAt).toBeGreaterThan(Date.now() + 19_000);
   });
 
+  it("tries a model that doesn't answer in time twice, then the fallback once", async () => {
+    const asked: string[] = [];
+    /** Never answers on these models; the request ends only when it is given up on. */
+    const silent = (...models: string[]) => {
+      asked.length = 0;
+      const h = harness(1, ok({ ok: true }), { m: fresh, fb: fresh });
+      return createGemini({
+        pool: h.pool,
+        getCaps: (m) => h.caps[m],
+        setCaps: () => {},
+        concurrency: () => 4,
+        sleep: async () => {},
+        fetchImpl: ((url: string, init: RequestInit) => {
+          const model = /models\/([^:]+):/.exec(url)![1];
+          asked.push(model);
+          if (!models.includes(model)) return Promise.resolve(new Response(JSON.stringify(ok({ ok: true }).body)));
+          return new Promise((_, no) => init.signal!.addEventListener("abort", () => no(new Error("aborted"))));
+        }) as typeof fetch,
+      });
+    };
+    const quick = { ...spec, timeoutMs: 10 };
+    expect((await silent("m").call(quick, { model: "m", fallback: "fb" })).usedModel).toBe("fb");
+    expect(asked).toEqual(["m", "m", "fb"]);
+    await expect(silent("m", "fb").call(quick, { model: "m", fallback: "fb" })).rejects.toThrow(/no answer within/);
+    expect(asked).toEqual(["m", "m", "fb"]);
+    await expect(silent("m").call(quick, { model: "m", fallback: null })).rejects.toThrow();
+    expect(asked).toEqual(["m", "m"]);
+  });
+
   it("retries 503 at most twice, then tries the fallback", async () => {
     const h = harness(
       1,

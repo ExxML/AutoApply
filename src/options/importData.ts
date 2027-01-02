@@ -304,6 +304,8 @@ function location(key: LocalKey, path: string[]): { page: string; section: strin
     if (first === "learnedAnswers") return { page: "Saved Answers", section: "Saved answers", label: "Saved answer" };
     if (path.join(".") === "essayGuidance.coverLetterTemplate")
       return { page: "Documents", section: "Cover letters", label: "Cover letter template" };
+    if (first === "skills" && path[1] === "experience" && path[2])
+      return { page: "Profile", section: "Skills", label: `Experience with ${path[2]}` };
     const field = profileFields.get(path.join("."));
     return { page: "Profile", section: field?.section ?? importLabel(first), label: field?.label ?? label };
   }

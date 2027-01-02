@@ -140,4 +140,32 @@ describe("Profile consent precedence", () => {
       ),
     ).toBeNull();
   });
+
+  it("leaves questions that only mention future roles or a talent pool to their own answer", () => {
+    const profile = emptyProfile();
+    for (const [key] of topics) profile.background[key] = "no";
+    const talent = "Not a fit today? Join our talent community and we will contact you about future roles.";
+    for (const extra of [
+      { label: "Will you require immigration sponsorship now or in the future?", hint: talent },
+      { label: "Are you based in the US or Canada?", hint: talent },
+      {
+        label: "Select your current state of residence. This information helps us understand our talent pool.",
+        options: ["Alabama", "Alaska", "Arizona", "Not in the US"],
+      },
+      {
+        label: "Recruiting events help us grow our talent pool. Let us know which conferences you plan to attend.",
+        kind: "textarea" as const,
+        options: undefined,
+      },
+    ])
+      expect(profileConsentDecision(field(extra), profile.background), extra.label).toBeNull();
+    // No Yes or No among them, yet a permission: the user's, as the Profile's answer fits none.
+    const roles = field({ label: "Contact me about future opportunities", options: ["Any roles", "Only this role", "Not interested"] }); // prettier-ignore
+    expect(profileConsentDecision(roles, profile.background)).toMatchObject({ action: "flag" });
+    // The hint still says what a bare heading, or a question asking to agree, is about.
+    for (const label of ["Privacy", "Do you agree?", "Would you like to hear from us?"])
+      expect(profileConsentDecision(field({ label, hint: talent }), profile.background), label).toMatchObject({
+        intendedAnswer: "No",
+      });
+  });
 });

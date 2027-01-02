@@ -1956,7 +1956,7 @@ describe("discovery", () => {
     expect(yoloSourceCheck.groups[0].rows[0]).toMatchObject({ found: 4, level: "ok" });
   });
 
-  it("queues ZipRecruiter jobs from every page of a search, past a page a bot check stood in for", async () => {
+  it("queues ZipRecruiter jobs from every page of a search, asking again for one a bot check stood in for", async () => {
     const later = globalThis.setTimeout;
     vi.spyOn(globalThis, "setTimeout").mockImplementation(((fn: () => void) => later(fn, 0)) as typeof setTimeout);
     onTestFinished(() => void vi.restoreAllMocks());
@@ -1979,8 +1979,9 @@ describe("discovery", () => {
       asked.push(url.replace(/\?.*/, "").replace("https://www.ziprecruiter.com", ""));
       if (!url.includes("search=Software")) return challenge();
       const n = /jobs-search\/(\d+)/.exec(url)?.[1] ?? "1";
-      // Page 2 is checked; page 3 repeats a posting of page 1 (its pages shuffle); page 4 is past the last.
-      return n === "1" ? page("9f") : n === "2" ? challenge() : n === "3" ? page("9f", "8e") : page();
+      // Page 2 is checked twice, and repeats a posting of page 1 (its pages shuffle); page 3 is past the last.
+      if (n === "2" && asked.filter((a) => a.endsWith("/2")).length < 3) return challenge();
+      return n === "1" ? page("9f") : n === "2" ? page("9f", "8e") : page();
     };
     const y = {
       ...defaultYolo(),
@@ -1990,14 +1991,12 @@ describe("discovery", () => {
       boards: ["ziprecruiter" as const],
     };
     expect(await discover({ yolo: y, fetch: f })).toBe(2);
-    // Two checked pages in a row leave the search for the next check.
+    // One checked four times in a row is left for the next check.
     expect(asked).toEqual([
       "/jobs-search",
-      "/jobs-search/2",
+      ...Array(3).fill("/jobs-search/2"),
       "/jobs-search/3",
-      "/jobs-search/4",
-      "/jobs-search",
-      "/jobs-search/2",
+      ...Array(4).fill("/jobs-search"),
     ]);
     const { yoloQueue, yoloSourceCheck } = (await chrome.storage.local.get(["yoloQueue", "yoloSourceCheck"])) as {
       yoloQueue: { url: string; sourceGroups: string[] }[];
@@ -2008,7 +2007,7 @@ describe("discovery", () => {
       sourceGroups: ["ziprecruiter"],
     });
     expect(yoloSourceCheck.groups[0].rows.map((r) => [r.label, r.found, r.level, r.problem ?? ""])).toEqual([
-      ['"Software Engineer Intern" · Canada', 2, "warn", expect.stringMatching(/^A bot check .* on page 2\./)],
+      ['"Software Engineer Intern" · Canada', 2, "ok", ""],
       ['"Co-op" · Canada', 0, "warn", expect.stringMatching(/^A bot check \(Cloudflare\) stood in for the search\./)],
     ]);
   });

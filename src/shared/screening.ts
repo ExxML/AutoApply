@@ -1,4 +1,5 @@
 import { asksMost, availableMonths, monthSet } from "./availability";
+import { names, ROUND_UP, setMonths } from "./experience";
 import { defang } from "./injection";
 import { todayIso } from "./time";
 import type { Decision, FieldDescriptor, JobContext, Profile } from "./types";
@@ -50,6 +51,8 @@ const inMonths = (n: number, unit: string) => n * (/year/i.test(unit) ? 12 : 1);
 function quantity(label: string): "experience" | "availability" | null {
   if (/^\s*(?:describe|explain|tell|why|please (?:describe|explain|tell))\b/i.test(label)) return null;
   if (!/\b(years?|months?)\b/i.test(label)) return null;
+  // A start date, whatever length it also names ("When are you available to begin? (3 month minimum)" got "8").
+  if (/^\W*(when|what date|how soon)\b/i.test(label)) return null;
   if (/\bexperience\b|\bhow many (years?|months?)\b.*\b(used|using|worked|working)\b/i.test(label)) return "experience";
   return /\b(availab\w*|commit\w*|term lengths?|internships?)\b/i.test(label) ? "availability" : null;
 }
@@ -74,13 +77,12 @@ export function hasExperienceMinimum(text: string): boolean {
   return /\bexperience\b/i.test(clean) && minimums(clean).length > 0;
 }
 
-/** The skill an experience question is about ("experience with React" → "react"). */
+/** The skill an experience question is about, as written ("experience with React" → "React"). */
 const skillOf = (label: string) =>
   /\b(?:experience(?: do you have)? (?:with|in|using)|(?:used|using))\s+([^?;\n]+)/i
     .exec(label)?.[1]
     ?.split(/[.,]|\b(?:the|this|our|role|position|at least|minimum)\b/i)[0]
-    .trim()
-    .toLowerCase();
+    .trim();
 
 const monthIndex = (d: string) => {
   const [y, m] = d.split("-").map(Number);
@@ -88,24 +90,39 @@ const monthIndex = (d: string) => {
 };
 const RE_EXCLUDING_INTERNSHIPS = /\b(excluding|not including|other than|besides)\b[^?]*\b(internships?|co-?ops?)\b/i;
 
+/** Words of a question about experience at large, naming no subject ("4 years of full time relevant working experience"). */
+const RE_ANY_WORK =
+  /\b(?:do|does|did|you|your|have|has|what|is|are|many|much|how|total|overall|combined|in|of|a|an|the|this|our|us|we|with|for|at|least|most|minimum|no|less|fewer|than|or|and|more|requires?|required|needs?|prefers?|preferred|recommends?|recommended|please|select|indicate|enter|role|position|job|number|amount|years?|months?|experience|professional|relevant|related|work|working|worked|industry|career|paid|practical|full|part|time|prior|previous|current|currently|gained|post|graduat\w*|excluding|including|not|other|besides|internships?|co|ops?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b|[^a-z]+/gi;
+const INTERNSHIP = /\b(intern(ship)?|co-?op)\b/i;
+
 /**
- * The experience the data shows for a question, in months: the dated work and extracurricular entries that name its
- * skill (all work when it names none), overlaps counted once. A floor: undated projects and prose aren't counted.
+ * The candidate's own experience for a question, in months: the duration set for its skill, else the dated work and
+ * extracurricular entries naming it (all work when it asks of any), overlaps counted once. null when neither says: a
+ * skill no entry names, or a field of work, which the AI judges.
  */
-function dataMonths(label: string, profile: Profile): number {
+function ownMonths(label: string, profile: Profile): number | null {
+  const set = setMonths(label, profile);
+  if (set !== null) return set;
   const skill = skillOf(label);
-  if (!skill && RE_EXCLUDING_INTERNSHIPS.test(label)) return 0;
-  const escaped = skill?.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const named = escaped ? new RegExp(`(^|[^a-z0-9+#])${escaped}($|[^a-z0-9+#])`, "i") : null;
+  const any = !label.replace(RE_ANY_WORK, "");
+  if (!any && !skill) return null;
+  const paid = RE_EXCLUDING_INTERNSHIPS.test(label)
+    ? profile.experience.filter((e) => !INTERNSHIP.test(`${e.employmentType} ${e.title}`))
+    : profile.experience;
   const entries = [
-    ...profile.experience.map((e) => ({ ...e, text: `${e.title} ${e.company} ${e.description}` })),
-    ...(named
-      ? profile.extracurriculars.map((e) => ({ ...e, text: `${e.role} ${e.organization} ${e.description}` }))
-      : []),
-  ];
+    ...paid.map((e) => ({ ...e, text: `${e.title} ${e.company} ${e.description}` })),
+    ...(any
+      ? []
+      : profile.extracurriculars.map((e) => ({ ...e, text: `${e.role} ${e.organization} ${e.description}` }))),
+  ].filter((e) => any || (e.startDate && names(e.text, skill!)));
+  return entries.length || (any && profile.experience.length) ? monthsOf(entries) : null;
+}
+
+/** Months covered by dated entries, overlaps counted once. */
+function monthsOf(entries: Pick<Profile["experience"][number], "startDate" | "endDate" | "current">[]): number {
   const months = new Set<number>();
   for (const e of entries) {
-    if (!e.startDate || (named && !named.test(e.text))) continue;
+    if (!e.startDate) continue;
     const end = monthIndex(e.current || !e.endDate ? todayIso() : e.endDate);
     for (let m = monthIndex(e.startDate); m <= end; m++) months.add(m);
   }
@@ -129,7 +146,7 @@ function jobMinimums(label: string, job: JobContext | null, kind: "experience" |
     return sentences
       .filter((s) => /\b(internships?|terms?|duration|availab\w*)\b/i.test(s))
       .flatMap((s) => minimums(s.replace(RE_STUDY_LENGTH, " ")));
-  const subject = skillOf(label);
+  const subject = skillOf(label)?.toLowerCase();
   if (!subject) return [];
   const values = sentences
     .filter((s) => s.toLowerCase().includes(subject) && /\bexperience\b/i.test(s))
@@ -164,6 +181,19 @@ function bounds(option: string, unit: string): Bounds | null {
 }
 
 /**
+ * The option for an amount of experience, by index: one that passes the requirement, if what may be claimed (`cap`)
+ * reaches it; else the one holding the amount, or the nearest below it; else the lowest. -1 for no amounts at all.
+ */
+function bracket(options: (Bounds | null)[], amount: number, minimum: number, cap: number): number {
+  const all = options.flatMap((b, i) => (b ? [{ ...b, i }] : [])).sort((a, b) => a.low - b.low);
+  const passes = minimum > 0 && all.find((b) => b.low >= minimum && b.low <= cap && b.high >= amount);
+  // "Always meet the requirement": no option that falls short of it.
+  if (minimum > 0 && cap === Infinity) return passes ? passes.i : -1;
+  const holds = all.find((b) => b.low <= amount && amount <= b.high) ?? all.findLast((b) => b.low <= amount);
+  return (passes || holds || all[0])?.i ?? -1;
+}
+
+/**
  * Resolve clear numeric screening thresholds locally, in both modes. Employment history and prose are not
  * dedicated experience-duration fields. Availability lengths and dates are explicit constraints, however.
  * Ambiguous questions stay with the existing mapper; no extra request or background work is needed here.
@@ -178,10 +208,13 @@ export function screeningDecision(
   if (!kind || !isScreeningQuestion(f)) return null;
   const requirements = minimums(`${label} ${defang(f.hint ?? "")}`);
   if (!requirements.length) requirements.push(...jobMinimums(label, job, kind));
-  if (!requirements.length) return null;
-  const minimum = Math.max(...requirements);
+  const yesNo = /^(?:do|are|can|will|would|have)\b/i.test(label.trim()) && label.includes("?");
+  // "How many years of Python?" with no requirement: the duration the user set, as it is.
+  const asSet = kind === "experience" && !yesNo && f.kind !== "checkbox" && setMonths(label, profile) !== null;
+  if (!requirements.length && !asSet) return null;
+  const minimum = Math.max(0, ...requirements);
   const unit = /\bhow many\s+(months?|years?)\b/i.exec(label)?.[1] ?? (/\byears?\b/i.test(label) ? "year" : "month");
-  let target = minimum;
+  let target: number;
   let cap = Infinity;
   let allowed: number[] | null = null;
   const sources: string[] = [];
@@ -208,12 +241,14 @@ export function screeningDecision(
       target = Math.max(...fit);
     } else target = cap;
   } else {
-    // The larger of what the data shows and the requirement, never more.
-    const shown = dataMonths(label, profile);
-    if (shown > minimum) {
-      target = shown;
-      sources.push("experience");
-    }
+    // Their own experience; the requirement only where it is no more than `experienceRoundUp` above it.
+    const gap = ROUND_UP[profile.preferences.experienceRoundUp];
+    const own =
+      ownMonths(label, profile) ?? (gap < Infinity ? null : skillOf(label) ? 0 : monthsOf(profile.experience));
+    if (own === null) return null;
+    cap = own + gap;
+    target = own >= minimum || minimum > cap ? own : minimum;
+    if (target === own) sources.push(setMonths(label, profile) === null ? "experience" : "skills.experience");
   }
   const meets = target >= minimum;
   const base = {
@@ -224,7 +259,6 @@ export function screeningDecision(
   };
   // Negated questions need semantic mapping, rather than assuming Yes means eligible.
   const negated = /\bnot\b|n['’]t\b|\b(?:less|fewer) than\b/i.test(label.replace(/\bno (?:less|fewer) than\b/gi, ""));
-  const yesNo = /^(?:do|are|can|will|would|have)\b/i.test(label.trim()) && label.includes("?");
   // Which length they'd rather, for a candidate with a preference: not the longest, this rule's answer.
   const prefers =
     kind === "availability" &&
@@ -243,6 +277,12 @@ export function screeningDecision(
     }
     // Qualified yes/no answers and proficiency labels need the semantic mapper.
     if (prefers || !options.some((s) => bounds(s, unit))) return null;
+    if (kind === "experience") {
+      const i = bracket(options.map((s, k) => (s === f.options![k] ? bounds(s, unit) : null)), target, minimum, cap); // prettier-ignore
+      return i < 0
+        ? screeningFlag(f.id, "No option meets screening and profile constraints")
+        : { ...base, optionIndexes: [i], intendedAnswer: f.options[i] };
+    }
     const fits = options
       .flatMap((s, i) => {
         // Never select an option whose original text contained a trap.
@@ -250,10 +290,10 @@ export function screeningDecision(
         const b = bounds(s, unit);
         if (!b || (meets && b.low < minimum) || b.low > cap) return [];
         if (allowed && !allowed.some((n) => n >= b.low && n <= b.high && n <= cap)) return [];
-        // Availability: any option the profile allows, longest first. Experience: the bracket holding the amount.
-        return kind === "availability" ? [{ i, low: b.low }] : b.high >= target ? [{ i, low: b.low }] : [];
+        // Any option the profile allows, longest first.
+        return [{ i, low: b.low }];
       })
-      .sort((a, b) => (kind === "availability" ? b.low - a.low : a.low - b.low));
+      .sort((a, b) => b.low - a.low);
     if (!fits.length) return screeningFlag(f.id, "No option meets screening and profile constraints");
     const picks =
       kind === "availability" && (f.multiple || f.kind === "multiselect" || f.kind === "checkbox_group")

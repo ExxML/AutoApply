@@ -182,6 +182,11 @@ const MAX_REVIEW_ROUNDS = 3;
  * that changed nothing) get those verdicts without asking the AI the same question. A trigger of the user's asks anew.
  */
 let lastReview: { key: string; r: Responses["REVIEW_FORM"] } | null = null;
+/**
+ * AI answers of this page that nothing has checked against the Profile yet: the review does, or, where it fails or
+ * doesn't run, the audit (auditUnchecked).
+ */
+const unchecked = new Map<string, { field: FieldDescriptor; decision: Decision }>();
 /** Save buttons of entry editors addEntries opened, clicked after the last fill pass. */
 const unsaved: HTMLElement[] = [];
 let lastError: ApiError | null = null;
@@ -1298,6 +1303,7 @@ async function runPipeline(opts: { rerun?: boolean; depth?: number; round?: numb
           groupId,
           yolo,
           requests: true,
+          reviewed: config.settings.reviewFills,
           ...(uploads.length ? { uploads } : {}),
         });
         if (isErr(res)) {
@@ -1308,8 +1314,11 @@ async function runPipeline(opts: { rerun?: boolean; depth?: number; round?: numb
         if (ctrl.signal.aborted) return;
         usedModel = res.usedModel;
         const essays: EssayItem[] = [];
+        for (const field of fields) unchecked.delete(field.id);
         for (const d of res.decisions) {
           const h = handles.get(d.fieldId);
+          const field = d.unchecked && fields.find((f) => f.id === d.fieldId);
+          if (field) unchecked.set(field.id, { field, decision: d });
           if (h && !states.get(h.id)?.userOwned) applyDecision(h, d, groupId, ctrl, jobs, essays);
         }
         // Drafted now, not after the other mapping calls: an essay needs nothing from them.
@@ -1395,6 +1404,7 @@ async function runPipeline(opts: { rerun?: boolean; depth?: number; round?: numb
     // A question an answer revealed late, after the review read the page: sent on, it went blank or was refused.
     if (yolo && !queued && !ctrl.signal.aborted && !lastError && depth < 2 && rescan().some((h) => !states.has(h.id)))
       queued = { rerun: false, depth: depth + 1, round: (opts.round ?? 0) + 1 };
+    if (!queued && !ctrl.signal.aborted && !unsetRequired().length) await auditUnchecked(groupId, ctrl);
     // Entry editors we opened (SmartRecruiters' Experience) are saved once nothing more will be filled in them.
     if (!queued && !ctrl.signal.aborted) {
       if (yolo) {
@@ -1548,6 +1558,7 @@ async function reviewPage(groupId: string, ctrl: AbortController): Promise<"none
     if (isErr(r)) {
       return "none";
     }
+    for (const f of req.fields) unchecked.delete(f.id);
     let changed = false;
     const jobs: Promise<void>[] = [];
     const essays: EssayItem[] = [];
@@ -1579,6 +1590,10 @@ async function reviewPage(groupId: string, ctrl: AbortController): Promise<"none
         continue;
       }
       if (fix.answer === undefined) continue;
+      if (yolo && fix.sources.includes("guess") && normalize(fix.answer) === normalize(readValue(h)) && !relabeled) {
+        listGuess(h);
+        continue;
+      }
       // What the page held before the fill may be the user's own: suggested, not overwritten (Overwrite pre-filled).
       if (!yolo && s?.status === "prefilled" && !config.settings.overwritePrefilled) {
         setStatus(h, "check", why, suggestion);
@@ -1661,6 +1676,39 @@ async function reviewPage(groupId: string, ctrl: AbortController): Promise<"none
   } finally {
     reviewing = false;
     report();
+  }
+}
+
+/** Lists the answer a field holds as one of YOLO's guesses. */
+function listGuess(h: FieldHandle) {
+  hasGuessedAnswers = true;
+  guesses.set(h.id, { q: h.desc.label, a: readValue(h) });
+  setStatus(h, "check", undefined, "Best guess (YOLO)");
+}
+
+/**
+ * The audit of answers no review checked: one the candidate's data doesn't support is taken out and left to the user, as
+ * if it had been rejected before the fill. YOLO keeps a required one as the best guess it would otherwise have asked for.
+ */
+async function auditUnchecked(groupId: string, ctrl: AbortController) {
+  const items = [...unchecked.values()].filter(({ field }) => /^(ai|check)$/.test(states.get(field.id)?.status ?? ""));
+  unchecked.clear();
+  if (!items.length) return;
+  const [fields, decisions] = [items.map((i) => i.field), items.map((i) => i.decision)];
+  const r = await send({ type: "AUDIT_ANSWERS", fields, decisions, groupId, yolo });
+  // Fails open, as the audit before a fill does.
+  if (isErr(r) || ctrl.signal.aborted) return;
+  for (const id of r.unsupported) {
+    const h = handles.get(id);
+    if (!h || states.get(id)?.userOwned) continue;
+    const answer = readValue(h);
+    if (yolo && h.desc.required) {
+      listGuess(h);
+      continue;
+    }
+    const clear = opForAnswer(h, "");
+    if (clear) await doFill(h, clear, "skipped", "", ctrl);
+    setStatus(h, readValue(h) ? "check" : "needs", "Not in your profile", answer ? `Suggested: ${answer}` : undefined);
   }
 }
 

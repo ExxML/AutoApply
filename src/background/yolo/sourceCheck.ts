@@ -74,6 +74,8 @@ export async function startSourceCheck(
   const groupOf = (g: SourceGroup) => check.groups.find((x) => x.group === g);
   const owner = new Map<SourceRow, SourceGroupCheck>();
   const from = new WeakMap<Listing, SourceRow>();
+  /** Searches read before that showed postings this time, new or not. */
+  const answers = new WeakSet<SourceRow>();
   const ofListing = (l: Listing) => owner.get(from.get(l)!);
 
   /** A group's found count, level and headline problem, from its rows. */
@@ -87,8 +89,9 @@ export async function startSourceCheck(
     const others = g.rows.filter((r) => r !== worst && r.problem && rank(r.level) >= rank("warn")).length;
     g.problem =
       (g.rows.length > 1 ? `${worst.label}: ${worst.problem}` : worst.problem) + (others ? ` (+${others} more)` : "");
-    // A source that still found jobs had a partial problem.
-    g.level = worst.level === "error" && g.found > 0 ? "warn" : worst.level;
+    // A source that still answered with jobs had a partial problem.
+    const answered = g.rows.some((r) => (r.added === undefined ? r.found > 0 : answers.has(r)));
+    g.level = worst.level === "error" && answered ? "warn" : worst.level;
   };
 
   await save();
@@ -109,6 +112,7 @@ export async function startSourceCheck(
       row.found += list.length;
       for (const l of list) from.set(l, row);
     },
+    answered: (row: SourceRow) => void answers.add(row),
     /** The row's worst problem is kept: the first one at its level. */
     problem(row: SourceRow, text: string, level: SourceLevel) {
       if (rank(level) > rank(row.level)) Object.assign(row, { problem: text, level });
@@ -134,7 +138,12 @@ export async function startSourceCheck(
         roll(g);
         if (g.problem || g.queued) continue;
         const [reason, n] = Object.entries(g.drops).sort((a, b) => b[1] - a[1])[0] ?? [];
-        g.problem = reason ? `Nothing queued: ${reason} (${n} of ${g.found})` : "No jobs found";
+        g.problem =
+          g.rows.every((r) => r.added === 0) && g.rows.length
+            ? "No new jobs"
+            : reason
+              ? `Nothing queued: ${reason} (${n} of ${g.found})`
+              : "No jobs found";
         g.level = "info";
       }
       check.doneAt = Date.now();

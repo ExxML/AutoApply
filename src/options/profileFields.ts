@@ -1,5 +1,6 @@
 // Declarative layout of the profile editor: one sub-page per top-level §7 group.
 import { acceptedLengths, LENGTHS, MONTH_NAMES } from "../shared/availability";
+import { DURATIONS } from "../shared/experience";
 import {
   EducationSchema,
   ExperienceSchema,
@@ -34,6 +35,8 @@ export type FieldSpec = {
   /** A long list, searched by typing. Options may depend on the profile; with none, it is typed in. */
   | { k: "search"; options: c.Options | ((p: Profile) => c.Options); same?: c.Same; other?: boolean }
   | { k: "multi"; options: c.Options; other?: boolean; decline?: boolean }
+  /** One of the options for each name the profile lists. */
+  | { k: "perName"; names: (p: Profile) => string[]; options: c.Options }
 );
 
 export interface CardSpec {
@@ -368,7 +371,21 @@ export const PROFILE_GROUPS: GroupSpec[] = [
     id: "experience",
     title: "Experience",
     intro: "Used for “current employer” style questions and as essay material.",
+    panels: { "preferences.experienceRoundUp": "Experience requirements", experience: "Roles" },
     items: [
+      {
+        k: "select",
+        path: "preferences.experienceRoundUp",
+        label: "Round up my experience",
+        help: "If a job asks for a little more experience than you have, answers may go this far above it. Beyond that, they're truthful.",
+        options: [
+          ["none", "Never"],
+          ["6 months", "Up to 6 months"],
+          ["1 year", "Up to 1 year"],
+          ["2 years", "Up to 2 years"],
+          ["any", "Always meet the requirement"],
+        ],
+      },
       {
         card: true,
         path: "experience",
@@ -449,6 +466,15 @@ export const PROFILE_GROUPS: GroupSpec[] = [
     },
     items: [
       t("skills.technical", "Technical skills", "e.g. Python, React. Press Enter after each.", "tags"),
+      {
+        k: "perName",
+        path: "skills.experience",
+        label: "Experience with each skill",
+        help: "Answers “How many years of Python?”. Not set: worked out from your jobs and résumé.",
+        names: (p) => p.skills.technical,
+        options: [["", "Not set"], ...c.same(DURATIONS)],
+        when: (p) => p.skills.technical.length > 0,
+      },
       t(
         "skills.levels",
         "Skill levels",

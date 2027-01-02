@@ -46,6 +46,8 @@ export interface Decision {
   suggestion?: string;
   /** Asks for what a blank Profile field holds: YOLO leaves a required one to the user, never to a guess. */
   unset?: boolean;
+  /** An AI answer nothing has checked against the candidate's data yet: the page's review will (MAP_FIELDS `reviewed`). */
+  unchecked?: true;
 }
 
 export interface DocumentMeta {

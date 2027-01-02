@@ -62,6 +62,8 @@ It stops even when only an optional step, such as the answer check, ran out. Thi
 
 The **Profile** page holds your answers: contact details, work authorization, education, experience, preferences and more. It saves as you type. The more you fill in, the less is left for you, and the less AI is used.
 
+**Experience questions** ("Do you have 2+ years of Python?") use the time you set under **Profile → Skills → Experience with each skill**. If you don't set one, AutoApply works it out from your jobs and résumé. If a job asks for a little more than you have, **Profile → Experience → Round up my experience** sets how far above it an answer may go (up to 1 year by default). Beyond that, answers are truthful.
+
 - **Unset is not No.** AutoApply never assumes an answer to sensitive questions such as work authorization or criminal record. Unset ones are left for you.
 - **Decline** picks "prefer not to say" when the form offers it.
 - **An amber dot** marks a blank field that can block a YOLO application. See [blank Profile fields](#blank-profile-fields).
@@ -207,6 +209,10 @@ Read [Before you turn on YOLO Mode](../README.md#before-you-turn-on-yolo-mode) f
 
 On a timer, YOLO Mode checks your sources, adds matching jobs to a queue, and applies to a batch of them. Set the timing, batch size and filters on the **YOLO Mode** page.
 
+The first check of a job-board search reads back as far as **Posted within**. Later checks are quicker: they ask only for jobs posted since. YOLO remembers the jobs it found before, so if you change a filter, the next check applies it to those too. If your browser was closed or a site refused a search, the next check covers the gap. Career sites, GitHub lists and Jobright are read in full every time.
+
+**To apply soon after a job is posted**, keep **Apply order** on newest first, and add the career sites of companies you care about: job boards can list a job hours after the company does.
+
 **Applications per batch** is the most jobs one batch tries, whether or not they end up submitted. Skipped jobs, applications you resume and job tabs don't count. At 0, YOLO finds jobs without applying.
 
 A job's title must have every word of at least one search query, or a synonym ("Co-op" for "intern"). A job is left out only when something it states rules it out: its title, location, age, dates or an excluded word. If that's missing or unclear, it is queued. A city in **Locations** also covers the rest of its state or province, so nearby towns aren't missed. Jobs with an unclear title, like "Engineering Intern", are applied to last, after YOLO checks their posting.
@@ -314,7 +320,7 @@ Open **Saved answers and files** under an application to see what was sent. To f
 
 > **AutoApply keeps no record of deleted applications.** YOLO Mode may apply again to any job that is still posted, including ones you already applied to.
 
-**Last source check** shows how many jobs each source found. Under **Jobs left out** are the ones it didn't queue, each with the reason. Click **Queue anyway** to apply to one.
+**Last source check** shows how many jobs each source found, and how many of them are new since the last check. Under **Jobs left out** are the ones it didn't queue, each with the reason. Click **Queue anyway** to apply to one.
 
 ## Saved answers and backups
 

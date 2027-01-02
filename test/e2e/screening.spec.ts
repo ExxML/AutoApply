@@ -9,6 +9,8 @@ const oldQuestion =
 const profile = (lengths: string[]) => ({
   ...PROFILE,
   coop: { acceptableTermLengths: lengths },
+  // A year short of what the form asks, which "Round up my experience" allows by default.
+  skills: { technical: ["React"], experience: { React: "2 years" } },
   essayGuidance: { aboutMe: "I only have 2 years of experience with React." },
   learnedAnswers: [
     {

@@ -364,6 +364,45 @@ for (const reviewFills of [false, true]) {
   });
 }
 
+test("with its review failing, lists a required answer the audit doubts as a guess, and applies", async ({
+  sw,
+  mock,
+}) => {
+  test.setTimeout(60_000);
+  mock.always = (_k, _m, kind) =>
+    kind === "review"
+      ? { status: 400, body: { error: { code: 400, message: "no", status: "INVALID_ARGUMENT" } } }
+      : null;
+  mock.unsupported = /school/i;
+  await seed(sw, { caps: true });
+  await queue(sw, `${BASE}yolo-school.html`);
+  await outcome(sw).toBe("submitted");
+  expect(mock.calls_("audit")).toHaveLength(1);
+  const [{ guesses }] = await storage<Application[]>(sw, "applications");
+  expect(guesses.map((g) => g.q)).toEqual(["School"]);
+  expect(guesses[0].a).not.toBe("");
+});
+
+test("lists an answer the review finds to be a guess, leaving it as it is", async ({ sw, mock }) => {
+  mock.review = (payload) => ({
+    fields: (payload.fields as { id: string; question: string; shown: string }[]).map((f) =>
+      f.question === "School"
+        ? { fieldId: f.id, verdict: "wrong", answer: f.shown, reason: "Not in the data", sources: ["guess"] }
+        : { fieldId: f.id, verdict: "ok" },
+    ),
+    missed: [],
+    reveal: [],
+  });
+  await seed(sw, { caps: true });
+  await queue(sw, `${BASE}yolo-school.html`);
+  await outcome(sw).toBe("submitted");
+  const [{ guesses }] = await storage<Application[]>(sw, "applications");
+  expect(guesses.map((g) => g.q)).toEqual(["School"]);
+  expect(guesses[0].a).not.toBe("");
+  // Nothing was changed, so nothing is reviewed again.
+  expect(mock.calls_("review")).toHaveLength(1);
+});
+
 test("keeps a board-sourced application on the employer's form after signup", async ({ sw, page }) => {
   const listing = "https://ca.indeed.com/viewjob?jk=4451d7e5ec9ecae3";
   const posting = `${BASE}1616`;

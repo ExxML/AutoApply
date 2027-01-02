@@ -62,6 +62,41 @@ test("review recovers an omitted verdict and retries incomplete recovery", async
   for (const recovery of recoveries) expect(recovery.payload?.fieldIdsToReview).toEqual([omitted]);
 });
 
+const school = BASE + "usage-limit.html?stage=audit";
+
+test("each AI answer is checked once: by the review, by the audit if it fails, by the audit alone without it", async ({
+  page,
+  sw,
+  mock,
+}) => {
+  await seed(sw, { caps: true });
+  await page.goto(school);
+  await fillPage(page, sw);
+  await waitDone(page);
+  await expect(page.locator("[name=school]")).not.toHaveValue("");
+  expect([mock.calls_("review").length, mock.calls_("audit").length]).toEqual([1, 0]);
+
+  // The review fails: the audit takes out what the Profile doesn't support.
+  mock.always = (_k, _m, kind) =>
+    kind === "review"
+      ? { status: 400, body: { error: { code: 400, message: "no", status: "INVALID_ARGUMENT" } } }
+      : null;
+  mock.unsupported = /school/i;
+  await page.reload();
+  await fillPage(page, sw);
+  await waitDone(page);
+  expect(mock.calls_("audit")).toHaveLength(1);
+  await expect(page.locator("[name=school]")).toHaveValue("");
+  await expect(badge(page, "School")).toHaveText("Needs you");
+
+  await seed(sw, { caps: true, settings: { reviewFills: false } });
+  await page.reload();
+  await fillPage(page, sw);
+  await waitDone(page);
+  expect(mock.calls_("audit")).toHaveLength(2);
+  await expect(page.locator("[name=school]")).toHaveValue("");
+});
+
 test("review off: the fill is as before, with no review call", async ({ page, sw, mock }) => {
   await seed(sw, { caps: true, settings: { reviewFills: false } });
   await sw.evaluate(() => chrome.storage.local.set({ yolo: { reviewFills: true } }));

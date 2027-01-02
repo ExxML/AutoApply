@@ -232,6 +232,30 @@ describe("selective import planning", () => {
     expect((await store.get("profile")).skills.technical).toEqual(["Rust", "TypeScript"]);
   });
 
+  it("imports one skill's experience at a time, whatever its name", async () => {
+    const profile = emptyProfile();
+    profile.skills.technical = ["Node.js", "TypeScript"];
+    profile.skills.experience = { TypeScript: "1 year" };
+    await store.set({ profile });
+    const incoming = structuredClone(profile);
+    incoming.skills.experience = { "Node.js": "2 years", TypeScript: "3 years" };
+    incoming.preferences.experienceRoundUp = "none";
+    const plan = await planFor(data({ profile: incoming }));
+    expect(plan.changes.map((c) => c.label).sort()).toEqual([
+      "Experience with Node.js",
+      "Experience with TypeScript",
+      "Round up my experience",
+    ]);
+    await applyImportPlan(
+      plan,
+      pick(plan, (c) => c.label === "Experience with Node.js"),
+      store,
+    );
+    const { skills, preferences } = await store.get("profile");
+    expect(skills.experience).toEqual({ "Node.js": "2 years", TypeScript: "1 year" });
+    expect(preferences.experienceRoundUp).toBe("1 year");
+  });
+
   it("selecting none performs no writes, including the YOLO off safeguard", async () => {
     await store.set({ yolo: { ...defaultYolo(), enabled: true } });
     const plan = await planFor(data({ yolo: { ...defaultYolo(), batchSize: 20 } }));

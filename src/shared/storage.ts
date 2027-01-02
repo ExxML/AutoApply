@@ -7,6 +7,7 @@ import {
   AttemptSchema,
   migrateYoloReview,
   QueueItemSchema,
+  SavedSearchSchema,
   LeftOutSchema,
   SourceCheckSchema,
   AccountStateSchema,
@@ -142,6 +143,8 @@ export const LOCAL_SCHEMAS = {
   yoloSourceCheck: SourceCheckSchema.nullable().catch(null),
   /** What the latest discovery found and didn't queue, and why: not exported. */
   yoloLeftOut: list(LeftOutSchema),
+  /** Job-board search → what it found, which later checks add to: not exported. */
+  yoloSearches: rec(SavedSearchSchema),
   /** The AI's word on titles no search matched (yolo/discover.ts), for these searches: whether each means one. */
   yoloTitles: z
     .object({ searches: z.string(), means: z.record(z.string(), z.boolean()) })

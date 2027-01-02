@@ -1,3 +1,4 @@
+import { ROUND_UPS } from "./experience";
 import { z } from "zod";
 import { readLengths, readMonths } from "./availability";
 import { canonicalCountry, countryCode, regionCode, regionCountry } from "./constants";
@@ -224,6 +225,8 @@ export const ProfileSchema = o({
   extracurriculars: arr(ExtracurricularSchema),
   skills: o({
     technical: strs(),
+    /** Technical skill → how long it has been used ("3 years", experience.ts); skills with none are left out. */
+    experience: z.record(z.string(), s()).catch({}),
     soft: strs(),
     levels: s(),
     preferredProgrammingLanguage: z.enum(["", ...PROGRAMMING_LANGUAGES]).catch(""),
@@ -239,6 +242,8 @@ export const ProfileSchema = o({
     availableUntil: s(),
     // "graduation": right after it; else a date.
     fullTimeStart: s(),
+    /** How far above the candidate's experience an answer may go to meet a requirement (experience.ts). */
+    experienceRoundUp: z.enum(ROUND_UPS).catch("1 year"),
     desiredCompensation: o({
       amount: s(),
       currency: s(),
@@ -319,8 +324,12 @@ export function profileExampleJson(): string {
   // Preferences no résumé states.
   const { preferredTermLength: _p, termLengthRanking: _t, ...coop } = rest.coop;
   rest.preferences.desiredCompensation.strategy = "";
+  const { experienceRoundUp: _e, ...preferences } = rest.preferences;
+  const { experience: _s, ...skills } = rest.skills;
   const ex = {
     ...rest,
+    preferences,
+    skills,
     coop,
     education: [EducationSchema.parse({})],
     experience: [ExperienceSchema.parse({})],

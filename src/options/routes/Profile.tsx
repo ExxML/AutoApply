@@ -7,6 +7,7 @@ import {
   Checks,
   Combobox,
   NumberInput,
+  PerName,
   Picks,
   Rank,
   SelectInput,
@@ -131,6 +132,17 @@ function renderField(
           columns={f.columns}
           empty={f.empty}
           unranked={f.unranked}
+          onChange={set}
+        />
+      );
+    case "perName":
+      return (
+        <PerName
+          label={f.label}
+          help={help}
+          names={f.names(obj as ProfileData)}
+          value={(v as Record<string, string>) ?? {}}
+          options={f.options}
           onChange={set}
         />
       );

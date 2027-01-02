@@ -62,6 +62,12 @@ describe("review guards (checkFix)", () => {
     // YOLO guesses optional choices and short answers, as its best guesses do; manual mode never.
     const choice = field({ kind: "radio_group", options: ["Yes", "No"] });
     expect(checkFix(fix({ answer: "No", sources: ["guess"] }), choice, profile(), true, undefined)?.answer).toBe("No");
+    // Shown already: still told to YOLO, which lists the guess. Not for an answer from the Profile or the page.
+    const same = fix({ verdict: "wrong", answer: "No", sources: ["guess"] });
+    const shows = (status: string) => ({ ...choice, required: true, shown: "No", status });
+    expect(checkFix(same, shows("ai"), profile(), true, undefined)).toMatchObject({ answer: "No", sources: ["guess"] });
+    expect(checkFix(same, shows("filled"), profile(), true, undefined)).toBeNull();
+    expect(checkFix({ ...same, sources: ["resume"] }, shows("ai"), profile(), true, undefined)).toBeNull();
     const why = field({ question: "What draws you to this team?", kind: "textarea" });
     const reason = fix({ answer: "Building tools people use daily.", sources: ["guess"] });
     expect(checkFix(reason, why, profile(), true, undefined)?.answer).toBe("Building tools people use daily.");
@@ -390,6 +396,7 @@ describe("reviewForm", () => {
         shown: "1",
       }),
     ]);
+    i.profile.preferences.experienceRoundUp = "any";
     i.job = {
       text: "We require at least 3 years of experience with React.",
       url: "",
@@ -422,6 +429,24 @@ describe("reviewForm", () => {
     expect(calls[0].spec.context).toMatchObject({
       profile: { preferences: { desiredCompensation: { amount: "50000" } } },
     });
+  });
+
+  it("may correct a rule that misread its question, but not one holding a firm policy", async () => {
+    const ask = async (question: string, answer: string, sources: string[], yolo = false) => {
+      const { ctx } = harness({ data: reply([fix({ verdict: "wrong", answer, sources })]) });
+      const shown = answer === "No" ? "Yes" : "No";
+      const i = input([field({ question, kind: "select", options: ["Yes", "No"], required: true, shown })]);
+      i.yolo = yolo;
+      i.profile.personal.address.country = "Canada";
+      i.profile.workAuthorization.entries = [];
+      i.profile.preferences = { ...i.profile.preferences, willingToRelocate: "yes", relocationNotes: "Anywhere" };
+      return (await reviewForm(ctx, i)).fixes.map((f) => f.answer);
+    };
+    const moving = "Are you willing to relocate to London?";
+    expect(await ask(moving, "No", ["personal.address"])).toEqual(["No"]);
+    // A guess is no evidence against the Profile: the rule's answer stays as shown.
+    expect(await ask(moving, "No", ["guess"], true)).toEqual([]);
+    expect(await ask("Are you authorized to work in the United States?", "Yes", ["resume"])).toEqual([]);
   });
 
   it("writes the policy's desired pay the way the page takes it", async () => {

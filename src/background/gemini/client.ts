@@ -20,6 +20,8 @@ import { VALIDATION_SCHEMA } from "./schemas";
 export interface HttpResult {
   status: number;
   body: unknown;
+  /** Nothing came back in time, as opposed to an error that did. */
+  timedOut?: true;
 }
 
 /** One HTTP call. Status 0 = network error or timeout. Throws only when `signal` aborts. */
@@ -32,7 +34,8 @@ export async function httpJson(
   fetchImpl: typeof fetch = fetch,
 ): Promise<HttpResult> {
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  let timedOut = false;
+  const timer = setTimeout(() => ((timedOut = true), ctrl.abort()), timeoutMs);
   const onAbort = () => ctrl.abort();
   signal?.addEventListener("abort", onAbort);
   try {
@@ -52,6 +55,7 @@ export async function httpJson(
     return { status: res.status, body };
   } catch (e) {
     if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
+    if (timedOut) return { status: 0, body: `no answer within ${Math.round(timeoutMs / 1000)} s`, timedOut };
     return { status: 0, body: String((e as Error)?.message ?? e) };
   } finally {
     clearTimeout(timer);
@@ -138,6 +142,8 @@ interface Ctx {
   timeoutMs: number;
   signal?: AbortSignal;
   attempts: { n: number; max: number };
+  /** Requests that timed out, on any model. */
+  timeouts: number;
 }
 
 /** The system prompt with the reply's schema written into it, for when the model isn't given the schema itself. */
@@ -221,6 +227,12 @@ export function createGemini(deps: GeminiDeps) {
         case "rotateKey":
           continue;
         case "serverTransient":
+          // Each wait is the whole timeout (minutes, for a review), so a model gets one more try, and the fallback after
+          // it a single one.
+          if (res.timedOut) {
+            if (++ctx.timeouts < 2) continue;
+            return { kind: "server", message: c.message };
+          }
           if (++serverRetries <= 2) {
             await sleep(250 + Math.random() * 500);
             continue;
@@ -279,6 +291,7 @@ export function createGemini(deps: GeminiDeps) {
     timeoutMs,
     signal,
     attempts: { n: 0, max: 2 * pool.keys.length + 4 },
+    timeouts: 0,
   });
 
   /** generateContent with rotation, capability adjustment, output validation and model fallback. */

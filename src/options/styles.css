@@ -618,6 +618,33 @@ label.inline {
 .checks > label {
   margin: 0;
 }
+.per-name {
+  /* Ends partway through a row, which shows that there are more. */
+  max-height: 238px;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+}
+.per-name > label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 4px 4px 10px;
+  font-size: 13px;
+}
+.per-name > label + label {
+  border-top: 1px solid var(--line);
+}
+.per-name > label > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.per-name select {
+  flex: none;
+  width: 120px;
+}
 /* Its box for ones not listed. */
 .checks + .field {
   margin-top: 8px;

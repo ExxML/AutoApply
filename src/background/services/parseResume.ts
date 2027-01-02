@@ -17,5 +17,7 @@ export async function parseResume(ctx: ServiceCtx, resumeText: string): Promise<
   const { learnedAnswers: _l, resumeText: _r, ...rest } = r.data;
   // Its default is no résumé's: Prefill would propose it over "Always my lowest pay".
   rest.preferences.desiredCompensation.strategy = "";
+  // The user's to set: the Profile's own rules estimate what they leave out.
+  rest.skills.experience = {};
   return rest;
 }

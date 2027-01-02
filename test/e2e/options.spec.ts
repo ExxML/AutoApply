@@ -4,7 +4,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { PROFILE_GROUPS } from "../../src/options/profileFields";
 import { MockGemini } from "../mockGemini";
-import { expect, PROFILE, seed, test } from "./extension";
+import type { Profile } from "../../src/shared/types";
+import { expect, PROFILE, seed, storage, test } from "./extension";
 
 const EXT = path.resolve(process.env.AA_EXT ?? "dist");
 
@@ -650,4 +651,27 @@ test("invalid keys are rejected with the API's message", async () => {
     await context.close();
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("a skill's experience and how far to round it up are set in the Profile, and saved", async ({ sw, page }) => {
+  await seed(sw);
+  const options = `chrome-extension://${new URL(sw.url()).host}/src/options/index.html`;
+  await page.goto(`${options}#/profile/skills`);
+  const rows = page.getByRole("group", { name: "Experience with each skill" });
+  await expect(page.getByLabel("Technical skills")).toBeVisible();
+  await expect(rows).toHaveCount(0);
+  await page.getByLabel("Technical skills").fill("Python, Node.js,");
+  await page.getByLabel("Technical skills").press("Enter");
+  await expect(rows.getByRole("combobox")).toHaveCount(2);
+  await rows.getByLabel("Node.js").selectOption("3 years");
+  await rows.getByLabel("Python").selectOption("6 months");
+  await rows.getByLabel("Python").selectOption({ label: "Not set" });
+  const profile = async () => storage<Profile>(sw, "profile");
+  await expect.poll(async () => (await profile()).skills?.experience).toEqual({ "Node.js": "3 years" });
+  await page.goto("about:blank");
+  await page.goto(`${options}#/profile/experience`);
+  const round = page.getByLabel("Round up my experience");
+  await expect(round).toHaveValue("1 year");
+  await round.selectOption({ label: "Never" });
+  await expect.poll(async () => (await profile()).preferences?.experienceRoundUp).toBe("none");
 });

@@ -3,6 +3,7 @@ import { normalize } from "../../shared/normalize";
 import { createStorage } from "../../shared/storage";
 import {
   SOURCE_GROUPS,
+  type Board,
   sourceGroup,
   type Application,
   type LeftOut,
@@ -20,6 +21,7 @@ import { altKey, jobKey, maybeSame, Postings, recordKey, sameKey, samePosting, t
 import { loadPlaces } from "./places";
 import { updateQueue, userSkipped } from "./applicationStore";
 import { getRun } from "./runner";
+import { openSearches, searchLabel, shownAs, type Search } from "./searches";
 import { plainError, startSourceCheck } from "./sourceCheck";
 import { titleOutside, verdict, whenFree, type Free } from "./term";
 import {
@@ -51,15 +53,25 @@ const TITLES = 100;
 const MAX_TITLES = 20_000;
 /** Board search pages read per search, to the end of its results, a second apart at most. */
 const PAGES = 30;
-/** Of 10 jobs, to the 1,000 LinkedIn shows at most: a search's results ran to page 40 (live, 2026-12-29). */
+const LINKEDIN_PAGE = 10;
+/** To the 1,000 jobs LinkedIn shows at most: a search's results ran to page 40 (live, 2026-12-29). */
 const LINKEDIN_PAGES = 100;
 const PAGE_GAP_MS = 1000;
 /**
- * LinkedIn answers about 1 logged-out search in 4 with a 429 at random, at any pace (10 s apart too), and the same page
- * asked again 2 s later is usually answered (live, 2026-11-07). Retried 2, 4 then 6 s on.
+ * Two boards refuse searches at random, and the same page asked again is usually answered: LinkedIn about 1 logged-out
+ * search in 4 with a 429, at any pace (live, 2026-11-07), ZipRecruiter about half with a Cloudflare check. Asked again 2,
+ * 4 then 6 s on.
  */
-const LINKEDIN_RETRIES = 3;
-const LINKEDIN_RETRY_MS = 2000;
+const RETRIES = 3;
+const RETRY_MS = 2000;
+async function persist(ask: () => Promise<Response>, refused: (r: Response) => boolean): Promise<Response> {
+  let r = await ask();
+  for (let i = 1; refused(r) && i <= RETRIES; i++) {
+    await new Promise((ok) => setTimeout(ok, RETRY_MS * i));
+    r = await ask();
+  }
+  return r;
+}
 /**
  * Some 429 bursts outlast those retries (live, 2026-11-08): such a search is put aside and read on from the page it
  * stopped at once the other sources are read, at least this long after, and again while each round reads further: a
@@ -238,6 +250,7 @@ export async function discover(d: DiscoverDeps): Promise<number> {
     return j.fit === "maybe" && y.unclearTitles === "skip" ? { fit: "no", reason: UNCLEAR } : j;
   };
   const found: Listing[] = [];
+  const saved = await openSearches(y, now);
   const t = await startSourceCheck(y, !!d.topUp, now, d.cancelled);
   const safely = async (row: SourceRow, fn: () => Promise<Listing[]>) => {
     try {
@@ -248,6 +261,28 @@ export async function discover(d: DiscoverDeps): Promise<number> {
       console.warn("[AutoApply] YOLO source failed:", (e as Error)?.message);
       t.problem(row, plainError(e), "error");
     }
+  };
+
+  /** The boards' searches made, each with its row. */
+  const made = new Map<Search, SourceRow>();
+  /** A board's search, with what it found before: read only for what was posted since. */
+  const open = (board: Board, label: string, url: string) => {
+    const search = saved.open(board, label);
+    const row = t.row(board, label, url);
+    made.set(search, row);
+    if (search.saved) {
+      row.added = 0;
+      t.read(row, search.saved);
+      found.push(...search.saved);
+    }
+    return { row, search };
+  };
+  /** One page of it: the postings not saved before. */
+  const add = (row: SourceRow, search: Search, list: Listing[]) => {
+    const fresh = search.add(list);
+    if (list.length) t.answered(row);
+    if (row.added !== undefined) row.added += fresh.length;
+    return fresh;
   };
 
   const readFeed = (url: string, parse: (body: string) => Listing[]) => {
@@ -316,9 +351,28 @@ export async function discover(d: DiscoverDeps): Promise<number> {
   const parked: (() => Promise<void>)[] = [];
   let parkedAt = 0;
   let lastRound = false;
-  const days = y.postedWithinDays;
+  /** Finds each LinkedIn card that fits on its employer's board: companies side by side, one's jobs in turn, as they share its boards. */
+  const lookUp = async (jobs: Listing[]) => {
+    const look = jobs.filter((l) => !linkedin.has(jobKey(l.url)) && fits(l));
+    await Promise.all(
+      [...new Set(look.map((l) => normalize(l.company)))].map(async (company) => {
+        for (const l of look.filter((x) => normalize(x.company) === company))
+          linkedin.set(
+            jobKey(l.url),
+            await findOnEmployerBoard(d.fetch, l, s.employerBoards, boards, now).catch(() => null),
+          );
+      }),
+    );
+  };
   /** One LinkedIn search from `page` on, to its last page; `stuck`: the page it was put aside at. */
-  const searchLinkedIn = async (q: string, loc: string, row: SourceRow, page = 0, read = 0, stuck = -1) => {
+  const searchLinkedIn = async (
+    q: string,
+    loc: string,
+    { row, search }: ReturnType<typeof open>,
+    page = 0,
+    read = 0,
+    stuck = -1,
+  ) => {
     for (; page < LINKEDIN_PAGES; page++) {
       const at = page;
       let more = false;
@@ -327,16 +381,12 @@ export async function discover(d: DiscoverDeps): Promise<number> {
         if (linkedinAt && wait > 0) await new Promise((r) => setTimeout(r, wait));
         const ask = () => (
           (linkedinAt = Date.now()),
-          d.fetch(linkedinSearch(q, loc, days, at * 10), { credentials: "omit" })
+          d.fetch(linkedinSearch(q, loc, search.days, at * LINKEDIN_PAGE), { credentials: "omit" })
         );
-        let r = await ask();
-        for (let i = 1; r.status === 429 && i <= LINKEDIN_RETRIES; i++) {
-          await new Promise((ok) => setTimeout(ok, LINKEDIN_RETRY_MS * i));
-          r = await ask();
-        }
+        const r = await persist(ask, (r) => r.status === 429);
         if (r.status === 429 && at !== stuck && !lastRound) {
           parkedAt = Date.now();
-          parked.push(() => searchLinkedIn(q, loc, row, at, read, at));
+          parked.push(() => searchLinkedIn(q, loc, { row, search }, at, read, at));
           return [];
         }
         if (!r.ok)
@@ -348,22 +398,12 @@ export async function discover(d: DiscoverDeps): Promise<number> {
             read ? "warn" : "error",
           );
         const jobs = r.ok ? parseLinkedIn(await r.text()) : [];
-        if (r.ok && !jobs.length && !at) t.problem(row, "No results for this search", "info");
+        if (r.ok && !jobs.length && !at && search.whole) t.problem(row, "No results for this search", "info");
         if (r.ok) read++;
-        // A page's companies side by side, one company's jobs in turn: they share its boards.
-        const look = jobs.filter((l) => !linkedin.has(jobKey(l.url)) && fits(l));
-        await Promise.all(
-          [...new Set(look.map((l) => normalize(l.company)))].map(async (company) => {
-            for (const l of look.filter((x) => normalize(x.company) === company))
-              linkedin.set(
-                jobKey(l.url),
-                await findOnEmployerBoard(d.fetch, l, s.employerBoards, boards, now).catch(() => null),
-              );
-          }),
-        );
+        await lookUp(jobs);
         // An empty page is the end of the results; a failed one means stop asking.
         more = jobs.length > 0;
-        return jobs;
+        return add(row, search, jobs);
       });
       if (!more) break;
     }
@@ -374,7 +414,7 @@ export async function discover(d: DiscoverDeps): Promise<number> {
    * URLs of the pages before; a posting shown on two pages is read once.
    */
   const paged = async (
-    row: SourceRow,
+    { row, search }: ReturnType<typeof open>,
     read: (page: number, seen: ReadonlySet<string>) => Promise<Listing[] | undefined>,
   ) => {
     const seen = new Set<string>();
@@ -384,7 +424,7 @@ export async function discover(d: DiscoverDeps): Promise<number> {
       await safely(row, async () => {
         const list = await read(page, seen);
         more = !!list;
-        return (list ?? []).filter((l) => !seen.has(l.url) && !!seen.add(l.url));
+        return add(row, search, (list ?? []).filter((l) => !seen.has(l.url) && !!seen.add(l.url))); // prettier-ignore
       });
       if (!more) break;
     }
@@ -406,57 +446,58 @@ export async function discover(d: DiscoverDeps): Promise<number> {
   }
   for (const q of y.queries)
     for (const loc of y.locations.length ? y.locations : [""]) {
-      const label = `"${q}"${loc ? ` · ${loc}` : ""}`;
+      const label = searchLabel(q, loc);
       if (y.boards.includes("linkedin"))
-        await searchLinkedIn(q, loc, t.row("linkedin", label, linkedinPage(q, loc, days)));
+        await searchLinkedIn(q, loc, open("linkedin", label, linkedinPage(q, loc, y.postedWithinDays)));
       if (y.boards.includes("glassdoor")) {
-        const row = t.row("glassdoor", label, glassdoorSearch(q, loc, days));
+        const at = open("glassdoor", label, glassdoorSearch(q, loc, y.postedWithinDays));
+        const { row, search } = at;
         let cursor: string | undefined;
-        await paged(row, async (page) => {
+        await paged(at, async (page) => {
           if (page && !cursor) return undefined;
           const { url, init } = page
-            ? glassdoorMore(q, loc, days, page + 1, cursor!)
-            : { url: glassdoorSearch(q, loc, days), init: { credentials: "omit" } as const };
+            ? glassdoorMore(q, loc, search.days, page + 1, cursor!)
+            : { url: glassdoorSearch(q, loc, search.days), init: { credentials: "omit" } as const };
           const r = await d.fetch(url, init);
           if (!r.ok)
             t.problem(row, `Glassdoor refused the search (HTTP ${r.status})${pages(page)}`, page ? "warn" : "error");
           const { jobs, next } = r.ok ? parseGlassdoor(await r.text(), page + 1, now) : { jobs: [] };
-          if (r.ok && !jobs.length && !page)
+          if (r.ok && !jobs.length && !page && search.whole)
             t.problem(row, "No results read from the page (none, or a bot check)", "warn");
           cursor = next;
           return jobs.length ? jobs : undefined;
         });
       }
       if (y.boards.includes("ziprecruiter")) {
-        const row = t.row("ziprecruiter", label, zipRecruiterSearch(q, loc, days));
-        let checked = 0;
-        await paged(row, async (page) => {
+        const at = open("ziprecruiter", label, zipRecruiterSearch(q, loc, y.postedWithinDays));
+        const { row, search } = at;
+        const challenged = (r: Response) => r.headers.get("cf-mitigated") === "challenge";
+        await paged(at, async (page) => {
           // The user's cookies: ZipRecruiter answers a cookieless search 403 "cookies_required" (live, 2026-11-27).
-          const r = await d.fetch(zipRecruiterSearch(q, loc, days, page), { credentials: "include" });
-          // Cloudflare checks about half of ZipRecruiter's searches at random (live, 2026-11-07).
-          if (r.headers.get("cf-mitigated") === "challenge") {
+          const ask = () => d.fetch(zipRecruiterSearch(q, loc, search.days, page), { credentials: "include" });
+          const r = await persist(ask, challenged);
+          if (challenged(r)) {
             t.problem(
               row,
               `A bot check (Cloudflare) stood in for the search${page ? ` on page ${page + 1}` : ""}. YOLO searches again next check`,
               "warn",
             );
-            // Random, so the next page is likely read; two in a row, the search is left for the next check.
-            return ++checked < 2 ? [] : undefined;
+            return undefined;
           }
-          checked = 0;
           if (!r.ok)
             t.problem(row, `ZipRecruiter refused the search (HTTP ${r.status})${pages(page)}`, page ? "warn" : "error");
           const list = r.ok ? parseZipRecruiter(await r.text()) : [];
-          if (r.ok && !list.length && !page) t.problem(row, "No results read from the page", "info");
+          if (r.ok && !list.length && !page && search.whole) t.problem(row, "No results read from the page", "info");
           // An empty page is past the last. Not "nothing new": its pages shuffle between asks (live, 2026-11-08).
           return list.length ? list : undefined;
         });
       }
       if (indeed) {
-        const row = t.row("indeed", label, indeedSearch(q, loc, days));
-        await paged(row, async (page, seen) => {
+        const at = open("indeed", label, indeedSearch(q, loc, y.postedWithinDays));
+        const { row, search } = at;
+        await paged(at, async (page, seen) => {
           // Cloudflare guards Indeed's search; a blocked fetch opens the search in a visible tab.
-          const list = await readIndeed(d, q, loc, days, page);
+          const list = await readIndeed(d, q, loc, search.days, page);
           if (!page || !list) await d.indeedBlocked?.(!list);
           // Blocked both ways: the searches after it would be too, each one a tab.
           if (!list) {
@@ -469,12 +510,16 @@ export async function discover(d: DiscoverDeps): Promise<number> {
             );
             return undefined;
           }
-          if (!list.length && !page) t.problem(row, "No results read from the search", "info");
+          if (!list.length && !page && search.whole) t.problem(row, "No results read from the search", "info");
           // Nothing new (or nothing) ends the search: a page past the last has no new postings to read.
           return list.some((l) => !seen.has(l.url)) ? list : undefined;
         });
       } else if (indeedWall)
-        t.problem(t.row("indeed", label, indeedSearch(q, loc, days)), "Skipped after the bot check", "info");
+        t.problem(
+          t.row("indeed", label, indeedSearch(q, loc, y.postedWithinDays)),
+          "Skipped after the bot check",
+          "info",
+        );
     }
   for (const g of ["glassdoor", "ziprecruiter", "indeed"] as const) await t.done(g);
 
@@ -502,6 +547,11 @@ export async function discover(d: DiscoverDeps): Promise<number> {
     if (wait > 0) await new Promise((r) => setTimeout(r, wait));
     for (const resume of parked.splice(0)) await resume();
   }
+  for (const [search, row] of made) search.close(search.answered && !/warn|error/.test(row.level));
+  if (!d.cancelled?.()) await saved.save();
+  // Saved cards, a page's worth at a time as those just read were.
+  const cards = found.filter((l) => l.source === "linkedin" && !linkedin.has(jobKey(l.url)) && fits(l));
+  while (cards.length) await lookUp(cards.splice(0, LINKEDIN_PAGE));
   await t.done("linkedin");
 
   // Merge provenance only: the representative listing, filtering and order stay unchanged.
@@ -588,8 +638,7 @@ export async function discover(d: DiscoverDeps): Promise<number> {
   };
   for (const l of found) {
     const p = posting(l);
-    // By place too: of an opening listed in several cities, one link each, only some may be wanted.
-    const copy = `${p.key}|${l.title}|${l.location}`;
+    const copy = shownAs(l);
     if (seen.has(copy)) {
       t.drop(l, "Found twice (on another source, or a copy)");
       continue;

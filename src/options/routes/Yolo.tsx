@@ -524,7 +524,10 @@ export function Yolo() {
       <details class="intro-details">
         <summary>How YOLO works</summary>
         <ul class="help">
-          <li>On a timer, it checks your sources for new jobs, then applies to the next ones in the queue.</li>
+          <li>
+            On a timer, it checks your sources for new jobs, adds the ones that match to a queue, then applies to the
+            next ones in it.
+          </li>
           <li>It creates site accounts when needed, fills every field and submits, unless you ask to review first.</li>
           <li>Where your profile has no answer, it makes its best guess. Applications lists the answers it guessed.</li>
           <li>It works in a hidden page. Applications that may need your review use inactive tabs.</li>
@@ -533,7 +536,7 @@ export function Yolo() {
 
       <div class="panel-box">
         <h2>Schedule</h2>
-        <p class="help above">Each batch checks for new jobs, then applies to some of them.</p>
+        <p class="help above">Each batch looks for new jobs, then applies to the next ones in the queue.</p>
         <div class="form">
           <NumberInput
             label="Run a batch every (minutes)"
@@ -591,7 +594,7 @@ export function Yolo() {
           />
           <NumberInput
             label="Posted within (days)"
-            help="Skips older jobs. Jobs with no posting date are kept."
+            help="Skips older jobs. Jobs with no posting date are kept. The first check reads this far back; later ones read only what’s new."
             value={y.postedWithinDays}
             min={1}
             max={90}
@@ -626,6 +629,10 @@ export function Yolo() {
             <li>
               <strong>Places with the same name:</strong> “London” finds every London. For one, enter “London, ON” or
               “London, UK”. Use full names, not codes like “CA”.
+            </li>
+            <li>
+              <strong>Posted within:</strong> YOLO remembers the jobs each search found, and checks them again whenever
+              you change a filter. Only a new search, or a longer Posted within, is read from the start.
             </li>
             <li>
               <strong>Jobs left out</strong> are listed with the reason in <a href="#/applications">Applications</a> →

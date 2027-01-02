@@ -571,6 +571,45 @@ export function Checks(props: {
   );
 }
 
+/** One answer for each of some names: a row per name, in a box that scrolls when there are many. */
+export function PerName(props: {
+  label: string;
+  help?: ComponentChildren;
+  names: string[];
+  value: Record<string, string>;
+  options: Options;
+  onChange: (v: Record<string, string>) => void;
+}) {
+  const id = useId();
+  return (
+    <div class="field" role="group" aria-labelledby={id}>
+      <span class="label" id={id}>
+        {props.label}
+      </span>
+      <div class="per-name">
+        {props.names.map((name) => (
+          <label key={name}>
+            <span>{name}</span>
+            <select
+              value={props.value[name] ?? ""}
+              onChange={(e) => {
+                const { [name]: _, ...rest } = props.value;
+                const v = e.currentTarget.value;
+                props.onChange(v ? { ...rest, [name]: v } : rest);
+              }}
+            >
+              {props.options.map(([v, t]) => (
+                <option value={v}>{t}</option>
+              ))}
+            </select>
+          </label>
+        ))}
+      </div>
+      {props.help && <p class="help">{props.help}</p>}
+    </div>
+  );
+}
+
 /** Repeatable cards with add / remove / reorder. */
 export function Cards<T>(props: {
   title: string;

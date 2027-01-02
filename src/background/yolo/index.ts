@@ -491,7 +491,7 @@ let clears = 0;
 async function clearFoundJobs() {
   clears++;
   await updateQueue(() => []);
-  await store.set({ yoloLeftOut: [], yoloSourceCheck: null });
+  await store.set({ yoloLeftOut: [], yoloSourceCheck: null, yoloSearches: {} });
 }
 
 let checking: Promise<void> | null = null;

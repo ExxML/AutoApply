@@ -170,6 +170,25 @@ export interface Listing {
   easyApply?: boolean;
 }
 
+/** What a job-board search found (yolo/searches.ts): its postings of `from` to `until`, and any seen by a check cut short. */
+export const SavedSearchSchema = z.object({
+  from: z.number(),
+  /** When it was last read to its end: 0 for never. */
+  until: z.number(),
+  jobs: z.array(
+    z.object({
+      url: z.string(),
+      company: z.string(),
+      title: z.string(),
+      location: z.string(),
+      postedAt: z.number().optional(),
+      foundAt: z.number(),
+      source: z.string(),
+      easyApply: z.boolean().optional(),
+    }),
+  ),
+});
+
 export const QueueItemSchema = z.object({
   key: z.string(),
   alt: z.string().catch(""),
@@ -303,6 +322,8 @@ const SourceRowSchema = z.object({
   /** The page the user entered, for a career site, or the search or feed page, for a job board; the label links to it. */
   url: z.string().catch(""),
   found: z.number().catch(0),
+  /** Of `found`, those new since the last check, for a job board's search read before (yolo/searches.ts). */
+  added: z.number().optional().catch(undefined),
   problem: z.string().catch(""),
   level,
 });

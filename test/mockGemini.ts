@@ -197,6 +197,8 @@ export class MockGemini {
   /** A posting offers other dates too (background/services/findTerm.ts). */
   termOpen = false;
   lengths: Record<string, { min: number; max: number }[]> = {};
+  /** Questions whose answers the audit rejects. */
+  unsupported?: RegExp;
   /** The Profile field a question asks for, by its label: named when the Profile leaves it blank. */
   unset: Record<string, string> = {};
 
@@ -329,7 +331,8 @@ export class MockGemini {
     }
     // The decision table above only answers from the profile: every fill it makes is supported.
     if (kind === "audit") {
-      const verdicts = (payload.items as { fieldId: string }[]).map((i) => ({ fieldId: i.fieldId, supported: true }));
+      const items = payload.items as { fieldId: string; question: string }[];
+      const verdicts = items.map((i) => ({ fieldId: i.fieldId, supported: !this.unsupported?.test(i.question) }));
       return send(200, reply({ verdicts }), call);
     }
     if (kind === "choose") {

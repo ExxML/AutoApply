@@ -49,6 +49,7 @@ import {
   screeningDecision,
   SCREENING_SOURCE,
 } from "../../shared/screening";
+import { skillsForAi } from "../../shared/experience";
 import { digitsOnly, normalize } from "../../shared/normalize";
 import { emptyProfile } from "../../shared/profileSchema";
 import { todayIso } from "../../shared/time";
@@ -708,8 +709,23 @@ function workAuthDecision(
   if (text) return { ...base, text: answer ? "Yes" : "No" };
   if (!f.options) return yesNoDecision(f, answer, ["workAuthorization"]);
   const i = answer ? yes : no;
-  return { ...base, optionIndexes: [i], intendedAnswer: f.options![i] };
+  if (sponsor || !belies(f.options[i], e)) return { ...base, optionIndexes: [i], intendedAnswer: f.options[i] };
+  // Another question's options ("Authorized to work for any employer?": "No, I can work … without sponsorship" / "Yes, I
+  // require sponsorship"): the one that is true says so in words, whatever it opens with.
+  const swap = answer ? no : yes;
+  const said = MAY_WORK.test(f.options[swap]) || NEEDS_SPONSOR.test(f.options[swap]);
+  return said && !belies(f.options[swap], e)
+    ? { ...base, optionIndexes: [swap], intendedAnswer: f.options[swap] }
+    : null;
 }
+
+const MAY_WORK =
+  /^(?!.*(\bnot\b|n['’]t\b|\bcannot\b|\bwith sponsor)).*\b(can|able to|authori[sz]ed to|eligible to|right to) (legally |lawfully )?work\b/i;
+const NEEDS_SPONSOR = /^(?!.*(\bnot\b|n['’]t\b|\bwithout\b|\bno longer\b)).*\b(need|requir)\w*\b[^.]*\bsponsor/i;
+/** Whether an option claims a right to work, or a need of sponsorship, that the country's entry denies. */
+const belies = (option: string, e: Profile["workAuthorization"]["entries"][number] | undefined): boolean =>
+  (MAY_WORK.test(option) && (!e || e.authorized === "no")) ||
+  (NEEDS_SPONSOR.test(option) && e?.requiresSponsorshipNow === "no" && e.requiresSponsorshipFuture === "no");
 
 /**
  * Whether an entry's right to work rests on a visa or work permit: a citizen or permanent resident holds neither. A
@@ -1011,6 +1027,9 @@ function experienceMonths(experience: Profile["experience"]): number {
  */
 function experienceDecision(f: FieldDescriptor, months: number, jobMinimum: boolean): Decision | null {
   if (!f.options || isMulti(f) || !/\bhow many years\b|\byears of\b.*\bexperience\b/i.test(f.label)) return null;
+  // Time as a site's user isn't work ("How many years have you been active on the platform?").
+  if (/\b(active|a (member|user|customer|player)|an account)\b/i.test(f.label) && !/\bexperience\b/i.test(f.label))
+    return null;
   if (jobMinimum || hasExperienceMinimum(`${f.label} ${f.hint ?? ""}`)) return null;
   const tops = f.options.map((o) => {
     const n = (o.match(/\d+(\.\d+)?/g) ?? []).map(Number);
@@ -1096,6 +1115,8 @@ function relocationDecision(
   // Negation in the question itself, not in a lead-in clause ("if you do not reside …, are you open to relocating?").
   const ask = f.label.replace(/\bif you (do not|don['’]t)\b[^,?]*,/i, "");
   if (isMulti(f) || !/\brelocat/i.test(ask) || /\bnot\b|n['’]t\b/i.test(ask) || /^if\b/i.test(f.label)) return null;
+  // Living there already, not moving there ("Will you be residing in the Netherlands …, without the need for relocation?").
+  if (/\b(without|no need)\b[^?]*\brelocat/i.test(ask)) return null;
   if ((willing !== "yes" && willing !== "no") || !/^(any(where)?)?$/i.test(prefs.relocationNotes.trim())) return null;
   const words = ` ${normalize(f.label)} `;
   const hub = Object.keys(HUBS).find((c) => words.includes(` ${c} `));
@@ -3438,6 +3459,8 @@ export interface MapInput {
   requests?: string[];
   /** YOLO: whether AI helped with the application is the user's to answer, not guessed (shared/aiPledge.ts). */
   leavePledges?: boolean;
+  /** The page's AI review checks the answers: they come back `unchecked`, not audited. */
+  reviewed?: boolean;
   /** Labels of the page's upload boxes, so no answer claims a document went in that had nowhere to go. */
   uploads?: string[];
   /**
@@ -3452,11 +3475,14 @@ export interface MapInput {
 export const numbered = (options: string[]) => options.map((o, i) => `${i}: ${o}`);
 
 /** The profile without what only essays use: tone, emphasis, things to avoid and the (often long) cover letter template. */
-export const withoutEssayStyle = <P extends Pick<Profile, "essayGuidance"> & Parameters<typeof coopForAi>[0]>(
+export const withoutEssayStyle = <
+  P extends Pick<Profile, "essayGuidance" | "skills"> & Parameters<typeof coopForAi>[0],
+>(
   p: P,
 ) => ({
   ...p,
   coop: coopForAi(p),
+  skills: skillsForAi(p),
   essayGuidance: { aboutMe: p.essayGuidance.aboutMe, careerGoals: p.essayGuidance.careerGoals },
 });
 
@@ -3710,8 +3736,11 @@ export async function mapFields(
   // Each chunk is audited as soon as it is mapped, not after the slowest chunk.
   const audited = await Promise.all(
     chunks.map(async (c) => {
+      const decisions = await runChunk(c);
+      if (instruction) return decisions;
+      if (input.reviewed) return decisions.map((d) => (d.action === "fill" ? { ...d, unchecked: true as const } : d));
       const withCountry = c.map((f) => ({ ...f, workCountry: countries.get(f.id) }));
-      return instruction ? runChunk(c) : auditFills(ctx, withCountry, base, await runChunk(c), input.profile);
+      return auditFills(ctx, withCountry, base, decisions, input.profile);
     }),
   );
   const answered = new Map(audited.flat().map((d) => [d.fieldId, d]));
@@ -3732,4 +3761,14 @@ export async function mapFields(
     }),
     usedModel,
   };
+}
+
+/** The audit mapFields leaves to a page's review, for when there was none: the fields whose answers it rejects. */
+export async function auditAnswers(ctx: ServiceCtx, input: MapInput, decisions: Decision[]): Promise<string[]> {
+  const home = input.profile.personal.address.country;
+  const job = input.job?.location ? jobCountry(input.job.location) : undefined;
+  const pay = payTarget(input.profile.preferences.desiredCompensation, input.pays ?? [], job);
+  const fields = input.fields.map((f) => ({ ...f, workCountry: workCountry(f.label, home, job, input.job) }));
+  const checked = await auditFills(ctx, fields, mappingPayloadBase(input, pay), decisions, input.profile);
+  return checked.filter((d) => d.action === "flag").map((d) => d.fieldId);
 }

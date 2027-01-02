@@ -151,8 +151,9 @@ export function checkFix(
       answer = f.options[checked.optionIndexes![0]];
     }
   }
-  // Already showing it: nothing to change.
-  if (fix.verdict !== "relabel" && normalize(answer) === normalize(f.shown)) return null;
+  // Already showing it: nothing to change, but YOLO lists an AI answer that turns out to be a guess.
+  if (fix.verdict !== "relabel" && normalize(answer) === normalize(f.shown) && !(yolo && guess && f.status === "ai"))
+    return null;
   return { ...fix, answer, question };
 }
 
@@ -184,6 +185,17 @@ const sameAmount = (answer: string | undefined, policy: Decision): boolean =>
   !!policy.sources?.includes("preferences.desiredCompensation") &&
   /^\d[\d,]*(\.\d+)?$/.test(answer?.trim() ?? "") &&
   Number(answer!.replace(/,/g, "")) === Number(policy.text.replace(/[^\d.]/g, ""));
+
+/** Profile data whose rules the review never overrules: each is the candidate's own policy, or a limit code enforces. */
+const FIRM =
+  /^(workAuthorization|background|demographics|coop|screening|skills\.experience|personal\.(dateOfBirth|namePronunciation|schoolEmail)|preferences\.(desiredCompensation|earliestStartDate|availableUntil|fullTimeStart|hoursPerWeek)|referral\.references)\b/;
+/**
+ * Whether a rule's answer stands against the review's: a firm one always, any other only against a guess. A rule reads a
+ * question by its words alone, and one it misread ("… without the need for relocation?") was put back each time.
+ */
+const stands = (policy: Decision, fix: ReviewFix, f: ReviewField): boolean =>
+  fix.sources.includes(GUESS) ||
+  (policy.sources ?? []).some((s) => FIRM.test(s) || (s === "experience" && isScreeningQuestion(descOf(f))));
 
 export async function reviewForm(ctx: ServiceCtx, input: ReviewInput): Promise<ReviewResult> {
   const { resumeText, learnedAnswers } = input.profile;
@@ -325,7 +337,7 @@ export async function reviewForm(ctx: ServiceCtx, input: ReviewInput): Promise<R
           reason: policy.note ?? "Needs your answer",
           sources: policy.sources ?? [],
         };
-      } else if (fix.verdict !== "needs_user" && policy?.action === "fill") {
+      } else if (fix.verdict !== "needs_user" && policy?.action === "fill" && stands(policy, fix, f)) {
         const answer =
           (sameAmount(fix.answer, policy) ? fix.answer : policy.text) ??
           (policy.optionIndexes && f.options

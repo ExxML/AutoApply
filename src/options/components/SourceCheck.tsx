@@ -48,7 +48,9 @@ function Group(props: { g: SourceGroupCheck; ended: boolean; finished: boolean }
             ) : (
               r.label
             )}{" "}
-            <span class="muted">· {r.found} found</span>
+            <span class="muted">
+              · {r.found} found{r.added !== undefined && ` (${r.added} since the last check)`}
+            </span>
             {r.problem && <span class={TEXT[r.level]}> · {r.problem}</span>}
           </li>
         ))}

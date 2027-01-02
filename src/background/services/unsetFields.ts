@@ -30,6 +30,7 @@ const BLANK_IS_FINE = new Set([
   "personal.address.regionCode",
   "coop.preferredTermLength",
   "coop.termLengthRanking",
+  "skills.experience",
   "skills.levels",
   "preferences.desiredCompensation.strategy",
   "referral.howDidYouHearDefault",

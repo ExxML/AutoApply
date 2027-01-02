@@ -1,6 +1,7 @@
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   deniesNeededSponsorship,
+  auditAnswers,
   localDecisions,
   validateDecisions,
   compactProfile,
@@ -16,7 +17,7 @@ import { BadOutputError } from "../../src/background/gemini/errors";
 import type { Gemini } from "../../src/background/gemini/client";
 import type { DocumentMeta, FieldDescriptor, FieldKind, JobContext } from "../../src/shared/types";
 import { defaultSettings } from "../../src/shared/settings";
-import { emptyProfile, ExperienceSchema, ReferenceSchema } from "../../src/shared/profileSchema";
+import { emptyProfile, ExperienceSchema, ReferenceSchema, WorkAuthEntrySchema } from "../../src/shared/profileSchema";
 import { todayIso } from "../../src/shared/time";
 import { sinAnswer } from "../../src/shared/constants";
 
@@ -855,6 +856,42 @@ describe("mapFields chunking and splitting (§10.7)", () => {
     expect(r.decisions.map((d) => d.action)).toEqual(["fill", "fill", "flag"]);
   });
 
+  it("leaves the check of AI answers to the page's review, and audits them when there was none", async () => {
+    const systems: string[] = [];
+    const ai = {
+      call: async (s: { system: string; payload: { fields?: FieldDescriptor[]; items?: { fieldId: string }[] } }) => {
+        systems.push(s.system.slice(0, 9));
+        const decisions = (s.payload.fields ?? []).map((f) => ({
+          fieldId: f.id,
+          action: "fill",
+          text: "Example University",
+          confidence: "high",
+          sources: ["education"],
+        }));
+        const verdicts = (s.payload.items ?? []).map((i) => ({ fieldId: i.fieldId, supported: i.fieldId === "a" }));
+        return { data: { decisions, verdicts }, usedModel: "m", keyLabel: "k" };
+      },
+    } as unknown as Gemini;
+    const ctx = { ai, settings: defaultSettings(), model: "m", fallback: null };
+    const input = {
+      fields: [field("a", { label: "Campus attended" }), field("b", { label: "Club sponsor" })],
+      profile: emptyProfile(),
+      documents: [],
+      job: null,
+    };
+    const { decisions } = await mapFields(ctx, { ...input, reviewed: true });
+    expect(systems).toEqual(["You fill "]);
+    expect(decisions).toMatchObject([
+      { action: "fill", unchecked: true },
+      { action: "fill", unchecked: true },
+    ]);
+    expect(await auditAnswers(ctx, input, decisions)).toEqual(["b"]);
+    // Without a review, audited at once, as before.
+    const plain = await mapFields(ctx, input);
+    expect(plain.decisions.map((d) => d.action)).toEqual(["fill", "flag"]);
+    expect(plain.decisions.some((d) => d.unchecked)).toBe(false);
+  });
+
   it("shows the audit the hint a question points at", async () => {
     const questions: string[] = [];
     const gemini = {
@@ -1475,6 +1512,7 @@ describe("mapFields chunking and splitting (§10.7)", () => {
       },
     } as unknown as Gemini;
     const profile = emptyProfile();
+    profile.preferences.experienceRoundUp = "any";
     profile.experience = [
       {
         title: "",
@@ -1993,6 +2031,61 @@ describe("mapFields chunking and splitting (§10.7)", () => {
     expect(await ask()).toEqual(["No, and I am not willing to relocate.", "No", "flag", "flag"]);
     profile.preferences.relocationNotes = "Only within BC";
     expect(await ask()).toEqual(["flag", "flag", "flag", "flag"]);
+  });
+
+  it("leaves living somewhere without relocating, and time as a site's user, to the AI", () => {
+    const profile = emptyProfile();
+    profile.personal.address = { ...profile.personal.address, city: "Vancouver", region: "BC", country: "Canada" };
+    profile.preferences.willingToRelocate = "yes";
+    profile.preferences.relocationNotes = "Anywhere";
+    const ask = (label: string, options = ["Yes", "No"]) => {
+      const f = { id: "f", label, kind: "select" as const, required: true, options, optionsKnown: true };
+      return localDecisions({ fields: [f], profile, documents: [], job: null }).get("f")?.intendedAnswer;
+    };
+    expect(
+      ask("Will you be residing in the Netherlands for the whole internship, without the need for relocation?"),
+    ).toBe(undefined);
+    expect(ask("Are you willing to relocate to the Netherlands?")).toBe("Yes");
+    const years = ["Less than 6 months", "6 months - 1 year", "1-2 years"];
+    expect(ask("How many years have you been active on the platform?", years)).toBeUndefined();
+  });
+
+  it("never claims a right to work the profile denies, whatever the option opens with", () => {
+    const options = [
+      "No, I can work for any employer in the offer location without sponsorship",
+      "Yes, I require sponsorship for work authorization in the offer location",
+    ];
+    const ask = (country: string, label: string, opts = options) => {
+      const profile = emptyProfile();
+      profile.workAuthorization.entries = [
+        WorkAuthEntrySchema.parse({
+          country: "Canada",
+          authorized: "yes",
+          status: "Citizen",
+          requiresSponsorshipNow: "no",
+          requiresSponsorshipFuture: "no",
+        }),
+      ];
+      const f = { id: "f", label, kind: "select" as const, required: true, options: opts, optionsKnown: true };
+      const job = {
+        company: "",
+        jobTitle: "",
+        location: country,
+        text: "",
+        url: "",
+        header: "",
+      } as unknown as JobContext;
+      return localDecisions({ fields: [f], profile, documents: [], job }).get("f")?.intendedAnswer;
+    };
+    const authorized = "Are you currently authorized to work for any employer in the country outlined for this role?";
+    expect(ask("Mexico City, Mexico", authorized)).toBe(options[1]);
+    expect(ask("Toronto, Canada", authorized)).toBe(options[0]);
+    const sponsor = "Will you now or in the future require sponsorship to work in the country outlined for this role?";
+    expect(ask("Mexico City, Mexico", sponsor)).toBe(options[1]);
+    expect(ask("Toronto, Canada", sponsor)).toBe(options[0]);
+    const plain = ["Yes, I am authorized to work there", "No, I am not authorized to work there"];
+    expect(ask("Mexico City, Mexico", authorized, plain)).toBe(plain[1]);
+    expect(ask("Toronto, Canada", authorized, plain)).toBe(plain[0]);
   });
 
   it("answers relocating to a hub in another province of the candidate's country", async () => {

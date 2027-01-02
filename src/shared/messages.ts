@@ -114,7 +114,11 @@ export type Message =
       instruction?: string;
       /** A fill of the page: what the posting asks applicants for counts too. */
       requests?: boolean;
+      /** The AI review reads the page after this fill, and checks the answers: they aren't audited as well. */
+      reviewed?: boolean;
     }
+  /** The audit of `unchecked` answers after all, their review having failed: the ids the candidate's data doesn't support. */
+  | { type: "AUDIT_ANSWERS"; fields: FieldDescriptor[]; decisions: Decision[]; groupId: string; yolo?: boolean }
   /** The user submitted a form we filled; `doneUrl` once its confirmation shows. */
   | {
       type: "APPLY_ATTEMPT";
@@ -334,6 +338,7 @@ export interface Responses {
   PICK_RESUME: { id: string | null };
   SET_JOB_PAY: Ok;
   MAP_FIELDS: { decisions: Decision[]; usedModel: string } | Err;
+  AUDIT_ANSWERS: { unsupported: string[] } | Err;
   CHOOSE_OPTIONS: { choices: Choice[] } | Err;
   REVIEW_FORM: ReviewResult | Err;
   NAVIGATE: NavReply | Err;

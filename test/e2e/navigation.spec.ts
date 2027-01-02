@@ -32,7 +32,7 @@ test("every search result opens at its setting", async ({ sw, page }) => {
       experience: one,
       projects: one,
       extracurriculars: one,
-      skills: { languages: [{ language: "English" }], certifications: [{ name: "Made up" }] },
+      skills: { technical: ["Python"], languages: [{ language: "English" }], certifications: [{ name: "Made up" }] },
       referral: { references: one },
     },
   });

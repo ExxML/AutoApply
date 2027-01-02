@@ -5,7 +5,15 @@ import { createStorage, migrate, session } from "../shared/storage";
 import { normalize } from "../shared/normalize";
 import { needsNoCanadianPermit } from "../shared/constants";
 import { formatTime } from "../shared/time";
-import type { ApiError, DocumentMeta, EntryCounts, ModelCaps, Profile, Settings } from "../shared/types";
+import type {
+  ApiError,
+  DocumentMeta,
+  EntryCounts,
+  ModelCaps,
+  Profile,
+  Settings,
+  FieldDescriptor,
+} from "../shared/types";
 import { defaultSettings, type AiTask, type ClaudeTask } from "../shared/settings";
 import { createClaude } from "./claude/client";
 import { createGemini, listModels, type CallSpec } from "./gemini/client";
@@ -24,7 +32,7 @@ import { defaultModel, updateCatalog, visibleModels } from "./gemini/models";
 import { VALIDATION_PROMPT } from "./gemini/prompts";
 import { VALIDATION_SCHEMA, ValidationZ } from "./gemini/schemas";
 import { adoptPosting, getJobContext, getJobPay, setJobContext, setJobPay } from "./jobContext";
-import { currentJob, jobCountry, mapFields, type ServiceCtx } from "./services/mapFields";
+import { auditAnswers, currentJob, jobCountry, mapFields, type MapInput, type ServiceCtx } from "./services/mapFields";
 import { unsetFields } from "./services/unsetFields";
 import { findTerm } from "./services/findTerm";
 import { readNeeds } from "./services/readNeeds";
@@ -350,6 +358,42 @@ type Handler<T extends Message["type"]> = (
 ) => Promise<Responses[T]>;
 type Handlers = { [T in Message["type"]]?: Handler<T> };
 
+/** What a page's fields are answered from: the candidate's data as this fill uses it, and the job. */
+async function mapInput(
+  fields: FieldDescriptor[],
+  yolo: boolean,
+  requests: boolean,
+  sender: chrome.runtime.MessageSender,
+): Promise<MapInput> {
+  const s = await store.getMany(["profile", "documentsIndex"]);
+  const tab = await runTab(sender);
+  const job = tab?.id !== undefined ? await getJobContext(tab.id) : null;
+  const pays = tab ? await getJobPay(tab) : [];
+  const y = yolo ? await yoloOverrides(sender) : null;
+  const profile = y ? { ...s.profile, personal: { ...s.profile.personal, email: y.email } } : s.profile;
+  // Résumé variants are offered only in Best-fitting résumé mode; AI tailor offers its tailored résumé in their place.
+  const mode = y?.settings.resumeUpload ?? settings.resumeUpload;
+  const documents =
+    mode === "variants"
+      ? s.documentsIndex
+      : [
+          ...s.documentsIndex.filter((d) => d.kind !== "resume"),
+          ...(mode === "tailor" ? [{ ...TAILORED_PLACEHOLDER_META }] : []),
+        ];
+  const place = requests ? await placeOf(sender) : null;
+  const asks = place ? await requestsHere(place, job, requestsCtx) : [];
+  return {
+    fields,
+    profile,
+    documents,
+    job,
+    pays,
+    yolo: !!y,
+    leavePledges: y?.leavePledges,
+    ...(asks.length && { requests: asks.map((a) => a.text) }),
+  };
+}
+
 const handlers: Handlers = {
   async GET_RUNTIME_CONFIG({ yolo }, sender) {
     const s = await store.getMany(["profile", "documentsIndex", "selectedModel", "tailorResume"]);
@@ -462,39 +506,18 @@ const handlers: Handlers = {
     return { ok: true };
   },
 
-  async MAP_FIELDS({ fields, groupId, yolo, uploads, instruction, requests }, sender) {
+  async MAP_FIELDS({ fields, groupId, yolo, uploads, instruction, requests, reviewed }, sender) {
     const ctx = await serviceCtx(groupSignal(sender, groupId));
     if ("error" in ctx) return ctx;
-    const s = await store.getMany(["profile", "documentsIndex"]);
-    const tab = await runTab(sender);
-    const job = tab?.id !== undefined ? await getJobContext(tab.id) : null;
-    const pays = tab ? await getJobPay(tab) : [];
-    const y = yolo ? await yoloOverrides(sender) : null;
-    const profile = y ? { ...s.profile, personal: { ...s.profile.personal, email: y.email } } : s.profile;
-    // Résumé variants are offered only in Best-fitting résumé mode; AI tailor offers its tailored résumé in their place.
-    const mode = y?.settings.resumeUpload ?? settings.resumeUpload;
-    const documents =
-      mode === "variants"
-        ? s.documentsIndex
-        : [
-            ...s.documentsIndex.filter((d) => d.kind !== "resume"),
-            ...(mode === "tailor" ? [{ ...TAILORED_PLACEHOLDER_META }] : []),
-          ];
-    const place = requests ? await placeOf(sender) : null;
-    const asks = place ? await requestsHere(place, job, requestsCtx) : [];
-    const r = await mapFields(ctx, {
-      fields,
-      profile,
-      documents,
-      job,
-      pays,
-      yolo: !!y,
-      leavePledges: y?.leavePledges,
-      ...(asks.length && { requests: asks.map((a) => a.text) }),
-      uploads,
-      instruction,
-    });
+    const input = await mapInput(fields, !!yolo, !!requests, sender);
+    const r = await mapFields(ctx, { ...input, uploads, instruction, reviewed });
     return { ...r, usedModel: (await modelName(r.usedModel)) ?? r.usedModel };
+  },
+
+  async AUDIT_ANSWERS({ fields, decisions, groupId, yolo }, sender) {
+    const ctx = await serviceCtx(groupSignal(sender, groupId));
+    if ("error" in ctx) return ctx;
+    return { unsupported: await auditAnswers(ctx, await mapInput(fields, !!yolo, true, sender), decisions) };
   },
 
   async TAILOR_RESUME({ groupId, fresh }, sender) {

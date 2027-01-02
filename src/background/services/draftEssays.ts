@@ -4,6 +4,7 @@ import { plainDashes, RE_AI_TELL } from "../../shared/aiTell";
 import { holdsWords, type PostingRequest } from "../../shared/postingRequests";
 import type { EssayItem, JobContext, Profile } from "../../shared/types";
 import { coopForAi } from "../../shared/availability";
+import { skillsForAi } from "../../shared/experience";
 import { screeningDecision } from "../../shared/screening";
 import { BadOutputError, BlockedError } from "../gemini/errors";
 import { ESSAY_REQUESTS_RULE, ESSAYS_PROMPT, INSTRUCTION_RULE } from "../gemini/prompts";
@@ -45,7 +46,15 @@ export async function draftEssays(
     );
     if (d) local.set(i.fieldId, { fieldId: i.fieldId, text: d.text ?? null, ...(d.note ? { note: d.note } : {}) });
   }
-  const { resumeText, learnedAnswers: _l, ...rest } = { ...profile, coop: coopForAi(profile) };
+  const {
+    resumeText,
+    learnedAnswers: _l,
+    ...rest
+  } = {
+    ...profile,
+    coop: coopForAi(profile),
+    skills: skillsForAi(profile),
+  };
   const resume = resumeText.slice(0, 12000);
   const letterContext = { profile: compactProfile(rest) ?? {}, resume };
   // The cover letter template goes only with cover letters: beside a "Why us?" question, the model wrote a letter
